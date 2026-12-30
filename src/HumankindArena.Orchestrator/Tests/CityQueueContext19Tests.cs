@@ -36,6 +36,119 @@ public static partial class ArchitectureUnitTests
             new Editor().ExecuteAsync(new ToolSessionContext(27,2,new(),null!,null!,null!),
                 new(){Id="review",Name=tool},TurnToolCatalog.AllSpecs[tool],args,v,default).GetAwaiter().GetResult();
 
+        string[] ids={"Extension_Base_PublicOrder","Extension_Base_Industry","Extension_Base_Science"};
+        string[] titles={"Commons Quarter","Makers Quarter","Research Quarter"};
+        EmpireCompleteHumanView Quarters(int done=0)
+        {
+            var v=View(1+done);
+            v.Meta.BridgeVersion="0.6.20";v.Meta.EmpireGuid=92;v.Meta.SeatObservationSequence=7+done;
+            v.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddMinutes(5+done);
+            var city=v.Settlements.Single();
+            city.IsAbleToProduce=true;city.MainTerritoryIndex=3;city.TileIndex=0;city.Column=0;city.Row=0;
+            city.ConstructionQueue[0].TargetColumn=city.ConstructionQueue[0].TargetRow=-1;
+            city.AvailableConstructions=ids.Select((id,i)=>new AvailableConstructionDto{DefinitionName=id,
+                LocalizedName=titles[i],Category="ExtensionDistrict",IsAvailable=true,IsPositionable=true}).ToList();
+            v.Map.ExploredTerritories=[new(){TerritoryIndex=3,OwnerEmpireIndex=2,SettlementGuid=1350}];
+            v.Map.ExploredHexTiles.Clear();
+            for(int i=0;i<6;i++)
+            {
+                int tile=v.Meta.WorldWidth+i+1;
+                v.Map.ExploredHexTiles.Add(new(){TileIndex=tile,Column=i+1,Row=1,TerritoryIndex=3,VisibilityState="LiveVisible"});
+                if(i>=done)continue;
+                var row=city.ConstructionQueue[i+1];
+                row.DefinitionName=ids[i%3];row.TargetTileIndex=tile;row.TargetColumn=i+1;row.TargetRow=1;
+            }
+            return v;
+        }
+        Dictionary<string,string> Batch(int firstBad=6)=>TurnToolCatalog.ParseArgumentsToStringMap(tool,
+            JsonSerializer.Serialize(new{op="add",cityId="1350",items=Enumerable.Range(0,6).Select(i=>
+                new{item=(i<firstBad?ids:titles)[i%3],x=i+1,y=1})}));
+
+        Run("Queue282. Both item selectors distinguish names before and after menu personalization",()=>{
+            var original=TurnToolCatalog.AllSpecs[tool].OpenAiDefinition;
+            var def=JsonSerializer.SerializeToNode(original)!.AsObject();
+            void Check()
+            {
+                var fn=def["function"]!;
+                var p=fn["parameters"]!;
+                var fields=p["properties"]!;
+                var member=fields["items"]!["items"]!;
+                var nested=member["properties"]!["item"]!;
+                string tip=fn["description"]!.GetValue<string>();
+                Assert(fields["item"]!["type"]!.GetValue<string>()=="string" &&
+                    fields["item"]!["description"]!.GetValue<string>()=="add/top use exact DefinitionName." &&
+                    fields["items"]!["type"]!.GetValue<string>()=="array" &&
+                    member["required"]!.AsArray().Single()!.GetValue<string>()=="item" &&
+                    nested["type"]!.GetValue<string>()=="string" && nested["description"]!.GetValue<string>()=="Exact DefinitionName. Omit title." &&
+                    p["required"]!.AsArray().Select(n=>n!.GetValue<string>()).SequenceEqual(new[]{"cityId","op"}) &&
+                    tip.Contains("shared/leave_shared use ParticipationDefinitionName.") && tip.Contains("0-based") &&
+                    tip.Contains("move edits one row") && tip.Contains("per city/response") && tip.Contains("next response"),
+                    "Display names, participation keys or queue edit boundaries became ambiguous.");
+            }
+            Check();
+            DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(new List<System.Text.Json.Nodes.JsonObject>{def},Quarters());
+            Check();
+            Assert(def["function"]!["parameters"]!["properties"]!["op"]!["description"]!.GetValue<string>()
+                .StartsWith("Live queue ops:",StringComparison.Ordinal),"Personalization was skipped.");
+            Assert(JsonSerializer.SerializeToUtf8Bytes(original).Length<1400 && JsonSerializer.Serialize(
+                TurnToolCatalog.AllSpecs.Values.Select(s=>s.OpenAiDefinition).ToList()).Length<=52_000,"Queue schema budget.");
+        });
+
+        foreach(int bad in new[]{0,1,5})
+            Run($"Queue282. Display title at {bad+1}/6 invalidates even the legal prefix",()=>{
+                var v=Quarters();var args=Batch(bad);var before=args["items"];
+                var r=Prepare(v,args);
+                Assert(!r.Succeeded && r.ErrorCode=="UnknownConstructible" && r.TargetKey=="1350" &&
+                    r.AuditedActions.Count==0 && ReferenceEquals(r.UpdatedView,v) && args["items"]==before &&
+                    v.Settlements.Single().ConstructionQueue.Single().DefinitionName==product &&
+                    r.Feedback.Contains($"cityId=1350 add request {bad+1}/6 ({bad+1},1). No orders sent from this batch (0/6).") &&
+                    r.Feedback.Contains("Earlier requests are unchanged.") && r.Feedback.Contains("targetId=\"1350:catalog\"") &&
+                    r.Feedback.Contains($"`{titles[bad%3]}` (at items[{bad}])") && r.Feedback.Split("ERROR [UnknownConstructible]").Length==2 &&
+                    titles.Count(t=>r.Feedback.Contains(t))==1 && !r.Feedback.Contains(ids[bad%3]),
+                    "A title was resolved, submitted or blamed on a different item.");
+            });
+
+        Run("Queue282. Another city's exact catalog or queue row never resolves a local miss",()=>{
+            var v=Quarters();var other=View(1).Settlements.Single();other.SettlementGuid=2200;
+            other.Name="Neighbor";other.IsAbleToProduce=true;other.ConstructionQueue[0].ConstructionId=4321;
+            other.ConstructionQueue[0].DefinitionName="Workshop";v.Settlements.Add(other);
+            foreach(string input in new[]{district,"Workshop",titles[0],ids[0].ToLowerInvariant(),"`"+ids[0]+"`"})
+            {
+                var r=Prepare(v,new(){{"op","top"},{"cityId","1350"},{"item",input},{"x","1"},{"y","1"}});
+                Assert(r.ErrorCode=="UnknownConstructible" && !r.Succeeded && r.AuditedActions.Count==0 &&
+                    r.Feedback.Contains("cityId=1350 top request 1/1 (1,1). No order sent for this request.") &&
+                    r.Feedback.Contains("1350:catalog") && !r.Feedback.Contains("2200") && !r.Feedback.Contains("batch") &&
+                    !r.Feedback.Contains("Neighbor") && !r.Feedback.Contains("ALREADY queued"),
+                    "Wrong catalog, queue or dispatch scope.");
+            }
+            var cmd=Editor.MakeQueuePlan(v,"single",new(){{"op","top"},{"cityId","1350"},{"item",ids[0]},
+                {"x","1"},{"y","1"}},false).Orders.Single();
+            Assert(cmd.Parameters["constructibleName"]==ids[0] && cmd.Parameters["atTop"]=="true" &&
+                cmd.Parameters["settlementGuid"]=="1350","A corrected single item inherited an earlier failure.");
+        });
+
+        Run("Queue282. Only a corrected request enqueues all six exact definitions once and in order",()=>{
+            var v=Quarters();
+            Assert(Prepare(v,Batch(0)).AuditedActions.Count==0,"The refused request was posted.");
+            var plan=Editor.MakeQueuePlan(v,"corrected",Batch(),false);
+            int sent=0;
+            Task<GameActionResultDto> Submit(GameActionCommandDto cmd)
+            {
+                var p=cmd.Parameters;
+                Assert(cmd.ActionId==$"corrected_{sent}" && cmd.ActionType=="enqueue_construction" &&
+                    p["constructibleName"]==ids[sent%3] && p["settlementGuid"]=="1350" && p["atTop"]=="false" &&
+                    p["tileIndex"]==(v.Meta.WorldWidth+1+sent).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    "Reordered, substituted or redirected a corrected row.");
+                sent++;
+                return Task.FromResult(new GameActionResultDto{ActionId=cmd.ActionId,ActionType=cmd.ActionType,
+                    OrderType="OrderEnqueueConstructible",Succeeded=true,OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1});
+            }
+            var result=Editor.ExecuteSteps(v,plan,(_,_)=>Task.CompletedTask,Submit,
+                _=>Task.FromResult<EmpireCompleteHumanView?>(Quarters(sent)),default).GetAwaiter().GetResult();
+            Assert(sent==6 && result.Succeeded && result.AuditedActions.Count==6 &&
+                result.AuditedActions.All(a=>a.Res.OutcomeKind==OrderOutcomeKind.Applied),"Corrections leaked across requests.");
+        });
+
         Run("Queue37. Preserve the city and the blocked selection without guessing a lock reason",()=>
         {
             var v=View();var c=v.Settlements[0];

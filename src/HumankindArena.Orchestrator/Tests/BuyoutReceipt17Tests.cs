@@ -20,6 +20,7 @@ public static partial class ArchitectureUnitTests
 
     private static void RunBuyoutReceipt17Tests(Action<string,Action> Run)
     {
+        RunForestReceipt282Tests(Run);
         RunPendingQueue19Tests(Run);
         RunProjectDirect53Tests(Run);
         Run("SR37 population project receipt binds parent tile, local head, retained district and census",()=>

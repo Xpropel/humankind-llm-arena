@@ -228,6 +228,7 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                 var cityOrigin=CityPreviewOrigin.Capture(view,previewRequest,ctx.EmpireIndex,ctx.Turn);
                 var annexInput=PreviewReadAdvice.CaptureAnnex(ctx,view,previewRequest);
                 var previewMark=BattlePreviewIssues.Capture(ctx,call,view,previewRequest);
+                var previewStamp=BattlePreviewIssues.RequestStamp.Capture(previewMark,ctx,call,view,previewRequest);
                 BattlePreviewDto? preview = await ctx.Bridge.TryPreviewBattleAsync(ctx.EmpireIndex, previewRequest, ct);
                 if (preview == null)
                 {
@@ -262,8 +263,10 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                     if (FormationButtonChecks.Identifier(preview.PathResultStatus) &&
                         !detail.Contains("PathResultStatus=",StringComparison.Ordinal))
                         verdict+=$" PathResultStatus={preview.PathResultStatus}.";
-                    return new ToolProcessOutcome(false,detail+verdict+splitBlocks,audited,view,code,targetKey)
-                        .WithPreviewIssue(BattlePreviewIssues.Bind(previewMark,ctx,call,view,previewRequest,preview));
+                    var bound=BattlePreviewIssues.Bind(previewMark,ctx,call,view,previewRequest,preview);
+                    string body=BattlePreviewIssues.RequestIdentity(previewStamp,bound,ctx,call,view,previewRequest,
+                        preview,code,detail+verdict+splitBlocks);
+                    return new ToolProcessOutcome(false,body,audited,view,code,targetKey).WithPreviewIssue(bound);
                 }
                 if (!PlayerViewBoundary.VisibleBattlePreview(view,previewRequest,preview))
                     return new ToolProcessOutcome(false,"ERROR [BattlePreviewUnavailable] Refresh the current player view.",

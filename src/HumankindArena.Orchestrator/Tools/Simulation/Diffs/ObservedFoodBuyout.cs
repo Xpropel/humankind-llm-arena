@@ -21,18 +21,22 @@ public sealed partial class SimulationOrderToolHandler
             ? status:null;
     }
 
-    // Optional player observations after BuyoutEvidence accepted the original order.
-    // Do not infer the debit from a balance change or price the new queue head.
-    private static string ObservedFoodBuyout(GameActionCommandDto cmd,GameActionResultDto ticket,
-        EmpireCompleteHumanView before,EmpireCompleteHumanView after,SettlementCompleteState first,SettlementCompleteState last)
+    private static bool ValidBuyoutWallet(EconomyAndResourcesState e)=>e is {FixedPointScale:1000,MoneyStockExact:>=0m,InfluenceStockExact:>=0m} &&
+        BalanceReading.Consistent(e.MoneyStock,e.MoneyStockExact,e.MoneyStockRaw,e.FixedPointScale) &&
+        BalanceReading.Consistent(e.InfluenceStock,e.InfluenceStockExact,e.InfluenceStockRaw,e.FixedPointScale);
+
+    // Both repeatable purchases need the original paid head and the exact surviving queue.
+    private static bool BoundRepeatableHead(GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after,SettlementCompleteState first,
+        SettlementCompleteState last,string item)
     {
-        const string item="Repeatable_Food";
         var a=before.Meta;var b=after.Meta;
         if(cmd.ActionType!="buyout_construction" || cmd.Parameters?.Count!=4 ||
-            ticket.ObservedBuyout is not {DefinitionName:item,OrderType:"OrderBuyoutConstructionAt",
+            ticket.ObservedBuyout is not {OrderType:"OrderBuyoutConstructionAt",
                 Completed:true,HasBeenBoughtOut:true,HasBeenBuyWith:"Money",OrderCurrencyType:"Money",
                 Project:null,TileIndex:null,MoneyPaidExact:>0m,InfluencePaidExact:null,PopulationInvested:null,
                 CompletionMoneyPaidExact:null,CompletionPopulationInvestedExact:null,FailureFlags:"None"} proof ||
+            proof.DefinitionName!=item ||
             cmd.Parameters.GetValueOrDefault("constructionIndex")!="0" ||
             cmd.Parameters.GetValueOrDefault("constructionId")!=proof.ConstructionId.ToString(CultureInfo.InvariantCulture) ||
             cmd.Parameters.GetValueOrDefault("settlementGuid")!=proof.SettlementGuid.ToString(CultureInfo.InvariantCulture) ||
@@ -44,21 +48,34 @@ public sealed partial class SimulationOrderToolHandler
             last.SettlementGuid!=first.SettlementGuid || first.TileIndex!=last.TileIndex ||
             first.ObservedConstructionQueueLength!=first.ConstructionQueue.Count ||
             last.ObservedConstructionQueueLength!=last.ConstructionQueue.Count ||
-            first.ConstructionQueue is not [{QueueIndex:0,Category:"Repeatable",DefinitionName:item,FailureFlags:"None",
+            first.ConstructionQueue is not [{QueueIndex:0,Category:"Repeatable",FailureFlags:"None",
                 TargetColumn:-1,TargetRow:-1,TargetTileIndex:-1,Presentation:{MoneyAllowed:true,MoneyAffordable:true,
-                Frozen:false,FailureFlags:"None"}} head,..] || head.ConstructionId!=proof.ConstructionId ||
+                Frozen:false,FailureFlags:"None"}} head,..] || head.DefinitionName!=item || head.ConstructionId!=proof.ConstructionId ||
             head.BuyoutMoneyExact!=proof.MoneyPaidExact || head.BuyoutMoneyCost!=(float)proof.MoneyPaidExact.Value ||
             first.ConstructionQueue.Count(q=>q.DefinitionName==item)!=1 ||
             first.ConstructionQueue.Count!=last.ConstructionQueue.Count+1 ||
             QueueIdentity.For(before,first.SettlementGuid)==null ||
             last.ConstructionQueue.Count>0 && (QueueIdentity.For(after,last.SettlementGuid)==null ||
-                last.ConstructionQueue[0].Presentation==null || string.IsNullOrWhiteSpace(last.ConstructionQueue[0].DefinitionName)))return "";
+                last.ConstructionQueue[0].Presentation==null || string.IsNullOrWhiteSpace(last.ConstructionQueue[0].DefinitionName)))return false;
         for(int i=0;i<last.ConstructionQueue.Count;i++){
             var src=first.ConstructionQueue[i+1];var dst=last.ConstructionQueue[i];
             if(src.QueueIndex!=i+1 || dst.QueueIndex!=i || src.ConstructionId!=dst.ConstructionId ||
                 src.DefinitionName!=dst.DefinitionName || src.Category!=dst.Category || src.TargetTileIndex!=dst.TargetTileIndex ||
-                src.TargetColumn!=dst.TargetColumn || src.TargetRow!=dst.TargetRow)return "";
+                src.TargetColumn!=dst.TargetColumn || src.TargetRow!=dst.TargetRow)return false;
         }
+        return true;
+    }
+
+    // Optional player observations after BuyoutEvidence accepted the original order.
+    // Do not infer the debit from a balance change or price the new queue head.
+    private static string ObservedFoodBuyout(GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after,SettlementCompleteState first,SettlementCompleteState last)
+    {
+        const string item="Repeatable_Food";
+        if(!BoundRepeatableHead(cmd,ticket,before,after,first,last,item))return "";
+        var a=before.Meta;var b=after.Meta;
+        var head=first.ConstructionQueue[0];
+        var proof=ticket.ObservedBuyout!;
         if(FoodPurchaseStatus(first.ActiveStatuses,last.ActiveStatuses,b.Turn) is not {} status ||
             first.LiveMeasures?.ExactYields?.FoodProduced is not decimal food0 ||
             last.LiveMeasures?.ExactYields?.FoodProduced is not decimal food1 ||

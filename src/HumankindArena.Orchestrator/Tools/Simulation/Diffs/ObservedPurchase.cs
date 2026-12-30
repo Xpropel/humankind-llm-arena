@@ -126,6 +126,8 @@ public sealed partial class SimulationOrderToolHandler
             string detail=key.StartsWith("Extension_Wondrous_",StringComparison.Ordinal)
                 ? ObservedLuxuryUpgrade(cmd,ticket,before,after,initial,latest)
                 : DescribeCatalogDistrict(cmd,ticket,before,after,money:true);
+            if(detail.Length==0 && key=="Extension_Base_Reforestation")
+                detail=ObservedForestTerrain(cmd,ticket,before,after);
             if(detail.Length>0)parts.Add(detail);
         }
         else if(cmd.ActionType=="buyout_construction" &&
@@ -156,18 +158,20 @@ public sealed partial class SimulationOrderToolHandler
             parts.Add($"Added infrastructure {key}");
         static bool Known(EconomyAndResourcesState? e)=>e is {MoneyStockRaw:not null,MoneyStockExact:not null,FixedPointScale:>0} &&
             BalanceReading.Consistent(e.MoneyStock,e.MoneyStockExact,e.MoneyStockRaw,e.FixedPointScale);
-        string food="",faith="";
+        string repeatable="",faith="";
         if(Known(before.Economy) && Known(after.Economy) && before.Economy.FixedPointScale==after.Economy.FixedPointScale)
         {
             parts.Add(FormattableString.Invariant($"Treasury {before.Economy.MoneyStockExact:G29} -> {after.Economy.MoneyStockExact:G29} Money"));
             if(conversion is int converted)
                 faith=EnginePanelInspector.CurrentBuyoutFaith(before,after,initial,latest,converted);
             if(parts.Count==1 && key=="Repeatable_Food")
-                food=ObservedFoodBuyout(cmd,ticket,before,after,initial,latest);
+                repeatable=ObservedFoodBuyout(cmd,ticket,before,after,initial,latest);
+            else if(parts.Count==1 && key=="Repeatable_Science")
+                repeatable=ObservedScienceBuyout(cmd,ticket,before,after,initial,latest);
         }
         if(parts.Count==0)return "";
         return $"\nOwn cityId={proof.SettlementGuid} F{before.Meta.SandboxFrame} -> F{after.Meta.SandboxFrame} | "+
             string.Join(" | ",parts)+". Other changes may be included."+
-                ObservedRecruitment(cmd,ticket,before,after,initial,latest)+food+faith+replacement;
+                ObservedRecruitment(cmd,ticket,before,after,initial,latest)+repeatable+faith+replacement;
     }
 }

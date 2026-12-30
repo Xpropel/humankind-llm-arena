@@ -24,7 +24,7 @@ public static partial class TurnToolCatalog
 
             // Native source: Settlement.ConstructionQueue & EmpireWideConstruction participation (narrowed dynamically per call in DynamicActionSchemaPersonalizer.Economy.cs).
             Make("city_queue", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 20, "", "",
-                "add item(+x,y) or items=[{item,x,y}]. top prepends one. Sites need x,y for add/top. Empire projects/shared holy sites use start_shared(item,x,y). shared/leave_shared use ParticipationDefinitionName. move edits one row (from,to). remove(index). 0-based slots. One move/remove per city/response. After edits wait for the next response to move/remove in that city.",
+                "add item(+x,y) or items=[{item,x,y}]. top prepends one. Sites need x,y for add/top. Empire projects/shared holy sites use start_shared(item,x,y). shared/leave_shared use ParticipationDefinitionName. 0-based move edits one row (from,to). remove(index). One move/remove per city/response. After edits in that city wait for the next response.",
                 new()
                 {
                     ["cityId"] = Prop("string", "cityId."),
@@ -38,13 +38,13 @@ public static partial class TurnToolCatalog
                             ["type"] = "object", ["additionalProperties"] = false,
                             ["properties"] = new Dictionary<string, object>
                             {
-                                ["item"] = Prop("string", "DefinitionName."),
+                                ["item"] = Prop("string", "Exact DefinitionName. Omit title."),
                                 ["x"] = Prop("integer", "x."), ["y"] = Prop("integer", "y.")
                             },
                             ["required"] = new[] { "item" }
                         }
                     },
-                    ["item"] = Prop("string", "Exact item name."),
+                    ["item"] = Prop("string", "add/top use exact DefinitionName."),
                     ["x"] = Prop("integer", "x."), ["y"] = Prop("integer", "y."),
                     ["from"] = Prop("integer", "From slot."),
                     ["to"] = Prop("integer", "To slot."),

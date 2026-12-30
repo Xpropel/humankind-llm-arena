@@ -90,6 +90,7 @@ public static partial class ArchitectureUnitTests
         }
 
         RunReadGroup281(run,Live,Menu,Text,call,reply,read,ticket);
+        RunPreviewIdentity282(run,Live,Menu,Text,call,reply,read,ticket);
         foreach(bool cityFirst in new[]{false,true})
         run("R281 distinct army and city approaches share no menu cue, city first "+cityFirst,()=>{
             var v=Live(27);v.Meta.SeatObservationSequence=40;
