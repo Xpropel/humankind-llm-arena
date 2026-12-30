@@ -10,7 +10,12 @@ internal sealed partial class Trial
     // later settlement inspection or verbose catalog cannot supply its numbers.
     sealed record SiteHeader(string Id,string Status,int X,int Y,int Offset);
     sealed record SitePanel(int Turn,int Seat,int Round,int Sequence,int Frame,long Observation,
-        string Id,string Status,int X,int Y,DateTimeOffset? Captured,string Body,bool AsOf,bool Matched);
+        string Id,string Status,int X,int Y,DateTimeOffset? Captured,string Body,bool AsOf,bool Matched)
+    {
+        // Diagnostic only. Keep both native bases beside the published rates, with no extra checks.
+        [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public CityYieldProof? PublishedRates { get; init; }
+    }
     readonly List<SitePanel> sitePanels=[];
     static readonly Regex IndexHeading=new(@"^### [^\r\n]+ \| ([A-Za-z]+) cityId=([1-9][0-9]{0,19}) @ \(([0-9]{1,7}),([0-9]{1,7})\)(?: \| [^\r\n]*)?$",
         RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
@@ -109,6 +114,7 @@ internal sealed partial class Trial
         var ss=found?sample.List("Seats").SingleOrDefault(x=>x.I("Seat")==e):default;
         J sim=ss.P("Simulation");
         int scale=sample.I("One");
+        int modeVersion=found?ModeSchema(sample):0;
         for(int i=0;i<heads.Length;i++){
             var h=heads[i];string prefix=h.Id+".";
             int last=i+1<heads.Length?heads[i+1].Offset:lines.Length;
@@ -120,29 +126,36 @@ internal sealed partial class Trial
             string stage="CityListToModel";
             CheckValue(stage,t,e,r,f,prefix+"Header","paired",bound?"paired":"different",!unique?"Mismatch":
                 !measured?timing!="AsOf"?timing:"NoScopedCityPair":null);
+            var values=bound?IndexLines(block):null;
+            var city=bound?Identified(sim,"Settlements",h.Id):default;
+            // Output has pre-affinity bases. A mode-aware city publishes ProductionNet
+            // and ScienceNet. A broken mode record cannot fall back to a matching base.
+            bool modeRates=h.Status=="City" && modeVersion!=0;
+            var published=values!=null && modeRates && modeVersion==1?PublishedYield(city,scale):null;
             if(unique)sitePanels.Add(new(t,e,r,seq,f,receipt.I("InputObservation"),h.Id,h.Status,h.X,h.Y,at,
-                receipt.S("BodySha256"),measured,bound));
+                receipt.S("BodySha256"),measured,bound){PublishedRates=published});
             if(!bound)continue;
-            var values=IndexLines(block);
             if(values==null){
                 CheckValue(stage,t,e,r,f,prefix+"Readings","","","PartialOrUnrecognized");
                 continue;
             }
             var (label,items)=values.Value;
-            var actual=Identified(sim,"Settlements",h.Id).P("Output");
+            var actual=city.P("Output");
             var raw=Identified(ss,"OwnSites",h.Id).P("Measures");
             string[] keys=["Population","PopulationLimit","StabilityCurrent","StabilityTarget","FoodProduced",
                 "Industry","Money","Science","Faith","Net","Stock","Limit","GainOrLoss"];
             for(int j=0;j<items.Length;j++){
                 string key=keys[j];decimal? shown=DecimalOf(items[j]);
                 string written=shown.HasValue?Number(shown.Value):"";
-                void Read(string group,J value){
-                    var amount=NativeDecimal(value,scale);
+                void Read(string group,decimal? amount){
                     CheckValue(group,t,e,r,f,prefix+key,amount.HasValue?Number(amount.Value):"",written,
                         amount.HasValue?null:"Unavailable");
                 }
-                Read("CityListCache",raw.P(key));
-                if(key is not ("Faith" or "Limit" or "GainOrLoss"))Read(stage,actual.P(key=="Net"?"Growth":key));
+                Read("CityListCache",NativeDecimal(raw.P(key),scale));
+                if(modeRates && key is ("Industry" or "Science"))
+                    Read(stage,key=="Industry"?published?.Queue:published?.Research);
+                else if(key is not ("Faith" or "Limit" or "GainOrLoss"))
+                    Read(stage,NativeDecimal(actual.P(key=="Net"?"Growth":key),scale));
             }
             CheckValue("GrowthLabel",t,e,r,f,prefix+"SeparateNetAndDelta","WithBox",label,label=="NetOnly"?"NetOnly":null);
         }

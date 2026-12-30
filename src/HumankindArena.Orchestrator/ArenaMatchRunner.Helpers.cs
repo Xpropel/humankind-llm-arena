@@ -460,9 +460,9 @@ public sealed partial class ArenaMatchRunner
         if (signal.EndGameStatus!="EndGame" && signal.CurrentSandboxState!="SandboxState_GameOver")
             throw new InvalidDataException("Unknown engine status. Match stopped without a verified game result.");
         var latest=signal;
-        // The UI may publish the podium after the simulation stops accepting input.
+        // The UI podium and the sandbox GameOver flag can arrive in either order.
         // Request only the operator's overview. Never resend ready or poll a player for a decision.
-        for (int attempt=0;attempt<10 && NativeMatchOutcome.Read(latest)==null;attempt++)
+        for (int attempt=0;attempt<10 && NativeMatchOutcome.Published(latest)==null;attempt++)
         {
             await Task.Delay(250,ct);
             GameOverviewDto next;
@@ -474,6 +474,7 @@ public sealed partial class ArenaMatchRunner
             }
             if (!next.IsInGame)break;
             if (next.GameId!=signal.GameId || next.LoadId!=signal.LoadId || next.Turn!=signal.Turn ||
+                next.NumberOfMajorEmpires!=signal.NumberOfMajorEmpires || next.SandboxFrame is not >=0 ||
                 next.SandboxFrame<latest.SandboxFrame || next.PluginVersion!=signal.PluginVersion ||
                 next.EndGameStatus!="EndGame" && next.CurrentSandboxState!="SandboxState_GameOver") break;
             latest=next;
@@ -485,7 +486,7 @@ public sealed partial class ArenaMatchRunner
         GameOverviewDto latest,GameOverviewDto first)
     {
         var official=recorder.RecordGameEnd(latest,first);
-        return official==null ? ("EndedWithoutScoreboard","Game over. The engine did not publish a complete final scoreboard.") :
+        return official==null ? ("EndedWithoutScoreboard","End signal received. No complete scoreboard was confirmed in the GameOver state.") :
             ("Completed",$"Game ended on T{official.Turn}. The engine ranked E{official.FirstPlaceEmpireIndex} first.");
     }
 }

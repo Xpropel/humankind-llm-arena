@@ -389,7 +389,7 @@ public sealed partial class InspectionAndMetaToolHandler
         bool replyMilitary = ctx.ReplyOnlyGuidance && lowerTab is ("military" or "armies" or "battles");
         if (replyMilitary && (ctx.EmpireIndex != display.Meta.EmpireIndex || ctx.Turn != display.Meta.Turn))
             return new(false, ToolSessionContext.NoLiveView, audited, view, "SnapshotUnavailable", lowerTab);
-        string renderedPanel = replyMilitary
+        string renderedPanel = index ? string.Empty : replyMilitary
             ? EnginePanelInspector.InspectReplyMilitary(display, targetId, highCapacity)
             : highCapacity
             ? EnginePanelInspector.InspectPanel(

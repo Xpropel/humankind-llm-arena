@@ -239,14 +239,14 @@ public static partial class EnginePanelInspector
                 stringBuilder.AppendLine($"  - {OfficialEnglishLocalization.FormatDefinitionLabel(item6.LocalizedName, item6.DefinitionName)}{FormatCatalogConstraintBadges(item6)}{RecruitmentPopulation.Unit(view, city2, item6)} | Cost=`{ConstructionQueueTiming.CatalogCost(item6)}` Ind (**`{value8}` turns**), PopCost=`{ConstructionQueueTiming.PopulationCost(item6)}`, Buyout=`{CatalogQuote.Money(item6)}` Money{FormatCatalogSpawnReadinessTag(view, city2, item6, ref unitSpawnIdx)}{FormatAvailableConstructionLegalityTag(item6, view)}{BuyoutLedger.FormatAvailableBuyoutExtras(item6)}");
             }
         }
-        if (showProjects && list8.Count > 0)
-        {
-            stringBuilder.AppendLine("- **Public Ceremonies / Projects** (*repeatable City timed-status projects —`+0` Builder Era Star; not Era 5— National Projects*): " + string.Join("; ", list8.Select(delegate(AvailableConstructionDto c)
-            {
+        if (showProjects && list8.Count > 0) {
+            string? bullet = pageNumber >= 1 ? "\n  - " : null; // Paging counts item lines under headings.
+            var rows = list8.Select(c => {
                 string value12 = ConstructionQueueTiming.CatalogTime(c, indNet);
                 string? text7 = FormatCatalogItemDescription(c.DefinitionName, 240, c.EffectLines, pollutionDisabled, allowLegacyDb);
                 return $"{OfficialEnglishLocalization.FormatDefinitionLabel(c.LocalizedName, c.DefinitionName)}{FormatCatalogConstraintBadges(c, text7)} (Cost=`{ConstructionQueueTiming.CatalogCost(c)}` Ind, **`{value12}` turns**{(string.IsNullOrWhiteSpace(text7) ? "" : ("; " + text7))})";
-            })));
+            });
+            stringBuilder.AppendLine("- **Public Ceremonies / Projects** (*repeatable City timed-status projects —`+0` Builder Era Star; not Era 5— National Projects*):" + (bullet ?? " ") + string.Join(bullet ?? "; ", rows));
         }
         var filteredLocked = allCategories
             ? list2

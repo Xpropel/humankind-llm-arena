@@ -30,7 +30,16 @@ Each run must contain the following files in the recorder's original layout.
 
 Every segment must identify the same game, world seed, dimensions and wrap setting, with a distinct load and exactly four major seats, numbered 0 through 3. A continuation must begin exactly one turn after the prior segment's last recorded turn. A confirmed end cannot have a continuation. Overlaps, gaps, duplicate loads and mismatched topology stop startup. The topology check compares tile indices, territory membership and sorted neighbor links. Chopping or planting a forest may change the terrain without changing that topology.
 
-The viewer checks the grid coordinates and reciprocal edges, derives the row offset from the recorded neighbors and renders the **last segment's first recorded turn** as the fixed terrain base. Relief, vegetation and river curves are illustrative. The tile grid and observed ownership determine borders. The map does not reconstruct later terrain changes. The opening overview and full snapshot need to agree on identity and turn. The map uses the full snapshot's own frame.
+The viewer checks the grid coordinates and reciprocal edges, derives the row offset from the recorded neighbors and renders the **last segment's first recorded turn** as the fixed terrain base. Relief, vegetation and river curves are illustrative. The tile grid and observed ownership determine borders. The opening overview and full snapshot must agree on identity and turn. The base uses the full snapshot's own frame.
+
+### Recorded terrain and construction
+
+In recording mode the viewer reuses the last segment's verified opening, including its site markers. It does not scan later turns. Live mode can add an overlay from the same file layout for the current turn of the last segment. The overlay needs a fresh map and overview, a matching world and topology, and a recording no later than either observation by frame and UTC time. Missing, invalid or future recordings leave the overlay pending. The map shows the base turn, map frame and grid snapshot frame separately. Construction may have changed since that snapshot.
+
+- A ring marks a known terrain difference from the base. A star marks a confirmed holy site. Squares appear at higher zoom for other confirmed extensions and wonders. Hover over a tile to inspect its recorded surface. An unknown terrain code never counts as a change.
+- Each site needs a district row with a positive identity, matching coordinates and the same definition on the recorded grid. Any positive district marker must agree. A city surface alone or a queued project cannot create a pin. Conflicting observations can hide pins. The construction count excludes administrative districts and cannot establish the length of the district list.
+- The spectator overview must include the matching world seed. A player view may omit or redact its seed, but any explicit seed must agree. Its game, load, turn, frame, dimensions, wrapping and four-seat world must match before the viewer uses that player's observations.
+- A single background worker validates a new or changed grid under a 30-second deadline. The viewer normally checks file metadata every 12 seconds and retries missing files after about 3.5 seconds. An unchanged file is not repeatedly decompressed. No extra bridge requests are made.
 
 The viewer supports up to 64 segments, maps up to 512 cells per axis with at most 20,000 tiles and a 20-million-pixel rendering limit. It accepts manifests and opening overviews up to 8 MiB each and full snapshots up to 96 MiB compressed or 384 MiB expanded. Large maps require time and memory to render.
 
@@ -40,6 +49,8 @@ The viewer supports up to 64 segments, maps up to 512 cells per axis with at mos
 - With a bridge port, only two fixed loopback GET paths are used, `/api/v1/game/overview?fresh=false` and `/api/v1/spectator/god-view?includeHexes=false&fresh=false`. Only the last verified load can supply live data. Readiness comes from the overview. Overview and map frames are labeled separately. Older turns, mismatched life readings and stale layers cannot supply current borders. A lost connection is labeled explicitly.
 - A missing life flag leaves the survivor count unknown. A single living seat is provisional until the game reports an end. Survivor status alone does not establish a scored winner. A manifest's end flag cannot turn an opening snapshot into a final roster.
 - Colors show current holders, including occupiers. Thin optional lines show internal territories. A missing owner differs from an explicitly unclaimed territory. The controls filter observations of armies, settlements and battles. The viewer never infers a command from a change of position.
+- A square marks an outpost under construction. Its territory and the current owner's view at the same map frame must agree on the pending status, settlement identity, main territory and exact center tile. A pending site adds no city, capital or population claim. Incomplete or conflicting evidence leaves the affected pin out and marks settlement coverage incomplete.
+- The battle strip can center the map on a confirmed battlefield. If the field is unknown, a separately labeled button can locate a main army using its matching roster. This does not place a battlefield marker at that army's location. Conflicting battle flags from a newer overview hide stale battle controls.
 - Manifest counters are recorded totals. An absent counter in any segment makes that total unavailable. Cache and reasoning counts are shown separately and never added to input plus output. This viewer does not authenticate the model, verify billing or independently audit outcomes.
 
 ## Local data boundary
@@ -52,7 +63,7 @@ The viewer reads no model request, response or event journals. It projects only 
 
 ## In-memory checks
 
-From this directory, use `node --test atlas-check.cjs` to register six synthetic test groups against the viewer modules. They cover record parsing, opening identity and clocks, both PNG resolutions, map topology, observation freshness and ordered continuation checks. They use no run directories, bridge traffic, browser or cache files.
+From this directory, use `node --test atlas-check.cjs` to run the in-memory checks. They cover record parsing, opening identity, both PNG resolutions, topology, ordered continuations, clock precision, redacted player metadata, district conflicts, terrain changes, pending outposts and battle locations. They use no run directories, bridge traffic, browser or cache files.
 
 These checks exercise the data and rendering functions. Separate integration checks are still needed for file and HTTP boundaries, real recordings and browser behavior.
 
@@ -63,3 +74,5 @@ These checks exercise the data and rendering functions. Separate integration che
 3. With a controlled bridge fixture, change turns before the next map arrives. The previous borders should disappear until a matching map arrives. Check the left and right seams on a wrapped map and the absence of a seam on a non-wrapped map.
 4. Compare an unknown life flag, one surviving empire before settlement and the same roster after a confirmed end. Check that a recorded opening stays historical when the bridge is unavailable.
 5. Use synthetic names containing markup and private-looking text. Verify that no names or markup reach the projected responses. Check rejection of unsupported paths, non-GET methods and foreign origins.
+6. Replace a partial turn grid with a complete one. Verify that only the matching turn reappears, even if a worker finishes late. Confirm that reverting to recording mode shows only the verified opening.
+7. Check the battle strip at narrow widths and in full screen. With no battlefield tile, a main army can be located without showing a battle icon at its position.

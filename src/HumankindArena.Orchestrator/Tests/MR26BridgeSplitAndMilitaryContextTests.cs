@@ -110,7 +110,7 @@ public static class MR26BridgeSplitAndMilitaryContextTests
             Assert(ManualRepository.EstimateTokenWeight("abc") == 1.0, "3 ASCII chars must weigh 1.0 (3.0 c/t).");
             Assert(Math.Abs(ManualRepository.EstimateTokenWeight("abcd") - (4.0 / 3.0)) < 1e-12, "4 ASCII chars must weigh 4/3.");
             Assert(ManualRepository.EstimateTokenWeight("汉") == 0.7, "1 CJK char must weigh 0.7.");
-            Assert(Math.Abs(ManualRepository.EstimateTokenWeight("汉a") - (31.0 / 30.0)) < 1e-12, "Mixed weight '汉a' must equal 31/30.");
+            Assert(Math.Abs(ManualRepository.EstimateTokenWeight("汉a") - (31.0 / 30.0)) < 1e-12, "Mixed CJK and ASCII input must weigh 31/30.");
 
             string[] samples =
             {

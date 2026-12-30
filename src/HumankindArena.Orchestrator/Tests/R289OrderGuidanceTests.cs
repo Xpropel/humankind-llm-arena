@@ -78,5 +78,34 @@ public static partial class ArchitectureUnitTests
             DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(new List<JsonObject>{schema},v);
             Check();
         });
+
+        run("R291 focused battle reads distinguish roster overlap and checked cursor scopes",()=>
+        {
+            string line=Prompt().Split('\n').Single(s=>s.Contains("battle:<battleId>:roster")).TrimEnd('\r');
+            Assert(TurnToolCatalog.AllSpecs["view_panel"].Cardinality==ToolCardinalityKind.ReadOnlyInspection &&
+                line.Contains("view_panel(tab=\"military\",targetId=\"battle:<battleId>:roster\")") &&
+                line.Contains("may list own IDs and visible contacts") &&
+                line.Contains("For contacts alone try `battle:<battleId>:targets`"),
+                "The prompt must allow a partial roster and a focused contact read.");
+            Assert(line.Contains("In your ContenderRound, replace `:roster` with") &&
+                line.Contains("`:unit:<battleUnitId>:moves` or `:unit:<battleUnitId>:targets` for your acting unit") &&
+                line.Contains("`:attacks:<x>:<y>` for a visible cell") &&
+                line.Contains("`battle:<battleId>:unit:<battleUnitId>:<x>:<y>`"),
+                "Unit, contact and single-cell reads must use distinct selectors in the acting round.");
+            Assert(line.Length<=538,"The tactical guidance exceeds its previous character budget.");
+        });
+
+        run("R291 focused battle reads retain cursor, refresh and phase guards",()=>
+        {
+            string line=Prompt().Split('\n').Single(s=>s.Contains("battle:<battleId>:roster"));
+            Assert(line.Contains("Use only cursor-confirmed cell actions, including `move_attack`.") &&
+                line.Contains("Refresh after each order.") &&
+                line.Contains("Deployment and combat have separate end commands."),
+                "A contact, range or unconfirmed cursor must not grant permission to act.");
+            var actions=Schema("battle_command")["function"]!["parameters"]!["properties"]!["action"]!["enum"]!
+                .AsArray().Select(x=>x!.GetValue<string>()).ToArray();
+            Assert(actions.Contains("move_attack") && actions.Contains("end_deployment") && actions.Contains("end_round"),
+                "The tactical prompt no longer matches the registered action names.");
+        });
     }
 }

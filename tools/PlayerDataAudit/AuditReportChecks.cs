@@ -4,6 +4,7 @@ internal static class AuditReportChecks
 {
     internal static void CheckNativeHeaders(string dir)
     {
+        CheckComparisonHeader();
         string[] current = ReviewNativeRoutesPort.Header;
         string[] legacy = AuditReportLabels.LegacyNative;
         var records = new List<string[]>();
@@ -54,5 +55,28 @@ internal static class AuditReportChecks
         records[0][6] = "UI.Other.Select@IL_0004";
         Reject("changed-legacy", legacy, "native_callers_changed");
         Reject("changed-current", current, "native_callers_changed");
+    }
+
+    private static void CheckComparisonHeader()
+    {
+        // Only the keys required by the original comparison are mandatory here.
+        const string file = "comparison.csv";
+        string[] old = AuditReportLabels.LegacyNative;
+        string[] keys = { old[0], old[1], AuditReportLabels.CatalogScope, old[3], old[8], old[10] };
+        string[] labels =
+        {
+            "Kind", "NativeClass", "NativeReviewScope", "BridgeConstructors",
+            "DebugOrEditorConstructors", "OtherConstructors"
+        };
+        Native411MatrixBuilder.VerifyCatalogColumns(new HashSet<string>(keys, StringComparer.Ordinal), file);
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var header = new HashSet<string>(keys, StringComparer.Ordinal);
+            header.Remove(keys[i]);
+            header.Add(labels[i]);
+            try { Native411MatrixBuilder.VerifyCatalogColumns(header, file); }
+            catch (InvalidDataException ex) when (ex.Message == $"Missing columns in {file}: {labels[i]}") { continue; }
+            throw new InvalidOperationException("A display label was accepted as a reference column.");
+        }
     }
 }

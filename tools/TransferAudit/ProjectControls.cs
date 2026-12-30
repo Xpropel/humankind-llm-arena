@@ -7,6 +7,7 @@ internal sealed partial class Trial
     static void ProjectControls(Action<bool,string> check)
     {
         StampedHeadControls(check);
+        SharedInvestmentSummaryControls(check);
         WonderPanelControls(check);
         J Data(object input)=>JsonSerializer.SerializeToElement(input);
         J Change(J seed,Action<JsonNode> edit){var n=JsonNode.Parse(seed.GetRawText())!;edit(n);return Data(n);}

@@ -52,6 +52,123 @@ public static partial class ArchitectureUnitTests
             Selection=q,Succeeded=true,SandboxFrame=332,Reachable=tiles.ToList()};
         static BattleCellResult Move(BattleCellRequest q)=>new(){
             Selection=q,Succeeded=true,SandboxFrame=332,Action=TacticalRules.Move,Path=[q.To]};
+        static EmpireCompleteHumanView FirstRound(int seat=1)
+        {
+            var v=MoveActor(seat);var b=v.Military.ActiveBattles.Single();
+            b.CurrentRound=b.Report.RoundCount=0;b.ArenaSize=4;
+            b.ViewerTurn.OwnGroupRole="Attacker";b.ViewerTurn.BattleSightOnly=[3];
+            b.ViewerTurn.RequireManualBattles=true;
+            return v;
+        }
+        static string Panel(EmpireCompleteHumanView v,string suffix="")=>
+            HumankindArena.CliHost.EnginePanelInspector.InspectPanel(v,"military","battle:99"+suffix);
+        const string movesHint="battle:99:unit:<battleUnitId>:moves";
+        run("R291 battle discovery lists checked moves before the first read on each acting seat",()=>{
+            for(int seat=0;seat<4;seat++){
+                var v=FirstRound(seat);
+                foreach(string suffix in new[]{"",":roster",":targets"}){
+                    string text=Panel(v,suffix);
+                    Assert(text.Split(movesHint,StringSplitOptions.None).Length==2 &&
+                        text.Contains("Sight and range alone cannot confirm a move.") &&
+                        !text.Contains("enabled=true delegates"),"Missing or repeated move page "+suffix);
+                }
+                var b=v.Military.ActiveBattles.Single();
+                b.Report.Units[0].ViewerTurn.IsTurnFinished=true;b.Report.Units[0].ViewerTurn.IsDeployedAndIdle=false;
+                Assert(!Panel(v).Contains(":moves") && Panel(v).Contains("only battleId and action=end_round") &&
+                    !Panel(v).Contains("with the listed battleUnitId"),"End round needs no actor.");
+                b.BattleState=b.ViewerTurn.BattleState=b.Report.SimulationBattleState="Deployment";
+                b.CurrentRound=b.Report.RoundCount=-1;b.ViewerTurn.DeploymentReady=false;
+                b.ViewerTurn.ViewerDeploymentTiles=[0,1];
+                string placement=Panel(v);
+                Assert(!placement.Contains(":moves") && placement.Contains("Deployment phase:") &&
+                    placement.Contains("only battleId and action=end_deployment") &&
+                    !placement.Contains(":approaches"),"Deployment offered combat cursors.");
+            }
+        });
+        run("R291 battle discovery suppresses the move page when the actor or phase is unverified",()=>{
+            for(int i=0;i<11;i++){
+                var v=FirstRound();var b=v.Military.ActiveBattles.Single();
+                switch(i){
+                    case 0:b.EmpirePlayingIndex=2;break;
+                    case 1:b.ViewerTurn.ForceAIControl=true;break;
+                    case 2:b.Report.Units[0].CanMove=false;break;
+                    case 3:b.Report.Units[0].ViewerTurn.IsDeployedAndIdle=false;break;
+                    case 4:b.Report.RoundCount=1;break;
+                    case 5:b.ViewerTurn.OwnContenderVerified=null;break;
+                    case 6:v.Meta.BridgeVersion="0.6.17";break;
+                    case 7:v.Meta.SeatObservationSequence=null;break;
+                    case 8:b.Report.Units.Add(b.Report.Units[0]);break;
+                    case 9:b.BattleState=b.ViewerTurn.BattleState=b.Report.SimulationBattleState="Confirmation";break;
+                    case 10:b.BattleState=b.ViewerTurn.BattleState=b.Report.SimulationBattleState="ContenderRoundAcknowledge";break;
+                }
+                Assert(!Panel(v).Contains(":moves") && !Panel(v,":roster").Contains(":moves") &&
+                    !LiveBattleMoves.Actor(v,1,127,99,88),"Ineligible move hint "+i);
+            }
+        });
+        run("R291 battle discovery separates battlefield sight from a confirmed move and an unposted refusal",()=>{
+            var v=FirstRound();
+            Assert(TacticalRules.LiveCell(v,v.Military.ActiveBattles[0],3) &&
+                !v.Military.ActiveBattles[0].ViewerTurn.VisibleArenaTiles.Contains(3),"Expected battlefield-only sight.");
+            var cmd=new GameActionCommandDto{ActionId="read",ActionType="battle_tactical",
+                Parameters=TacticalRules.Bind(TacticalRules.Select(v,99,88,3,TacticalRules.Move)!,TacticalRules.Move)};
+            var ticket=new GameActionResultDto{ActionId=cmd.ActionId,ActionType=cmd.ActionType,OrderResponse="BridgeRejected",
+                Message="Battle selection unavailable. Refresh your military panel and verify the phase, acting side, battle unit and visible cell."};
+            string Reject()=>SimulationOrderToolHandler.UnconfirmedBattleMove(cmd,ticket,v);
+            string note=Reject();
+            Assert(note.Contains("No native move was posted") && note.Contains("round 0") &&
+                note.Contains("Battle-only sight at F332") && note.Contains("The cause is unconfirmed.") &&
+                note.Contains("battle:99:unit:88:moves") && note.Contains("battle:99:unit:88:3:0") &&
+                note.Contains("No automatic retry.") && !note.Contains("blocked") && !note.Contains("enemy"),note);
+            foreach(bool offered in new[]{false,true}){
+                var row=Show(v,"unit:88:moves",q=>q.To<0?Range(q,3,1):q.To==3 && !offered?null:Move(q));
+                Assert(row.Succeeded && row.AuditedActions.Count==0 &&
+                    row.Feedback.Contains(offered?"(3,0) move_unit":"(3,0) unconfirmed") &&
+                    row.Feedback.Contains("(1,0) move_unit") && row.Feedback.Contains("No order sent."),row.Feedback);
+            }
+            var unit=v.Military.ActiveBattles[0].Report.Units[0];
+            unit.CanMove=false;Assert(!Reject().Contains(":moves"),"Unavailable move page advertised.");unit.CanMove=true;
+            ticket.ActionId="other";Assert(Reject()=="","Wrong action.");ticket.ActionId=cmd.ActionId;
+            ticket.IsTimeout=true;Assert(Reject()=="","Timeout treated as an unposted move.");ticket.IsTimeout=false;
+            ticket.PostOrderResponseValue=1;Assert(Reject()=="","Posted move treated as unposted.");ticket.PostOrderResponseValue=null;
+            cmd.Parameters["round"]="1";Assert(Reject()=="","Changed round.");cmd.Parameters["round"]="0";
+            v.Military.ActiveBattles[0].ViewerTurn.BattleSightOnly.Clear();
+            Assert(Reject()=="","Lost battlefield sight.");
+        });
+        run("R291 battle discovery explains unknown markers without adding contacts or claiming retreat",()=>{
+            var v=FirstRound(3);var b=v.Military.ActiveBattles.Single();var t=b.ViewerTurn;
+            b.AttackerEmpireIndex=0;b.DefenderEmpireIndex=3;t.OwnGroupRole=t.ViewerRole="Defender";
+            b.Report.AttackerEmpireIndex=0;b.Report.DefenderEmpireIndex=3;
+            b.Report.Units.RemoveAt(1);b.BattleUnits[1].EmpireIndex=-1;
+            b.BattleUnits[1].DefinitionName="DO_NOT_ECHO";
+            b.BattleUnits.Add(new(){EmpireIndex=-1,TileIndex=1,Column=1,Row=0,IsVisibleToViewer=true});
+            t.CanRetreatNow=false;b.DefenderRetreatFailures="Invalid";b.AttackerRetreatFailures="PRIVATE";
+            string text=Panel(v,":targets");
+            Assert(text.Contains("No opposing unit is confirmed visible") && text.Contains("`unknown:` in VisibleUnits") &&
+                text.Contains("Retreat is unavailable now.") && !text.Contains("PRIVATE") && !text.Contains("DO_NOT_ECHO") &&
+                !text.Contains(":attacks:") && !text.Contains("Currently visible opposing unit cells"),text);
+            foreach(int tile in new[]{1,2})
+                Assert(TacticalRules.Select(v,99,88,tile,TacticalRules.Attack)==null &&
+                    TacticalRules.Select(v,99,88,tile,TacticalRules.Move)==null,"Unassigned marker treated as a target or open cell.");
+            t.CanRetreatNow=null;Assert(!Panel(v,":targets").Contains("Retreat is unavailable now."),"Missing permission treated as false.");
+            t.CanRetreatNow=true;b.DefenderRetreatFailures="None";
+            Assert(!Panel(v,":targets").Contains("Retreat is unavailable now."),"Current option lost.");
+        });
+        run("R291 battle discovery preserves manual selectors and catalog limits",()=>{
+            var tool=TurnToolCatalog.AllSpecs["view_panel"].OpenAiDefinition;
+            var palette=new DynamicToolPaletteSnapshot{ActiveToolNames=["view_panel"],OpenAiTools=[tool]};
+            EmpireTurnToolSession.OnlyManualBattleInput(palette);
+            foreach(var (item,instant) in new[]{(tool,true),(palette.OpenAiTools[0],false)}){
+                string help=System.Text.Json.JsonSerializer.SerializeToElement(item).GetProperty("function").GetProperty("parameters")
+                    .GetProperty("properties").GetProperty("targetId").GetProperty("description").GetString()!;
+                Assert(help.Contains("|:instant[:assault|:sortie]")==instant,"Manual preview filtering changed.");
+                Assert(help.Length<1450 && help.Contains(":unit:<buId>[:moves|:around|:targets|:<x>:<y>") &&
+                    help.Contains("your ContenderRound") && help.Contains("ContenderRoundAcknowledge"),"Battle selector discovery lost.");
+            }
+            Assert(V065Source("manuals/03_military_movement_and_combat_commander.md").Contains("Append `:moves` for checked moves"),
+                "Manual omits movement checks.");
+            Assert(System.Text.Json.JsonSerializer.Serialize(TurnToolCatalog.AllSpecs.Values.Select(s=>s.OpenAiDefinition).ToList()).Length<=52_000,
+                "Tool schema budget exceeded.");
+        });
         run("SR37 paged battle moves only confirm current same-seat open-cell move cursors",()=>{
             foreach(int seat in Enumerable.Range(0,4)){
                 var v=MoveActor(seat);int reads=0;

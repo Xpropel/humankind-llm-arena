@@ -322,7 +322,7 @@ public sealed partial class SimulationOrderToolHandler
             if (!ulong.TryParse(cmd.Parameters?.GetValueOrDefault("battleGuid"),out ulong aid))return null;
             var aold=TacticalRules.Find(before,aid);
             if (aold?.ViewerTurn==null || aold.ViewerTurn.EmpireIndex!=me || !TacticalGuard.Participant(aold,me) ||
-                !MatchingAcknowledgement(cmd,ticket,"OrderBattleResultAcknowledge") ||
+                !MatchesBattleResultTicket(cmd,ticket,before) ||
                 !BattlePhase.OutstandingResult(aold.BattleState,aold.ViewerTurn) ||
                 before.Meta.BridgeVersion!=after.Meta.BridgeVersion)
                 return null;

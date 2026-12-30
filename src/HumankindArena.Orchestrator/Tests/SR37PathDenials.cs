@@ -27,6 +27,56 @@ public static partial class ArchitectureUnitTests
             new(){Succeeded=false,TerrainOnly=true,ViewerEmpireIndex=1,ArmyGuid=3699,OriginTileIndex=0,
                 TargetTileIndex=1,LoadId=v.Meta.LoadId,Turn=v.Meta.Turn,TotalSteps=0,
                 UnexploredBoundaryTileIndex=-1,Steps=[],StepTileIndices=[]});
+        run("RangeRecovery separates a failed path read from a withheld route",()=>{
+            var v=Current();v.Meta.BridgeVersion="0.6.20";
+            var cell=v.Map.ExploredHexTiles[1];cell.HasRiver=true;cell.NodeFlags="MovingOnRiver";
+            var cmd=new GameActionCommandDto{ActionId="range-read",ActionType="move_army",
+                Parameters=new(){["armyGuid"]="3699",["maxTurns"]="3",["tileIndex"]="1"}};
+            const string refresh="Refresh this army and its destination.";
+            foreach(string message in new[]{refresh,"Incomplete player route. No order sent.",
+                "Player path request AiSnapshotBusy (transient AI snapshot lock contention). Retry shortly. No order sent.",
+                "Player path request Unavailable. No order sent.","Player path request DispatchUnavailable. No order sent.",
+                "Player path request Stale. No order sent.","Player path request Timeout. No order sent.",
+                "Player path request RequestFailed. No order sent."})
+            {
+                var r=new GameActionResultDto{ActionId=cmd.ActionId,ActionType=cmd.ActionType,
+                    OrderResponse="PlayerPathUnavailable",OutcomeKind=OrderOutcomeKind.Failed,Message=message};
+                string Detail()=>SimulationOrderToolHandler.PathFailureDetail(cmd,r,v);
+                cell.VisibilityState="LiveVisible";
+                string detail=Detail(),body="ERROR [PlayerPathUnavailable] "+r.Message+detail;
+                Assert(body.Split("No order sent.").Length==2 && detail.Contains("No path verdict confirmed.") &&
+                    detail.Contains("view_panel(tab=\"military\")") && detail.Contains("range:3699:3") &&
+                    detail.Contains("No automatic retry.") && !detail.Contains("withheld") && !detail.Contains("battleId") &&
+                    !detail.Contains("River") && !detail.Contains("unreachable") && body.StartsWith("ERROR [PlayerPathUnavailable] "+message),
+                    "Read failure was reported as a withheld result or a blocked route.");
+                cell.VisibilityState="ExploredFogged";
+                Assert(Detail()==detail && r.Message==message && r.PathResultStatus==null &&
+                    ToolDeliveryProof.Capture(body,v.Meta.EmpireIndex,v.Meta.Turn,v,v)?.HasFullBody(body)==true,
+                    "A map field changed a read failure or detached its signed reply.");
+            }
+        });
+        run("RangeRecovery requires one exact pre-order refusal and keeps ordinary route evidence",()=>{
+            var v=Current();v.Meta.BridgeVersion="0.6.20";
+            var cmd=new GameActionCommandDto{ActionId="range-read",ActionType="move_army",
+                Parameters=new(){["armyGuid"]="3699",["maxTurns"]="3",["tileIndex"]="1"}};
+            GameActionResultDto Reply()=>new(){ActionId=cmd.ActionId,ActionType=cmd.ActionType,
+                OrderResponse="PlayerPathUnavailable",Message="Refresh this army and its destination."};
+            string Detail(GameActionResultDto r)=>SimulationOrderToolHandler.PathFailureDetail(cmd,r,v);
+            Assert(Detail(Reply()).Contains("No path verdict confirmed."),"Missing pre-order diagnosis.");
+            foreach(var edit in new Action<GameActionResultDto>[] {
+                r=>r.ActionId="different",r=>r.ActionType="attack",r=>r.OrderResponse="Invalid",r=>r.IsTimeout=true,
+                r=>r.PostOrderResponse="Valid",r=>r.PostOrderResponseValue=1,r=>r.OrderType="OrderGoTo",r=>r.Succeeded=true,
+                r=>r.OutcomeKind=OrderOutcomeKind.PendingOrUnverified,r=>r.ValidationFrame=22,r=>r.FailureCode="Other",
+                r=>r.Message+=" Extra.",r=>r.PathResultStatus="Fail"})
+            {
+                var r=Reply();edit(r);
+                Assert(!Detail(r).Contains("No path verdict confirmed."),"Unbound, pending or posted order got read-only advice.");
+            }
+            Assert(Click(v).Contains("path result was withheld") && Click(v).Contains("range:3699:5") &&
+                Click(v,"Fail").Contains("Player path status Fail."),"Ordinary path details changed.");
+            v.Meta.BridgeVersion="0.6.19";
+            Assert(!Detail(Reply()).Contains("No path verdict confirmed."),"Legacy receipt reinterpreted.");
+        });
         run("SR37 missing route endpoint is an input coverage observation, never a terrain diagnosis",()=>{
             var v=Current();v.Meta.SeatObservationSequence=1;
             string Detail()=>Click(v,tile:"5");

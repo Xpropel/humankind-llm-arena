@@ -442,7 +442,9 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
                                          bool aa_loaded,
                                          const JsonValue* manifest_doc,
                                          bool has_manifest,
-                                         std::vector<AuditExtraFailure>& failures) {
+                                         std::vector<AuditExtraFailure>& failures,
+                                         std::vector<JsonValue>* bound_tools) {
+    const std::size_t prior = failures.size();
     struct SeqSlot {
         const JsonValue* call = nullptr;
         std::map<std::string, int> remaining_digests;
@@ -480,7 +482,6 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
     } else {
         tc_loaded = parse_jsonl_strict_file(tc_path, "TOOL_CALLS", tc_rows, failures);
     }
-
     // Group non-ready action_audit.jsonl rows by ReceiptId.
     std::map<std::string, std::vector<const JsonValue*>> aa_by_rid;
     if (aa_loaded) {
@@ -561,7 +562,6 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
             if (verified > 0 && verified == or_val && t_succ != nullptr && t_succ->is_bool() && !t_succ->bool_val && !is_partial_batch_stopped_early(t, or_val)) failures.push_back({"TOOL_CALL_OUTCOME_MISMATCH", loc + " tool marked Succeeded=false despite Applied order"});
         }
     }
-
     // Any leftover ReturnedToolDigests means a tool row was omitted.
     for (const auto& kv : by_seq) {
         if (kv.second.remaining_total > 0) {
@@ -570,7 +570,6 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
                                     std::to_string(kv.second.remaining_total) + " unmatched ReturnedToolDigests"});
         }
     }
-
     // Any non-ready action_audit ReceiptId unclaimed by tool_calls.jsonl.
     if (aa_loaded && tc_loaded) {
         for (const auto& kv : aa_by_rid) {
@@ -579,7 +578,6 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
             }
         }
     }
-
     // Manifest TotalToolCalls required under full admission schema.
     if (has_manifest && manifest_doc != nullptr) {
         const JsonValue* ttc = manifest_doc->find("TotalToolCalls");
@@ -594,6 +592,7 @@ void audit_tool_calls_and_ledger_binding(const fs::path& run_dir,
                                 "TotalToolCalls=" + std::to_string(ttc->int_val) + " actual=0"});
         }
     }
+    if (bound_tools && tc_loaded && failures.size() == prior) bound_tools->swap(tc_rows);
 }
 
 }  // namespace native_arena

@@ -33,6 +33,13 @@ public sealed partial class SimulationOrderToolHandler
             (me!=a.BesiegerEmpireIndex || z.WaitingForBesiegerFirstAction!=true);
     }
 
+    // The final acknowledgement can release the turn. Both paths require the same ticket evidence.
+    private static bool MatchesBattleResultTicket(GameActionCommandDto cmd, GameActionResultDto ticket,
+        EmpireCompleteHumanView before) =>
+        MatchingAcknowledgement(cmd,ticket,"OrderBattleResultAcknowledge") &&
+        (ticket.PostOrderResponseValue == 1 ||
+         ticket.PostOrderResponseValue == null && !ActionAvailabilityEvaluator.SupportsBridgeVersion(before, 0, 6, 20));
+
     private static (OrderOutcomeKind Outcome, string Feedback)? BattleOrderEvidence(int me,
         GameActionCommandDto cmd, GameActionResultDto ticket, EmpireCompleteHumanView before, EmpireCompleteHumanView after)
     {
@@ -98,11 +105,7 @@ public sealed partial class SimulationOrderToolHandler
                     $"Battle {id} accepted {op}. Your current observations do not verify its effect. " +
                     $"Check battle:{id} before another action. Do not resubmit automatically.");
         }
-        bool requireExplicitAckResponseValue = ActionAvailabilityEvaluator.SupportsBridgeVersion(before, 0, 6, 20);
-        if (action=="acknowledge_battle_result" && (!MatchingAcknowledgement(cmd,ticket,"OrderBattleResultAcknowledge") ||
-            (requireExplicitAckResponseValue
-                ? ticket.PostOrderResponseValue != 1
-                : (ticket.PostOrderResponseValue.HasValue && ticket.PostOrderResponseValue.Value != 1)) ||
+        if (action=="acknowledge_battle_result" && (!MatchesBattleResultTicket(cmd,ticket,before) ||
             !BattlePhase.OutstandingResult(old.BattleState,progress) ||
             next?.ViewerTurn?.NativeResultPresentationActive==true ||
             before.Meta.BridgeVersion!=after.Meta.BridgeVersion || before.UnavailableSections?.Count!=0))return pending;
@@ -451,28 +454,23 @@ public sealed partial class SimulationOrderToolHandler
         if (!confirmed) return pending;
         string note = action == "instant_resolve_battle" ? " Only your own preference was submitted." : "";
         if (next.BattleState=="Confirmation" && Confirmed(next)==true)
-            note+=" Your confirmation is recorded. No more confirmation or unit orders now. Decide other empire tasks while the other side responds.";
+            note+=" Your confirmation is recorded for this battle. Wait for its next phase and check other pending decisions.";
         else if (action=="set_battle_ai_control" && next.BattleState=="Confirmation" && current?.ForceAIControl==true)
         {
+            note+=" AI control delegates Deployment and ContenderRound only. It never auto-confirms Confirmation.";
             if (Confirmed(next)==null)
-                note+=" AI control delegates Deployment and ContenderRound only; native HUMANKIND BattleBrain never auto-confirms Confirmation. Confirmation eligibility is unknown; refresh the battle panel before acting.";
+                note+=" Confirmation eligibility is unknown. Refresh the battle panel before acting.";
             else
             {
-                var allowedTools = HumankindArena.CliHost.EnginePanelInspector
-                    .EvaluateLiveBattleDecision(next, me, siegeCommandAvailable: true)
+                // The bridge checks input authority for confirm and instant. Retreat has its own guard.
+                var allowedActions = EnginePanelInspector.EvaluateLiveBattleDecision(next, me, siegeCommandAvailable: true)
                     .AllowedBattleCommands
-                    .Select(a => a switch
-                    {
-                        "confirm" => "confirm_battle",
-                        "instant" => "instant_resolve_battle",
-                        "retreat" => "retreat_battle",
-                        _ => null
-                    })
-                    .Where(t => t != null)
-                    .ToList();
-                note += allowedTools.Count > 0
-                    ? $" AI control delegates Deployment and ContenderRound only; native HUMANKIND BattleBrain never auto-confirms Confirmation. Currently allowed action(s): {string.Join(", ", allowedTools)}."
-                    : " AI control delegates Deployment and ContenderRound only; native HUMANKIND BattleBrain never auto-confirms Confirmation. No confirmation action is currently available; refresh the battle panel before acting.";
+                    .Where(a => a is "confirm" or "instant" or "retreat")
+                    .Where(a => a == "retreat" || current.PlayerControlEnabled || after.Meta.IsControlledByHuman)
+                    .Select(a => $"`{a}`").ToList();
+                note += allowedActions.Count > 0
+                    ? $" For this battle, use `battle_command` with action {string.Join(" or ", allowedActions)}."
+                    : " No confirmation action is currently available. Refresh the battle panel before acting.";
             }
         }
         if (BattlePhase.NativeResultTransition(next.BattleState,next.ViewerTurn))

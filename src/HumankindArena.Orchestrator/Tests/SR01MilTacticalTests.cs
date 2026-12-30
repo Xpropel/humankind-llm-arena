@@ -555,14 +555,14 @@ public static class SR01MilTacticalTests
                 0, cmd, ticket, Wrap(10, MakeBattle("Confirmation", false, false)), Wrap(11, MakeBattle("Confirmation", true, false)));
             Assert(confRes.Outcome == OrderOutcomeKind.Applied &&
                    confRes.Feedback.Contains("never auto-confirms Confirmation", StringComparison.Ordinal) &&
-                   confRes.Feedback.Contains("confirm_battle", StringComparison.Ordinal) &&
-                   !confRes.Feedback.Contains("instant_resolve_battle", StringComparison.Ordinal) &&
-                   !confRes.Feedback.Contains("retreat_battle", StringComparison.Ordinal),
+                   confRes.Feedback.EndsWith("For this battle, use `battle_command` with action `confirm`.", StringComparison.Ordinal) &&
+                   !confRes.Feedback.Contains("confirm_battle", StringComparison.Ordinal),
                 $"set_battle_ai_control in unconfirmed Confirmation must warn and list only enabled confirmation actions:\n{confRes.Outcome} | {confRes.Feedback}");
 
             var alreadyConfRes = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
                 0, cmd, ticket, Wrap(10, MakeBattle("Confirmation", false, true)), Wrap(11, MakeBattle("Confirmation", true, true)));
             Assert(alreadyConfRes.Outcome == OrderOutcomeKind.Applied &&
+                   alreadyConfRes.Feedback.Contains("Your confirmation is recorded for this battle.", StringComparison.Ordinal) &&
                    !alreadyConfRes.Feedback.Contains("never auto-confirms Confirmation", StringComparison.Ordinal),
                 $"Already-confirmed Confirmation must not emit auto-confirm warning:\n{alreadyConfRes.Feedback}");
 

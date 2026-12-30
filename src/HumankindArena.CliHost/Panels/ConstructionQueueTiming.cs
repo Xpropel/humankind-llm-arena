@@ -7,7 +7,7 @@ namespace HumankindArena.CliHost;
 public readonly partial record struct ConstructionQueueTiming(
     decimal? Cost, decimal? Invested, bool IsShared, int ActiveCities, bool UsesPool, decimal? Rate, int? Turns)
 {
-    public const string Legend = "Round each rate estimate up before summing Cumul. Shared heads use project timers or rates. UI = city quote. ? = unavailable.";
+    public const string Legend = "Round each ETA up for Cumul. Shared heads use project progress and ETA. City UI cannot prove contributions. ? = unknown.";
     // A missing timer still permits the existing estimates. The game's
     // explicit no-finite-ETA reading must survive a positive city-rate fallback.
     internal bool WithheldProjectEstimate {get;private init;}

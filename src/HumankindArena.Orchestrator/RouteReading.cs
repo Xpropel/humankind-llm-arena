@@ -98,7 +98,7 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
         if(RouteDisclosure.EndpointOptions(query.Options))return EndpointRequest(v,query,reply,args,shown);
         if(shown.Contains("range:",StringComparison.Ordinal))return shown;
         string target=$"({spot.Column},{spot.Row})";
-        bool history=spot.VisibilityState=="ExploredFogged" && FormationButtonChecks.Identifier(spot.TerrainType) &&
+        bool history=(spot.VisibilityState is "ExploredFogged" or "Detected") && FormationButtonChecks.Identifier(spot.TerrainType) &&
             shown.StartsWith($"Route withheld outside live sight. Your explored map shows {spot.TerrainType} at {target}. ",
                 StringComparison.Ordinal) && shown.Contains($"armyId={own.Army}, x={spot.Column}, y={spot.Row} and an explicit maxTurns.",StringComparison.Ordinal);
         bool here=RouteDisclosure.CurrentCell(v,query.TargetTileIndex) && shown.StartsWith(

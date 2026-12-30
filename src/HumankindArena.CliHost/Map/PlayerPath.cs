@@ -35,7 +35,8 @@ public static partial class LiveMapDatabase
         {
             var known=view.Map.ExploredHexTiles.Where(h=>h!=null && h.TileIndex==tile).Take(2).ToArray();
             if (known.Length==1 && known[0].Column==x && known[0].Row==y &&
-                known[0].VisibilityState=="ExploredFogged" && FormationButtonChecks.Identifier(known[0].TerrainType))
+                (known[0].VisibilityState=="ExploredFogged" || m.BridgeVersion=="0.6.20" && known[0].VisibilityState=="Detected") &&
+                FormationButtonChecks.Identifier(known[0].TerrainType))
                 return $"Route withheld outside live sight. Your explored map shows {known[0].TerrainType} at ({x},{y}). " +
                     "Travel time, path, costs and blockers are unknown. " +
                     "Check an existing GoTo in view_panel(tab=\"military\"). " +

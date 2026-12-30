@@ -7,6 +7,7 @@ internal sealed partial class Trial
 {
     static void RosterLocationControls(Action<bool,string> check)
     {
+        SiteGapControls(check);
         void Good(bool pass,string label)=>check(pass,"201."+label);
         var old=PatronExample().W;
         var raised=old with{

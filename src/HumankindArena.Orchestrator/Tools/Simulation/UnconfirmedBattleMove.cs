@@ -38,10 +38,21 @@ public sealed partial class SimulationOrderToolHandler
             q.To>=(long)m.WorldWidth*m.WorldHeight || q.From>=(long)m.WorldWidth*m.WorldHeight)return "";
         string cell=$"{q.To%m.WorldWidth},{q.To/m.WorldWidth}";
         string selector=$"battle:{q.BattleGuid}:unit:{q.Unit}";
-        return $" No native move was posted. Selected at F{m.SandboxFrame}, battle {q.BattleGuid} round {q.Round}, "+
-            $"unit {q.Unit} ({q.From%m.WorldWidth},{q.From/m.WorldWidth}) to ({cell}). The cause is unconfirmed. "+
-            "A movement range lists candidates only. Do not repeat this order from the list. "+
-            $"Inspect {selector}:{q.To%m.WorldWidth}:{q.To/m.WorldWidth} for this exact cell. "+
+        string selected=$" No native move was posted. Selected at F{m.SandboxFrame}, battle {q.BattleGuid} round {q.Round}, "+
+            $"unit {q.Unit} ({q.From%m.WorldWidth},{q.From/m.WorldWidth}) to ({cell}). The cause is unconfirmed. ";
+        string point=$"{selector}:{q.To%m.WorldWidth}:{q.To/m.WorldWidth}";
+        // These are read-only selectors for the submitted observation. A refresh may have changed the turn.
+        if(LiveBattleMoves.Actor(view,q.Viewer,m.Turn,q.BattleGuid,q.Unit) &&
+            TacticalRules.Same(q,TacticalRules.Select(view,q.BattleGuid,q.Unit,q.To,"inspect")))
+        {
+            var battle=TacticalRules.Find(view,q.BattleGuid);
+            string scope=TacticalRules.SightScope(view,battle,q.To);
+            return selected+(scope.Length==0?"":scope+" ")+"Sight and range alone cannot confirm a move. "+
+                $"If still active, optional military reads: {selector}:moves (checked moves), {point} (one cell), "+
+                $"battle:{q.BattleGuid}:roster (other units). No automatic retry.";
+        }
+        return selected+"A movement range lists candidates only. Do not repeat this order from the list. "+
+            $"Inspect {point} for this exact cell. "+
             $"If no move is offered, inspect a different cell or another unit via battle:{q.BattleGuid}:roster. No automatic retry.";
     }
 }

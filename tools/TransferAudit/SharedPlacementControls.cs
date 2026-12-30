@@ -77,6 +77,7 @@ internal sealed partial class Trial
 
     static void PlaceSiteControls(Action<bool,string> check)
     {
+        SharedPauseControls(check);
         J D(object x)=>JsonSerializer.SerializeToElement(x);
         J Edit(J seed,Action<JsonNode> f){var n=JsonNode.Parse(seed.GetRawText())!;f(n);return D(n);}
         var arg=D(new{cityId="736",op="start_shared",item="Site",x=47,y=25});

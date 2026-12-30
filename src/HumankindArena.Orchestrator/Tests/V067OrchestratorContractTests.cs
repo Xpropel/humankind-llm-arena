@@ -98,7 +98,7 @@ public static partial class ArchitectureUnitTests
                     Assert(doc.RootElement.TryGetProperty("tab", out _) || doc.RootElement.TryGetProperty("summary", out _),
                         "O-H2: required argument keys must be preserved by the compaction.");
                     Assert(!call.ArgumentsJson.Contains("_elided", StringComparison.Ordinal),
-                        "O-H2: tool arguments must never be replaced by the old JSON-Schema-invalid {\"_elided\":鈥 payload.");
+                        "O-H2: Never replace tool arguments with the invalid _elided payload.");
                     checkedArgs++;
                 }
             }
@@ -251,7 +251,7 @@ public static partial class ArchitectureUnitTests
             Assert(toolChain[3].Role == "tool", "O-H1: the notice must be appended to the last tool result (not inserted mid-chain).");
             Batch2AssertContains(toolChain[3].Content, "FINAL ROUND", "the last-round notice must reach the tool result");
             Batch2AssertContains(toolChain[3].Content, "TOOL RESULT BODY", "the original tool result body must be preserved");
-            Assert(!HasConsecutiveUserMessages(toolChain), "O-H1: a tool_calls 鈫?tool chain must never contain two user messages.");
+            Assert(!HasConsecutiveUserMessages(toolChain), "O-H1: A tool_calls reply and its tool results must never produce consecutive user messages.");
 
             // (d) Deterministic window: only the last two rounds carry a notice.
             Assert(EmpireTurnToolSession.BuildRoundCapNoticeText(11, 14, false) == null, "no notice while more than two rounds remain");
@@ -289,7 +289,7 @@ public static partial class ArchitectureUnitTests
                     Assert(doc.RootElement.TryGetProperty("note", out _) || doc.RootElement.TryGetProperty("summary", out _),
                         "O-H2: compacted argument objects must keep their engine-schema keys");
                     Assert(!call.ArgumentsJson.Contains("_elided", StringComparison.Ordinal),
-                        "O-H2: schema-invalid {\"_elided\":鈥 argument payloads must never be produced.");
+                        "O-H2: Compacted arguments must never contain the invalid _elided payload.");
                 }
             }
             Assert(messages.Any(m => m.Role == "assistant" && m.ReasoningContent == "[compacted]"),
@@ -308,7 +308,7 @@ public static partial class ArchitectureUnitTests
             Batch2AssertContains(enricher, "ContinuationArgumentCompaction.TryCompressArgumentsJson",
                 "O-H2: the continuation fallback must use the schema-safe argument compactor");
             Assert(!enricher.Contains("_elided", StringComparison.Ordinal),
-                "O-H2: the old {\"_elided\":鈥 argument rewrite must be gone from the continuation budget");
+                "O-H2: Remove the legacy _elided rewrite from continuation budgeting.");
         });
 
         Run("268. V067 O-H3/O-H4/O-H5: live VisibleForeignArmies win over a stale explored-hex frame, live refresh is serialized, and the wonder-enrichment cache is bounded/invalidated/failure-safe", () =>

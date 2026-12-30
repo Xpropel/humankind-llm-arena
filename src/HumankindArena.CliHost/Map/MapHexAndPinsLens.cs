@@ -68,9 +68,10 @@ public static partial class LiveMapDatabase
 
         sb.AppendLine($"## Hex Cell Inspection — {headerFocus} (World `{m.WorldWidth}x{m.WorldHeight}`, East↔West Wrap=`{m.WorldWrap}`)");
         if (!legacySubtotal)
-            sb.AppendLine("- [RIDGE] is the reported edge bit. [DOWNSTREAM] flows to the neighbor. [UPSTREAM] flows from the neighbor. [CLOUD] means unexplored. Request map_route for this unit's crossings.");
+            sb.AppendLine("- [RIDGE] is the reported edge bit. [DOWNSTREAM] flows to the neighbor. [UPSTREAM] flows from it. [CLOUD] means unexplored. Sight alone cannot confirm passage. Flow alone cannot confirm a crossing. Check map_route steps for EnteringRiver.");
         else sb.AppendLine("- [RIDGE] is the native directional edge bit. For route estimates, [!CLIFF] blocks the shared edge between that hex and the listed neighbor, always symmetric on both endpoints when both hexes are explored. [RIVER] is an intentionally directional crossing. [CLOUD] means unexplored.");
         sb.AppendLine("- `Move=N` is base terrain movement cost. Scouts/Nomads can pay less. See `map_route(armyId, x, y, maxTurns)` for a per-army preview. Fog preserves terrain and revealed deposits. Current foreign improvements and occupancy require live sight.");
+        AppendHexGuidance(sb, view, current, selectedHexes, armyId, ownArmyByTile);
         if (legacySubtotal)
             sb.AppendLine("- `7HexOutpostSum` is a local subtotal over explored, verifiably exploitable land. Cloud neighbors are omitted.");
         else
@@ -108,7 +109,7 @@ public static partial class LiveMapDatabase
             if (hx.IsChokePoint == true) flags.Add("ChokePoint");
             if (hx.IsWater) flags.Add(hx.MovementType);
             bool stoppable = hx.NodeFlags != null && hx.NodeFlags.Contains("Stoppable", StringComparison.OrdinalIgnoreCase);
-            if (!stoppable) flags.Add("IMPASSABLE");
+            if (!stoppable) flags.Add(legacySubtotal ? "IMPASSABLE" : "Stop unconfirmed");
 
             var safeBaseFims = rawFiltered ? hx.BaseFims :
                 SanitizeBaseFimsForHumanParity(hx, terrByIdx, appearedSet, ownBuiltDistrictByTile, blankSciBaselines);
@@ -205,10 +206,11 @@ public static partial class LiveMapDatabase
             }
             else if (foreignArmyByTile.TryGetValue(hx.TileIndex, out var fa))
             {
-                // A current roster row also matches the live map occupant and its position.
+                // The filtered contact can supply the location even without a separate tile marker.
                 normVis = "LiveVisible";
                 string ownerTag = FormatForeignArmyOwnerTag(view, fa.OwnerEmpireIndex);
                 unitPart = $" | ForeignArmy:{fa.ArmyGuid}({ownerTag},Str={ViewerUnitFacts.Measure(fa.CombatStrengthExact,fa.CombatStrength)})";
+                if (current && hx.VisibleArmyGuid==0) unitPart += " [roster location only, no matching tile marker]";
             }
             else if (current && hx.VisibleArmyGuid==0 && ownSites.Contains(hx.TileIndex) && OwnMarkerGap(view,null,hx.TileIndex) is {} gap)
                 unitPart=" | "+gap;

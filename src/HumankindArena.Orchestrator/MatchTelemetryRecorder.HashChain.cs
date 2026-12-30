@@ -193,15 +193,11 @@ public sealed partial class MatchTelemetryRecorder
         if (saved.LastRecordedTurn.HasValue && saved.LastRecordedTurn.Value >= 0 && game.Turn.HasValue &&
             game.Turn.Value != saved.LastRecordedTurn.Value && game.Turn.Value != saved.LastRecordedTurn.Value + 1)
             throw new InvalidDataException("Resume turn must equal LastRecordedTurn or LastRecordedTurn + 1.");
-        if (saved.RedactedConfig == null)
-            return;
-        int[] savedSeats = saved.RedactedConfig.PlayerSeats ?? Array.Empty<int>();
-        int[] curSeats = config.PlayerSeats ?? Array.Empty<int>();
-        if (savedSeats.Length > 0 && curSeats.Length > 0 && !savedSeats.OrderBy(x => x).SequenceEqual(curSeats.OrderBy(x => x)))
+        if (saved.RedactedConfig == null || !SameControllerSelection(saved, game, config))
             throw new InvalidDataException("Resume seat identity differs from the recorded manifest.");
-        IEnumerable<int> checkSeats = savedSeats.Length > 0 ? savedSeats :
-            (curSeats.Length > 0 ? (IEnumerable<int>)curSeats :
-                (game.NumberOfMajorEmpires is int mc && mc > 0 ? Enumerable.Range(0, mc) : Enumerable.Empty<int>()));
+        // As before, an implicit selection checks every possible model override.
+        IEnumerable<int> checkSeats = saved.RedactedConfig.PlayerSeats is { } explicitSeats
+            ? explicitSeats : Enumerable.Range(0, game.ReadSeatCount());
         foreach (int seat in checkSeats)
         {
             string? oldModel = saved.RedactedConfig.ResolveProfileForEmpire(seat)?.Model;

@@ -45,10 +45,27 @@ internal sealed partial class Trial
         foreach(var x in source.List(name)){
             ulong id=RosterNumber(x.P(channel==1?"SettlementGuid":"Id"));
             if(id==0 || !ids.Add(id) || !RosterLocation(x,scope,channel==2,out int tile) || !tiles.Add(tile) ||
-               x.S("Status") is not ("City" or "Camp"))return null;
+               x.S("Status") is not ("City" or "Camp" or "BeingSettled"))return null;
             rows.Add(new(id,tile,x.S("Status")));
         }
         return rows.Count==0?null:new(rows.OrderBy(x=>x.Id).ToArray());
+    }
+
+    // Compare the full identity, tile and state of every common site. A single
+    // extra outpost is diagnostic only. It does not identify a founding order.
+    static string? SiteProjectionGap(SiteSet projected,SiteSet player,SiteSet native)
+    {
+        if(!player.Rows.SequenceEqual(native.Rows))return null;
+        var a=projected.Rows;var b=player.Rows;
+        if(a.Length==b.Length+1 && b.All(x=>x.Status=="City") &&
+           a.Except(b).ToArray() is [{Status:"Camp"}])return "ExtraProjectedCamp";
+        if(b.Length!=a.Length+1 || !a.Any(x=>x.Status=="City") ||
+           b.Except(a).ToArray() is not [var extra])return null;
+        return extra.Status switch{
+            "Camp"=>"MissingProjectedCamp",
+            "BeingSettled"=>"MissingProjectedBeingSettled",
+            _=>null
+        };
     }
 
     sealed record Formation(ulong Id,int Tile,ulong[] Members);
@@ -214,14 +231,12 @@ internal sealed partial class Trial
             return new(rev+1,(began-at).Ticks,matches?"LaterMatchesPlayer":"LaterStillDiffers");
         }
         if(count>=0 && ids>=0 && ReadSiteSet(actor,key,0) is {} a && ReadSiteSet(v,key,1) is {} b &&
-           ReadSiteSet(direct,key,2) is {} c && b.Rows.SequenceEqual(c.Rows) &&
-           b.Rows.All(r=>r.Status=="City") && a.Rows.Length==b.Rows.Length+1 &&
-           a.Rows.Except(b.Rows).ToArray() is [{Status:"Camp"}]){
+           ReadSiteSet(direct,key,2) is {} c && SiteProjectionGap(a,b,c) is {} gap){
             // These two rows describe a single roster difference. Keep their
             // original NativeRoster mismatch entries and append the clock once.
             var trail=Later("Settlements",later=>ReadSiteSet(later,key,0)?.Rows.SequenceEqual(b.Rows));
             var fields=new RosterClock(sequence,f,f+1,rev,(at-end).Ticks,a.Rows.Length,b.Rows.Length,c.Rows.Length,
-                "ExtraProjectedCamp",null,trail);
+                gap,null,trail);
             discrepancies[count]=discrepancies[count] with {Result="SimulationAgreesWithPlayer",Projection=a.Count,
                 Shown=b.Count,Simulation=c.Count,RosterVersions=fields};
             discrepancies[ids]=discrepancies[ids] with {Result="SimulationAgreesWithPlayer",Projection=a.Signature,

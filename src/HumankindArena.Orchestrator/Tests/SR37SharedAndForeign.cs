@@ -1,5 +1,6 @@
 using HumankindArena.CliHost;
 using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator;
 
@@ -7,6 +8,97 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunSR37SharedAndForeign(Action<string,Action> run)
     {
+        static EmpireCompleteHumanView ContactView(int total,int rows)
+        {
+            var v=new EmpireCompleteHumanView
+            {
+                Meta=new()
+                {
+                    BridgeVersion="0.6.20",GameId="synthetic",LoadId="fixture",EmpireIndex=0,EmpireGuid=76,
+                    Turn=35,SandboxFrame=50,SeatObservationSequence=41,CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(41),
+                    WorldWidth=10,WorldHeight=8,NumberOfMajorEmpires=4,IsAlive=true,FameLeaderboardEnabled=true,
+                    KnownFameStandings=[new(){EmpireIndex=0,IsSelf=true,IsAlive=true},new(){EmpireIndex=2,IsAlive=true,EmpireName="Other"}]
+                },
+                Diplomacy=new(){GrievanceViewerEmpireIndex=0},
+                Map=new()
+                {
+                    HexTilesIncluded=true,TotalWorldTiles=80,ExploredTileCount=1,VisibleTileCount=1,
+                    ExploredTerritories=[new(){TerritoryIndex=5,Name="Coast",Claimed=true,OwnerEmpireIndex=2,
+                        IsOwnedByCity=true,SettlementCenterTileIndex=-1}],
+                    ExploredHexTiles=[new(){TileIndex=25,Column=5,Row=2,TerritoryIndex=5,BorderDistance=-1,
+                        VisibilityState="LiveVisible",DistrictName="Extension_Base_Military",VisibleDistrictGuid=981,
+                        TerrainType="TerrainType_Prairie",MovementType="Ground",NodeFlags="Stoppable"}]
+                }
+            };
+            var army=new ArmyCompleteState{ArmyGuid=7123,OwnerEmpireIndex=2,TileIndex=25,Column=5,Row=2,
+                TerritoryIndex=5,Domain="Land",UnitsTotalCount=total};
+            for(int i=0;i<rows;i++)army.Units.Add(new(){DefinitionName="Warrior"});
+            v.Military.VisibleForeignArmies.Add(army);
+            ViewerArmyProjection.Refresh(v,0);
+            return v;
+        }
+
+        run("R291 a contact on a district has a roster, a tile reading and no implied garrison count",()=>
+        {
+            var v=ContactView(0,0);
+            var cell=v.Map.ExploredHexTiles.Single();
+            string Hex()=>LiveMapDatabase.ExecuteMapHex(v,5,2,null,null,0);
+            string Detail()=>EnginePanelInspector.InspectPanel(v,"military","7123");
+            const string guide="Tile flags give no unit count.";
+            const string noMarker="roster location only, no matching tile marker";
+            // The projection can supply a unique foreign marker from the very same roster.
+            Assert(cell.VisibleArmyGuid==7123,"Missing projected contact.");
+            string page=Hex();
+            Assert(page.Contains("Built:") && page.Contains("targetDistrictId=981") &&
+                page.Contains("ForeignArmy:7123") && page.Contains(guide) && !page.Contains(noMarker) &&
+                Detail().Contains("Units=unknown"),"Structure, army ID and unknown roster size must stay distinct.");
+            var contact=v.Military.VisibleForeignArmies.Single();
+            contact.UnitsTotalCount=1;
+            contact.Units=[new(){DefinitionName="Warrior"}];
+            Assert(Detail().Contains("Units=1 |") && Hex()==page,
+                "A roster update must not turn the structure into another count.");
+            v.Military.OwnArmies.Add(new(){ArmyGuid=7001,OwnerEmpireIndex=0,TileIndex=25,Column=5,Row=2,TerritoryIndex=5});
+            cell.VisibleArmyGuid=0;
+            ViewerArmyProjection.Refresh(v,0);
+            Assert(cell.VisibleArmyGuid==0 && Hex().Contains("ForeignArmy:7123") && Hex().Contains(noMarker) &&
+                !Hex().Contains("OwnArmy:7001") && !Detail().Contains("targetId=7123") &&
+                LiveMapDatabase.VisiblePreviewChoices(v,25)=="", "A roster location cannot replace a missing marker.");
+            v.Military.OwnArmies.Clear();
+            cell.VisibilityState="ExploredFogged";cell.VisibleDistrictGuid=null;cell.DistrictName="";
+            ViewerArmyProjection.Refresh(v,0);
+            Assert(!Hex().Contains(guide) && !Hex().Contains("7123") && !Hex().Contains("981") &&
+                !Detail().Contains("targetId=7123"),"A contact or district was carried through fog.");
+            cell.VisibilityState="LiveVisible";
+            Assert(!Hex().Contains(guide) && !Hex().Contains("7123"),"A bare tile inherited the district guide.");
+        });
+        run("R291 military counts agree across the opening, contact card and compact or detailed army list",()=>
+        {
+            var manuals=new ManualRepository();
+            foreach(var (total,rows,expected,hudRow) in new (int,int,string,string)[]{
+                (-1,0,"unknown","(n=unknown)"),(0,0,"unknown","(n=unknown)"),
+                (-1,2,"unknown (observed=2)","(observed=2, total=unknown)"),
+                (0,2,"unknown (observed=2)","(observed=2, total=unknown)"),
+                (1,2,"unknown (observed=2)","(observed=2, total=unknown)"),
+                (5,2,"5 (observed=2/5)","(n=5)"),(2,2,"2","(n=2)")})
+            {
+                var v=ContactView(total,rows);
+                var a=v.Military.VisibleForeignArmies.Single();
+                string hud=TurnPromptAssembler.AssembleWithReport(v,manuals,PromptBudgetPolicy.HighCapacity1M70).PromptMarkdown;
+                Assert(hud.Contains(hudRow) && !hud.Contains("(n=0)") &&
+                    hud.Contains(expected.StartsWith("unknown",StringComparison.Ordinal)
+                        ? "foreign units total=unknown" : $"foreign units total={total}"),"Inconsistent opening count.");
+                string ListRow()=>EnginePanelInspector.InspectPanel(v,"military",null).Split('\n')
+                    .Single(x=>x.Contains("`targetId=7123`",StringComparison.Ordinal));
+                Assert(ListRow().Contains($"Units=`{expected}`") &&
+                    EnginePanelInspector.InspectPanel(v,"military","7123").Contains($"Units={expected} |"),
+                    $"Detailed count mismatch for {total}/{rows}.");
+                for(int i=0;i<6;i++)v.Military.OwnArmies.Add(new(){ArmyGuid=(ulong)(100+i),OwnerEmpireIndex=0,
+                    TileIndex=i,Column=i,Row=0,UnitsTotalCount=1,Units=[new(){UnitGuid=(ulong)(200+i),DefinitionName="Scout"}]});
+                string compact=total switch { 2=>"2",5=>"2/5",_ when rows==0=>"?",_=>"2/?" };
+                Assert(ListRow().Contains($"Units={compact}, Domain=Land",StringComparison.Ordinal) &&
+                    a.UnitsTotalCount==total && a.Units.Count==rows,"Compact count or source mutation.");
+            }
+        });
         run("SR37-29 a contributing city cannot manufacture the total from a partial sum or frozen rows",()=>
         {
             var v=FieldView(1);v.Settlements.Clear();v.Meta.BridgeVersion=ArenaRelease.Current;

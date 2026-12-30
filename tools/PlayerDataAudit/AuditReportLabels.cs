@@ -24,6 +24,21 @@ internal static class AuditReportLabels
         "原生校验,原生处理,原生评估,编辑器订单,仅上帝模式可达的界面构造点," +
         "带调试标记的方法构造点,其他界面构造点（待核非权限）,效果提示异步构造点").Split(',');
 
+    // The fixed v0.6.17 comparison uses a different header from --native.
+    // These English values are diagnostics only. They never become accepted keys.
+    internal const string CatalogClass = "原生类";
+    internal const string CatalogScope = "复查范围";
+    internal static readonly IReadOnlyDictionary<string, string> CatalogColumns =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["类型"] = "Kind",
+            [CatalogClass] = "NativeClass",
+            [CatalogScope] = "NativeReviewScope",
+            ["桥构造"] = "BridgeConstructors",
+            ["调试或编辑器构造"] = "DebugOrEditorConstructors",
+            ["其他构造"] = "OtherConstructors"
+        };
+
     internal const string Live = "Live";
     internal const string Archive = "Archived replay";
     internal const string TimedOut = "Live (timed out, verified rounds only)";

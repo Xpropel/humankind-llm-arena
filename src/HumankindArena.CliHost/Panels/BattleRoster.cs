@@ -84,13 +84,19 @@ public static partial class EnginePanelInspector
         {
             List("Can attack (check the target first)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Attack)));
             if (b.BattleState=="ContenderRound" && own.Any(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Attack)))
-                text.AppendLine($"Can attack means the unit is selectable. MovementRatio=1 is a full movement allowance. "+
-                    $"An adjacent target or a reachable approach can still fail. Check battle:{b.BattleGuid}:attacks:<x>:<y> for the exact target.");
+                text.AppendLine("Can attack means selectable. MovementRatio=1 is full. Even adjacent or reachable targets need a cursor check.");
             List("Can target fortified districts (verify with the cursor)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Breach)));
             List("Can move or reposition",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Move)));
             List("Reserve candidates (entry subject to the game)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Deploy)));
             if (b.BattleState=="ContenderRound")
             {
+                // Explain the existing marker format without querying or enumerating unknown contacts.
+                text.AppendLine("`unknown:` in VisibleUnits means owner unconfirmed. A marker alone cannot confirm an attack.");
+                if (b.ViewerTurn is {OwnContenderVerified:true, CanRetreatNow:false} &&
+                    (seat==b.AttackerEmpireIndex || seat==b.DefenderEmpireIndex))
+                    text.AppendLine("Retreat is unavailable now.");
+                if (own.Any(u=>BattleMoveInspection.Actor(view,seat,view.Meta.Turn,b.BattleGuid,u.BattleUnitGuid)))
+                    text.AppendLine($"Check moves via targetId=\"battle:{b.BattleGuid}:unit:<battleUnitId>:moves\". Sight and range alone cannot confirm a move.");
                 List("Already finished",own.Where(u=>u.ViewerTurn?.IsTurnFinished==true && !u.IsDead));
                 text.AppendLine($"You can end this side's round directly with battle_command(battleId=\"{b.BattleGuid}\",action=\"end_round\").");
             }

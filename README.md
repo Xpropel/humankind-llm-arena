@@ -32,12 +32,12 @@ The [sample profiles](scripts/profiles) contain no credentials and use a reserve
 
 ## Versions
 
-[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R290](docs/Baselines.md#r290-changes) checks battle reserves and diplomatic gift selections immediately before dispatch. It also adds a local four-seat spectator with Chinese controls. Player tools and development guides use English.
+[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R291](docs/Baselines.md#r291-changes) adds focused battle reads, preserves repeatable city projects across catalog pages and checks the identity of surviving players during recovery. The local spectator uses Chinese. Player tools and development guides use English.
 
-[R290 verification](docs/Baselines.md#r290-verification) records the scope of each check and the remaining limits. A passed release check alone does not establish a winner or complete native coverage.
+[R291 verification](docs/Baselines.md#r291-verification) records the scope of each check and the remaining limits. A passed release check alone does not establish a winner or complete native coverage.
 
 ```powershell
-git diff --stat sr37-r289 sr37-r290
+git diff --stat sr37-r290 sr37-r291
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

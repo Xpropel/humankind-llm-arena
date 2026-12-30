@@ -537,7 +537,7 @@ public static partial class EnginePanelInspector
                 string compactRange = a.AttackRange is float ar && float.IsFinite(ar) && ar > 0f ? $", Range={ViewerUnitFacts.Number(ar)}" : string.Empty;
                 string compactLock = FormatOwnArmyLockSummary(view, a).Replace("`", string.Empty);
                 string compactFlags = FormatCompactOwnArmyFlags(a, goToStr, goToTurn);
-                sb.AppendLine($"- `armyId={a.ArmyGuid}` @ ({a.Column},{a.Row}) {FormatExploredTerritoryTag(view, a.TerritoryIndex)}{FormationName(a.Name)} | MP={FormatCompactArmyMpDisplay(mp, a.MovementSpeed)}, Str={ViewerUnitFacts.Measure(a.CombatStrengthExact,a.CombatStrength)}{compactRange}{embarkedTag}{tribeFoodTag}, Upkeep={ViewerUnitFacts.Measure(a.UpkeepExact,a.Upkeep)}/t, CanWater={a.CanMoveOnWater}{seaRisk}{compactFlags}, {compactLock}{reinforceRoleTag}{actionTag}{healTag}{upgradeTag}{idleCareTag}{mercenaryTag} | {unitsSection}");
+                sb.AppendLine($"- `armyId={a.ArmyGuid}` @ ({a.Column},{a.Row}) {FormatExploredTerritoryTag(view, a.TerritoryIndex)}{FormationName(a.Name)} | MP={FormatCompactArmyMpDisplay(mp, a.MovementSpeed)} Str={ViewerUnitFacts.Measure(a.CombatStrengthExact,a.CombatStrength)}{compactRange}{embarkedTag}{tribeFoodTag} Upkeep={ViewerUnitFacts.Measure(a.UpkeepExact,a.Upkeep)}/t CanWater={a.CanMoveOnWater}{seaRisk}{compactFlags}, {compactLock}{reinforceRoleTag}{actionTag}{healTag}{upgradeTag}{idleCareTag}{mercenaryTag} | {unitsSection}");
             }
             else
             {
@@ -609,6 +609,7 @@ public static partial class EnginePanelInspector
             sb.AppendLine(compactOverview
                 ? $"### Visible Foreign / Minor Armies ({mil.VisibleForeignArmies.Count})"
                 : "### Visible Foreign / Minor Armies");
+            sb.AppendLine("Units per army (seen/total, ? unknown). Militia and battle groups are separate.");
             foreach (var fa in mil.VisibleForeignArmies)
             {
                 if (compactOverview)
@@ -617,7 +618,7 @@ public static partial class EnginePanelInspector
                     string rangeTag = fa.AttackRange is float fr && float.IsFinite(fr) && fr > 0f ? $", Range={ViewerUnitFacts.Number(fr)}" : string.Empty;
                     string preflightTag = FormatCompactForeignPreflightTag(fa);
                     string atkPart = preflightTag.Length > 0 ? $", {preflightTag}" : string.Empty;
-                    sb.AppendLine($"- `targetId={fa.ArmyGuid}` ({OfficialEnglishLocalization.FormatEmpireActorLabel(view, fa.OwnerEmpireIndex)}) @ ({fa.Column},{fa.Row}) {FormatExploredTerritoryTag(view, fa.TerritoryIndex)}{FormationName(fa.Name)} | Str={ViewerUnitFacts.Measure(fa.CombatStrengthExact,fa.CombatStrength)}{rangeTag}, HP={ViewerUnitFacts.Number(fa.HealthRatio * 100f)}%, Units={fa.Units.Count}{domainTag}{ForeignBattleLink(view,fa)}{atkPart}");
+                    sb.AppendLine($"- `targetId={fa.ArmyGuid}` ({OfficialEnglishLocalization.FormatEmpireActorLabel(view, fa.OwnerEmpireIndex)}) @ ({fa.Column},{fa.Row}) {FormatExploredTerritoryTag(view, fa.TerritoryIndex)}{FormationName(fa.Name)} | Str={ViewerUnitFacts.Measure(fa.CombatStrengthExact,fa.CombatStrength)}{rangeTag} HP={ViewerUnitFacts.Number(fa.HealthRatio * 100f)}% Units={ContactUnitCount(fa, compact: true)}{domainTag}{ForeignBattleLink(view,fa)}{atkPart}");
                 }
                 else
                 {
@@ -625,7 +626,7 @@ public static partial class EnginePanelInspector
                     string domainTag = string.IsNullOrWhiteSpace(fa.Domain) ? string.Empty : $", Domain=`{fa.Domain.Trim()}`";
                     string preflightTag = V065RenderFacts.FormatAttackPreflightTag(fa);
                     string atkPart = preflightTag.Length > 0 ? $", {preflightTag}" : string.Empty;
-                    sb.AppendLine($"- **`targetId={fa.ArmyGuid}`** (Owner={OfficialEnglishLocalization.FormatEmpireActorLabel(view, fa.OwnerEmpireIndex)}) @ ({fa.Column},{fa.Row}) {FormatExploredTerritoryTag(view, fa.TerritoryIndex)}{FormationName(fa.Name)} | Str=`{ViewerUnitFacts.Measure(fa.CombatStrengthExact,fa.CombatStrength)}`{FormatArmyAttackRangeTag(fa)}, HP=`{ViewerUnitFacts.Number(fa.HealthRatio * 100f)}%`, Units=`{fa.Units.Count}`{domainTag}{ForeignBattleLink(view,fa)}{atkPart}");
+                    sb.AppendLine($"- **`targetId={fa.ArmyGuid}`** (Owner={OfficialEnglishLocalization.FormatEmpireActorLabel(view, fa.OwnerEmpireIndex)}) @ ({fa.Column},{fa.Row}) {FormatExploredTerritoryTag(view, fa.TerritoryIndex)}{FormationName(fa.Name)} | Str=`{ViewerUnitFacts.Measure(fa.CombatStrengthExact,fa.CombatStrength)}`{FormatArmyAttackRangeTag(fa)}, HP=`{ViewerUnitFacts.Number(fa.HealthRatio * 100f)}%`, Units=`{ContactUnitCount(fa)}`{domainTag}{ForeignBattleLink(view,fa)}{atkPart}");
                 }
             }
         }

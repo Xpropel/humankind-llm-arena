@@ -1,6 +1,8 @@
 #include "audit_eliminations.hpp"
 
 #include <algorithm>
+#include <climits>
+#include <limits>
 #include <string>
 
 namespace native_arena {
@@ -35,7 +37,7 @@ void parse_empire_snapshot(const JsonValue* empires,
         if (!emp.is_object()) continue;
         const JsonValue* seat_v = emp.find("EmpireIndex");
         const JsonValue* alive_v = emp.find("IsAlive");
-        if (seat_v == nullptr || !seat_v->is_int() || seat_v->int_val < 0 ||
+        if (seat_v == nullptr || !seat_v->is_int() || seat_v->int_val < 0 || seat_v->int_val > INT_MAX ||
             alive_v == nullptr || !alive_v->is_bool()) {
             continue;
         }
@@ -122,7 +124,7 @@ void scan_explicit_elims_checked(const JsonValue* arr,
         }
         const JsonValue* seat_v = item.find("Seat");
         if (seat_v == nullptr) seat_v = item.find("EmpireIndex");
-        if (seat_v == nullptr || !seat_v->is_int() || seat_v->int_val < 0) {
+        if (seat_v == nullptr || !seat_v->is_int() || seat_v->int_val < 0 || seat_v->int_val > INT_MAX) {
             emit_conflict(out_conflicts, conflicted_seats, 0, item_ctx + " invalid seat");
             continue;
         }
@@ -277,16 +279,29 @@ void extract_verified_eliminations(const std::vector<JsonValue>& tm_rows,
             std::map<int, bool> fol_alive;
             parse_empire_snapshot(following->find("Empires"), fol_ctx, fol_alive, conflicted_seats, out_conflicts);
             if (has_fol_turn) {
+                // Following is observed after the ready pass. Even if a terminal
+                // transition kept the turn number, it cannot erase that turn's
+                // opening, calls, marker or posted ready. Validate explicit entries
+                // against their recorded turn before deriving the next opening.
+                std::map<int, std::int64_t> following_bounds;
                 apply_snapshot_elims(fol_alive, fol_turn, has_fol_frame, fol_ctx,
-                                     out_elim_from_turn, seen_dead_turn, conflicted_seats, out_conflicts);
+                                     following_bounds, seen_dead_turn, conflicted_seats, out_conflicts);
                 scan_explicit_elims_checked(following->find("SeatEliminations"), "SeatEliminations", fol_turn,
                                             has_open_frame, open_frame, has_fol_frame, fol_frame,
-                                            fol_alive, fol_ctx, out_elim_from_turn, seen_dead_turn,
+                                            fol_alive, fol_ctx, following_bounds, seen_dead_turn,
                                             conflicted_seats, out_conflicts);
                 scan_explicit_elims_checked(following->find("EliminatedSeats"), "EliminatedSeats", fol_turn,
                                             has_open_frame, open_frame, has_fol_frame, fol_frame,
-                                            fol_alive, fol_ctx, out_elim_from_turn, seen_dead_turn,
+                                            fol_alive, fol_ctx, following_bounds, seen_dead_turn,
                                             conflicted_seats, out_conflicts);
+                for (const auto& loss : following_bounds) {
+                    if (!has_row_turn || fol_turn < row_turn ||
+                        row_turn == (std::numeric_limits<std::int64_t>::max)()) {
+                        emit_conflict(out_conflicts, conflicted_seats, loss.first, fol_ctx + " invalid elimination window");
+                        continue;
+                    }
+                    record_elim(out_elim_from_turn, loss.first, fol_turn == row_turn ? row_turn + 1 : fol_turn);
+                }
                 has_prev_fol = true;
                 prev_fol_turn = fol_turn;
                 prev_fol_alive = fol_alive;

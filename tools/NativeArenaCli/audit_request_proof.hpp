@@ -49,6 +49,7 @@ void audit_tool_calls_and_ledger_binding(const std::filesystem::path& run_dir,
                                          bool aa_loaded,
                                          const JsonValue* manifest_doc,
                                          bool has_manifest,
-                                         std::vector<AuditExtraFailure>& failures);
+                                         std::vector<AuditExtraFailure>& failures,
+                                         std::vector<JsonValue>* bound_tools = nullptr);
 
 }  // namespace native_arena

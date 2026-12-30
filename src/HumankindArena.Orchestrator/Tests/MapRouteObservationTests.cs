@@ -74,6 +74,65 @@ public static partial class ArchitectureUnitTests
             Assert(Hint().Contains("range:1266:4"),"visible "+body);
             r.RequestStatus="Timeout";Assert(Hint()==body,"transport");
         });
+        Run("R291 map_hex distinguishes a stop flag and river flow from a route verdict",()=>{
+            var v=TacticalView(2);var m=v.Meta;
+            m.BridgeVersion="0.6.20";m.IsAlive=true;m.WorldSeed=null;m.SeatObservationSequence=7;
+            m.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddMinutes(1);
+            var army=new ArmyCompleteState{OwnerEmpireIndex=2,ArmyGuid=16,TileIndex=0,Column=0,Row=0,
+                MovementSpeed=4,UnitsTotalCount=1,Units=[new(){UnitGuid=17,MovementRatio=1}]};
+            v.Military.OwnArmies=[army];v.Military.VisibleForeignArmies.Clear();v.Military.ActiveBattles.Clear();
+            var source=v.Map.ExploredHexTiles[0];var dest=v.Map.ExploredHexTiles[1];
+            source.VisibleArmyGuid=16;source.NodeFlags="Stoppable";source.HasRiver=true;
+            source.Neighbors=[new(){Direction="East",TileIndex=1,Column=1,Row=0,FlowsToNeighbour=true}];
+            dest.Neighbors=[new(){Direction="West",TileIndex=0,Column=0,Row=0}];dest.NodeFlags="CanGoThrough";
+            string Panel()=>LiveMapDatabase.ExecuteMapHex(v,null,null,16,null,1);
+            const string hint="view_panel(tab=\"military\", targetId=\"range:16:1\")";
+            string text=Panel();
+            Assert(text.Contains("East:(1,0)[DOWNSTREAM]") && text.Contains("West:(0,0)[UPSTREAM]") &&
+                text.Contains("Flow alone cannot confirm a crossing.") && text.Contains("map_route steps for EnteringRiver") &&
+                text.Contains("Stop unconfirmed") && !text.Contains("IMPASSABLE") &&
+                text.Split(hint).Length==2 && !text.Contains("move_army("),"A map flag became a movement verdict.");
+            dest.NodeFlags=null;
+            Assert(Panel().Contains("Stop unconfirmed") && !Panel().Contains("IMPASSABLE"),"Missing stop flag.");
+            dest.NodeFlags="Stoppable";Assert(!Panel().Contains("Stop unconfirmed"),"Explicit stop flag lost.");
+            Assert(!LiveMapDatabase.ExecuteMapHex(v,1,0,null,null).Contains(hint),"Coordinates inherited an army.");
+            m.SeatObservationSequence=null;Assert(!Panel().Contains(hint),"Missing input clock.");m.SeatObservationSequence=7;
+            army.UnitsTotalCount=2;Assert(!Panel().Contains(hint),"Incomplete roster.");army.UnitsTotalCount=1;
+            source.VisibleArmyGuid=0;Assert(!Panel().Contains(hint),"Missing own marker.");source.VisibleArmyGuid=16;
+            army.OwnerEmpireIndex=1;v.Military.OwnArmies.Clear();v.Military.VisibleForeignArmies=[army];
+            Assert(!Panel().Contains(hint),"A foreign center received an own-army range.");
+        });
+        Run("R291 detected terrain keeps fog and offers the same scoped read without a path",()=>{
+            var v=TacticalView(2);var m=v.Meta;
+            m.BridgeVersion="0.6.20";m.IsAlive=true;m.WorldSeed=null;m.SeatObservationSequence=8;
+            m.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddMinutes(2);
+            var a=new ArmyCompleteState{OwnerEmpireIndex=2,ArmyGuid=16,TileIndex=0,Column=0,Row=0,
+                MovementSpeed=4,UnitsTotalCount=1,Units=[new(){UnitGuid=17,MovementRatio=1}]};
+            v.Military.OwnArmies=[a];v.Military.VisibleForeignArmies.Clear();v.Military.ActiveBattles.Clear();
+            v.Map.ExploredHexTiles[0].VisibleArmyGuid=16;
+            var tile=v.Map.ExploredHexTiles[3];tile.TerrainType="TerrainType_Grassland";
+            var q=new RoutePreviewRequestDto{ArmyGuid=16,ExpectedOriginTileIndex=0,TargetTileIndex=3,ExpectedTurn=m.Turn,
+                LoadId=m.LoadId,Options=new(){MaxTurns=2}};
+            var r=new RoutePreviewResponseDto{ViewerEmpireIndex=2,ArmyGuid=16,OriginTileIndex=0,Turn=m.Turn,LoadId=m.LoadId,
+                TerrainOnly=true,TargetTileIndex=3,Message="hidden diagnostic"};
+            const string args="""{"armyId":"16","x":3,"y":0,"maxTurns":2}""";
+            string Show(bool wake)=>RouteReading.RangeHint(v,q,r,args,LiveMapDatabase.FormatRouteRead(v,a,3,0,r,wake));
+            string fog=Show(false),wakeFog=Show(true);
+            tile.VisibilityState="Detected";
+            Assert(Show(false)==fog && Show(true)==wakeFog && !wakeFog.Contains("move_army") &&
+                wakeFog.Contains("outside live sight") && wakeFog.Contains("range:16:2") &&
+                !wakeFog.Contains("hidden diagnostic") && !wakeFog.Contains("Player path status") &&
+                RouteReading.Capture(v,q,r,args)==null,"Detection changed fog into a route or a movement order.");
+            tile.DistrictName="private";tile.NodeFlags="private";tile.MovementCost=234;
+            Assert(Show(true)==wakeFog,"Hidden improvements changed read-only guidance.");
+            r.LoadId="other";Assert(!Show(true).Contains("range:16"),"Cross-load hint.");r.LoadId=m.LoadId;
+            r.ViewerEmpireIndex=1;Assert(!Show(true).Contains("range:16"),"Cross-seat hint.");r.ViewerEmpireIndex=2;
+            tile.VisibilityState="LiveVisible";tile.DistrictName="";tile.NodeFlags="Stoppable";tile.MovementCost=1;
+            Assert(Show(true).Contains("No confirmable LiveVisible route") && Show(true).Contains("range:16:2") &&
+                RouteReading.Capture(v,q,r,args) is {State:"NoDisclosedPath",Steps.Length:0},"Visible endpoints inferred a path.");
+            v.Map.ExploredHexTiles.Remove(tile);
+            Assert(!Show(true).Contains("Grassland") && !Show(true).Contains("range:16"),"Unexplored terrain disclosed.");
+        });
         Run("SR37 own roster without a tile marker does not create an army pin or a free destination",()=>{
             var v=TacticalView(2);var m=v.Meta;
             m.IsAlive=true;m.WorldSeed=null;m.GameId="g";m.LoadId="l";m.SeatObservationSequence=14;m.Turn=147;

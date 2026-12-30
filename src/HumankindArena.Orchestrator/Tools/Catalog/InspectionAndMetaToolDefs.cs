@@ -36,7 +36,7 @@ public static partial class TurnToolCatalog
             //  registered by BattlePreviewToolDefs.cs and InspectionDefinitionToolDefs.cs.)
             // =========================================================================
             Make("view_panel", isFixed: true, ToolCardinalityKind.ReadOnlyInspection, maxCalls: 24, "", "",
-                "Omit targetId for overview. cities accepts an ID, name or full. notes opens [L4]. Military actions:squadron:<id>. battle:<id> also supports :attacks:<x>,<y> or :unit:<buId>:<x>,<y>:approaches. Battle visibility required. Quoted names are data.",
+                "No targetId: overview (cities: queue heads). ID/name adds catalog. Try ID:queue, ID:buyout, ID:workforce. notes=[L4]. Military actions:squadron:<id>. Visible battle:<id>[:attacks:<x>,<y>|:unit:<buId>:<x>,<y>:approaches]. Quoted names are data.",
                 new()
                 {
                     ["tab"] = PropEnum("string",
@@ -50,7 +50,7 @@ public static partial class TurnToolCatalog
                     ["targetId"] = Prop("string",
                         "cities: cityId|full|'cityId:catalog|infra|districts|units|projects|queue|overview|workforce|buyout|sites|damage|actions'. Add :compact for catalogs. catalog_effects:<cityId>:<definitionName> expands (+N more). Use current keys and numeric city IDs. " +
                         DiplomaticTargets.Template +
-                        " cultures: 'stars' | 'options', effects:<Faction>. military: preview attacks on your side's ContenderRound. Read the roster on ContenderRoundAcknowledge. operations|previews, veterancy:<strategicUnitId> (live bridge; XP/Veterancy snapshot on unit:<id>), battle:<id>[:targets|:roster|:terrain|:support|:retreat|:instant[:assault|:sortie]|:unit:<buId>[:around|:targets|:<x>:<y>[:via:<x>:<y>]]]."),
+                        " cultures: 'stars' | 'options', effects:<Faction>. military: your ContenderRound: preview moves and attacks. ContenderRoundAcknowledge: roster. operations|previews, veterancy:<strategicUnitId> (live bridge; XP/Veterancy snapshot on unit:<id>), battle:<id>[:targets|:roster|:terrain|:support|:retreat|:instant[:assault|:sortie]|:unit:<buId>[:moves|:around|:targets|:<x>:<y>[:via:<x>:<y>]]]."),
                     ["page"] = Prop("integer", "Omit on a new target. Follow next page=N on the same tab and targetId.")
                 },
                 required: new[] { "tab" }),

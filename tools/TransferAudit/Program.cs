@@ -187,9 +187,10 @@ internal sealed partial class Trial
             Missing=g.Count(c=>c.Status=="Missing"),Other=g.Count(c=>c.Status!="Match"&&c.Status!="Mismatch"&&c.Status!="Missing"),
             Total=g.Count(),Kinds=g.GroupBy(c=>c.Status).ToDictionary(q=>q.Key,q=>q.Count())}).ToArray();
         var failures=Failures();
+        var scope=SharedInvestmentReview(conflicts);
         var obj=new{Run=id,Strict=strict,ClosedEvidenceProblems=failures,State=preparation?"HeldOpening":m.S("Status"),At=DateTime.UtcNow,OpeningSeats=openings.Count,Calls=calls.Length,Tools=tools.Length,
             ActionRows=orders.Length,ActionViews=views.Length,NativeSamples=samples.Count,NativeRevisions=revisions.Values.Sum(g=>g.Count-1),ReferenceSha256=referenceDigest,
-            NativeSeatFrames=paired.Count,Conflicts=conflicts,Stages=stats};
+            NativeSeatFrames=paired.Count,Conflicts=conflicts,Stages=stats,SharedInvestmentReview=scope};
         Directory.CreateDirectory(output);
         void Store(string file,object value){
             var bytes=JsonSerializer.SerializeToUtf8Bytes(value,new JsonSerializerOptions{WriteIndented=true});
@@ -326,6 +327,7 @@ internal sealed partial class Trial
         Store("fields.json",FieldReport());Store("field-opportunities.json",OpportunityReport());Store("roster-timing.json",rosterDrift);Store("choices.json",choiceTraces);Store("research.json",transitions);Store("terrain.json",grids);Store("timing.json",timings);Store("late-queue.json",delayedQueue);Store("checks.json",checks);Store("scorecard.json",Scorecard());Store("summary.json",obj);
         Console.WriteLine($"Opening seats={openings.Count} calls={calls.Length} tools={tools.Length} actions={orders.Length} state={m.S("Status")}");
         foreach(var s in stats)Console.WriteLine($"{s.Stage,-22} matched={s.Matches} mismatch={s.Conflicts} missing={s.Missing} other={s.Other}");
+        Console.WriteLine($"Diagnostic only. Raw conflicts={scope.RawConflicts} explained by local and shared project amounts={scope.ExplainedSharedInvestments} (including {scope.IncludedRepeatRows} repeat rows) remaining to review={scope.RemainingRawConflictsToReview}");
         return conflicts>0 || strict && failures.Length>0 || preparation && (paired.Count!=4 || checks.Any(c=>c.Status=="Missing")) ? 1 : 0;
     }
 }

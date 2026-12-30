@@ -337,10 +337,11 @@ public static class SR04MilTacticalTests
             Assert(panelUnk.Contains("eligibility is unavailable", StringComparison.Ordinal) &&
                    !panelUnk.Contains("Submit `confirm`", StringComparison.Ordinal) &&
                    evUnk.Feedback.Contains("eligibility is unknown", StringComparison.Ordinal) &&
+                   !evUnk.Feedback.Contains("`battle_command`", StringComparison.Ordinal) &&
                    !evUnk.Feedback.Contains("confirm_battle", StringComparison.Ordinal),
                 $"Unknown confirmation must advise refresh without urging actions:\n{panelUnk}\n---\n{evUnk.Feedback}");
 
-            // (c) Manual confirm only -> names confirm / confirm_battle, never instant or retreat.
+            // (c) Manual confirmation is the only available resolution. Use the same public key in both places.
             string panelManual = EnginePanelInspector.RenderBattleTurnPanelForPolicy(
                 Wrap(11, MakeBattle(true, false, canConfirm: true)), "5580", PromptBudgetPolicy.HighCapacity1M70);
             var evManual = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
@@ -348,9 +349,12 @@ public static class SR04MilTacticalTests
             Assert(panelManual.Contains("`confirm`", StringComparison.Ordinal) &&
                    !panelManual.Contains("`instant`", StringComparison.Ordinal) &&
                    !panelManual.Contains("`retreat`", StringComparison.Ordinal) &&
-                   evManual.Feedback.Contains("confirm_battle", StringComparison.Ordinal) &&
+                   evManual.Feedback.Contains("`confirm`", StringComparison.Ordinal) &&
+                   !evManual.Feedback.Contains("`instant`", StringComparison.Ordinal) &&
+                   !evManual.Feedback.Contains("`retreat`", StringComparison.Ordinal) &&
                    !evManual.Feedback.Contains("instant_resolve_battle", StringComparison.Ordinal) &&
-                   !evManual.Feedback.Contains("retreat_battle", StringComparison.Ordinal),
+                   !evManual.Feedback.Contains("retreat_battle", StringComparison.Ordinal) &&
+                   !evManual.Feedback.Contains("confirm_battle", StringComparison.Ordinal),
                 $"Confirm-only must not mention disabled instant/retreat:\n{panelManual}\n---\n{evManual.Feedback}");
 
             // (d) Validator says NO (no confirm/instant/retreat allowed) -> says none available + refresh.
@@ -359,9 +363,12 @@ public static class SR04MilTacticalTests
             var evNo = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
                 0, cmd, ticket, Wrap(10, MakeBattle(false, false, canConfirm: false)), Wrap(11, MakeBattle(true, false, canConfirm: false)));
             Assert(panelNo.Contains("No confirm/instant/retreat action is currently available", StringComparison.Ordinal) &&
-                   evNo.Feedback.Contains("No confirmation action is currently available", StringComparison.Ordinal),
+                   evNo.Feedback.Contains("No confirmation action is currently available", StringComparison.Ordinal) &&
+                   !evNo.Feedback.Contains("`battle_command`", StringComparison.Ordinal),
                 $"Disabled Confirmation must state none available:\n{panelNo}\n---\n{evNo.Feedback}");
         });
+
+        R291BattleFeedbackTests.Register(run);
 
         run("SR04-4 (SR03-P2-1): ZeroRenderBattleAckShim gates Order 153 retries with stepped backoff while preserving MR05/MR07/MR11/MR12 pins", () =>
         {

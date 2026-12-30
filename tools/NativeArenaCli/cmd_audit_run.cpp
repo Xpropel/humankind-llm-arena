@@ -4,6 +4,7 @@
 #include "audit_consistency.hpp"
 #include "audit_in_transit.hpp"
 #include "audit_eliminations.hpp"
+#include "audit_release.hpp"
 #include "audit_readiness.hpp"
 #include "audit_request_proof.hpp"
 #include "audit_extras.hpp"
@@ -367,7 +368,12 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
     audit_match_manifest(run_dir, manifest, extra_failures);
     if (llm_ok) audit_codex_rows(run_dir, llm_rows, extra_failures);
     MarkerCoverageSummary markers;
-    audit_session_complete_markers(run_dir, required_seats, required_turns, manifest.game_id, manifest.last_load_id, opts.strict_admission, ref_turns, elim_from_turn, markers, extra_failures);
+    const bool review_loss = opts.strict_admission &&
+        release_detail::needs_check(run_dir, tm_rows, required_seats, elim_from_turn);
+    if (!review_loss) {
+        audit_session_complete_markers(run_dir, required_seats, required_turns, manifest.game_id, manifest.last_load_id,
+                                       opts.strict_admission, ref_turns, elim_from_turn, markers, extra_failures);
+    }
 
     ActionAuditSummary actions;
     std::vector<JsonValue> aa_rows;
@@ -407,23 +413,40 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
         const bool b_ok = fs::exists(run_dir / "native_scoreboard.json", ec) && read_utf8_no_bom_file(run_dir / "native_scoreboard.json", "B_BOM", "B_ERR", braw, ignored_mb) && parse_json_strict(braw, bdoc, berr) && bdoc.is_object();
         const bool req_proof = opts.require_request_proof || has_request_proof_schema(run_dir, llm_rows, m_ok ? &mdoc : nullptr, m_ok);
         const bool full_schema = opts.require_request_proof || has_full_admission_schema(run_dir, m_ok ? &mdoc : nullptr, m_ok, b_ok ? &bdoc : nullptr, b_ok);
+        auto release_from_turn = elim_from_turn;
+        const bool early_proof = review_loss && m_ok && full_schema && llm_ok && req_proof;
+        if (review_loss) {
+            std::vector<JsonValue> tools;
+            if (early_proof) {
+                audit_request_and_raw_response_proof(run_dir, llm_rows, aa_rows, aa_loaded, extra_failures);
+                audit_tool_calls_and_ledger_binding(run_dir, llm_rows, aa_rows, aa_loaded, &mdoc, true, extra_failures, &tools);
+            }
+            if (!early_proof || !aa_loaded || !tm_loaded || !extra_failures.empty() || !failures.empty() ||
+                !release_detail::verify(run_dir, required_seats, tm_rows, mdoc,
+                                        {llm_rows, tools, aa_rows, actions}, elim_from_turn, release_from_turn)) {
+                extra_failures.push_back({"ELIMINATION_STATE_CONFLICT",
+                    "cannot bind pre-release loss to the original opening, life, clocks and order ledgers"});
+            }
+            audit_session_complete_markers(run_dir, required_seats, required_turns, manifest.game_id, manifest.last_load_id,
+                                           true, ref_turns, release_from_turn, markers, extra_failures);
+        }
         std::set<std::int64_t> invalid_batch_seqs;
         collect_invalid_tool_batch_seqs(run_dir, aa_rows, aa_loaded, invalid_batch_seqs);
         std::map<int, std::set<std::int64_t>> turns_by_seat;
         for (const auto& kv : seat_stats) turns_by_seat.emplace(kv.first, kv.second.succeeded_turns);
         audit_strict_admission_checks(required_seats, required_turns, turns_by_seat, seen_tm, global_turns,
-                                      parse_stats, actions, board, manifest, elim_from_turn,
+                                      parse_stats, actions, board, manifest, elim_from_turn, release_from_turn,
                                       parse_stats.recovered_seats, extra_failures, full_schema, &invalid_batch_seqs);
         audit_strict_terminal_and_consistency(required_seats, seen_tm, global_turns, llm_term, tm_term,
-                                              actions, board, manifest, elim_from_turn, extra_failures);
+                                              actions, board, manifest, release_from_turn, extra_failures);
         audit_sr16_consistency(run_dir, required_seats, ref_turns, aa_rows, aa_loaded, tm_rows, tm_loaded, board, manifest, extra_failures);
         audit_terminal_crosscheck(run_dir, required_seats, ref_turns, tm_rows, tm_loaded, m_ok ? &mdoc : nullptr, m_ok, b_ok ? &bdoc : nullptr, b_ok, extra_failures);
         if (m_ok && full_schema) {
             audit_strict_model_overrides(mdoc, opts.expected_models, opts.has_expected_models, extra_failures);
-            if (llm_ok && req_proof) {
+            if (llm_ok && req_proof && !early_proof) {
                 audit_request_and_raw_response_proof(run_dir, llm_rows, aa_rows, aa_loaded, extra_failures);
                 audit_tool_calls_and_ledger_binding(run_dir, llm_rows, aa_rows, aa_loaded, &mdoc, m_ok, extra_failures);
-            } else if (llm_ok) {
+            } else if (llm_ok && !req_proof) {
                 audit_tool_call_seq_binding_only(run_dir, llm_rows, extra_failures);
             }
         }

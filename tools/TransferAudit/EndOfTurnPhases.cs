@@ -21,6 +21,13 @@ internal sealed partial class Trial
         var successes=batch.Where(t=>t.S("ToolName")=="end_turn" && t.B("Succeeded")).OrderBy(t=>t.I("ProviderCallSequence")).ToArray();
         if(successes.Length==0 || posts[0].S("ActionId")!=successes[0].S("ToolCallId") ||
             successes.Select(x=>x.S("ToolCallId")).Distinct().Count()!=successes.Length)return null;
+        return VerifyRecordedGates(turn,seat,opening,stages,batch,successes,archivedFrames,typed);
+    }
+
+    // A decision can precede elimination without ever becoming a ready post.
+    // Keep the gate checks independent of the existing posted-order requirement.
+    static GateRef[]? VerifyRecordedGates(int turn,int seat,int opening,J[] stages,J[] batch,J[] successes,bool archivedFrames,bool typed)
+    {
         var rows=new List<GateRef>();int last=0,seq=0,frame=opening,observation=0;
         DateTimeOffset time=DateTimeOffset.MinValue;
         foreach(var gate in successes){

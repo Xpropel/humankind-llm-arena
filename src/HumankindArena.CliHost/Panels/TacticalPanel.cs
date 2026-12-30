@@ -81,13 +81,19 @@ public static partial class EnginePanelInspector
                 sb.AppendLine($"Own siege continuation submitted={t.WantsToContinueSiege.Value}.");
             if (TacticalRules.IsOurPhase(battle, viewer))
             {
-                sb.AppendLine("Your tactical input is active. Available phase actions " + string.Join(", ", TacticalRules.Options(battle, viewer)));
-                if (phase == BattleActionPolicy.StateDeployment)
-                    sb.AppendLine($"Deployment phase: reposition/swap units within your deployment area or end deployment via `battle_command`. Preview valid deployment cells with targetId=\"battle:{battle.BattleGuid}:unit:<battleUnitId>\". (Attack/melee previews apply during `ContenderRound`.)");
-                else
-                    sb.AppendLine($"Preview reachable cells with targetId=\"battle:{battle.BattleGuid}:unit:<battleUnitId>\". Use one battle prefix per targetId. Use a deployed idle unit for highlights via battle:{battle.BattleGuid}:unit:<battleUnitId>:around. For one visible unit or wall use battle:{battle.BattleGuid}:unit:<battleUnitId>:<x>:<y>. For melee inspect :approaches or one :via:<x>:<y> and copy the returned penultimateTileIndex.");
-                sb.AppendLine("Use battle_command with the listed battleUnitId. Send one battle_command per battle per response. Refresh after each order. End deployment or round explicitly."+
-                    (t.RequireManualBattles?" Manual battle settings apply.":" You may also use ai to delegate."));
+                var options = TacticalRules.Options(battle, viewer);
+                bool placement = phase == BattleActionPolicy.StateDeployment;
+                sb.AppendLine("Your tactical input is active. Available phase actions " + string.Join(", ", options));
+                if (placement)
+                    sb.AppendLine(options.Contains(TacticalRules.Move)
+                        ? $"Deployment phase: inspect battle:{battle.BattleGuid}:unit:<battleUnitId> for your area. Move or swap where offered."
+                        : "Deployment phase: check your roster for unit options.");
+                else if (options.Any(TacticalRules.IsCellAction))
+                    sb.AppendLine($"Use one battle:{battle.BattleGuid}:unit:<battleUnitId> prefix. Omit the suffix for range. Add :around for highlights or :<x>:<y> for a visible cell. For melee append :approaches or :via:<x>:<y> and copy penultimateTileIndex.");
+                string end = placement ? TacticalRules.EndPlacement : TacticalRules.EndRound;
+                sb.AppendLine($"Send one battle_command per battle per response. Refresh after each order. To finish, send only battleId and action={end}." +
+                    (t.RequireManualBattles ? " Manual battle settings apply." :
+                        t.CanSetAiControlNow == true && t.OwnContenderVerified == true ? " If offered, ai with enabled=true delegates this battle." : ""));
             }
             else if (t.PlayerControlEnabled)
                 sb.AppendLine(t.ForceAIControl == true ? "Own tactical decisions delegated." : "No unit input requested in this phase.");

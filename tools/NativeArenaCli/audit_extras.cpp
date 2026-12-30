@@ -468,6 +468,7 @@ void audit_strict_admission_checks(const std::set<int>& required_seats,
                                    const ScoreboardSummary& board,
                                    const ManifestSummary& manifest,
                                    const std::map<int, std::int64_t>& elim_from_turn,
+                                   const std::map<int, std::int64_t>& release_from_turn,
                                    std::vector<int>& out_recovered_seats,
                                    std::vector<AuditExtraFailure>& out_failures,
                                    bool require_recovery_phase,
@@ -491,6 +492,17 @@ void audit_strict_admission_checks(const std::set<int>& required_seats,
                                 "commonTurns=" + std::to_string(common.size()) +
                                     " need>=" + std::to_string(required_turns)});
     }
+    // The minimum-turn threshold must not hide a missing original caller
+    // just because this is the last played turn before a verified loss.
+    for (const auto& loss : elim_from_turn) {
+        if (static_cast<std::int64_t>(common.size()) >= required_turns &&
+            loss.second > 0 && required_seats.count(loss.first) != 0u &&
+            tm_turns.count(loss.second - 1) != 0u && common.count(loss.second - 1) == 0u) {
+            out_failures.push_back({"DISJOINT_SEAT_TURNS", "incomplete opening calls before loss at T" +
+                                                        std::to_string(loss.second - 1)});
+            break;
+        }
+    }
     // 1b. Strict contiguous completed turns (turn_gap) + per-turn exact unique valid-ready seat coverage.
     if (!common.empty()) {
         std::vector<std::int64_t> sorted_common(common.begin(), common.end());
@@ -508,7 +520,7 @@ void audit_strict_admission_checks(const std::set<int>& required_seats,
                 out_failures.push_back({"MISSING_READY_SEAT", "T" + std::to_string(t) + " has no valid ready rows"});
                 continue;
             }
-            for (int seat : active_seats_at_turn(required_seats, t, elim_from_turn)) {
+            for (int seat : active_seats_at_turn(required_seats, t, release_from_turn)) {
                 const auto s_it = t_it->second.find(seat);
                 if (s_it == t_it->second.end() || s_it->second == 0) {
                     out_failures.push_back({"MISSING_READY_SEAT",

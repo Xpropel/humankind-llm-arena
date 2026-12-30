@@ -45,6 +45,20 @@ For the bridge, replace the placeholder with the absolute path to your local gam
 
 The build task supports only these three targets. The repository also includes source for the other solution components and the C++17 native tools. Historical scripts and live tests require separate verification in their approved workspaces. No step automatically starts a model or deploys the plugin.
 
+## Trace one decision
+
+Bind each read by game, load, seat, turn, frame, observation sequence and capture time. A turn can contain several visibility changes. Check the opening overview against its own seat snapshots and compare the player's decision with the matching opening record. Different capture frames can explain a count change only when the individual tile sets support it.
+
+Compare each value against the source used to display it. The ordered research queue can extend beyond an AI projection. A shared project's total can differ from the amount invested locally. For city production and science, preserve the base and the rate after the active mode has taken effect.
+
+Inspect the native ticket, the before and after views, and the tool response separately. A move to the requested tile proves arrival. A later settlement may belong to a separate order. Require that order's own observation pair and check its receipt against the next eligible model request. Keep missing observations unresolved.
+
+## Resume at a turn boundary
+
+Verify the unused boundary, the original journal digests and the current game, load and seat identities. Same-load continuation also requires matching host, client, contracts, bridge, simulation and player manual versions. Keep the original duration and player settings. A changed build needs a new verified handoff. Save a named checkpoint and verify it before leaving a held game. After loading, compare the map, players, armies, settlements and balances before allowing model calls. Keep records from the old load separate.
+
+The spectator has access to the whole world. Keep spectator captures and operator records outside all player requests. A battle report describes that battle. For the overall winner, require a published game result and check the final roster against the active victory rule.
+
 ## Model configuration and test coverage
 
 The [sample profiles](../scripts/profiles) document the parameter structure, including a [four-seat example](../scripts/profiles/xs-deepseek-1214.example.json). They contain no user credentials. The reserved host `relay.example.invalid` cannot serve live requests. A separate runtime environment manages real endpoints, model permissions and credentials.

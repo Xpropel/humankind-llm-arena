@@ -82,6 +82,8 @@ internal sealed partial class Trial
             IndustryPerTurn=rate,Reserve=reserve,ProjectGainPerTurn=income,UiDisplayedGain=quote,
             PresentationQueueFrame=ui.P("ConstructionQueueFrame").D(),ProjectCost=cost,ProjectInvested=invested,
             CappedStockAndRate=candidate,ArithmeticAgrees=candidate.HasValue && candidate==quote,
-            DisplayedTurns=ui.P("RemainingProductionTurns").D(),ProjectTurns=b.P("NumberOfRemainingProductionTurns").D()});
+            DisplayedTurns=ui.P("RemainingProductionTurns").D(),ProjectTurns=b.P("NumberOfRemainingProductionTurns").D(),
+            PauseDisplay=shifted && initial[0].S("Category")=="EmpireWideConstructionParticipation"
+                ? ReadSharedPause(w,a,b) : null});
     }
 }

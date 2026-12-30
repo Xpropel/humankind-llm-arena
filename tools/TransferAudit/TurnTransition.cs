@@ -23,6 +23,11 @@ internal sealed partial class Trial
         Require(completed.Distinct().Count()==completed.Length && completed.Skip(1).Select((x,i)=>x-completed[i]).All(gap=>gap==1),
             "Turn sequence discontinuity");
         if(!live)CheckValue("ClosedTrial",0,-1,0,-1,"TurnRows",m.P("TotalTurnsCompleted").Value(),played.Length.ToString());
+        // An in-progress ledger can still be appending a release. Never excuse a
+        // missing post from a live prefix. An unmatched closed claim is a conflict.
+        J[] losses=live ? Array.Empty<J>() : ReadRows("operator_eliminations.jsonl");
+        bool journal=EliminationJournalBound(played,losses);
+        if(!journal)CheckValue("TurnRelease",0,-1,0,-1,"EliminationJournal","bound","invalid");
         foreach(var row in played)
         {
             int t=row.I("Turn"),f=row.I("OpeningFrame");
@@ -32,14 +37,14 @@ internal sealed partial class Trial
                 "Lost control roster");
             var ready=orders.Where(a=>a.I("Turn")==t && a.S("Outcome")=="TurnControl" && a.S("ActionType")=="end_turn").ToArray();
             var following=row.P("Following");var gate=row.P("BeforeReadyWait");
-            CheckValue("TurnTransition",t,-1,0,f,"Controllers",controlled.Length.ToString(),ready.Length.ToString());
+            var required=ReleaseControllers(row,op,played,controlled,ready,losses,journal,ReadUnsentDecision);
             CheckValue("TurnTransition",t,-1,0,f,"NoRoundCap","0",row.P("RoundCapAutoFinalizedSessions").Value());
             bool clean=gate.B("HookBound") && gate.B("Enabled") && gate.I("ReadFailures")==0 && gate.I("ObservedForcedReleases")==0;
             CheckValue("TurnTransition",t,-1,0,f,"Barrier","bound",clean?"bound":"uncertain");
             bool terminal=following.S("Status")=="EndGame" || row.S("EndGameStatus")=="EndGame";
             CheckValue("TurnTransition",t,-1,0,f,"NextTurn",(t+1).ToString(),following.P("Turn").Value(),terminal?"EndGame":null);
             if(!terminal)CheckValue("TurnTransition",t,-1,0,f,"NextFrame","advanced",following.I("Frame")>f?"advanced":"stale");
-            foreach(int seat in controlled)
+            foreach(int seat in required)
             {
                 string path=$"turns/turn_{t:D4}/empire_{seat}";
                 void Result(string name,bool ok)=>CheckValue("TurnRelease",t,seat,0,f,name,"verified",ok?"verified":"invalid");

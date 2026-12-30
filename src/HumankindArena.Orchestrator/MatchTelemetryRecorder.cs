@@ -19,7 +19,6 @@ public sealed partial class MatchTelemetryRecorder
     private long _feedbackSequence;
     private long _manifestFlushCount;
     internal long ManifestFlushCount => Interlocked.Read(ref _manifestFlushCount);
-
     private readonly string _manifestPath;
     private readonly string _turnMetricsPath;
     private readonly string _llmCallsPath;
@@ -150,6 +149,7 @@ public sealed partial class MatchTelemetryRecorder
     {
         lock (_fileLock)
         {
+            if (string.IsNullOrEmpty(_manifest.GameId)) CaptureCountedSeats(_manifest, overview);
             _manifest.GameId = overview.GameId ?? string.Empty;
             _manifest.LastLoadId = overview.LoadId ?? string.Empty;
             _manifest.WorldSeed = overview.WorldSeed;

@@ -76,6 +76,25 @@ public sealed partial class SimulationOrderToolHandler
             int.TryParse(cmd.Parameters?.GetValueOrDefault("maxTurns"),NumberStyles.None,CultureInfo.InvariantCulture,out int horizon) && horizon>0 &&
             ulong.TryParse(cmd.Parameters?.GetValueOrDefault("armyGuid"),NumberStyles.None,CultureInfo.InvariantCulture,out var army) && army>0)
         {
+            // QueryPlayerPath can fail before a request exists or while checking the reply.
+            // Preserve the bridge's reason. Neither case supplies a hidden route or an obstacle.
+            const string refresh="Refresh this army and its destination.";
+            if (view?.Meta is {BridgeVersion:"0.6.20",IsAlive:true,WorldSeed:null} &&
+                result is {OrderResponse:"PlayerPathUnavailable",ActionType:"move_army",ValidationFrame:null,
+                    ValidationStatus:null,ValidationReadings:null,EngineFailureFlags:null,FailureCode:null,
+                    SubmittedTargetTile:null,SubmittedTargetKind:null,SubmittedVisibleSettlement:null,
+                    EngagementReceipt:null,VerificationMessage:null} &&
+                !string.IsNullOrWhiteSpace(cmd.ActionId) && cmd.ActionId==result.ActionId &&
+                result.Message is refresh or "Incomplete player route. No order sent." or
+                    "Player path request AiSnapshotBusy (transient AI snapshot lock contention). Retry shortly. No order sent." or
+                    "Player path request Unavailable. No order sent." or "Player path request DispatchUnavailable. No order sent." or
+                    "Player path request Stale. No order sent." or "Player path request Timeout. No order sent." or
+                    "Player path request RequestFailed. No order sent.")
+            {
+                string unsent=result.Message==refresh?" No order sent.":"";
+                return $"{unsent} You selected maxTurns={horizon}. No path verdict confirmed. "+
+                    $"Refresh view_panel(tab=\"military\"). If still listed, check range:{army}:{horizon} for visible candidates only. No automatic retry.";
+            }
             string scope="";
             if (view?.Meta is {IsAlive:true,WorldSeed:null,WorldWidth:>0,WorldHeight:>0} m &&
                 view.UnavailableSections is {Count:0} && view.Map is {HexTilesIncluded:true} &&

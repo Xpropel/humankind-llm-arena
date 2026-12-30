@@ -7,6 +7,7 @@ internal sealed partial class Trial
 {
     static void ReleaseControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit)
     {
+        EliminationReleaseControls(check,edit);
         J Row(object value)=>JsonSerializer.SerializeToElement(value);
         const string reply="End request recorded for T7 E3. Engine readiness is checked separately.";
         J Gate(int seq,int frame,int seen,string id)=>Row(new{Turn=7,EmpireIndex=3,ProviderCallSequence=seq,Round=seq==431?10:3,

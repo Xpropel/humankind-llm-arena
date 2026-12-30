@@ -185,7 +185,7 @@ internal static partial class Native411MatrixBuilder
             bool hasBridge = ParseBoolStrict(row["HasBridgeConstructor"].Trim(), "HasBridgeConstructor", nc);
             bool hasUiOrCursor = ParseBoolStrict(row["HasPlayerOrCursorEntry"].Trim(), "HasPlayerOrCursorEntry", nc);
             string toolDesc = row["DirectOrIndirectTool"].Trim();
-            string nativeScope = nativeByClass[nc]["复查范围"].Trim();
+            string nativeScope = nativeByClass[nc][AuditReportLabels.CatalogScope].Trim();
             string nativeValidation = row["NativeValidation"].Trim();
 
             var (statusBucket, reason) = ClassifyStatusBucket(nc, originalCls, hasBridge, toolDesc);
@@ -579,17 +579,16 @@ internal static partial class Native411MatrixBuilder
         string nativePath)
     {
         var proofRequired = new[] { "Type", "NativeClass", "Classification", "DirectOrIndirectTool", "HasBridgeConstructor", "HasPlayerOrCursorEntry", "SeatGuard", "OwnershipGuard", "FowGuard", "NativeValidation", "ReceiptVerifier", "IlEvidenceNote" };
-        var nativeRequired = new[] { "类型", "原生类", "复查范围", "桥构造", "调试或编辑器构造", "其他构造" };
 
         var (proofHeaders, proofRows) = ReadCsv(proofPath);
         VerifyColumns(proofHeaders, proofRequired, Path.GetFileName(proofPath));
         var (nativeHeaders, nativeRows) = ReadCsv(nativePath);
-        VerifyColumns(nativeHeaders, nativeRequired, Path.GetFileName(nativePath));
+        VerifyCatalogColumns(nativeHeaders, Path.GetFileName(nativePath));
 
         var nativeByClass = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var row in nativeRows)
         {
-            string nc = row["原生类"].Trim();
+            string nc = row[AuditReportLabels.CatalogClass].Trim();
             if (!nativeByClass.TryAdd(nc, row))
                 throw new InvalidDataException($"Duplicate native class in {Path.GetFileName(nativePath)}: {nc}");
         }
@@ -603,9 +602,17 @@ internal static partial class Native411MatrixBuilder
         return (proofRows, nativeByClass);
     }
 
-    private static void VerifyColumns(HashSet<string> actual, string[] required, string fileName)
+    internal static void VerifyCatalogColumns(HashSet<string> actual, string fileName)
     {
-        var missing = required.Where(c => !actual.Contains(c)).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        var names = AuditReportLabels.CatalogColumns;
+        VerifyColumns(actual, names.Keys.ToArray(), fileName, names);
+    }
+
+    private static void VerifyColumns(HashSet<string> actual, string[] required, string fileName,
+        IReadOnlyDictionary<string, string>? displayNames = null)
+    {
+        var missing = required.Where(c => !actual.Contains(c))
+            .Select(c => displayNames == null ? c : displayNames[c]).OrderBy(c => c, StringComparer.Ordinal).ToList();
         if (missing.Count > 0)
             throw new InvalidDataException($"Missing columns in {fileName}: {string.Join(", ", missing)}");
     }

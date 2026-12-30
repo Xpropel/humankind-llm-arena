@@ -119,7 +119,7 @@ public static partial class TurnPromptAssembler
             view.Military.VisibleForeignArmiesTotalCount, view.Military.VisibleForeignArmies.Count);
         int foreignObservedUnits = view.Military.VisibleForeignArmies.Sum(fa => fa != null && fa.Units != null ? fa.Units.Count : 0);
         bool anyUnknownForeignArmyUnits = view.Military.VisibleForeignArmies.Any(
-            fa => fa == null || fa.UnitsTotalCount < 0 || (fa.UnitsTotalCount == 0 && (fa.Units == null || fa.Units.Count == 0)));
+            fa => !EnginePanelInspector.KnownForeignUnitTotal(fa));
         int? foreignUnitsTotal = !anyUnknownForeignArmyUnits && view.Military.ForeignArmyUnitsTotalCount >= 0
             ? (int?)view.Military.ForeignArmyUnitsTotalCount
             : (!anyUnknownForeignArmyUnits && view.Military.VisibleForeignArmies.Count > 0
@@ -257,11 +257,12 @@ public static partial class TurnPromptAssembler
                 int unitsShown = fa.Units != null ? Math.Min(fa.Units.Count, ctx.BudgetPolicy.ResolveMaxForeignUnitsShown(compactForeign)) : 0;
                 string fUnits = string.Join(", ", (fa.Units ?? new List<UnitCompleteState>()).Take(unitsShown)
                     .Select(u => OfficialEnglishLocalization.ResolveOfficialTitle(u.DefinitionName, u.LocalizedName) ?? u.DefinitionName));
-                if (fa.UnitsTotalCount >= 0 && fa.UnitsTotalCount > unitsShown)
+                bool knownTotal = EnginePanelInspector.KnownForeignUnitTotal(fa);
+                if (knownTotal && fa.UnitsTotalCount > unitsShown)
                     fUnits += $" (+{fa.UnitsTotalCount - unitsShown} more)";
-                else if (fa.UnitsTotalCount < 0 && observedInArmy > unitsShown)
+                else if (!knownTotal && observedInArmy > unitsShown)
                     fUnits += $" (+{observedInArmy - unitsShown} more observed)";
-                string unitCountTag = fa.UnitsTotalCount > 0 || (fa.UnitsTotalCount == 0 && observedInArmy > 0)
+                string unitCountTag = knownTotal
                     ? $" (n={fa.UnitsTotalCount})"
                     : (observedInArmy > 0
                         ? (compactForeign ? $" (obs={observedInArmy}/?)" : $" (observed={observedInArmy}, total=unknown)")

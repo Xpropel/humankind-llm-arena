@@ -102,6 +102,7 @@ internal sealed partial class Trial
                 var view=ReadView(file,turn,seat,frame,row.S("Sha256"),true);
                 openings.Add((turn,seat),frame);
                 signOpeningHashes.Add((turn,seat),row.S("Sha256"));
+                RememberReleaseOpening(view,turn,seat,frame,row.S("Sha256"));
                 NoteArmyOpening(view,turn,seat,frame,row.S("Sha256"));
                 NoteOutpostStart(view,turn,seat,frame,row.S("Sha256"));
                 if(ObservedResearch(view) is {} research)firstResearch.Add((turn,seat),research);

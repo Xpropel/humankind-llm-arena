@@ -621,7 +621,7 @@ public static partial class EnginePanelInspector
         float mpLeft = clamped * speed;
         return mpLeft > 0f && mpLeft < 0.05f
             ? FractionalMove(mpLeft,speed,true)
-            : FormattableString.Invariant($"{mpLeft:0.0}/{speed:0.0}({RemainingShare(clamped)}%)");
+            : FormattableString.Invariant($"{mpLeft:0.#}/{speed:0.#}({RemainingShare(clamped)}%)");
     }
 
     private static string FormatCompactOwnArmyFlags(ArmyCompleteState a, string goToStr, string goToTurn)

@@ -109,7 +109,7 @@ public static partial class ArchitectureUnitTests
             int mercGateAt = code.IndexOf("if (merc.PoolAllocationIndex < 0", StringComparison.Ordinal);
             int mercAddAt = code.IndexOf("view.Economy.MercenaryInfos.Add(dto);", StringComparison.Ordinal);
             Assert(mercGateAt >= 0 && mercAddAt > mercGateAt,
-                "B-C2: the mercenary pool gate must run before the DTO is added (E0 included 鈥?no viewer special-case).");
+                "B-C2: Check the mercenary pool before adding the DTO, including for E0.");
             Assert(!code.Contains("viewerIndex == 0 &&", StringComparison.Ordinal) &&
                    !code.Contains("viewerEmpireIndex == 0 &&", StringComparison.Ordinal),
                 "B-C2: no E0 (viewer index 0) exemption may bypass the pool gate.");
@@ -131,7 +131,7 @@ public static partial class ArchitectureUnitTests
             Batch2AssertContains(code, "private static readonly Type EditablePropertyType = AccessTools.TypeByName(Amplitude.Framework.Simulation.EditableProperty);",
                 "B-C3: the EditableProperty engine type must be resolved explicitly");
             Batch2AssertContains(code, "AccessTools.Property(EditablePropertyType, Value)",
-                "B-C3: MajorEmpire.OccupiedCityCount is an EditableProperty 鈥?its Value is a PROPERTY on that struct");
+                "B-C3: For MajorEmpire.OccupiedCityCount, read Value as a property of the EditableProperty struct.");
             Batch2AssertContains(code, "EditablePropertyType.IsAssignableFrom(boxType)",
                 "B-C3: the reader must dispatch on the box's OWN runtime type (Property vs EditableProperty are unrelated structs)");
             Batch2AssertContains(code, "if (EditablePropertyType != null && EditablePropertyType.IsAssignableFrom(boxType)) valueProperty = PiEditablePropertyValue;",
@@ -179,7 +179,7 @@ public static partial class ArchitectureUnitTests
             int tryBatchAt = inspector.IndexOf("EffectMapperAccess.TryRunBatch(", StringComparison.Ordinal);
             int exitAt = inspector.IndexOf("EffectMapperAccess.ExitEvaluation();", StringComparison.Ordinal);
             Assert(tryBatchAt >= 0 && exitAt > tryBatchAt,
-                "B-C4: ExitEvaluation (gate release) must come after TryRunBatch returns 鈥?the drain finished first.");
+                "B-C4: Release the evaluation gate only after TryRunBatch returns and processing has drained.");
         });
 
         Run("261. V067 B-H2: siege action flags are viewer-role specific (no besieger/defender swap on the simBattle==null fallback), fresh 0-engine sieges report 0, and a stale UI non-zero never overwrites an L1 zero", () =>
@@ -262,7 +262,7 @@ public static partial class ArchitectureUnitTests
             int investAt = map.IndexOf("dto.CurrentProductionInvested = headInvested;", StringComparison.Ordinal);
             Assert(stockAt >= 0 && investAt > stockAt, "B-H6: the Reserve and the Invested surfaces must be assigned separately.");
             Batch2AssertContains(map, "NativeValue.ExactPrice(uiSettlementInfo.Value.CurrentConstructionInfo.ProductionInvested);",
-                "B-H6: the UI fallback may only fill Invested 鈥?never mirror it into Reserve");
+                "B-H6: The UI fallback may fill Invested only. Never copy it into Reserve.");
 
             // (d) B-H7: skipped empty engine lines must remap ConditionIndexPerEffect and TotalLines must be set.
             string mapper = V065Code("src/HumankindLLMBridge/EffectMapperAccess.cs");

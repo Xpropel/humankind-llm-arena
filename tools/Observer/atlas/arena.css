@@ -43,8 +43,8 @@ button svg{width:20px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-lin
 footer{font-size:12px;color:#91a5b5;justify-content:space-between;gap:8px;margin-bottom:20px;flex-wrap:wrap}
 @media(min-width:1600px){.row{padding:18px 24px;gap:14px}.rname strong{font-size:19px}.stat b{font-size:19px}.metrics{margin:21px auto 23px}.bar{height:55px}}
 @media(max-width:1200px){.grid{gap:12px}.row{gap:8px;padding:10px 14px}.legend{gap:12px}.metrics>div{padding-left:18px}.bar{gap:10px;padding-inline:13px}#account{column-gap:12px}.summaryBody{padding:14px}.rname strong{font-size:15px}}
-@media(max-width:960px){.rules{display:none}.grid{grid-template-columns:minmax(0,1fr)}#roster{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}#canvasBox{min-height:275px}.metrics>div{padding-left:12px}.metrics b{font-size:22px}.metrics label{font-size:11px}.turn>span{display:none}.metrics>.turn{flex:.45}.lower .summary{grid-row:1}}
-@media(max-width:670px){.mast{height:62px}.brand h1{font-size:16px;letter-spacing:2px}.brand>div>div{font-size:9px}.brand svg{height:30px}.brand{gap:8px}.session{gap:12px}#clock{font-size:12px}#live{font-size:10px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin:12px 0}.metrics .turn strong{font-size:22px}.metrics .turn label{letter-spacing:.3px}.metrics>div:nth-child(4){padding-left:0;border:0}.metrics b{font-size:19px}.bar h2{font-size:14px}.tabs button{padding-inline:8px}.bar{gap:6px;padding-inline:10px;height:47px}.bar>#size,.bar>#stamp{display:none}.legend small{display:none}.legend{padding:7px 10px;gap:7px;font-size:11px}.legend i{margin-right:3px}.legend button{font-size:11px;padding:2px 5px}.compass{top:6px;left:8px}.compass svg{width:26px}.compass span{font-size:10px}#roster{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}#canvasBox{min-height:170px}.zoom{bottom:7px;right:7px}.zoom button{height:26px;width:26px}#focus{font-size:12px;padding:8px 11px}.item{padding:9px;gap:7px;font-size:12px}.item small{display:none}footer{font-size:11px}}
+@media(max-width:960px){.rules{display:none}.grid{grid-template-columns:minmax(0,1fr)}#roster{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}#canvasBox{min-height:275px}.metrics>div{padding-left:12px}.metrics b{font-size:22px}.metrics label{font-size:11px}.metrics>.turn{flex:.9;flex-wrap:wrap;gap:4px}.turn>span{padding:2px 5px;font-size:11px}.lower .summary{grid-row:1}}
+@media(max-width:670px){.mast{height:62px}.brand h1{font-size:16px;letter-spacing:2px}.brand>div>div{font-size:9px}.brand svg{height:30px}.brand{gap:8px}.session{gap:12px}#clock{font-size:12px}#live{font-size:10px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin:12px 0}.metrics .turn strong{font-size:22px}.metrics .turn label{letter-spacing:.3px}.metrics>div:nth-child(4){padding-left:0;border:0}.metrics b{font-size:19px}.bar h2{font-size:14px}.tabs button{padding-inline:8px}.bar{gap:6px;padding-inline:10px;height:47px}.bar>#size{display:none}.legend small{display:none}.legend{padding:7px 10px;gap:7px;font-size:11px}.legend i{margin-right:3px}.legend button{font-size:11px;padding:2px 5px}.compass{top:6px;left:8px}.compass svg{width:26px}.compass span{font-size:10px}#roster{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}#canvasBox{min-height:170px}.zoom{bottom:7px;right:7px}.zoom button{height:26px;width:26px}#focus{font-size:12px;padding:8px 11px}.item{padding:9px;gap:7px;font-size:12px}.item small{display:none}footer{font-size:11px}}
 
 :lang(zh-CN) .brand>div>div{font:600 12px/1.5 "Microsoft YaHei UI",sans-serif;letter-spacing:3px}:lang(zh-CN) .bar h2{letter-spacing:1px}:lang(zh-CN) .rname strong{font-size:17px}:lang(zh-CN) .stat small{font-size:12px}:lang(zh-CN) .row{gap:10px}:lang(zh-CN) .item{font-size:14px}:lang(zh-CN) .compass span{font:600 12px "Microsoft YaHei UI",sans-serif}
 #pose{display:block;font:12px/1.5 "Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere;color:#a8bdca}
@@ -57,3 +57,51 @@ footer{font-size:12px;color:#91a5b5;justify-content:space-between;gap:8px;margin
 .summaryBody p{line-height:1.6}
 #events .item{font-variant-numeric:tabular-nums}
 @media(max-width:420px){#account{column-gap:9px}.item{gap:5px}.item span{font-size:11px}.item mark{font-size:11px}}
+.strata{display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px;border-top:1px solid #243541;padding:6px 17px 8px;background:#0f1b26;color:#bfd1db;font-size:12px}
+.strata span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.strata i{display:inline-block;flex:none}
+.siteStar{color:#fff6c9;font:18px/1 "Segoe UI Symbol","Microsoft YaHei UI",sans-serif}
+.groundDot{border-radius:50%;border:2px solid #ffce7a;width:10px;height:10px;background:#765640}
+.blockDot{width:6px;height:6px;background:#bfdfed}
+#groundStamp{margin-left:auto;color:#a8bdca;font-size:inherit;line-height:1.5}
+#groundStamp.mapWarn{color:#ffd194}
+#legendNote{line-height:1.6;overflow-wrap:anywhere}
+.atlas:fullscreen #canvasBox{min-height:0}
+@media(max-width:1250px){#groundStamp{flex-basis:100%;margin-left:0}}
+@media(max-width:670px){.strata{gap:4px 10px;padding:5px 10px;font-size:11px}.strata span{gap:4px}#legendNote{left:7px;bottom:7px;max-width:calc(100% - 50px);font-size:11px;padding:4px 7px}}
+@media(max-height:440px){.atlas:fullscreen #focus{display:none}.atlas:fullscreen .strata,.atlas:fullscreen .legend{min-height:0;gap:3px 10px;padding-block:4px;font-size:11px}}
+#fronts:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;padding:7px 13px;background:#221e1c;border-block:1px solid #624635;max-height:110px;overflow:auto}
+#fronts .front{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;flex:auto;text-align:left;font-size:12px;letter-spacing:.25px;color:#ffd6a6;line-height:1.7;padding:1px 4px}
+#fronts b{color:#ffae71;font-weight:600}#fronts small{color:#f2dac1;font-size:12px}
+#fronts .jump{margin-left:auto;border:1px solid #a37852;border-radius:4px;padding:0 7px;color:#ffdcad}
+#fronts button:hover .jump,#fronts button:focus-visible .jump{background:#926038;color:#fff}
+@media(max-width:670px){#fronts:not([hidden]){padding:6px 8px}#fronts .front{gap:4px 7px}}
+@media(max-height:440px){.atlas:fullscreen #fronts:not([hidden]){max-height:52px;padding:3px}}
+/* Keep the map clock, battle phase and incomplete observations visible on small screens. */
+.summaryBody h3{display:block;overflow-wrap:anywhere}
+#account{grid-template-columns:repeat(2,minmax(0,1fr))}
+#account>div,.rfoot{flex-wrap:wrap}
+#account b,.stat b,.metrics b{overflow-wrap:anywhere}
+.stat>span,.metrics>div{min-width:0}
+#events .partial{font-size:12px;color:#ffd194;padding:8px 12px;background:#32271f}
+#events .skirmish{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px}
+#events .skirmish mark{grid-column:2/-1;text-align:left;color:#e4c897}
+.atlas:fullscreen{overflow-y:auto}
+.atlas:fullscreen #canvasBox{flex:1 1 auto;min-height:140px}
+@media(max-width:670px){
+ .mast{height:auto;min-height:62px;flex-wrap:wrap;gap:4px 8px;padding-block:7px}
+ .session{flex-wrap:wrap;gap:4px 9px}
+ .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .metrics>.turn{align-items:flex-start;flex-direction:column}
+ .lower .bar{height:auto;min-height:47px;flex-wrap:wrap;gap:4px 8px;padding-block:6px}
+ #stamp{order:1;flex-basis:100%;font-size:11px}
+ .tabs button{min-height:30px}
+ .zoom button{height:31px;width:31px}
+ #groundStamp{margin:0}
+ .atlas:fullscreen #canvasBox{aspect-ratio:auto!important}
+}
+@media(max-width:395px){
+ #account{grid-template-columns:minmax(0,1fr);row-gap:6px}
+ .stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat>span:nth-child(even){text-align:right}
+}

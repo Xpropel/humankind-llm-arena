@@ -43,6 +43,76 @@ public static partial class ArchitectureUnitTests
             Batch2AssertContains(map, "`2` turns for this row", "Map duration refers to the individual row.");
         });
 
+        Run("R291 shared queue legend separates identical project and city UI amounts from contributions", () =>
+        {
+            var legend = ConstructionQueueTiming.Legend;
+            Assert(System.Text.Encoding.UTF8.GetByteCount(legend) < 125 && legend.Contains("Round each ETA up for Cumul.") &&
+                   legend.Contains("Shared heads use project progress and ETA.") &&
+                   legend.Contains("City UI cannot prove contributions.") && legend.EndsWith("? = unknown.", StringComparison.Ordinal),
+                "Give the project and city UI distinct scopes within the original legend budget.");
+
+            // Keep the same numbers while changing their source. Amount equality alone proves no attribution.
+            var v = Batch2BaseView(2);
+            var city = v.Settlements.Single();
+            v.Meta.BridgeVersion = "0.6.20";
+            v.Meta.GameId = "synthetic"; v.Meta.LoadId = "only"; v.Meta.EmpireGuid = 12;
+            v.Meta.SandboxFrame = 23; v.Meta.SeatObservationSequence = 8;
+            v.Meta.CapturedAtUtc = DateTimeOffset.UnixEpoch.AddSeconds(23);
+            v.Economy.FixedPointScale = 1000;
+            city.CurrentProductionStock = 17; city.CurrentProductionInvested = 37.5m;
+            city.ObservedConstructionQueueLength = 1;
+            var row = new QueuedConstructionDto
+            {
+                QueueIndex = 0, ConstructionId = 71, Category = "Unit", DefinitionName = "Unit_Era1_Warrior",
+                TargetTileIndex = -1, TargetColumn = -1, TargetRow = -1, FailureFlags = "None",
+                InvestedProductionExact = 37.5m, InvestedProduction = 37.5f, ProductionCostExact = 150, ProductionCost = 150,
+                Presentation = new() { ConstructionQueueFrame = 7, ProductionInvestedExact = 37.5m, ProductionCostExact = 150,
+                    RemainingProductionTurns = 3, FailureFlags = "None" }
+            };
+            city.ConstructionQueue = [row];
+            string Receipt() => EditableQueueToolHandler.FormatLiveCityQueueTimeline(city, v);
+            string Stocks() => ConstructionQueueTiming.ProductionStocks(city, v);
+            const string ordinary = "Reserve=`17`, QueueHeadInvested=`37.5`";
+            string direct = Receipt();
+            Assert(Stocks() == ordinary && direct.Contains("UI progress 37.5/150 Ind") && !direct.Contains("shared project total"),
+                "Ordinary progress became pooled.");
+
+            row.ConstructionId = 72;
+            row.Presentation.ProductionInvestedExact = 0;
+            row.Presentation.ProductionCostExact = null;
+            row.Category = "EmpireWideConstructionParticipation";
+            row.DefinitionName = "Demo_Participation";
+            var project = new EmpireWideConstructionDto
+            {
+                EmpireIndex = 2, DefinitionName = "Demo_Project", ParticipationDefinitionName = row.DefinitionName,
+                Status = "InConstruction", IsAllocated = true, VisibleSiteOnly = false, IsFrozen = false,
+                ParticipantsObserved = true, ParticipatingSettlementGuids = [city.SettlementGuid], TileIndex = 7,
+                CostExact = 150, Cost = 150, InvestedExact = 37.5m, Invested = 37.5f, InvestedResource = 37.5f,
+                ProductionGainPerTurnExact = 60, ProductionGainPerTurn = 60,
+                RemainingTurns = 2, RawProductionTimer = 2, NumberOfRemainingProductionTurns = 2
+            };
+            v.WondersAndProjects.EmpireWideConstructions.Add(project);
+            var timing = ConstructionQueueTiming.For(row, city, v);
+            const string local = "local participation UI 0/? Ind";
+            string first = Receipt();
+            Assert(Stocks() == ordinary + " (current shared project total)" &&
+                   timing is { ProjectTimer: true, Turns: 2, UiTurns: 3 } &&
+                   first.Contains("shared project total 37.5/150 Ind") && first.Contains(local) &&
+                   first.Contains("Cumul ~`2`t") && first.Split(legend, StringSplitOptions.None).Length == 2,
+                "Shared ETA, UI timer and explicit zero must remain separate.");
+            row.Presentation.ProductionInvestedExact = 37.5m;
+            row.Presentation.ProductionCostExact = 150;
+            Assert(Receipt() == first.Replace(local, "local participation UI 37.5/150 Ind", StringComparison.Ordinal),
+                "Matching city UI amounts must change only the UI quote, never the project total or timing.");
+
+            project.ParticipantsObserved = null;
+            string unbound = Receipt();
+            Assert(Stocks().Contains("QueueHeadInvested=`Unknown` (shared project link unverified)") &&
+                   unbound.Contains("Shared project link unverified. City UI unavailable.") &&
+                   !unbound.Contains("local participation UI") && !unbound.Contains("shared project total"),
+                "Matching values cannot establish participation without a verified member list.");
+        });
+
         Run("FB35. Missing or blocked production cannot turn into a fictitious one-turn completion", () =>
         {
             var view = Batch2BaseView(1);

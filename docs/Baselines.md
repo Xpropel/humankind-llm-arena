@@ -14,6 +14,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r288` | Rechecks for march dispatch, battle previews and diplomatic replies, plus records of feedback delivery and decision times. Verified offline. | 3,708 |
 | `sr37-r289` | Verified army selectors, order intent and wake decisions. Two live turns checked after a protected reload. | 3,716 |
 | `sr37-r290` | Updated battle reserve and diplomatic gift checks, lookup feedback and the local spectator. See the verification scope below. | 3,731 |
+| `sr37-r291` | Focused tactical reads, catalog paging, controller checks and comparisons between player views and simulation data. | 3,747 |
 
 ### SHA-256 of the original packages
 
@@ -29,6 +30,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R288 | `9EF32E05148897CA9572A22E4D598620C1DD23B78BD5D6BC2E8FCE73B9C1BAE5` |
 | R289 | `BA2FD30ECD5BDE145B8A901770819CB62ACDAF73BE42EAFF310852F39E4D5DB7` |
 | R290 | `4A86B7DA4CF09FAD799D8106CFEB1B9EA14E0C290CD5DD88630B57E94E6748CF` |
+| R291 | `AE76B23D51976DCA58C411C9EC49FEFFB83D77017C7E53AF26C159C9808A053F` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -202,6 +204,23 @@ The [local spectator](../tools/Observer/atlas/Atlas.md) builds a shaded map from
 - The strict fallback check covered 4,495 sites. The historical check covered 36 frames from eight prior runs. Six fog-of-war comparisons covered 24 seat trials. The spectator passed six synthetic checks and a two-segment local integration check on a 13,158-tile recording. The integration check included denial of cross-origin reads.
 - All five offline release checks passed. The source archive matched all 3,731 file digests. Two English test corrections were already present in the previous public tag. The public source checker admits only the eight listed spectator files.
 - One deliberately incomplete replay still fails the closed-run gate. Its missing terminal evidence and missing independent observations cannot be supplied by later runs. These results do not establish complete order coverage or a finished match. The formal research gate remains closed.
+
+## R291 changes
+
+The military panel can narrow a battle read to a unit's moves, attacks or a selected cell. A visible opponent alone cannot authorize an order. Movement feedback distinguishes an incomplete route query from an actual path verdict. A city index request skips the unused full catalog, and explicit catalog pages count repeatable projects individually.
+
+The controller keeps the original roster separate from the current set of living players. The managed and native audit tools check elimination evidence. The transfer audit now compares the displayed production and research rates with the active city mode. It can also show when an AI projection, a settlement roster or a local investment differs from the amount shown to the player. The signed queue notice and the independent project reading remain separate observations.
+
+The [spectator](../tools/Observer/atlas/Atlas.md) distinguishes an outpost under construction from a completed camp, shows zero and unknown battle rounds separately, and keeps the phase and map frame visible on narrow screens.
+
+### R291 verification
+
+- The private build passed 6,641 managed unit tests and 153 native self-tests. The transfer audit passed 21,503 synthetic controls. The observer and scenario tools each passed 47 self-tests.
+- The 411-entry matrix matched its reference. All six fog-of-war pairs passed across 24 seat trials. The test rejected every variant with a deliberately introduced leak. Historical checks covered 36 frames from eight earlier runs. The strict fallback check examined 4,496 sites and found no unapproved entries.
+- All five offline release checks passed. The installed bridge and contracts also matched the release. The sealed source package matched 3,747 file digests. These counts describe the original build environment. The public tree excludes private dependencies and recordings.
+- The public spectator passed 18 synthetic checks. A separate local check used a recording with three segments and a live map feed. Four viewport widths from 360 to 1,440 pixels passed the layout check. These checks cover the observer only.
+- The source diagnostics retain raw disagreements and pending receipts. An explanation earns no additional order or delivery credit. Full match completion and every possible tactical or diplomatic order remain outside this verification scope. The formal research gate remains closed.
+- Two end-of-game cases still need independent checks. A missing roster row can obscure a surviving seat. The native strict audit can also disagree with a managed result when the first end signal and the published standings arrive on different frames. Check the declared roster and both observations before drawing a conclusion.
 
 ## Import policy
 

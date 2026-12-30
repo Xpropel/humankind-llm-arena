@@ -1,7 +1,7 @@
 'use strict';
 
 const http=require('node:http'),{parseArgs}=require('node:util'),{createHash}=require('node:crypto');
-const {directory,newCache,saveCache,localFile,survey,overview,seat,tile,bound,nonnegative,parse}=require('./survey.cjs');
+const {directory,newCache,saveCache,localFile,survey,overview,seat,tile,playerBound,nonnegative,parse,utcKey}=require('./survey.cjs');
 const landscape=require('./landscape.cjs');
 const HOST='127.0.0.1';
 const OVERVIEW='/api/v1/game/overview?fresh=false';
@@ -34,6 +34,8 @@ const num=x=>Number.isFinite(x)?x:null;
 const flag=x=>typeof x==='boolean'?x:null;
 const count=x=>nonnegative(x)?x:null;
 const stamp=v=>typeof v.CapturedAtUtc==='string'&&Number.isFinite(Date.parse(v.CapturedAtUtc))?Date.parse(v.CapturedAtUtc):null;
+// Keep exact recorder clocks inside the server. JSON receives the existing display time only.
+const captured=Symbol('capture');
 function board(m,v){
  overview(m,v);
  const end=v.EndGameStatus==='EndGame'||v.CurrentSandboxState==='SandboxState_GameOver';
@@ -46,10 +48,67 @@ function board(m,v){
    money:num(e.MoneyStockExact)??num(e.MoneyStock),science:num(e.ResearchNetExact)??num(e.ResearchNet),
    influence:num(e.InfluenceStockExact)??num(e.InfluenceStock),explored:count(e.ExploredTileCount)};
  }
- return {turn:v.Turn,frame:v.SandboxFrame,end,roster,at:stamp(v)};
+ return {turn:v.Turn,frame:v.SandboxFrame,end,roster,at:stamp(v),[captured]:utcKey(v.CapturedAtUtc)};
 }
 
-// Project numeric observations only. No player-authored text crosses this boundary.
+// Project only numbers, flags and approved battle phases. Never forward free text.
+const phases=new Set(['Confirmation','Deployment','Targeting','Retreat','Resolution','Battle',
+ 'Siege','AutoResolve','Conclusion','ContenderRound','ContenderRoundAcknowledge',
+ 'Initialized','Start','Unstack','UnstackAcknowledge','DeploymentAcknowledge',
+ 'WaitingSandboxTurnBegin','WaitingStrike','InstantResolve','DefenderEmpty',
+ 'DefenderRetreat','AttackerRetreat','Result','ResultAcknowledge','SiegeContinued','WaitTurn']);
+function mainArmyTile(m,rows,s,guid){
+ if(!seat(s)||!nonnegative(guid)||guid===0)return -1;
+ const army=rows.get(s)?.Military?.OwnArmies;
+ if(!Array.isArray(army))return -1;
+ const matches=army.filter(a=>a?.ArmyGuid===guid);
+ if(matches.length!==1)return -1;
+ const a=matches[0],t=a.TileIndex;
+ return a.OwnerEmpireIndex===s&&tile(m,t)&&a.Column===t%m.w&&a.Row===Math.floor(t/m.w)?t:-1;
+}
+// A pending outpost needs both the owner view at this frame and the territory.
+// Keep disputed pending claims out of the completed-site fallback as well.
+function settlingSites(m,world,territories,rows,settlements){
+ const lands=[...territories.values()],sites=[],eligible=new Set();
+ for(const [s,p] of rows)if(Array.isArray(p.Settlements)){
+  if(p.Meta.IsAlive===true&&p.Settlements.every(c=>nonnegative(c?.SettlementGuid)&&c.SettlementGuid>0))eligible.add(s);
+  for(const c of p.Settlements)if(c)sites.push({s,c});
+ }
+ const starts=lands.filter(a=>a.SettlementStatus==='BeingSettled');
+ const own=sites.filter(v=>v.c.Status==='BeingSettled');
+ if(!starts.length&&!own.length)return {partial:false,blocks:()=>false};
+ const ids=new Set(),tiles=new Set(),regions=new Set();
+ function reserve(id,t,k){
+  if(nonnegative(id)&&id>0)ids.add(id);
+  if(tile(m,t))tiles.add(t);
+  if(nonnegative(k))regions.add(k);
+ }
+ for(const {c} of own)reserve(c.SettlementGuid,c.TileIndex,c.MainTerritoryIndex);
+ function unique(list,key){
+  const out=new Map();
+  for(const v of list){const k=key(v);out.set(k,out.has(k)?null:v)}
+  return out;
+ }
+ const byId=unique(sites,v=>v.c.SettlementGuid),byTile=unique(sites,v=>v.c.TileIndex);
+ const main=unique(sites,v=>v.c.MainTerritoryIndex);
+ const centers=unique(lands,a=>a.SettlementCenterTileIndex),holders=unique(lands,a=>a.SettlementGuid);
+ let valid=0;
+ for(const a of starts){
+  const {OwnerEmpireIndex:s,SettlementCenterTileIndex:t,SettlementGuid:id,TerritoryIndex:k}=a;
+  reserve(id,t,k);
+  const v=byId.get(id),c=v?.c;
+  if(!eligible.has(s)||v?.s!==s||!tile(m,t)||!nonnegative(k)||
+     !nonnegative(id)||!id||world.cells[t]?.[0]!==k||centers.get(t)!==a||holders.get(id)!==a||
+     byTile.get(t)!==v||main.get(k)!==v||c.Status!=='BeingSettled'||(c.IsCapital!=null&&c.IsCapital!==false)||
+     (Object.hasOwn(c,'OwnerEmpireIndex')&&c.OwnerEmpireIndex!==s)||
+     c.Column!==t%m.w||c.Row!==Math.floor(t/m.w))continue;
+  settlements.push({s,t,city:false,settling:true,capital:false,pop:null});
+  valid++;
+ }
+ return {partial:valid!==starts.length||valid!==own.length,
+  blocks:(a,t,matches)=>tiles.has(t)||regions.has(a.TerritoryIndex)||ids.has(a.SettlementGuid)||
+   matches.some(c=>ids.has(c.SettlementGuid))};
+}
 function project(m,world,g){
  const b=board(m,g.Overview);
  const pieces=[],empires=[],settlements=[],battles=[],owners={};
@@ -59,8 +118,7 @@ function project(m,world,g){
   const meta=p?.Meta,s=meta?.EmpireIndex;
   if(!seat(s)||taken.has(s))throw Error('seat');
   taken.add(s);
-  if(!bound(m,meta)||meta.Turn!==b.turn||meta.SandboxFrame!==b.frame||
-     (typeof meta.IsAlive==='boolean'&&meta.IsAlive!==b.roster[s].alive)){
+  if(!playerBound(m,g.Overview,meta)){
    partialArmies=true;continue;
   }
   rows.set(s,p);
@@ -90,6 +148,7 @@ function project(m,world,g){
   const s=a.OwnerEmpireIndex;
   owners[k]=(seat(s)||s===-1)?s:nonnegative(s)?4:null;
   territories.set(k,a);
+  if(a.SettlementStatus==='BeingSettled')continue;
   const t=a.SettlementCenterTileIndex;
   if(!seat(s)||!tile(m,t))continue;
   if(centers.has(t)&&centers.get(t)!==s)throw Error('disputed center');
@@ -97,19 +156,32 @@ function project(m,world,g){
  }
  let unknown=0;
  for(const k of Object.keys(world.regions))if(owners[k]==null)unknown++;
+ const pending=settlingSites(m,world,territories,rows,settlements);
+ partialCities=pending.partial;
  for(const [t,s] of centers){
-  const matches=rows.get(s)?.Settlements?.filter(v=>v.TileIndex===t)||[];
+  const list=rows.get(s)?.Settlements;
+  const matches=Array.isArray(list)?list.filter(v=>v?.TileIndex===t):[];
   const city=matches.length===1?matches[0]:null;
   const a=territories.get(world.cells[t][0]);
-  if(!a||a.SettlementCenterTileIndex!==t||a.OwnerEmpireIndex!==s||
+  if(!a||pending.blocks(a,t,matches)||a.SettlementCenterTileIndex!==t||a.OwnerEmpireIndex!==s||
      (a.SettlementStatus!=='City'&&a.SettlementStatus!=='Camp')){partialCities=true;continue}
   settlements.push({s,t,city:a.SettlementStatus==='City',pop:count(city?.Population),capital:city?.IsCapital===true});
  }
  for(const e of b.roster)if(e.cities!=null&&settlements.filter(c=>c.s===e.seat&&c.city).length!==e.cities)partialCities=true;
  const battlesKnown=Array.isArray(g.AllActiveBattles)&&g.AllActiveBattles.every(x=>typeof x?.IsFinished==='boolean');
- for(const v of g.AllActiveBattles||[])if(v?.IsFinished===false)battles.push({
-  t:tile(m,v.BattleTileIndex)?v.BattleTileIndex:-1,atk:seat(v.AttackerEmpireIndex)?v.AttackerEmpireIndex:-1,
-  def:seat(v.DefenderEmpireIndex)?v.DefenderEmpireIndex:-1,round:count(v.CurrentRound)});
+ for(const v of g.AllActiveBattles||[])if(v?.IsFinished===false){
+  const a=v.AttackerEmpireIndex,d=v.DefenderEmpireIndex;
+  const atk=seat(a)?a:-1,def=seat(d)?d:-1;
+  const t=v.BattleTileIndex;
+  // Army positions are optional jump targets, never substitutes for the battlefield.
+  const exact=tile(m,t)&&(v.BattleColumn==null||v.BattleColumn===t%m.w)&&
+   (v.BattleRow==null||v.BattleRow===Math.floor(t/m.w));
+  battles.push({t:exact?t:-1,atk,def,round:count(v.CurrentRound),
+   state:phases.has(v.BattleState)?v.BattleState:null,
+   aa:mainArmyTile(m,rows,atk,v.AttackerMainArmyGuid),da:mainArmyTile(m,rows,def,v.DefenderMainArmyGuid),
+   wildA:flag(v.AttackerIsWildlife),wildD:flag(v.DefenderIsWildlife),
+   minorA:nonnegative(a)&&a>=4,minorD:nonnegative(d)&&d>=4});
+ }
  return {board:b,details:{turn:b.turn,frame:b.frame,at:b.at,pieces,empires,owners,settlements,battles,unknown,partialArmies,partialCities,battlesKnown}};
 }
 
@@ -142,11 +214,30 @@ function sameTurnRoster(current,map){
   current.roster.every((e,i)=>e.alive===map.roster[i].alive);
 }
 function mapCurrent(current,map,age){
- return sameTurnRoster(current,map)&&(current.end?current.frame===map.frame:age<=25000);
+ return sameTurnRoster(current,map)&&map.frame<=current.frame&&
+  (current.end?current.frame===map.frame:age>=0&&age<=25000);
+}
+// A newer overview can withdraw the battle controls before the next map read.
+function battleView(current,d){
+ if(d.turn!==current.turn||d.frame>current.frame)return {...d,battles:[],battlesKnown:false};
+ const conflict=current.frame!==d.frame&&current.roster.some(e=>e.battle!=null&&
+  e.battle!==d.battles.some(b=>b.atk===e.seat||b.def===e.seat));
+ return conflict?{...d,battles:[],battlesKnown:false}:d;
+}
+function groundView(probe,current,map){
+ const layer=probe?.layer;
+ if(!layer)return {status:probe?.status||'waiting'};
+ if(!mapCurrent(current,map,0)||layer.turn!==current.turn||layer.frame>current.frame||
+    layer.frame>map.frame||!current[captured]||!map[captured]||!layer.utc||
+    layer.utc>current[captured]||layer.utc>map[captured])return {status:'sync'};
+ const {turn,frame,rows,changed,unknown,partial,holy}=layer;
+ return {status:'ready',turn,frame,revision:layer.revision??0,rows,changed,unknown,partial,holy};
 }
 function source(input,bridge){
  let current=null,layer=null,beat=0,received=0,checking=false,nextPoll=0,nextMap=0;
  let summary=input.counters(),nextStats=0,offline=false,mapIssue=false;
+ const recorded=input.recorded;
+ const opening=groundView({layer:input.openingLayer,status:'sync'},recorded.board,recorded.board);
  const read=async()=>{
   const data=await readBridge(bridge,OVERVIEW);
   const fresh=board(input.current,data);
@@ -175,11 +266,13 @@ function source(input,bridge){
    checking=true;
    void read().catch(()=>{offline=true}).finally(()=>{checking=false;nextPoll=Date.now()+2800});
   }
-  if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary,...input.recorded};
+  if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary,...recorded,ground:opening};
   const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
   const show=layer&&!stale&&mapCurrent(current,layer.board,now-received);
-  return {now,source:stale?'last':'live',summary,board:current,details:show?layer.details:null,
-    beat,received,mapIssue};
+  const details=show?battleView(current,layer.details):null;
+  const ground=details&&summary&&!mapIssue&&!offline?
+   groundView(input.layerAt(current.turn,now),current,layer.board):{status:'waiting'};
+  return {now,source:stale?'last':'live',summary,board:current,details,ground,beat,received,mapIssue};
  };
 }
 
@@ -237,7 +330,7 @@ function start(){
  server.on('error',()=>{console.error('Unable to bind the local spectator.');process.exitCode=1});
  server.listen(opts.web,HOST,()=>console.log('Local spectator: http://'+HOST+':'+server.address().port+'/'));
 }
-module.exports={project,mapCurrent};
+module.exports={project,mapCurrent,battleView,groundView};
 if(require.main===module){
  try{start()}catch{
   console.error('Unable to prepare the spectator. Check the run sequence, complete maps and unused cache path.');

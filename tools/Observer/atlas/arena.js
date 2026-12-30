@@ -1,4 +1,62 @@
 'use strict';
+
+// Labels are presentation-only. Keep unknown statuses and missing rounds distinct.
+const phaseNames={
+ Confirmation:'确认阶段',Deployment:'部署',Targeting:'选择目标',Retreat:'撤退',Resolution:'战斗结算',
+ Battle:'交战中',Siege:'围城',AutoResolve:'自动结算',Conclusion:'战后结算',
+ ContenderRound:'作战阶段',ContenderRoundAcknowledge:'战斗轮次确认',
+ Initialized:'准备战斗',Start:'战斗开始',Unstack:'展开部队',UnstackAcknowledge:'确认展开',
+ DeploymentAcknowledge:'部署确认',WaitingSandboxTurnBegin:'等待下一回合',WaitingStrike:'等待打击',
+ InstantResolve:'即时结算',DefenderEmpty:'守方空缺',DefenderRetreat:'守方撤退',AttackerRetreat:'攻方撤退',
+ Result:'战果结算',ResultAcknowledge:'战果确认',SiegeContinued:'继续围城',WaitTurn:'等待回合'
+};
+const runNames={
+ Running:'运行中',Paused:'已暂停',PausedForPlayerInput:'等待玩家操作',PausedProviderOutage:'模型服务待恢复',
+ Stopped:'已停止',Interrupted:'已中断',Failed:'运行失败',Completed:'已完成'
+};
+const orderLabels=[
+ ['效果已核实','AppliedOrders'],['已核队列明细','VerifiedQueueMembers'],
+ ['待核指令','PendingOrders'],['被拒指令','RejectedOrders']
+];
+const label=(table,s,unknown)=>typeof s==='string'&&Object.hasOwn(table,s)?table[s]:unknown;
+const runLabel=s=>label(runNames,s,'状态待核');
+function battleLabel(b){
+ const state=label(phaseNames,b.state,'阶段待核');
+ return state+(Number.isSafeInteger(b.round)&&b.round>=0?' · 轮次 '+b.round:
+  b.state==='ContenderRound'||b.state==='ContenderRoundAcknowledge'?' · 轮次待核':'');
+}
+function overviewLabels(b,source,summary){
+ const live=source==='live',historical=!live&&source!=='last';
+ const known=b.roster.every(e=>typeof e.alive==='boolean'),alive=b.roster.filter(e=>e.alive===true);
+ const sources={archive:'录制快照',waiting:'正在连接',offline:'录制快照',last:'上次观测',live:'实况'};
+ const alerts=[];
+ if(historical)alerts.push(source==='offline'?'无法核对当前对局，显示录制快照。':'地图与帝国概览来自录制快照。');
+ if(source==='last')alerts.push('当前仅保留上次概览，动态地图暂不可用。');
+ if(!known)alerts.push('部分帝国的存活状态待核。');
+ if(b.end){
+  alerts.push(known&&alive.length===1?'对局已结束，最后存活的帝国为 E'+alive[0].seat+'。':'对局已结束，胜负待核。');
+ }else if(summary?.ended)alerts.push('记录显示对局已结束，当前画面尚未显示最终结果。');
+ else if(live&&known&&alive.length===1)alerts.push('仅剩一个帝国，等待引擎确认结算。');
+ const halted=summary&&!b.end&&!summary.ended&&['Paused','PausedForPlayerInput','PausedProviderOutage',
+  'Stopped','Interrupted','Failed'].includes(summary.runState);
+ if(halted)alerts.push('末段记录状态为“'+runLabel(summary.runState)+'”。');
+ return {
+  notice:alerts.join(' '),connection:b.end&&live?'对局结束':label(sources,source,'观测待核'),
+  phase:b.end?'已结束':historical?'录制画面':summary?.ended?'结算待核':live?'观测中':'待更新',
+  alive:known?alive.length:'–',
+  ready:!b.end&&source!=='last'&&known&&alive.length>0&&alive.every(e=>typeof e.ready==='boolean')?alive.filter(e=>e.ready).length:'–'
+ };
+}
+const place=m=>m.settling===true?'前哨筹建中':m.capital?'首都':m.city?'城市':'前哨站';
+const siteLabel=kind=>kind===2?'圣地':kind===1?'城区或奇观':'';
+const isTap=(dx,dy)=>Math.abs(dx)<=5&&Math.abs(dy)<=5;
+
+// Node-based checks import only the pure label and interaction helpers.
+if(typeof document==='undefined'){
+ if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place};
+}else startAtlas();
+
+function startAtlas(){
 const $=s=>document.getElementById(s),txt=(s,x)=>$(s).textContent=x;
 const node=(tag,name='',value='')=>{
  const el=document.createElement(tag);
@@ -18,13 +76,12 @@ const names={
  Arctic:'极地',Temperate:'温带',Taiga:'针叶林带',Grassland:'草地',Tropical:'热带',Savanna:'稀树草原',
  Mediterranean:'地中海气候',Badlands:'恶地',Desert:'沙漠',Ocean:'深海',CoastalWater:'近海',
  Sterile:'荒地',StoneField:'石地',RockyField:'岩地',DryGrass:'干草地',WoodLand:'林地',
- Prairie:'草原',Mountain:'山地',Forest:'森林',Lake:'湖泊',MountainSnow:'雪山'
+ Prairie:'草原',Mountain:'山地',Forest:'森林',Lake:'湖泊',MountainSnow:'雪山',CityTerrain:'城市地形'
 };
-const translated=(s,fallback)=>Object.hasOwn(names,s)?names[s]:fallback;
+const translated=(s,fallback)=>label(names,s,fallback);
 const playable=x=>Number.isInteger(x)&&x>=0&&x<4;
 const owner=s=>s==null?'归属待核':s===-1?'无主领土':playable(s)?id(s)+' 控制':'其他势力控制';
 const coordinate=t=>t>=0?'('+t%world.w+', '+Math.floor(t/world.w)+')':'位置未知';
-const place=m=>m.capital?'首都':m.city?'城市':'前哨站';
 let data=null,world=null,mode='geo',selection=-1,tab='army',drag=null,scale=1,pan={x:0,y:0},geometry,activeMap=null,showNames=true,borders=false,pending=false;
 const map=$('map'),ctx=map.getContext('2d'),h=Math.sqrt(.75),R=1/Math.sqrt(3);
 const clamp=(x,a,b)=>Math.min(Math.max(x,a),b);
@@ -95,6 +152,76 @@ function paintGrid(x,y,k){
  for(const [color,path] of gridPaths){ctx.fillStyle=color;ctx.fill(path)}
  ctx.restore();
 }
+
+// The turn snapshot supplements the fixed basemap. It never owns a border,
+// a unit, a city label or the live map clock.
+function visibleGround(){
+ const g=data?.ground,d=data?.details,b=data?.board;
+ return g?.status==='ready'&&world&&d&&b&&g.turn===b.turn&&
+  g.turn===d.turn&&g.frame<=b.frame&&g.frame<=d.frame?g:null;
+}
+function groundLegend(){
+ const g=visibleGround();
+ const phase=data?.ground?.status;
+ const pending=
+  phase==='loading'?'正在核对本回合地格':phase==='sync'?'地格快照与当前画面待同步':
+  phase==='invalid'?'本回合地格未通过核对':phase==='unavailable'?'等待读取本回合地格':'本回合地格待核';
+ const sites=g?.holy>0?' · 已核圣地 '+fmt(g.holy)+' 处':'';
+ txt('groundStamp',g?'第 '+g.turn+' 回合地格快照 · 帧 '+g.frame+' · 已核地形差异 '+fmt(g.changed)+' 格'+sites+
+  (g.unknown?' · 地形待核 '+fmt(g.unknown)+' 格':'')+
+  (g.partial?' · 城区记录不全':''):pending);
+ $('groundStamp').classList.toggle('mapWarn',!g||g.partial||g.unknown>0);
+}
+const groundIndex=new WeakMap();
+function groundAt(t,name,water){
+ const original=translated(name,water?'水域':'陆地'),g=visibleGround();
+ if(!g)return '底图 '+original+' · 本回合地格待核';
+ if(!groundIndex.has(g))groundIndex.set(g,new Map(g.rows.map(a=>[a[0],a])));
+ const row=groundIndex.get(g).get(t),current=row?.[2],kind=row?.[1];
+ const surface=current<0?'底图 '+original+' · 地形差异待核':current>0?
+  '底图 '+original+' → '+translated(world.types[current],'其他地形'):original+'（地形与底图相同）';
+ return '第 '+g.turn+' 回合快照 · 帧 '+g.frame+' · '+surface+(siteLabel(kind)?' · '+siteLabel(kind):'');
+}
+function paintGround(w,H,k,boxes,markers){
+ const g=visibleGround();if(!g)return;
+ const cover=new Set([...markers,...data.details.battles].map(m=>m.t));
+ ctx.save();ctx.lineJoin='round';
+ for(const [t,kind,delta] of g.rows){
+  const change=delta>0?world.types[delta]:null;
+  const holy=kind===2;
+  if(!holy&&!change&&k<18)continue;
+  const [x,y]=point(t);
+  if(x<-k||x>w+k||y<-k||y>H+k)continue;
+  const r=Math.min(9,k*.36);
+  if(change){
+   // Inset the highlight so the shared-edge border remains readable.
+   ctx.beginPath();pathHex(ctx,x,y,k*.80);
+   ctx.fillStyle=change==='CityTerrain'?'#765640ae':'#34453e8a';ctx.fill();
+   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+   ctx.strokeStyle='#4c2a10';ctx.lineWidth=Math.min(2.9,k*.22);ctx.stroke();
+   ctx.strokeStyle='#ffce7a';ctx.lineWidth=Math.min(1.6,k*.14);ctx.stroke();
+  }
+  if(!holy&&(kind!==1||k<18))continue;
+  const dy=cover.has(t)&&k>=46?-k*.34:0;
+  if(holy){
+   const a=Math.min(k*.29,6.2);
+   ctx.beginPath();
+   for(let j=0;j<8;j++){
+    const angle=Math.PI*j/4,radius=j%2?a*.36:a;
+    const px=x+Math.cos(angle)*radius,py=y+dy+Math.sin(angle)*radius;
+    if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+   }
+   ctx.closePath();ctx.strokeStyle='#223346';ctx.lineWidth=Math.min(2.6,k*.26);ctx.stroke();
+   ctx.fillStyle='#fff6c9';ctx.fill();
+   if(k>=7)boxes.push({x:x-a-1,y:y+dy-a-1,w:2*a+2,h:2*a+2});
+  }else{
+   const a=Math.min(3,k*.11);
+   ctx.fillStyle='#182632';ctx.fillRect(x-a-1,y+dy-a-1,a*2+2,a*2+2);
+   ctx.fillStyle='#bfdfed';ctx.fillRect(x-a,y+dy-a,a*2,a*2);
+  }
+ }
+ ctx.restore();
+}
 function draw(){
  if(!data?.board)return;
  const w=map.clientWidth,H=map.clientHeight;if(!w||!H)return;
@@ -121,7 +248,7 @@ function draw(){
  }ctx.restore()}
  const boxes=[{x:12,y:6,w:48,h:78},{x:w-55,y:H-126,w:55,h:126}],markers=[],used={};
  for(const c of d.settlements){
-  const [px,py]=point(c.t);markers.push({x:px,y:py,s:c.s,city:c.city,capital:c.capital,kind:'place',pop:c.pop,t:c.t});
+  const [px,py]=point(c.t);markers.push({x:px,y:py,s:c.s,city:c.city,settling:c.settling,capital:c.capital,kind:'place',pop:c.pop,t:c.t});
  }
  for(const a of d.pieces){
   const [px,py]=point(a.t);
@@ -130,12 +257,13 @@ function draw(){
   if(used[key]){used[key].count++;used[key].units=used[key].units==null||a.units==null?null:used[key].units+a.units;continue}
   const q={x:px,y:py,s:a.s,kind:'army',units:a.units,count:1,t:a.t};used[key]=q;markers.push(q);
  }
+ paintGround(w,H,k,boxes,markers);
  const blocked=(xx,yy,bw,bh)=>boxes.some(b=>xx<b.x+b.w+3&&xx+bw+3>b.x&&yy<b.y+b.h+3&&yy+bh+3>b.y);
  ctx.textBaseline='middle';ctx.textAlign='center';
  function tag(m){
   const {x,y,s,kind}=m,army=kind==='army';
   if(!showNames||x<0||y<0||x>w||y>H||selection>=0&&s!==selection&&scale>1.2)return;
-  if(!army&&!m.city&&scale<1.4)return;
+  if(!army&&!m.city&&!m.settling&&scale<1.4)return;
   const str=army?id(s)+'  ·  '+fmt(m.units):(m.capital?'★  ':'')+id(s)+' '+place(m);
   ctx.font=army?'bold '+(compact?11:12)+'px Consolas':'600 '+(compact?11:13)+'px Microsoft YaHei UI, sans-serif';
   const bw=Math.ceil(ctx.measureText(str).width)+(compact?12:16),bh=compact?18:23;
@@ -155,12 +283,13 @@ function draw(){
  markers.sort((a,b)=>Number(b.s===selection)-Number(a.s===selection)||Number(!!b.city)-Number(!!a.city)||Number(a.kind==='place')-Number(b.kind==='place'));
  for(const m of markers)tag(m);
 
- for(const {x,y,s,kind,city} of [...markers].reverse()){
+ for(const {x,y,s,kind,city,settling} of [...markers].reverse()){
   if(x<0||y<0||x>w||y>H)continue;
   ctx.save();ctx.translate(x,y);ctx.shadowColor='#09161f';ctx.shadowBlur=3;ctx.lineJoin='round';
   if(s===selection){ctx.strokeStyle='#fff9df';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke()}
   ctx.beginPath();const r=compact?4:5.7;
-  if(kind==='place'){ctx.arc(0,0,city?8:6,0,Math.PI*2);if(!city)ctx.setLineDash([3,2]);ctx.fillStyle=fill[s]}
+  if(kind==='place'&&settling){ctx.rect(-6,-6,12,12);ctx.fillStyle=fill[s]}
+  else if(kind==='place'){ctx.arc(0,0,city?8:6,0,Math.PI*2);if(!city)ctx.setLineDash([3,2]);ctx.fillStyle=fill[s]}
   else{ctx.moveTo(0,-r-1);ctx.lineTo(r,0);ctx.lineTo(0,r+1);ctx.lineTo(-r,0);ctx.closePath();ctx.fillStyle=col[s]}
   ctx.lineWidth=4.5;ctx.strokeStyle='#101920';ctx.stroke();ctx.shadowBlur=0;ctx.fill();ctx.lineWidth=kind==='place'?2:1;ctx.strokeStyle=kind==='place'?col[s]:'#fcf1c6';ctx.stroke();
   if(city){ctx.fillStyle='#fff9d9';ctx.fillRect(-4,-2,2,5);ctx.fillRect(-1,-4,2,7);ctx.fillRect(2,-2,2,5)}
@@ -183,40 +312,92 @@ async function fullscreen(){try{if(document.fullscreenElement)await document.exi
 $('expand').onclick=fullscreen;
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;if(e.key.toLowerCase()==='f')fullscreen();if(e.key==='+'||e.key==='=')zoom(1.5);if(e.key==='-')zoom(1/1.5);if(e.key==='0')reset()});
 map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX-map.clientWidth/2,e.offsetY-map.clientHeight/2)},{passive:false});
-map.onpointerdown=e=>{txt('legendNote','');map.setPointerCapture(e.pointerId);drag=[e.clientX-pan.x,e.clientY-pan.y]};
-map.onpointerup=map.onpointercancel=()=>drag=null;
-map.onpointerleave=()=>txt('legendNote','');
-
+map.onpointerdown=e=>{
+ if(drag)return;
+ txt('legendNote','');map.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:pan.x,top:pan.y,tap:true};
+};
+map.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
+ const tap=drag.tap&&isTap(e.clientX-drag.x,e.clientY-drag.y);
+ drag=null;
+ if(tap)inspectTile(e);
+};
+map.onpointercancel=map.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+map.onpointerleave=e=>{if(e.pointerType!=='touch')txt('legendNote','')};
 map.onpointermove=e=>{
- if(drag){pan.x=e.clientX-drag[0];pan.y=e.clientY-drag[1];draw();return}
- if(!world||!geometry)return;
+ if(!drag){if(e.pointerType!=='touch')inspectTile(e);return}
+ if(drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.tap&&isTap(dx,dy))return;
+ drag.tap=false;
+ pan.x=drag.left+dx;pan.y=drag.top+dy;draw();
+};
+function inspectTile(e){
+ if(!data||!world||!geometry)return;
  const {x,y,k}=geometry;const c0=(e.offsetX-x)/k-.5,r0=world.h-1-((e.offsetY-y)/k-R)/h;
  let t=-1,best=Infinity;
  for(let r=Math.floor(r0);r<=Math.ceil(r0);r++){
    const c=Math.round(c0-((r&1)^world.stagger)*.5);if(c<0||r<0||r>=world.h||c>=world.w)continue;
    const d=(c0-c-((r&1)^world.stagger)*.5)**2+((r0-r)*h)**2;if(d<best){best=d;t=r*world.w+c}
  }
- if(t<0||best>.35){txt('legendNote','');return}
+ const dx=Math.abs(c0-t%world.w-((Math.floor(t/world.w)&1)^world.stagger)*.5);
+ const dy=Math.abs(r0-Math.floor(t/world.w))*h;
+ if(t<0||dx>.5||dx+dy*Math.sqrt(3)>1){txt('legendNote','');return}
  const cell=world.cells[t],name=world.types[cell[1]],s=data.details?.owners?.[cell[0]],a=data.details?.pieces.filter(p=>p.t===t)||[];
  const title=cell[0]>=0?'领土 '+cell[0]:'',settle=data.details?.settlements.find(q=>q.t===t);
- txt('legendNote',[title,coordinate(t),translated(world.biomes[cell[5]],'地貌待核'),
-  translated(name,cell[3]?'水域':'陆地'),'海拔 '+cell[2],cell[4]?'河流':'',owner(s),settle?place(settle):'',
-  ...a.map(z=>id(z.s)+' · '+fmt(z.units)+' 个单位')].filter(Boolean).join('  ·  '));
-};
+ txt('legendNote',[title,coordinate(t),groundAt(t,name,cell[3]),
+  '底图 '+translated(world.biomes[cell[5]],'地貌待核')+' · 海拔 '+cell[2]+(cell[4]?' · 河流':''),
+  owner(s),settle?place(settle):'',
+  ...a.map(z=>id(z.s)+' · '+units(z.units)),
+  ...(data.details?.battlesKnown?data.details.battles.filter(b=>b.t===t).map(b=>'战场 · '+battleLabel(b)):[])
+ ].filter(Boolean).join('  ·  '));
+}
 new ResizeObserver(draw).observe(map);
+const units=n=>n==null?'单位数待核':fmt(n)+' 个单位';
+const side=(s,wild,minor)=>wild===true?(playable(s)?'身份待核':'野生动物'):playable(s)?id(s):minor?'其他势力':'未知一方';
+function battleStrip(d){
+ const strip=$('fronts');
+ const fights=d?.battlesKnown&&d.turn===data.board.turn&&!data.board.end?d.battles:[];
+ const key=JSON.stringify([data.source,d?.turn,fights]);
+ if(strip.dataset.key===key)return;
+ strip.dataset.key=key;
+ strip.hidden=!fights.length;
+ strip.replaceChildren(...fights.map(b=>{
+  const a=side(b.atk,b.wildA,b.minorA),z=side(b.def,b.wildD,b.minorD);
+  const source=b.t>=0?'战场':b.da>=0?'守方主军':b.aa>=0?'攻方主军':'';
+  const t=b.t>=0?b.t:b.da>=0?b.da:b.aa;
+  const row=node(source?'button':'div','front');
+  row.append(node('b','','⚔ '+a+' 进攻 '+z),node('span','',battleLabel(b)));
+  if(b.t<0)row.append(node('small','','战场位置待核'));
+  if(source){
+   row.append(node('span','jump','定位'+source));
+   row.onclick=()=>{
+    if(strip.dataset.key!==key||!data.details||!world)return;
+    txt('legendNote','');selection=-1;centerTile(t,4);render();draw();
+   };
+  }
+  return row;
+ }));
+}
+function centerTile(t,zoomLevel){
+ if(!Number.isSafeInteger(t)||t<0||t>=world.cells.length)return;
+ const [x,y]=xy(t);scale=zoomLevel;
+ const k=Math.min(map.clientWidth/(world.w+.5),map.clientHeight/((world.h-1)*h+2*R))*scale;
+ pan={x:((world.w+.5)/2-x)*k,y:(((world.h-1)*h+2*R)/2-y)*k};
+}
 function selectSeat(s){
  txt('legendNote','');
  if(selection===s){reset();return}
  selection=s;const a=data.details?.settlements.find(a=>a.s===s&&a.capital)||data.details?.pieces.find(a=>a.s===s)||data.details?.settlements.find(a=>a.s===s);
- if(a&&world){const [x,y]=xy(a.t);scale=3;const k=Math.min(map.clientWidth/(world.w+.5),map.clientHeight/((world.h-1)*h+2*R))*scale;
- pan={x:((world.w+.5)/2-x)*k,y:(((world.h-1)*h+2*R)/2-y)*k}}
+ if(a&&world)centerTile(a.t,3);
  render();draw();
 }
 $('roster').onclick=e=>{const b=e.target.closest('button[data-seat]');if(b)selectSeat(+b.dataset.seat)};
 
 function row(e){
  const s=e.seat,a=data.details?.settlements.find(t=>t.s===s&&t.capital);
- const status=e.alive==null?'存活待核':!e.alive?'已淘汰':data.board.end?'存活':e.battle?'交战中':
+ const status=e.alive==null?'存活待核':!e.alive?'已淘汰':data.board.end?'存活':data.source==='last'?'上次观测':e.battle?'交战中':
   e.ready?'已就绪':e.ready===false?'尚未就绪':'就绪待核';
  const total=world.w*world.h;
  const ratio=e.explored==null||e.explored>total?null:e.explored*100/total;
@@ -246,19 +427,22 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
 });
 function observations(){
  const d=data.details,lines=[];
- const add=(seat,title,value,t)=>{
-  const item=node('div','item');
+ const add=(seat,title,value,t,party=id(seat))=>{
+  const item=node('div',tab==='battle'?'item skirmish':'item');
   item.style.setProperty('--c',col[seat]||'#e6c589');
-  item.append(node('b','',id(seat)),node('label','',title),node('span','',coordinate(t)),node('mark','',value));
+  item.append(node('b','',party),node('label','',title),node('span','',coordinate(t)),node('mark','',value));
   lines.push(item);
  };
  if(d){
-  if(tab==='army')for(const a of d.pieces)add(a.s,'部队',fmt(a.units)+' 个单位',a.t);
-  if(tab==='city')for(const c of d.settlements)add(c.s,place(c),c.pop==null?'人口待核':'人口 '+fmt(c.pop),c.t);
-  if(tab==='battle')for(const b of d.battles)add(b.atk,'交战 · 对方 '+id(b.def),b.round==null?'轮次待核':'轮次 '+b.round,b.t);
+  if(tab==='army')for(const a of d.pieces)add(a.s,'部队',units(a.units),a.t);
+  if(tab==='city')for(const c of d.settlements)add(c.s,place(c),c.settling?'':c.pop==null?'人口待核':'人口 '+fmt(c.pop),c.t);
+  if(tab==='battle')for(const b of d.battles)
+   add(b.atk,'进攻 '+side(b.def,b.wildD,b.minorD),
+    battleLabel(b),b.t,side(b.atk,b.wildA,b.minorA));
  }
  const waiting=!d||tab==='battle'&&!d.battlesKnown||tab==='army'&&d.partialArmies||tab==='city'&&(d.unknown||d.partialCities);
  if(!lines.length)lines.push(node('div','empty',waiting?'读数不完整，等待更新。':'此观测中没有对应记录。'));
+ else if(waiting)lines.unshift(node('div','partial','读数不完整，仅列出已观测到的记录。'));
  $('events').replaceChildren(...lines);
  txt('stamp',d?'地图帧 '+d.frame:'等待地图');
 }
@@ -269,41 +453,30 @@ function accounting(summary){
  txt('cost',Number.isSafeInteger(total)?short(total):'–');
  $('cost').title=Number.isSafeInteger(total)?fmt(total):'统计待核';
  txt('segments',summary?summary.segments+' 段':'暂不可用');
- txt('record',summary?'清单记录至第 '+summary.last+' 回合':'清单待核');
+ txt('record',summary?'记录至第 '+summary.last+' 回合 · 末段记录 '+runLabel(summary.runState):'记录待核');
  const items=[
   ['输入词元',a?.TotalPromptTokens],['输出词元',a?.TotalCompletionTokens],
   ['缓存词元',a?.TotalCachedTokens],['推理词元',a?.TotalReasoningTokens],
-  ['已应用',a?.AppliedOrders],['已核队列成员',a?.VerifiedQueueMembers],
-  ['待核订单',a?.PendingOrders],['已拒绝',a?.RejectedOrders]
+  ...orderLabels.map(([name,key])=>[name,a?.[key]])
  ];
  $('account').replaceChildren(...items.map(([name,value])=>{
   const box=node('div'),amount=node('b','',short(value));
   amount.title=fmt(value);
   box.append(node('small','',name),amount);return box;
  }));
- txt('healthline','工具调用 '+fmt(a?.TotalToolCalls)+' · 缓存和推理词元不重复累加');
+ txt('healthline','工具调用 '+fmt(a?.TotalToolCalls)+' 次 · 缓存和推理词元不重复累加');
 }
 function render(){
  if(!data||!world)return;
  const {board:b,details:d,source,summary}=data;
- const live=source==='live',historical=!live&&source!=='last';
- const known=b.roster.every(e=>typeof e.alive==='boolean'),alive=b.roster.filter(e=>e.alive===true);
- const status={archive:'录制快照',waiting:'正在连接',offline:'录制快照',last:'上次观测',live:'实况'};
- const alerts=[];
- if(historical)alerts.push(source==='offline'?'无法核对当前对局，显示录制快照。':'地图与帝国概览来自录制快照。');
- if(source==='last')alerts.push('实况待核，保留上次概览，暂不显示动态地图。');
- if(!known)alerts.push('部分存活状态未知。');
- else if(b.end)alerts.push(alive.length===1?'对局结束，最后存活的帝国为 '+id(alive[0].seat)+'。':'对局已结束，胜负未核实。');
- else if(summary?.ended)alerts.push('清单已记录结束，当前画面并非结算页。');
- else if(alive.length===1&&live)alerts.push('仅剩一个帝国，等待引擎确认结算。');
- $('notice').hidden=!alerts.length;txt('notice',alerts.join(' '));
- txt('live',b.end&&live?'对局结束':status[source]||'观测待核');
+ const display=overviewLabels(b,source,summary);
+ $('notice').hidden=!display.notice;txt('notice',display.notice);
+ txt('live',display.connection);
  $('live').className=source==='last'||source==='offline'?'bad':'';
- txt('turn',b.turn);txt('phase',b.end?'已结束':historical?'录制时':live?'观测中':'待更新');
+ txt('turn',b.turn);txt('phase',display.phase);
  txt('clock',b.at!=null?clock(b.at):'–');
  txt('size',world.w+' × '+world.h);
- txt('alive',known?alive.length:'–');
- txt('ready',!b.end&&known&&alive.every(e=>typeof e.ready==='boolean')?alive.filter(e=>e.ready).length:'–');
+ txt('alive',display.alive);txt('ready',display.ready);
  txt('battle',d?.battlesKnown?d.battles.length:'–');
  txt('ctrl','概览帧 '+b.frame);
  const src=['第 '+world.baseTurn+' 回合地形底图'];
@@ -316,6 +489,7 @@ function render(){
   if(data.mapIssue)src.push('等待刷新');
  }else src.push('动态地图待更新');
  txt('pose',src.join(' · '));
+ groundLegend();battleStrip(d);
  $('pose').classList.toggle('mapWarn',!d||!!d.unknown||d.partialArmies||d.partialCities||!d.battlesKnown||data.mapIssue===true);
  txt('time','概览时间（本地） '+(b.at==null?'待核':new Date(b.at).toLocaleString('zh-CN',{hourCycle:'h23'})));
  const prior=document.activeElement?.dataset?.seat;
@@ -324,7 +498,7 @@ function render(){
  const e=b.roster[selection],v=d?.empires?.[selection];
  txt('focus',e?id(selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
   ' · 科研 '+fmt(e.science)+' · 战争 '+fmt(v?.wars)+' · 同盟 '+fmt(v?.allies):
-  '点击帝国定位，滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
+  '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary);
 }
 let receivedAt=0,reloading=false;
@@ -346,6 +520,7 @@ async function poll(){
    $('canvasBox').style.aspectRatio=String((world.w+.5)/((world.h-1)*h+2*R));
   }
   if(!data||data.details?.frame!==next.details?.frame||data.details?.at!==next.details?.at||
+     data.ground?.revision!==next.ground?.revision||data.ground?.status!==next.ground?.status||
      data.source!==next.source||data.received!==next.received)txt('legendNote','');
   data=next;receivedAt=Date.now();
   render();draw();
@@ -354,6 +529,9 @@ async function poll(){
    data.summary=null;
    if(data.source==='live'&&!data.board.end){data.source='last';data.details=null}
    txt('legendNote','');render();draw();
+  }else{
+   txt('phase','待重连');txt('legendNote','地图暂不可用，正在重试。');
+   $('notice').hidden=false;txt('notice','暂时无法读取观战数据，正在重新连接。');
   }
   txt('live','重新连接');$('live').className='bad';
  }finally{pending=false}
@@ -373,3 +551,4 @@ function terrain(url){
 }
 terrain('/preview.png');terrain('/relief.png');
 poll();setInterval(poll,3000);setInterval(expire,1000);
+}

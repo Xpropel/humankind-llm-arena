@@ -3,6 +3,7 @@
 // Never accept a filename from HTTP. The caller chooses local run roots once.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const {createHash}=require('node:crypto');
+const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
 const integer=Number.isSafeInteger;
 const nonnegative=x=>integer(x)&&x>=0;
 const check=(ok,msg)=>{if(!ok)throw new Error(msg)};
@@ -35,7 +36,7 @@ function saveCache(where,files){
   fs.writeFileSync(path.join(where,name),files[name],{flag:'wx',mode:0o600});
  }
 }
-function localFile(root,relative,limit){
+function localFile(root,relative,limit,stamp=null){
  const p=path.join(root,relative);
  check(within(root,p)&&path.relative(p,fs.realpathSync.native(p))==='','file path');
  const before=fs.lstatSync(p);
@@ -44,12 +45,14 @@ function localFile(root,relative,limit){
  try{
   const stat=fs.fstatSync(fd);
   check(stat.isFile()&&stat.ino===before.ino&&stat.dev===before.dev&&stat.size===before.size,'replaced');
+  if(stamp!==null)check(fileStamp(fs.fstatSync(fd,{bigint:true}))===stamp,'file identity');
   const bytes=Buffer.alloc(stat.size);
   for(let at=0;at<bytes.length;){
    const n=fs.readSync(fd,bytes,at,bytes.length-at,at);
    check(n>0,'short file');at+=n;
   }
   check(fs.fstatSync(fd).size===bytes.length,'changed size');
+  if(stamp!==null)check(fileStamp(fs.fstatSync(fd,{bigint:true}))===stamp,'changed recording');
   return bytes;
  }finally{fs.closeSync(fd)}
 }
@@ -58,6 +61,9 @@ const parse=buf=>JSON.parse(buf.toString('utf8').replace(/^\uFEFF/,''));
 const readJson=(run,file)=>parse(localFile(run,file,8*mib));
 const fields=['TotalLlmCalls','TotalPromptTokens','TotalCompletionTokens','TotalReasoningTokens',
  'TotalCachedTokens','AppliedOrders','VerifiedQueueMembers','PendingOrders','RejectedOrders','TotalToolCalls'];
+// Only these recorded states may reach the observer. Never forward a failure message.
+const runStates=new Set(['Running','Paused','PausedForPlayerInput','PausedProviderOutage',
+ 'Stopped','Interrupted','Failed','Completed']);
 function manifest(run){
  return manifestData(readJson(run,'match_manifest.json'));
 }
@@ -70,7 +76,8 @@ function manifestData(m){
  const totals={};
  for(const key of fields)totals[key]=nonnegative(m[key])?m[key]:null;
  return {game:m.GameId,load:m.LastLoadId,seed:m.WorldSeed,w,h,wrap:m.WorldWrap,
-   start:m.FirstRecordedTurn,last:m.LastRecordedTurn,ended:m.ConfirmedGameEnd===true,totals};
+   start:m.FirstRecordedTurn,last:m.LastRecordedTurn,ended:m.ConfirmedGameEnd===true,
+   runState:runStates.has(m.Status)?m.Status:null,totals};
 }
 function sameWorld(a,b){
  return a.seed===b.seed&&a.w===b.w&&a.h===b.h&&a.wrap===b.wrap;
@@ -88,9 +95,18 @@ function overview(m,v){
  return v;
 }
 
+// The spectator overview must provide the seed. A player view normally omits it.
+function playerBound(m,v,meta){
+ return bound(m,meta)&&meta.Turn===v.Turn&&meta.SandboxFrame===v.SandboxFrame&&
+  meta.WorldWidth===m.w&&meta.WorldHeight===m.h&&meta.WorldWrap===m.wrap&&
+  meta.NumberOfMajorEmpires===4&&(meta.WorldSeed==null||meta.WorldSeed===m.seed)&&
+  seat(meta.EmpireIndex)&&v.MajorEmpires.some(e=>e.EmpireIndex===meta.EmpireIndex&&
+   (meta.IsAlive==null||typeof meta.IsAlive==='boolean'&&meta.IsAlive===e.IsAlive));
+}
+
 // Accept only known terrain labels. Never forward arbitrary display names.
 const types=['Other','Ocean','CoastalWater','Sterile','StoneField','RockyField','DryGrass',
- 'WoodLand','Prairie','Mountain','Forest','Lake','MountainSnow'];
+ 'WoodLand','Prairie','Mountain','Forest','Lake','MountainSnow','CityTerrain'];
 const biomes=['Arctic','Temperate','Taiga','Grassland','Tropical','Savanna','Mediterranean','Badlands','Desert','Other'];
 function code(value,prefix,list){
  const name=typeof value==='string'&&value.startsWith(prefix)?value.slice(prefix.length):value;
@@ -147,6 +163,158 @@ function topology(world){
  const fixed=cells.map(c=>[c[0],c[6]]);
  return createHash('sha256').update(JSON.stringify([w,h,wrap,world.stagger,fixed])).digest('hex');
 }
+// Compare capture times at the precision of the recorder, including sub-millisecond ticks.
+function utcKey(value){
+ if(typeof value!=='string')return '';
+ const m=/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,7}))?(?:Z|\+00:00)$/.exec(value);
+ if(!m||/^000[01]-/.test(m[1]))return '';
+ const ms=Date.parse(m[1]+'Z');
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,19)===m[1]?m[1]+'.'+(m[2]||'').padEnd(7,'0'):'';
+}
+function reference(world){
+ return {shape:topology(world),types:Uint8Array.from(world.cells,c=>c[1])};
+}
+
+function recordedBuildings(m,g,tiles){
+ const views=g.MajorEmpireViews,sites=new Map(),ids=new Map(),occupied=new Set();
+ const positive=i=>integer(i)&&i>0;
+ let partial=false;
+ if(!Array.isArray(views)||!views.length||views.length>4)return {sites,partial:true};
+ const seats=new Set(),cities=new Set();
+ for(const p of views){
+  const meta=p?.Meta;
+  if(!playerBound(m,g.Overview,meta)||seats.has(meta.EmpireIndex))return {sites,partial:true};
+  seats.add(meta.EmpireIndex);
+  if(!Array.isArray(p.Settlements)){partial=true;continue}
+  for(const c of p.Settlements){
+   if(!positive(c?.SettlementGuid)||cities.has(c.SettlementGuid))return {sites,partial:true};
+   cities.add(c.SettlementGuid);
+  }
+ }
+ for(const p of views){
+  if(!Array.isArray(p.Settlements))continue;
+  for(const c of p.Settlements){
+   if(!Array.isArray(c.Districts)){partial=true;continue}
+   // BuiltDistrictCount excludes administrative districts. It is not a row count.
+   for(const d of c.Districts){
+    const i=d?.TileIndex,guid=d?.DistrictGuid;
+    const duplicateTile=occupied.has(i),duplicateId=positive(guid)&&ids.has(guid);
+    occupied.add(i);
+    if(duplicateId)sites.delete(ids.get(guid));
+    else if(positive(guid))ids.set(guid,i);
+    if(!tile(m,i)||duplicateTile||duplicateId){
+     sites.delete(i);partial=true;continue;
+    }
+    const sacred=d?.IsHolySite===true;
+    if(!sacred&&d?.DistrictType!=='Extension'&&d?.ConstructibleType!=='ArtificialWonder')continue;
+    if(!sacred&&d.IsMainBorough===true)continue;
+    const t=tiles[i];
+    // The grid can omit VisibleDistrictGuid. A positive marker must agree.
+    // A terrain type or a construction in the queue cannot establish a site.
+    if(!t||d.Column!==t.Column||d.Row!==t.Row||!positive(guid)||
+       typeof d.DefinitionName!=='string'||!d.DefinitionName.trim()||d.DefinitionName!==t.DistrictName||
+       d.DistrictType==='Exploitation'||d.ConstructibleType==='ExploitationDistrict'||
+       (t.VisibleDistrictGuid!=null&&t.VisibleDistrictGuid!==0&&t.VisibleDistrictGuid!==guid)){
+     partial=true;continue;
+    }
+    sites.set(i,sacred?2:1);
+   }
+  }
+ }
+ return {sites,partial:partial||seats.size!==4};
+}
+
+// Each row contains a tile index, a site category and a terrain comparison.
+// A negative comparison means unknown. Zero means a known, unchanged surface.
+function turnLayer(m,base,g,turn){
+ const v=overview(m,g.Overview);
+ check(v.Turn===turn,'turn grid');
+ const utc=utcKey(v.CapturedAtUtc);
+ check(utc,'turn clock');
+ const grid=atlas(m,g);
+ checkTopology(base.shape,topology(grid));
+ return projectLayer(m,base,g,grid,utc);
+}
+function projectLayer(m,base,g,grid,utc){
+ const v=g.Overview;
+ const tiles=new Array(grid.cells.length);
+ for(const t of g.AllGodHexTiles)tiles[t.TileIndex]=t;
+ const {sites,partial}=recordedBuildings(m,g,tiles);
+ const rows=[];
+ let changed=0,unknown=0,holy=0;
+ for(const [i,cell] of grid.cells.entries()){
+  const kind=sites.get(i)||0,prior=base.types[i],current=cell[1];
+  const change=!prior||!current?-1:prior===current?0:current;
+  if(kind===2)holy++;
+  if(change<0)unknown++;
+  else if(change)changed++;
+  if(kind||change)rows.push([i,kind,change]);
+ }
+ return {turn:v.Turn,frame:v.SandboxFrame,utc,rows,partial,changed,unknown,holy};
+}
+
+function turnPath(turn){
+ check(nonnegative(turn),'turn');
+ return path.join('turns','turn_'+String(turn).padStart(4,'0'),'god_view_full_hexes.json.gz');
+}
+function fileStamp(s){
+ if(!s.isFile()||s.size<=0n||s.size>96n*1024n*1024n)throw Error('turn grid file');
+ return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
+}
+async function checkedStamp(file){
+ const actual=await fs.promises.realpath(file);
+ if(path.relative(path.resolve(file),actual)!=='')throw Error('turn grid scope');
+ return fileStamp(await fs.promises.lstat(file,{bigint:true}));
+}
+// Use the same path, identity, topology and size checks for each later turn.
+// The worker receives only a fixed run root, its world binding and the numeric turn.
+function decodeLayer({root,m,base,turn,stamp}){
+ const packed=localFile(root,turnPath(turn),96*mib,stamp);
+ const raw=zlib.gunzipSync(packed,{maxOutputLength:384*mib});
+ return turnLayer(m,base,JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)),turn);
+}
+if(!isMainThread&&require.main===module)parentPort.postMessage(decodeLayer(workerData));
+function decodeInWorker(input){
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker(__filename,{workerData:input,execArgv:[],resourceLimits:{maxOldGenerationSizeMb:768}});
+  let result=null,failed=false;
+  const deadline=setTimeout(()=>{failed=true;void worker.terminate().catch(()=>{})},30000);
+  worker.once('message',value=>{result=value});
+  worker.once('error',()=>{failed=true});
+  worker.once('exit',code=>{
+   clearTimeout(deadline);
+   if(failed||code!==0||!result)reject(Error('turn grid unavailable'));else resolve(result);
+  });
+ });
+}
+function turnReader(root,m,base){
+ let current=null,reading=false,revision=0;
+ async function sample(probe){
+  const file=path.join(root,turnPath(probe.turn)),stamp=await checkedStamp(file);
+  if(probe!==current||stamp===probe.stamp)return;
+  probe.layer=null;probe.stamp='';probe.status='loading';
+  const layer=await decodeInWorker({root,m,base,turn:probe.turn,stamp}).catch(()=>null);
+  if(probe!==current||await checkedStamp(file)!==stamp)return;
+  probe.stamp=stamp;
+  if(!layer){probe.status='invalid';return}
+  probe.layer={...layer,revision:++revision};probe.status='ready';
+ }
+ return (turn,now)=>{
+  if(current?.turn!==turn)current={turn,next:0,status:'waiting',stamp:'',layer:null};
+  const probe=current;
+  if(!reading&&now>=probe.next){
+   reading=true;
+   void sample(probe).catch(()=>{
+    probe.status='unavailable';probe.stamp='';probe.layer=null;
+   }).finally(()=>{
+    probe.next=Date.now()+(probe.stamp?12000:3500);
+    reading=false;
+   });
+  }
+  return probe;
+ };
+}
+
 function opening(m,v){
  overview(m,v);
  check(v.Turn===m.start,'opening turn');
@@ -155,7 +323,7 @@ function opening(m,v){
 function firstView(run,m){
  const turn=path.join('turns','turn_'+String(m.start).padStart(4,'0'));
  opening(m,readJson(run,path.join(turn,'overview_start.json')));
- const packed=localFile(run,path.join(turn,'god_view_full_hexes.json.gz'),96*mib);
+ const packed=localFile(run,turnPath(m.start),96*mib);
  const g=parse(zlib.gunzipSync(packed,{maxOutputLength:384*mib}));
  opening(m,g.Overview);
  return g;
@@ -181,6 +349,13 @@ function survey(roots,project){
   checkTopology(fingerprint,shape);
   fingerprint=shape;
   last={world,recorded:project(m,world,g)};
+  if(run===roots.at(-1)){
+   const base=reference(world);
+   // Archive mode reuses the verified opening in memory, even when newer files exist.
+   const utc=utcKey(g.Overview.CapturedAtUtc);
+   last.openingLayer=utc?projectLayer(m,base,g,world,utc):null;
+   last.layerAt=turnReader(run,m,base);
+  }
   history.push(m);
   previous=m;
  }
@@ -201,9 +376,9 @@ function survey(roots,project){
    }
    totals[key]=sum;
   }
-  return {totals,segments:roots.length,last:current.last,ended:current.ended};
+  return {totals,segments:roots.length,last:current.last,ended:current.ended,runState:current.runState};
  }
  return {...last,current:base,counters};
 }
 module.exports={directory,newCache,saveCache,localFile,survey,overview,seat,tile,bound,nonnegative,parse,
- manifestData,opening,atlas,topology,admit,checkTopology};
+ manifestData,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer};

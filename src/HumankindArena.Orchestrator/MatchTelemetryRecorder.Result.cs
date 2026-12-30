@@ -10,6 +10,11 @@ public sealed record NativeMatchOutcome(string GameId,string LoadId,int Turn,int
     string? DefinitionName,string? TriggeredConditionType,int FirstPlaceEmpireIndex,
     IReadOnlyList<NativeFinalRank> Standings)
 {
+    // The live match recorder must see the podium and the terminal sandbox in
+    // one observation. An early scoreboard can arrive while TurnFinish is active.
+    internal static NativeMatchOutcome? Published(GameOverviewDto g) =>
+        g.CurrentSandboxState=="SandboxState_GameOver" ? Read(g) : null;
+
     internal static NativeMatchOutcome? Read(GameOverviewDto g)
     {
         if (!g.IsInGame || string.IsNullOrWhiteSpace(g.GameId) || string.IsNullOrWhiteSpace(g.LoadId) ||
@@ -45,7 +50,10 @@ public sealed partial class MatchTelemetryRecorder
                 first.EndGameStatus!="EndGame" && first.CurrentSandboxState!="SandboxState_GameOver"))
                 throw new InvalidDataException("The original end signal does not match the final observation.");
             _manifest.ConfirmedGameEnd=true;
-            var official=NativeMatchOutcome.Read(g);
+            // Legacy standalone imports may have neither a sandbox field nor a
+            // separate first signal. Both live paths always supply the signal.
+            var official=first==null && g.CurrentSandboxState==null
+                ? NativeMatchOutcome.Read(g) : NativeMatchOutcome.Published(g);
             if (official!=null)
             {
                 _manifest.GameResult=official;
