@@ -8,6 +8,7 @@ public static partial class ArchitectureUnitTests
 {
     public static void RunDeepRound09DTests(Action<string, Action> run)
     {
+        RunFinalEra285(run);
         run("DeepR9D-1: TurnPromptAssembler purges hardcoded >=7 Era Stars & Era 6 21-Era-Star EndGameApproaching and reads live CityReadings exact measures", () =>
         {
             var manuals = new ManualRepository();

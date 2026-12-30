@@ -211,6 +211,110 @@ public static partial class ArchitectureUnitTests
             return text;
         }
 
+        static EmpireCompleteHumanView Ended285(int at=13)
+        {
+            var v=Page(35);v.Meta.Turn=62;
+            var a=v.Military.OwnArmies[0];
+            v.Map.ExploredHexTiles[a.TileIndex].VisibleArmyGuid=0;
+            a.TileIndex=at;a.Column=at%10;a.Row=at/10;
+            v.Map.ExploredHexTiles[at].VisibleArmyGuid=a.ArmyGuid;
+            a.OwnCondition!.HasGoToAction=false;a.OwnCondition.CanFurtherGoToAction=false;
+            a.GoToDestinationTileIndex=a.GoToDestinationTurn=null;
+            return v;
+        }
+        const string prior285="F25 (2,1). Off target (8,1). GoTo off. Cause unknown.";
+        const string old285="Away from the selected tile. GoTo inactive. Cause unknown.";
+        run("R285 stopped route: exact returned position and goal fit the previous opening line",()=>{
+            var slot=Move(Page(20),Page(25),"first",44,18);
+            var opening=Ended285();
+            const string expected="\n[Own moves T61, checked at T62 E1 F35]\nArmy 44 at (3,1). "+
+                prior285+"\nDo not repeat move_army to check progress.\n";
+            var suffix=Replay([slot],opening);
+            Assert(suffix==expected && prior285.Length<=old285.Length && slot.Proof.HasFullBody(slot.Body) &&
+                slot.Body.Contains("Arrival is unconfirmed.") && slot.Proof.March is {Target:18,Positions.Length:2},
+                "history or original signed movement changed");
+            string hud=Batch2Prompt(opening);
+            List<LlmChatMessage> rows=[new(){Role="system",Content="S"},new(){Role="user",Content=hud+suffix}];
+            string json=Wire(rows).Json;
+            using var doc=JsonDocument.Parse(json);
+            Assert(Matches(rows,json) && doc.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()==hud+expected &&
+                RequestBudgetCheck.Measure(limits,1000000,xs,json) is {PreflightViolation:null},
+                "wire omitted the later observation");
+            Assert(Replay([slot],Ended285(12)).Contains("Army 44 at (2,1). "+prior285) &&
+                Replay([slot],Ended285(18)).Contains("At the selected tile. GoTo inactive."),
+                "same observed position or actual target read incorrectly");
+            foreach(bool eligible in new[]{true,false}){
+                var next=Ended285();var own=next.Military.OwnArmies[0];
+                own.GoToDestinationTileIndex=18;own.GoToDestinationTurn=0;
+                own.OwnCondition!.HasGoToAction=true;own.OwnCondition.CanFurtherGoToAction=eligible;
+                string shown=Replay([slot],next);
+                Assert(!shown.Contains(prior285) && shown.Contains("CanFurtherGoToAction="+(eligible?"true.":"false.")),
+                    "eligibility became proof of movement");
+            }
+        });
+        run("R285 stopped route: prior and current vision, clocks and unique identities",()=>{
+            var slot=Move(Page(20),Page(25),"first",44,18);
+            foreach(var tile in new[]{12,18})foreach(string fog in new[]{"Detected","ExploredFogged"}){
+                var next=Ended285();
+                next.Map.ExploredHexTiles[tile].VisibilityState=fog;
+                Assert(Replay([slot],next).Contains(old285),"observations reused under fog");
+            }
+            foreach(bool prior in new[]{true,false}){
+                var a=Page(20);var b=Page(25);
+                (prior?a:b).Map.ExploredHexTiles[18].VisibilityState="ExploredFogged";
+                var hidden=Move(a,b,"fog",44,18);
+                Assert(Replay([hidden],Ended285()).Contains(old285),"opening revealed an unobserved prior goal");
+            }
+            var duplicate=Ended285();
+            duplicate.Map.ExploredHexTiles.Add(new(){TileIndex=60,Column=8,Row=1,VisibilityState="LiveVisible"});
+            Assert(Replay([slot],duplicate).Contains(old285),"coordinate alias");
+            foreach(Action<EmpireCompleteHumanView> change in new Action<EmpireCompleteHumanView>[]{
+                v=>v.Meta.LoadId="other",v=>v.Meta.Turn=63,v=>v.Meta.EmpireIndex=2,v=>v.Meta.EmpireGuid=777,
+                v=>v.Meta.SeatObservationSequence=25,v=>v.Meta.SandboxFrame=25,
+                v=>v.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(25),
+                v=>v.Military.OwnArmies[0].Units[0].UnitGuid=81,v=>v.Military.OwnArmies[0].IsLocked=true,
+                v=>v.Military.OwnArmies[0].OwnCondition!.CanFurtherGoToAction=true,
+                v=>v.Military.OwnArmies[0].GoToDestinationTileIndex=18,
+                v=>v.Map.ExploredHexTiles[13].VisibleArmyGuid=0}){
+                var next=Ended285();change(next);
+                Assert(Replay([slot],next)=="","unbound actor or opening");
+            }
+            var weak=Move(Page(20),Page(25),"weak",44,18);
+            weak.Row.Observation=null;
+            Assert(Replay([weak],Ended285())=="","missing observation");
+            var log=new PreviousMoveHistory();
+            log.Observe(slot.Row,null,slot.Outcome,true);
+            Assert(log.Opening(Ended285(),1,62)=="","no player input");
+        });
+        run("R285 stopped route: intervention, retained target and no extra budget",()=>{
+            var a=Page(20);var b=Page(25);var x=Move(a,b,"first",44,18);
+            var y=Move(b,Page(28),"other",54,23);
+            Assert(Replay([x,Preview(b)],Ended285()).Contains(prior285) &&
+                Replay([x,y],Ended285()).Contains(old285),"later order and read-only tool conflated");
+            string replace=Replay(Mixed(),Ended285(15));
+            Assert(replace.Contains("F31 (3,1). Off target (4,1). GoTo off.") &&
+                !replace.Contains("Off target (8,1)"),"stale pre-redirect goal");
+            var later=Move(Page(28),Page(31),"reassign",44,14);
+            later.Row.PendingVerification=true;
+            Assert(Replay([x,later],Ended285())=="","unverified intervening command");
+            var mirror=new GameActionCommandDto{ActionId="memo",ActionType="update_strategic_scratchpad",Parameters=[]};
+            var answer=new GameActionResultDto{ActionId="memo",ActionType=mirror.ActionType,
+                Succeeded=true,OrderType="EmpireMemoryScratchpad",OrderResponse="NotGameOrder"};
+            string AfterNote(bool valid){
+                var m=new PreviousMoveHistory();
+                m.Observe(x.Row,a,x.Outcome,true);
+                m.Observe(new(){ToolName="save_notes",ToolCallId="memo",Turn=61,EmpireIndex=1,
+                    Succeeded=valid,PendingVerification=!valid},b,
+                    new(true,"synthetic",[(mirror,answer)],b),true);
+                return m.Opening(Ended285(),1,62);
+            }
+            Assert(AfterNote(true).Contains(prior285) && AfterNote(false).Contains(old285),"note changed the frame");
+            var many=Page(25);many.Meta.SandboxFrame=1000000000;
+            var edge=Move(a,many,"large",44,18);
+            var future=Ended285();future.Meta.SandboxFrame=1000000001;
+            Assert(Replay([edge],future).Contains(old285),"longer than the former reading");
+        });
+
         run("R280 wire: actual typed movement response through the 70 percent boundary with no March",()=>
         {
             var a=Page(20,true);var b=Page(25);

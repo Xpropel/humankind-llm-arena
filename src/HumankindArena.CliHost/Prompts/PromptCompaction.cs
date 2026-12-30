@@ -176,6 +176,18 @@ public static partial class TurnPromptAssembler
             : ", Received=unknown";
     }
 
+    // Match the partner-level field in both diplomacy panels. A disabled link may have no forecast.
+    private static string OpeningTradeLegend(EmpireCompleteHumanView view, bool compact)
+    {
+        if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 16))
+            return compact
+                ? " | _OneTimePrice=instant per-copy fee; CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ (open `view_panel(tab=\"diplomacy\")` for exact `ForecastLinkUpkeep`)_"
+                : " | _OneTimePrice=instant per-copy fee. CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ. To buy one resource choose op=buy and a new TOTAL count or buyAllAffordable=true. Open `view_panel(tab=\"diplomacy\")` for `ForecastLinkUpkeep`._";
+        return " | _OneTimePrice=instant per-copy fee. CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ." +
+            (compact ? "" : " For one resource use op=buy with a new TOTAL count or buyAllAffordable=true.") +
+            " `view_panel(tab=\"diplomacy\")` has `NextNewTypeLinkUpkeep` if set._";
+    }
+
     /// <summary>
     /// [L2.9] compact external-trade offers: purchased (active) licenses and shared-resource exchanges keep their
     /// exact per-resource row (Avail/Bought/Shared delivery + OneTimePrice are decision-critical), unbought licenses
@@ -206,7 +218,17 @@ public static partial class TurnPromptAssembler
         }
 
         if (activeOffers.Count > parts.Count)
-            parts.Add($"+{activeOffers.Count - parts.Count} other purchased types (view_panel trade)");
+        {
+            string kind = "other purchased types";
+            if (ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 16))
+            {
+                // Shared delivery can be present even with zero purchased licenses.
+                var omitted = activeOffers.Skip(parts.Count);
+                if (omitted.Any(o => o.SharedDelivery().HasValue))
+                    kind = omitted.Any(o => o.PurchasedCount > 0) ? "more bought/shared" : "other shared types";
+            }
+            parts.Add($"+{activeOffers.Count - parts.Count} {kind} (view_panel trade)");
+        }
         string? unboughtSummary = null;
         if (unboughtOffers.Count > 0)
         {
@@ -224,7 +246,7 @@ public static partial class TurnPromptAssembler
             joined = "None";
 
         if (includePricingLegend)
-            joined += " | _OneTimePrice=instant per-copy fee; CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ (open `view_panel(tab=\"diplomacy\")` for exact `ForecastLinkUpkeep`)_";
+            joined += OpeningTradeLegend(view, compact: true);
         return joined;
     }
 }

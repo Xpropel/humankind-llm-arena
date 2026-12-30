@@ -414,6 +414,9 @@ public sealed partial class SimulationOrderToolHandler
                 bool acceptedNotice=HasSingleNewGiftNotice("GiftAccepted","EmpireWhoAccepted");
                 bool refusedNotice=HasSingleNewGiftNotice("GiftRefused","EmpireWhoRefused");
                 if (acceptedNotice==refusedNotice)return null;
+                if ((ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) ||
+                     ActionAvailabilityEvaluator.SupportsBridgeVersion(after,0,6,20)) &&
+                    !SingleFreshGiftReply(before,after,peer))return null;
                 static bool OwnsAsset(EmpireCompleteHumanView v,ulong id)=>v.Settlements.Any(s=>s.SettlementGuid==id) ||
                     FieldOperationRules.Army(v,id)!=null || FieldOperationRules.Squadron(v,id)!=null;
                 if (acceptedNotice)

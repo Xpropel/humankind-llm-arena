@@ -241,6 +241,7 @@ internal sealed partial class Trial
         Store("clock-boundaries.json",ClockBoundaries());
         Store("single-sampling-overlaps.json",SingleSamplingOverlaps());
         Store("city-queue-cutoffs.json",CityQueueCoverage());
+        Store("before-dispatch-buyout.json",CashWindowReport());
         Store("faith-row-context.json",new{DiagnosticOnly=true,ScoreCredit=0,
             Scope="Own player district IDs and definitions, independent faith by tile. Later values are context only. No delivery, causation or score inferred.",
             Rows=faithRowChanges});

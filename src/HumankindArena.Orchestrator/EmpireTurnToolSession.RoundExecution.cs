@@ -94,9 +94,11 @@ public sealed partial class EmpireTurnToolSession
         string errCode = outcome.Succeeded
             ? (pending ? "PendingOrUnverified" : outcome.ErrorCode)
             : (!string.IsNullOrEmpty(outcome.ErrorCode) ? outcome.ErrorCode : ToolSessionContext.ExtractErrorCode(outcome.Feedback));
+        string brief=pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null && outcome.ReadAlert!=null
+            ? SimulationOrderToolHandler.PendingMoveBrief(tc,toolInput,outcome,_empireIndex,_turn) : outcome.Feedback;
         bool trackPreview=outcome.PreviewIssue!=null && !isWakeUpSubPhase && subPhaseIndex==1 && !_ctx.InputClosed && !_ctx.LastRefreshFailed;
         if ((!trackPreview || outcome.Succeeded) && !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError))
-            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, outcome.Feedback);
+            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, brief);
         var toolLine = new ToolCallAuditLine
         {
             Turn = _turn,
@@ -121,7 +123,7 @@ public sealed partial class EmpireTurnToolSession
             TargetKey = outcome.TargetKey,
             IsEndTurnGate = false,
             DurationMs = Math.Round(elapsedMs, 2),
-            StateDiffSummary = FirstLineSummary(outcome.Feedback, 220)
+            StateDiffSummary = FirstLineSummary(brief, 220)
         };
         _recorder.CommitTool(toolLine, outcome.AuditedActions, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive");
         if (trackPreview && !_recorder.PreviewIssues.Record(toolLine,toolInput,outcome,toolFeedbackById[tc.Id],toolFeedbackById.Count) && !outcome.Succeeded)

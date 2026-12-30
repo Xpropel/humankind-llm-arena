@@ -220,16 +220,16 @@ public sealed partial class EmpireTurnToolSession
             userPrompt=WakeOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             var previousMenu=pendingMenu; pendingMenu=null;
             bool cueEligible=CanShowFaith(isWakeUpSubPhase,subPhaseIndex,round,maxRounds,cb,profile);
-            if(!_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation &&
-               cb?.EqualBudgetResearchMode==true && profile.IsXsRelay() &&
+            if(!_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation && cb?.EqualBudgetResearchMode==true && profile.IsXsRelay() &&
                (retired is {} cue ? cue.For(palette,initialView,currentView) :
                    PreviewHistoryMenu(palette,currentView,messages,round,maxRounds,subPhaseIndex) ??
                    (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null) ??
-                   (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null)) is {} marked)
+                   (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null) ??
+                   (ordinaryOpening && cueEligible?AgreementReplyMenu.For(palette,initialView,currentView,messages,_empireIndex,_turn,round,maxRounds,previousInput):null)) is {} marked)
                 FitSeatMenu(sysPrompt,cb,profile,roundBudget,messages,marked,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
-            var peace=OpenPeace(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset);
+            var peace=FinishOpening(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);
             var decisionQueues = EditableQueueToolHandler.DecisionQueues.Capture(currentView);
             string phaseTag = isWakeUpSubPhase ? $" WakeUp(SubPhase#{subPhaseIndex})" : string.Empty;
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);

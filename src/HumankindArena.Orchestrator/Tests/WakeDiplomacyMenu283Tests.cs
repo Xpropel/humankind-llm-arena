@@ -202,6 +202,129 @@ public static partial class ArchitectureUnitTests
             Assert(fn.GetProperty("description").GetString()!.Contains("Answer the current agreement") &&
                 Actions(fn).SequenceEqual(["SignAgreement","IgnoreAgreement","CounterAgreement"]),"Agreement-only path changed.");
         });
+        run("R285 resolving the only treaty leaves the other contacts' exact reply pairs on the next wire",()=>{
+            var v=Offered();
+            var peer=v.Diplomacy.MajorRelations.Single(r=>r.OtherEmpireIndex==0);
+            peer.AvailableActions.AddRange(new[]{"AcceptGift","RefuseGift","AcceptDemands","RefuseDemands",
+                "StallForTime","WithdrawDemands"}.Select(Button));
+            v.Diplomacy.PendingGifts=[new(){InitiatorEmpireIndex=0,OtherEmpireIndex=2,IsInitiator=false,
+                ProposedAtTurn=38,Status="Proposed",MoneyExact=25,MoneyCurrent=25,InfluenceExact=0,InfluenceCurrent=0,
+                Review=new string('C',64)}];
+            var claim=new DemandDto{InitiatorEmpireIndex=0,TargetEmpireIndex=2,Status="Valid",TurnCreated=38,
+                GrievanceType="Disagreement",TargetGainType="Money",MoneyValue=35,MoneyValueExact=35,GrievanceCount=1};
+            Assert(DemandIdentity.Bind(v.Meta,claim,7,"fixture"),"Invalid claim.");
+            v.Diplomacy.Demands=[claim];
+            v.Meta.MandatoryTurnBlockers.Add(new(){Category="EnforcedDemand",ReferenceId="0"});
+            var third=Add(v,3,"SignAgreement","IgnoreAgreement","CounterAgreement","InsultAgreement");
+            third.PendingAgreementProposition=new(){Category="Military",Status="Proposed",TurnProposed=38,
+                InitiatorEmpireIndex=3,SignerEmpireIndex=2};
+            var first=Fn(Wire(v));
+            var signed=v.Diplomacy.MajorRelations.Single(r=>r.OtherEmpireIndex==1);
+            signed.PendingTreatyPropositions.Clear();signed.Conflict.Treaty=null;
+            signed.DiplomaticState=signed.Conflict.RelationState=signed.Conflict.EffectiveState="Peace";
+            signed.IsAtWar=false;signed.WarInitiatorEmpireIndex=signed.WarStartingTurn=-1;
+            signed.TurnWhenStateBegun=v.Meta.Turn;v.Diplomacy.NumberOfWars=0;
+            foreach(var a in signed.AvailableActions)a.IsAvailable=false;
+            v.Meta.SandboxFrame++;v.Meta.SeatObservationSequence++;v.Meta.CapturedAtUtc=v.Meta.CapturedAtUtc.AddSeconds(1);
+            var ordinary=Fn(Wire(v,false));var wake=Fn(Wire(v));
+            string labels=Fields(wake).GetProperty("action").GetProperty("description").GetString()!;
+            string[] claims=["AcceptGift","RefuseGift","AcceptDemands","RefuseDemands"];
+            string[] offers=["SignAgreement","IgnoreAgreement","CounterAgreement","InsultAgreement"];
+            Assert(Peers(first).SequenceEqual([0,1,3]) && Actions(first).Contains("SignTreaty") &&
+                Peers(wake).SequenceEqual([0,3]) && Actions(wake).ToHashSet().SetEquals(claims.Concat(offers)) &&
+                labels.Contains("E0 "+string.Join("/",claims)+".") && labels.Contains("E3 "+string.Join("/",offers)+".") &&
+                claims.All(a=>Can(v,0,a) && !Can(v,3,a)) && offers.All(a=>Can(v,3,a) && !Can(v,0,a)),
+                "Selected partners or remaining replies changed after peace.");
+            Assert(Fields(wake).EnumerateObject().Count()==2 && !wake.GetRawText().Contains("Gift flow") &&
+                !wake.GetRawText().Contains(claim.IncomingReference!) && !wake.GetRawText().Contains(new string('C',64)) &&
+                Actions(ordinary).Contains("OpenGift") && Actions(ordinary).Contains("StallForTime") &&
+                Fn(Wire(v,false)).GetRawText()==ordinary.GetRawText() &&
+                Encoding.UTF8.GetByteCount(wake.GetRawText())<Encoding.UTF8.GetByteCount(ordinary.GetRawText()),
+                "Reply review leaked, ordinary catalog changed or schema grew.");
+            third.PendingAgreementProposition=null;
+            Assert(Peers(Fn(Wire(v))).SequenceEqual([0]) && Actions(Fn(Wire(v))).SequenceEqual(claims),
+                "Posted gifts or enforced replies lost when the last agreement cleared.");
+            v.Meta.MandatoryTurnBlockers.Clear();
+            Assert(Actions(Fn(Wire(v))).SequenceEqual(["AcceptGift","RefuseGift"]) && !Can(v,0,"AcceptDemands"),
+                "Ordinary demands or gift editors appeared during the gift reply.");
+            v.Diplomacy.PendingGifts.Clear();
+            v.Meta.MandatoryTurnBlockers.Add(new(){Category="EnforcedDemand",ReferenceId="0"});
+            Assert(Actions(Fn(Wire(v))).SequenceEqual(["AcceptDemands","RefuseDemands"]) && !Can(v,0,"StallForTime"),
+                "A lone enforced bundle was not limited to its own replies.");
+        });
+
+        EmpireCompleteHumanView Returned()
+        {
+            var v=make(2,57,"");var r=v.Diplomacy.MajorRelations.Single();
+            r.DiplomaticState=r.Conflict.RelationState=r.Conflict.EffectiveState="Peace";r.IsAtWar=false;
+            r.WarStartingTurn=r.WarInitiatorEmpireIndex=-1;v.Diplomacy.NumberOfWars=0;
+            r.PendingAgreementProposition=r.Conflict.Agreement=new(){Category="Military",Status="Countered",
+                InitiatorEmpireIndex=2,SignerEmpireIndex=2,TurnProposed=37};
+            r.AvailableActions=[Button("SignAgreement"),Button("IgnoreAgreement"),Button("CounterAgreement"),Button("InsultAgreement")];
+            foreach(var row in r.AvailableActions)row.InfluenceCostExact=0;
+            v.Economy.MoneyStock=0;v.Economy.MoneyStockExact=0;
+            Add(v,0,"ProposeInformationAgreement","BreakMilitaryAgreement");
+            return v;
+        }
+        run("R285 a returned counter with no quote keeps refusal and insult while a quoted zero allows signing",()=>{
+            var v=Returned();var r=v.Diplomacy.MajorRelations[0];var p=r.PendingAgreementProposition!;
+            string sig=MandatoryDecisionService.BuildSameTurnWakeUpSignature(v);
+            var unknown=Fn(Wire(v));
+            Assert(Peers(unknown).SequenceEqual([1]) && Actions(unknown).SequenceEqual(["IgnoreAgreement","InsultAgreement"]) &&
+                Can(v,1,"IgnoreAgreement") && Can(v,1,"InsultAgreement") && !Can(v,1,"CounterAgreement") &&
+                !Can(v,1,"SignAgreement") && !Can(v,0,"IgnoreAgreement") && !Can(v,0,"ProposeInformationAgreement") &&
+                sig==MandatoryDecisionService.BuildSameTurnWakeUpSignature(v),"Missing price or unrelated peer gained an action.");
+            v.Meta.Turn++;v.Meta.SandboxFrame++;v.Meta.SeatObservationSequence++;v.Meta.CapturedAtUtc=v.Meta.CapturedAtUtc.AddSeconds(1);
+            p.Bribe=0;p.BribeExact=0;r.AvailableActions[0].MoneyCost=0;r.AvailableActions[0].MoneyCostExact=0;
+            var priced=Fn(Wire(v));
+            Assert(Can(v,1,"SignAgreement") && Actions(priced).SequenceEqual(["SignAgreement","IgnoreAgreement","InsultAgreement"]) &&
+                priced.GetProperty("description").GetString()!.Contains("T39 E2 F58") &&
+                !Actions(unknown).Contains("SignAgreement"),"A real zero was conflated with a missing quote.");
+            p.Bribe=7;p.BribeExact=7;r.AvailableActions[0].MoneyCost=7;r.AvailableActions[0].MoneyCostExact=7;
+            r.AvailableActions[0].CanAfford=false;
+            Assert(!Can(v,1,"SignAgreement") && Actions(Fn(Wire(v))).SequenceEqual(["IgnoreAgreement","InsultAgreement"]),
+                "An unaffordable signature became available.");
+            v.Economy.MoneyStock=7;v.Economy.MoneyStockExact=7;r.AvailableActions[0].CanAfford=true;
+            var other=Add(v,3,"SignAgreement","IgnoreAgreement","CounterAgreement");
+            other.PendingAgreementProposition=new(){Category="Economical",Status="Proposed",TurnProposed=v.Meta.Turn,
+                InitiatorEmpireIndex=3,SignerEmpireIndex=2};
+            var both=Fn(Wire(v));
+            string text=Fields(both).GetProperty("action").GetProperty("description").GetString()!;
+            Assert(Peers(both).SequenceEqual([1,3]) && text.Contains("E1 SignAgreement/IgnoreAgreement/InsultAgreement.") &&
+                text.Contains("E3 SignAgreement/IgnoreAgreement/CounterAgreement.") &&
+                Can(v,3,"CounterAgreement") && !Can(v,1,"CounterAgreement") && Can(v,1,"SignAgreement") &&
+                !Can(v,3,"InsultAgreement"),"Two simultaneous agreements pooled directions.");
+        });
+        run("R285 no enabled agreement reply keeps the obligation and panel without unrelated actions",()=>{
+            var v=Returned();var r=v.Diplomacy.MajorRelations[0];
+            foreach(var row in r.AvailableActions)row.IsAvailable=false;
+            string signature=MandatoryDecisionService.BuildSameTurnWakeUpSignature(v);
+            var names=Wire(v).EnumerateArray().Select(x=>x.GetProperty("function").GetProperty("name").GetString()).ToArray();
+            Assert(!names.Contains(tool) && names.Contains("view_panel") && Actions(Fn(Wire(v,false))).Contains("BreakMilitaryAgreement") &&
+                signature.Length>0 && MandatoryDecisionService.BuildSameTurnWakeUpSignature(v)==signature &&
+                MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v).Any(x=>x.IsHardEngineLock &&
+                    x.ReferenceId=="1:Agreement:Countered" && x.ShortPromptLine.Contains("No reply confirmed available")),
+                "Hiding the unavailable tool must not release a mandatory response.");
+        });
+        run("R285 incomplete contacts, ambiguous reply data and older viewers keep the supplied schema",()=>{
+            foreach(var change in new Action<EmpireCompleteHumanView>[]{
+                v=>v.Meta.BridgeVersion="0.6.19",v=>v.Meta.SeatObservationSequence=null,
+                v=>v.Diplomacy.GrievanceViewerEmpireIndex=1,v=>v.UnavailableSections.Add("Domain10.Diplomacy"),
+                v=>v.Diplomacy.MajorRelations[0].AvailableActions.Add(Button("IgnoreAgreement")),
+                v=>v.Diplomacy.MajorRelations[0].Conflict.Agreement=new(){Category="Military",Status="Countered",
+                    TurnProposed=37,SignerEmpireIndex=2,InitiatorEmpireIndex=2,BribeExact=4,Bribe=4}})
+            {
+                var v=Returned();
+                var menu=TurnToolCatalog.EvaluateDynamicPalette(v,new HashSet<string>());
+                DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(menu,v,null,true,true);
+                int i=menu.ActiveToolNames.IndexOf(tool);
+                var prior=(JsonObject)menu.OpenAiTools[i];string text=prior.ToJsonString();
+                var duties=MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v);
+                change(v);DiplomacyAgreementOptions.SingleReply(menu,v,duties);
+                Assert(ReferenceEquals(prior,menu.OpenAiTools[i]) && prior.ToJsonString()==text,
+                    "A stale, conflicting or partial view replaced the schema.");
+            }
+        });
         run("R283 no enabled reply hides only diplomacy and preserves its hard lock",()=>{
             var v=Offered();
             foreach(var row in v.Diplomacy.MajorRelations[0].AvailableActions)row.IsAvailable=false;

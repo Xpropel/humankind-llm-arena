@@ -143,13 +143,19 @@ internal sealed partial class Trial
    var later=leg!=null && deferred.List("Rows").Where(v=>v.I("Turn")==x.Turn && v.I("Seat")==x.Seat &&
        v.I("Round")==x.Round && v.I("Frame")==x.Frame && v.S("Army")==leg.Army &&
        v.I("RequestedTile")==leg.Target).Take(2).ToArray() is [var hit]?hit:default;
-   var observer=later.P("OperatorFollowup");
+   // Only explicit false clears this gate. Missing, null and string "false" do not.
+   var barrier=later.P("Intervening").ValueKind;
+   bool clear=barrier==System.Text.Json.JsonValueKind.False;
+   string? status=later.Known()?later.S("Status"):null;
+   bool located=status is "AtRequestedTile" or "RouteStillActive" or "ElsewhereOrRouteChanged";
+   if(located && !clear)status=barrier==System.Text.Json.JsonValueKind.True?"InterveningOrder":"UnboundContinuationGroup";
+   var observer=clear && status=="NoNextOpening"?later.P("OperatorFollowup"):default;
    return new{x.Turn,x.Seat,x.Round,x.Sequence,x.Ordinal,Phase=t?.Phase,x.InputFrame,x.Frame,ActionSha=t?.ActionSha,ReceiptSha=t?.ReceiptSha,
      AcceptedPost=posted,ActiveUnarrived=leg!=null,Leg=leg,ChangedRoute=changed,OwnOutsideClock=own,
      FullBodyReceiver=echo==null?null:new{echo.Received,echo.Round,echo.Tools,echo.Immediate},ExplicitUnarrivedReceipt=explicitNotice,ConfirmedNewOrChangedWithNextReceipt=changed &&
        explicitNotice && echo!.Immediate,PreviousTerminalVerdict=x.State,x.Issues,
      CleanFramePair=x.Issues==0 && VerifiedPair(x.Before,x.After),ExclusionFree=ZeroExclusions(x.Before,x.After),
-     LaterObservation=later.Known()?later.S("Status"):null,NextOpening=later.At("OpeningJourney.Observation").Value(),
+     LaterObservation=status,NextOpening=clear && located?later.At("OpeningJourney.Observation").Value():"",
      OperatorOnly=observer.Known()?new{Samples=observer.I("Samples"),OffClock=observer.I("OffClock"),
        SameRoute=observer.I("SameRoute"),AllMatch=observer.B("AllMatch")}:null};
   }).ToArray();

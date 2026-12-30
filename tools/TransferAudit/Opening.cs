@@ -5,6 +5,62 @@ using static Source;
 
 internal sealed partial class Trial
 {
+    const string OpeningBarTitle="## [L2.3] Empire Top-Bar: Fame, Era Stars, Active Traits & Macro Economy";
+
+    // A player may quote old readings, including complete headings, in their notebook.
+    static string[] OpeningBar(string[] lines)
+    {
+        int start=-1,end=lines.Length;
+        for(int i=0;i<lines.Length;i++){
+            string line=lines[i];
+            if(line.StartsWith("## [L4]",StringComparison.Ordinal) ||
+               line.StartsWith("## [L3",StringComparison.Ordinal) ||
+               line.StartsWith("# [L3",StringComparison.Ordinal)){
+                end=Math.Min(end,i);
+                break;
+            }
+            if(line.StartsWith("## [L2.3]",StringComparison.Ordinal)){
+                if(start>=0 || line!=OpeningBarTitle)return [];
+                start=i+1;
+            }else if(start>=0 && (line.StartsWith("## [L",StringComparison.Ordinal) ||
+                                   line.StartsWith("# [L",StringComparison.Ordinal)))
+                end=Math.Min(end,i);
+        }
+        return start<0 || end<=start ? [] : lines[start..end];
+    }
+
+    static string UniqueOpeningLine(string[] block,string prefix) =>
+        block.Where(s=>s.StartsWith(prefix,StringComparison.Ordinal)).Take(2).ToArray() is [var only]?only:"";
+
+    // Parse the published counters, never fill a missing number from the player DTO.
+    // Reaching a custom last era does not by itself prove a zero requirement.
+    static (string Earned,string Required) OpeningStarValues(string[] lines)
+    {
+        const string title="- **Culture & Era Status**: ";
+        const string key="EraStars=";
+        const string limit="EraStarsRequired=";
+        var rows=lines.Where(s=>s.StartsWith(title,StringComparison.Ordinal)).Take(2).ToArray();
+        if(rows is not [var row] || row.IndexOf(key,StringComparison.Ordinal)<0 ||
+           row.IndexOf(key,StringComparison.Ordinal)!=row.LastIndexOf(key,StringComparison.Ordinal) ||
+           row.IndexOf(limit,StringComparison.Ordinal)!=row.LastIndexOf(limit,StringComparison.Ordinal))
+            return ("","");
+        const string count=@"(0|[1-9][0-9]{0,9})";
+        const string final=@" earned \(final era — no further era evolution\)";
+        const string unlisted=@" earned \(no threshold listed\)";
+        const string boundary=@"(?= |$)";
+        const string start=@"(?:^|[ |])EraStars=`";
+        static string Canonical(string n)=>int.TryParse(n,NumberStyles.None,CultureInfo.InvariantCulture,out _)?n:"";
+        if(!row.Contains(limit,StringComparison.Ordinal)){
+            const string ratio=start+count+@"/([1-9][0-9]{0,9})`"+boundary;
+            string numerator=Match(row,ratio);
+            if(numerator!="")return (Canonical(numerator),Canonical(Match(row,ratio,2)));
+            string only=Match(row,start+count+"(?:"+final+"|"+unlisted+")`"+boundary);
+            return (Canonical(only),"");
+        }
+        const string exact=start+count+final+@"` \| EraStarsRequired=`"+count+"`"+boundary;
+        return (Canonical(Match(row,exact)),Canonical(Match(row,exact,2)));
+    }
+
     static readonly (string,string)[] SummaryFields=[
         ("IsAlive","Meta.IsAlive"),("IsReady","Meta.IsReady"),("EraIndex","EraAndCulture.CurrentEraIndex"),
         ("CurrentFactionName","EraAndCulture.CurrentFactionName"),("AffinityOrientation","EraAndCulture.AffinityOrientation"),
@@ -80,9 +136,10 @@ internal sealed partial class Trial
         CompareProjectOpening(lines,turn,seat,frame,viewDigest,entries[0],v);
         CheckArmyReadings(ProjectForces(v),lines.TakeWhile(x=>!x.StartsWith("## [L4]")).ToArray(),turn,seat,1,frame,"MilitaryToPrompt");
         string header=FirstLine(lines,"# [L2] Turn ");
-        string stars=FirstLine(lines,"- **Culture & Era Status**");
-        string fame=FirstLine(lines,"- **Fame & Standings**");
-        string money=FirstLine(lines,"- **Macro Yields & Stocks**");
+        var bar=OpeningBar(lines);
+        var stars=OpeningStarValues(bar);
+        string fame=UniqueOpeningLine(bar,"- **Fame & Standings**: ");
+        string money=UniqueOpeningLine(bar,"- **Macro Yields & Stocks**: ");
         string map=FirstLine(lines,"### Spatial Orientation Index");
         const string num=@"([+-]?[0-9]+(?:\.[0-9]+)?)";
         void Fact(string key,string expected,string actual)=>CheckValue("SeatToPrompt",turn,seat,1,frame,key,expected,actual);
@@ -95,8 +152,8 @@ internal sealed partial class Trial
         Quantity("Era",v.At("EraAndCulture.CurrentEraIndex").D(),header,@"Era (\d+)");
         Fact("Faction",v.At("EraAndCulture.CurrentFactionName").Value(),Match(header,@"`(Civilization_[A-Za-z0-9_]+)`"));
         Quantity("Fame",v.At("Meta.OwnFameExact").D(),fame,"OwnFame=`"+num);
-        Quantity("Stars",v.At("EraAndCulture.EraStarsEarned").D(),stars,@"EraStars=`(\d+)/");
-        Quantity("StarsRequired",v.At("EraAndCulture.EraStarsRequired").D(),stars,@"EraStars=`\d+/(\d+)");
+        Fact("Stars",v.At("EraAndCulture.EraStarsEarned").D() is {} earned?Number(earned):"",stars.Earned);
+        Fact("StarsRequired",v.At("EraAndCulture.EraStarsRequired").D() is {} required?Number(required):"",stars.Required);
         var eco=v.P("Economy");
         foreach(string k in new[]{"Money","Influence"}){
             Quantity(k+"StockExact",eco.P(k+"StockExact").D(),money,k+"=`"+num);

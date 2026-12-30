@@ -31,10 +31,10 @@ python -B tools/verify_source.py --history
 
 ## 版本
 
-协议版本由 [Directory.Build.props](Directory.Build.props) 定义。工程迭代使用独立的 Git 标签。[R284](docs/Baselines.md#r284-的增量) 修正了受限回复中的行军与增援建议。续行选择被拒时，会说明所选军队和当前完整组的差异。新的外交核验单独跟踪次回合的白和提醒。
+协议版本由 [Directory.Build.props](Directory.Build.props) 定义。工程迭代使用独立的 Git 标签。[R285](docs/Baselines.md#r285-的增量) 区分行军受理、实际位移与抵达，收紧多场战斗重叠时的参战判定，并改进了外交回复、议价和贸易提示。最近一次实机核验使用 R284。R285 已通过离线验证。
 
 ```powershell
-git diff --stat sr37-r283 sr37-r284
+git diff --stat sr37-r284 sr37-r285
 ```
 
 需要本地运行库的构建请先读 [项目保护规则](AGENTS.md)。不要把本仓库直接检出到游戏安装目录或在跑的比赛目录中。

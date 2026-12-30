@@ -4,6 +4,35 @@ namespace HumankindArena.CliHost;
 
 public static partial class EnginePanelInspector
 {
+    // Proposed carries a possible counter price even when the reply button is disabled.
+    // Keep that price separate from the currently available signature and from any debit.
+    internal static string AgreementPriceClause(EmpireCompleteHumanView view, MajorDiplomaticRelationDto r,
+        DiplomaticPropositionDto offer)
+    {
+        var m = view.Meta;
+        bool signer = offer.SignerEmpireIndex == m.EmpireIndex;
+        string original = FormatPropositionMoneyClause(offer.Status, offer.Bribe, signer,
+            !string.Equals(offer.Status, "Countered", StringComparison.OrdinalIgnoreCase), offer.BribeExact);
+        if (!signer || m is not {BridgeVersion:"0.6.20", IsAlive:true, WorldSeed:null, EmpireGuid:>0, SeatObservationSequence:>0} ||
+            m.CapturedAtUtc == default || view.Diplomacy?.GrievanceViewerEmpireIndex != m.EmpireIndex ||
+            m.KnownFameStandings?.Where(x => x?.EmpireIndex == r.OtherEmpireIndex).Take(2).ToArray()
+                is not [{IsAlive:true, IsSelf:false}] ||
+            !ReferenceEquals(offer, r.PendingAgreementProposition) || offer.Status != "Proposed" ||
+            offer.InitiatorEmpireIndex != r.OtherEmpireIndex || offer.TurnRefused != null ||
+            offer.BribeExact is not decimal price || price <= 0m || offer.Bribe is not > 0f ||
+            !BalanceReading.Consistent(offer.Bribe, price) || r.Conflict?.Agreement == null ||
+            r.Conflict.RelationState != r.DiplomaticState ||
+            r.AvailableActions?.Where(x => string.Equals(x?.Action?.Trim(), "CounterAgreement",
+                StringComparison.OrdinalIgnoreCase)).Take(2).ToArray() is not [{Action:"CounterAgreement"} button] ||
+            button.IsAvailable && button.CanAfford || string.IsNullOrWhiteSpace(button.FailureFlags) ||
+            button.IsAvailable != (button.FailureFlags == "None") ||
+            PendingAgreementLevel.Read(view, r) is not {Status:"Proposed"} ||
+            r.AvailableActions.Any(x => (x.Action is "SignAgreement" or "CounterAgreement") &&
+                (x.MoneyCost.HasValue || x.MoneyCostExact.HasValue))) return original;
+
+        return FormattableString.Invariant($"0 Money transfer on Sign. Counter unavailable now. E{r.OtherEmpireIndex} would pay you `{price:G29}` Money only by signing a counter.");
+    }
+
     // The signer and initiator can both be the peer. Require the same slot in the conflict
     // report before attributing that state to a returned counter in the condensed view.
     internal static bool CounterAwaitingPeer(EmpireCompleteHumanView view,MajorDiplomaticRelationDto r,bool treaty)

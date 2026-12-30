@@ -25,6 +25,32 @@ public static partial class ArchivePort
         "turn_metrics.jsonl", "action_view_index.jsonl"
     };
 
+    // Cache the five checked scalar values. A JsonNode child's Parent would keep the
+    // whole action view reachable until the last index row had been validated.
+    private readonly record struct IndexedViewMeta(long Seat, long Turn, long Frame, string? GameId, string? LoadId);
+
+    private static void ValidateActionViewMeta(string path, IndexedViewMeta expected)
+    {
+        JsonObject avDoc = ReadStrictJsonObjectStrict(path);
+        if (avDoc["Meta"] is not JsonObject avMeta ||
+            !ScenarioJson.IsExactInt(avMeta["EmpireIndex"], out long ms) || expected.Seat != ms ||
+            !ScenarioJson.IsExactInt(avMeta["Turn"], out long mtt) || expected.Turn != mtt ||
+            !ScenarioJson.IsExactInt(avMeta["SandboxFrame"], out long mf) || expected.Frame != mf)
+            throw new InvalidDataException("IndexReferenceInvalid");
+        if (!string.IsNullOrEmpty(expected.GameId))
+        {
+            string? avGid = ScenarioJson.GetStrOrNull(avMeta, "GameId");
+            if (string.IsNullOrEmpty(avGid) || !string.Equals(avGid, expected.GameId, StringComparison.Ordinal))
+                throw new InvalidDataException("IndexReferenceInvalid");
+        }
+        if (!string.IsNullOrEmpty(expected.LoadId))
+        {
+            string? avLid = ScenarioJson.GetStrOrNull(avMeta, "LoadId");
+            if (string.IsNullOrEmpty(avLid) || !string.Equals(avLid, expected.LoadId, StringComparison.Ordinal))
+                throw new InvalidDataException("IndexReferenceInvalid");
+        }
+    }
+
     private static void ValidateSealedRunContent(string root,
                                                  Dictionary<string, string> inventory,
                                                  JsonObject manifest,
@@ -111,7 +137,7 @@ public static partial class ArchivePort
             ? refLid : null;
         if (indexRows != null)
         {
-            var avMetaCache = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            var avMetaCache = new Dictionary<string, IndexedViewMeta>(StringComparer.Ordinal);
             var claimedSlots = new HashSet<string>(StringComparer.Ordinal);
             var registeredBySeatSha = new Dictionary<(long Seat, string ShaLower), string>();
             var indexedPaths = new HashSet<string>(StringComparer.Ordinal);
@@ -172,28 +198,15 @@ public static partial class ArchivePort
                 }
                 indexedPaths.Add(norm);
 
-                if (!avMetaCache.TryGetValue(norm, out JsonObject? avMeta))
+                var expected = new IndexedViewMeta(rs, rtt, rf, expectedGid, expectedExactLid);
+                if (avMetaCache.TryGetValue(norm, out var prior))
                 {
-                    JsonObject avDoc = ReadStrictJsonObjectStrict(Path.Combine(root, norm.Replace('/', Path.DirectorySeparatorChar)));
-                    if (avDoc["Meta"] is not JsonObject mObj) throw new InvalidDataException("IndexReferenceInvalid");
-                    avMeta = mObj;
-                    avMetaCache[norm] = avMeta;
+                    if (prior != expected) throw new InvalidDataException("IndexReferenceInvalid");
                 }
-                if (!ScenarioJson.IsExactInt(avMeta["EmpireIndex"], out long ms) || rs != ms ||
-                    !ScenarioJson.IsExactInt(avMeta["Turn"], out long mtt) || rtt != mtt ||
-                    !ScenarioJson.IsExactInt(avMeta["SandboxFrame"], out long mf) || rf != mf)
-                    throw new InvalidDataException("IndexReferenceInvalid");
-                if (!string.IsNullOrEmpty(expectedGid))
+                else
                 {
-                    string? avGid = ScenarioJson.GetStrOrNull(avMeta, "GameId");
-                    if (string.IsNullOrEmpty(avGid) || !string.Equals(avGid, expectedGid, StringComparison.Ordinal))
-                        throw new InvalidDataException("IndexReferenceInvalid");
-                }
-                if (!string.IsNullOrEmpty(expectedExactLid))
-                {
-                    string? avLid = ScenarioJson.GetStrOrNull(avMeta, "LoadId");
-                    if (string.IsNullOrEmpty(avLid) || !string.Equals(avLid, expectedExactLid, StringComparison.Ordinal))
-                        throw new InvalidDataException("IndexReferenceInvalid");
+                    ValidateActionViewMeta(Path.Combine(root, norm.Replace('/', Path.DirectorySeparatorChar)), expected);
+                    avMetaCache.Add(norm, expected);
                 }
             }
             foreach (string k in inventory.Keys)

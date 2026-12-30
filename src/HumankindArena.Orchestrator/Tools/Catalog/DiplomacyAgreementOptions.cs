@@ -76,9 +76,9 @@ internal static class DiplomacyAgreementOptions
             : pooled;
     }
 
-    // Only narrow a reply menu containing a current treaty. Names in the ordinary enum are pooled
-    // across partners. Recompute the actual pairs from this frame, including other pending replies.
-    private static void TreatyWake(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
+    // The ordinary menu pools strategic actions across contacts. Rebuild only the
+    // current reply pairs, including when the last treaty has already been answered.
+    private static void RequiredReplies(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
         IReadOnlyList<MandatoryDecisionItem> pending)
     {
         const string tool="diplomacy";
@@ -179,16 +179,18 @@ internal static class DiplomacyAgreementOptions
         }
     }
 
-    // Only called on a wake palette. Keep the original single-agreement path for turns without
-    // a required treaty. The existing execution-time checks still decide whether a reply is legal.
+    // Only called after PlayerReplyScope has filtered a wake palette. A pending
+    // obligation can survive another reply even when its signature is unpriced.
     internal static void SingleReply(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
         IReadOnlyList<MandatoryDecisionItem> pending)
     {
-        if(pending.Any(x=>x.Category=="DiplomaticProposal" && x.ReferenceId?.Contains(":Treaty:",StringComparison.Ordinal)==true))
-        {
-            TreatyWake(menu,v,pending);
-            return;
-        }
+        if(!pending.Any(x=>x.Category is "DiplomaticProposal" or "DiplomaticGift" or "EnforcedDemand"))return;
+        if(!TrySingleAgreement(menu,v,pending))RequiredReplies(menu,v,pending);
+    }
+
+    private static bool TrySingleAgreement(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
+        IReadOnlyList<MandatoryDecisionItem> pending)
+    {
         const string tool="diplomacy";
         if (pending is not [{Category:"DiplomaticProposal",DiplomaticPeer:int peer,IsHardEngineLock:true,
                 IsAdvisoryOnly:false} item] || !ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20) ||
@@ -204,7 +206,7 @@ internal static class DiplomacyAgreementOptions
             p.Bribe.HasValue!=p.BribeExact.HasValue || p.BribeExact<0 || !BalanceReading.Consistent(p.Bribe,p.BribeExact) ||
             p.Status=="Countered" && !EmbassyBinding.SigningTransfer(m,r,"SignAgreement").HasValue ||
             menu.OpenAiTools.Count!=menu.ActiveToolNames.Count || menu.ActiveToolNames.Count(x=>x==tool)!=1 ||
-            !TurnToolCatalog.TryGetSpec(tool,out var spec)) return;
+            !TurnToolCatalog.TryGetSpec(tool,out var spec)) return false;
 
         int i=menu.ActiveToolNames.IndexOf(tool);
         if (menu.OpenAiTools[i] is not JsonObject original || original.DeepClone() is not JsonObject copy ||
@@ -214,16 +216,16 @@ internal static class DiplomacyAgreementOptions
             args["properties"] is not JsonObject fields || fields.Count!=6 || fields["empireId"] is not JsonObject who ||
             fields["action"] is not JsonObject what || who["type"]?.ToString()!="integer" || what["type"]?.ToString()!="string" ||
             who["enum"] is not JsonArray ids || what["enum"] is not JsonArray names ||
-            ids.Count(id=>id is JsonValue x && x.TryGetValue<int>(out int n) && n==peer)!=1) return;
+            ids.Count(id=>id is JsonValue x && x.TryGetValue<int>(out int n) && n==peer)!=1) return false;
         string[] gifts=["currency","amount","giftEntityId","include"];
-        if (gifts.Any(k=>fields[k] is not JsonObject)) return;
+        if (gifts.Any(k=>fields[k] is not JsonObject)) return false;
 
         string target=peer.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var choices=Options(v,r).ToArray();
         // Do not trim away a possible reply because an optional quote is missing.
         if (choices.Length==0 || !choices.ToHashSet(StringComparer.Ordinal).SetEquals(
             Replies.Where(a=>PlayerReplyScope.Allows(spec,new(){{"empireId",target},{"action",a}},v))) ||
-            choices.Any(a=>names.Count(n=>n is JsonValue value && value.TryGetValue<string>(out var label) && label==a)!=1)) return;
+            choices.Any(a=>names.Count(n=>n is JsonValue value && value.TryGetValue<string>(out var label) && label==a)!=1)) return false;
 
         fn["description"]=$"T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame}. Answer the current agreement with E{peer}. "+
             "Send only empireId and action. The game supplies any counter price. Recheck changed terms.";
@@ -233,6 +235,7 @@ internal static class DiplomacyAgreementOptions
         what["description"]="Only current required replies apply.";
         foreach(string key in gifts)fields.Remove(key);
         menu.OpenAiTools[i]=copy;
+        return true;
     }
 
     // A menu describes the request snapshot. A read in the same batch may refresh it.

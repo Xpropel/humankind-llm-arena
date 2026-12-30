@@ -229,7 +229,7 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             await Task.Delay(200, ct);
             afterView = await ctx.RefreshViewAfterMutationAsync(view, includeHexes: spatialChanged, isSpatialMutation: spatialChanged, ct, settleDelayMs: 120);
         }
-        HashSet<DisputedEngagement>? disputes=primaryRes.SubmittedTargetKind=="Army" &&
+        HashSet<DisputedEngagement>? disputes=(primaryRes.SubmittedTargetKind=="Army" || primaryRes.SubmittedVisibleSettlement is >0) &&
             cmd.ActionType is "attack_target" or "create_battle" or "goto_and_create_battle" ? new() : null;
         MarchWindow? positions=null;
         bool waitForArrival=PlayerViewBoundary.SupportsLiveOrders(view.Meta.BridgeVersion) &&

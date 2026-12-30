@@ -441,9 +441,8 @@ public static partial class TurnPromptAssembler
         // Pending Agreement Proposition
         if (r.PendingAgreementProposition is { } prop && EnginePanelInspector.IsActivePendingAgreementStatus(prop.Status))
         {
-            bool isCountered = string.Equals(prop.Status, "Countered", StringComparison.OrdinalIgnoreCase);
             bool viewerIsSigner = prop.SignerEmpireIndex == seat;
-            string bribePart = EnginePanelInspector.FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsSigner, canCounter: !isCountered, exact: prop.BribeExact);
+            string bribePart = EnginePanelInspector.AgreementPriceClause(view, r, prop);
             string replyHint = viewerIsSigner ? " => " + EnginePanelInspector.AgreementReplyHint(view, r) : string.Empty;
             sb.AppendLine($"- **Pending Agreement**: `{prop.Category}` (`{prop.Status}`, Initiator=E{prop.InitiatorEmpireIndex}, Signer=E{prop.SignerEmpireIndex}, {bribePart}){replyHint}{PendingAgreementLevel.Hint(view,r)}");
         }

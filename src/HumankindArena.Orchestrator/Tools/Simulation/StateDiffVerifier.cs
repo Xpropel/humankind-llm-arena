@@ -319,20 +319,41 @@ public sealed partial class SimulationOrderToolHandler
                 int targetRow = cell / w;
                 bool movedTile = moved.TileIndex != old.TileIndex && moved.TileIndex != cell;
                 bool mpSpent = HasLowerMovement(old, moved);
-                bool ownNewBattle = after.Military?.ActiveBattles != null && before.Military?.ActiveBattles != null &&
-                    after.Military.ActiveBattles.Any(b => b != null && b.BattleGuid != 0 &&
-                        !before.Military.ActiveBattles.Any(o => o != null && o.BattleGuid == b.BattleGuid) &&
-                        ((b.AttackerEmpireIndex == empireIndex && b.AttackerMainArmyGuid == selected) ||
-                         (b.DefenderEmpireIndex == empireIndex && b.DefenderMainArmyGuid == selected) ||
-                         (b.Report?.Units?.Any(u => u != null && u.EmpireIndex == empireIndex && u.ArmyGuid == selected) == true) ||
-                         (b.ViewerBattleSlot >= 0 && moved.ViewerBattleSlot == b.ViewerBattleSlot && moved.OwnCondition?.IsLockedByBattle == true) ||
-                         (b.AttackerMainArmyGuid == 0 && b.DefenderMainArmyGuid == 0 && b.BattleTileIndex >= 0 && b.BattleTileIndex == moved.TileIndex &&
-                          (b.AttackerEmpireIndex == empireIndex || b.DefenderEmpireIndex == empireIndex))));
+                bool ownNewBattle=false, battleContextOnly=false;
+                if (after.Military?.ActiveBattles is {Count:>0} observedBattles &&
+                    before.Military?.ActiveBattles is {} priorBattles)
+                {
+                    bool modern=ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20);
+                    foreach (var b in observedBattles)
+                    {
+                        if (b==null || b.BattleGuid==0 || priorBattles.Any(o=>o?.BattleGuid==b.BattleGuid))continue;
+                        bool member=b.AttackerEmpireIndex==empireIndex && b.AttackerMainArmyGuid==selected ||
+                            b.DefenderEmpireIndex==empireIndex && b.DefenderMainArmyGuid==selected ||
+                            b.Report?.Units?.Any(u=>u!=null && u.EmpireIndex==empireIndex && u.ArmyGuid==selected)==true ||
+                            b.ViewerBattleSlot>=0 && moved.ViewerBattleSlot==b.ViewerBattleSlot && moved.OwnCondition?.IsLockedByBattle==true;
+                        bool sameCell=b.AttackerMainArmyGuid==0 && b.DefenderMainArmyGuid==0 && b.BattleTileIndex>=0 && b.BattleTileIndex==moved.TileIndex &&
+                            (b.AttackerEmpireIndex==empireIndex || b.DefenderEmpireIndex==empireIndex);
+                        if (!member && !sameCell)continue;
+                        // A fallback battle tile can come from any visible unit. A completed
+                        // battle can also stay in ActiveBattles while awaiting acknowledgement.
+                        if (!modern || member && !b.IsFinished && b.BattleState is not
+                            (BattlePhase.StateResult or BattlePhase.StateResultAcknowledge or
+                             BattlePhase.StateFinished or BattlePhase.StateCancelled or BattlePhase.StateNone))
+                        {
+                            ownNewBattle=true;
+                            break;
+                        }
+                        battleContextOnly=true;
+                    }
+                }
                 bool ownBattleLock = moved.OwnCondition?.IsLockedByBattle == true && old.OwnCondition?.IsLockedByBattle != true;
                 bool ownGenericLock = moved.IsLocked == true && old.IsLocked != true;
                 bool boundOrder = BoundNativeChange(cmd, bridgeRes, "OrderGoTo", before, after);
                 if (boundOrder && movedTile && (mpSpent || ownNewBattle || ownBattleLock))
                 {
+                    if (!ownNewBattle && !ownBattleLock &&
+                        PartialMoveConflict(before, after, old, moved, cell) is string conflict)
+                        return (OrderOutcomeKind.PendingOrUnverified, conflict);
                     string destBlockerNote = string.Empty;
                     if (!ownNewBattle && !ownBattleLock && after.Map?.HexTilesIncluded == true)
                     {
@@ -377,6 +398,11 @@ public sealed partial class SimulationOrderToolHandler
                         (mpSpent && !ownNewBattle && !ownBattleLock ? FoundingMovement.Stopped(before,after,selected,cell):"")+
                         MarchExploreTransition(cmd,bridgeRes,before,after));
                 }
+                if (boundOrder && movedTile && battleContextOnly)
+                    return (OrderOutcomeKind.PendingOrUnverified,
+                        $"OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit. Army {selected} at " +
+                        $"({moved.Column},{moved.Row}), requested ({targetCol},{targetRow}). No new active battle verified " +
+                        "for this army. Check view_panel(tab=\"military\").");
                 return (OrderOutcomeKind.PendingOrUnverified,
                     FormatMoveArmyPendingDetail(selected, old, moved, cell, targetCol, targetRow, w,
                         before.Meta.SandboxFrame, after.Meta.SandboxFrame, movedTile, ownGenericLock, boundOrder));

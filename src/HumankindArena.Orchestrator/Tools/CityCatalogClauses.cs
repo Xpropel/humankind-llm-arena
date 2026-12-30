@@ -55,6 +55,30 @@ internal static class CityCatalogClauses
         return rows is [var row] && row.DefinitionName==key ? row : null;
     }
 
+    // A syntax correction is not a successful read. Never use a different city, a prior
+    // page or a translated title to construct a live-card request.
+    internal static string MisplacedFeedback(ToolSessionContext ctx,EmpireCompleteHumanView view,Dictionary<string,string> args)
+    {
+        const string fallback="ERROR [InvalidCatalogSelection] Start with catalog_effects:<cityId>:<definitionName> for the listed clauses "+
+            "or effects:<cityId>:<definitionName> for a live card. Copy the exact name and numeric ID from the same city catalog.";
+        if(ctx.InputClosed || ctx.LastRefreshFailed || ctx.NeedsFreshViewBeforeNextMutation ||
+            args.Count!=2 || args.Keys.Any(k=>k is not ("tab" or "targetId")) || args.GetValueOrDefault("tab")!="cities" ||
+            args.GetValueOrDefault("targetId")?.Split(':') is not [var raw,"effects",var key] || !CityId(raw,out var id) ||
+            !Regex.IsMatch(key,@"\ARepeatable_[A-Za-z0-9_]{1,96}\z",RegexOptions.CultureInvariant) ||
+            !Current(view,ctx.EmpireIndex,ctx.Turn) ||
+            view.Meta is not {BridgeVersion:"0.6.20",SeatObservationSequence:>0,EmpireGuid:>0} m ||
+            m.CapturedAtUtc==default || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+            view.Settlements.Any(s=>s==null || s.SettlementGuid==0 || s.SettlementGuid==id &&
+                s.AvailableConstructions?.All(r=>!string.IsNullOrWhiteSpace(r?.DefinitionName))!=true) ||
+            view.Settlements.Select(s=>s.SettlementGuid).Distinct().Count()!=view.Settlements.Count ||
+            Find(view,id,key) is not {Category:"Repeatable",IsAvailable:true,ProviderEmpireIndex:-1,
+                IsSharedParticipation:false,IsEmpireWideConstruction:false,IsPositionable:false} row)return fallback;
+        string selection=id.ToString(CultureInfo.InvariantCulture)+":"+row.DefinitionName;
+        string hint=$"ERROR [InvalidCatalogSelection] Try view_panel(tab=\"cities\",targetId=\"effects:{selection}\") "+
+            "for a live card (unverified). Use catalog_effects:<cityId>:<definitionName> only for listed clauses.";
+        return hint.Length<=fallback.Length?hint:fallback;
+    }
+
     private static string[] Clauses(EmpireCompleteHumanView v,AvailableConstructionDto row)
     {
         if(row.EffectLines is not {Count:>0} source)return [];

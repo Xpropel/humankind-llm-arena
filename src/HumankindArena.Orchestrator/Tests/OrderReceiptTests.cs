@@ -102,6 +102,94 @@ public static partial class ArchitectureUnitTests
             a.EventsAndNotifications.RecentNotifications.Add(note);
             Assert(!Applied(),"Old result reused.");
         });
+        Run("Field285 an own aftermath cannot be reassigned to a later masked battle or a reused slot",()=>
+        {
+            const string token="01020304050607080910111213141516";
+            var a=FieldView();var z=FieldView();
+            foreach(var v in new[]{a,z})
+            {
+                v.Meta.BridgeVersion="0.6.20";v.Meta.IsAlive=true;v.Meta.EmpireGuid=101;
+                var x=v.Military.OwnArmies.Single();x.TileIndex=x.Column=1;
+                x.OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=false};
+                v.Map.ExploredHexTiles[1].VisibleArmyGuid=x.ArmyGuid;
+                v.Military.VisibleForeignArmies.Single().OwnerEmpireIndex=72;
+                v.Military.OwnArmies.Add(new(){ArmyGuid=44,OwnerEmpireIndex=1,TileIndex=0,
+                    OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=false},
+                    Units={new(){UnitGuid=440,DefinitionName="Scout",HealthRatio=1}}});
+                v.Military.OwnArmyCount=v.Military.OwnArmiesTotalCount=2;
+                v.Map.ExploredHexTiles[0].VisibleArmyGuid=44;
+            }
+            var pin=PublicBattleMarker.Create(a,84,"ContenderRound","Normal",0,3,[0,3],i=>i!=3);
+            a.Military.ActiveBattles.Add(pin);
+            BattlefieldVisibility.Project(a);
+            a.Meta.SeatObservationSequence=10;z.Meta.SeatObservationSequence=11;
+            a.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch;z.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(1);
+            z.Meta.SandboxFrame++;
+            z.Military.VisibleForeignArmies.Clear();
+            z.Military.VisibleForeignArmyCount=z.Military.VisibleForeignArmiesTotalCount=0;
+            z.Map.ExploredHexTiles[0].VisibleArmyGuid=0;
+            z.Map.ExploredHexTiles[2].VisibleArmyGuid=44;
+            var ally=z.Military.OwnArmies.Single(x=>x.ArmyGuid==44);
+            ally.TileIndex=ally.Column=2;
+            foreach(var u in z.Military.OwnArmies){u.OwnCondition.IsLockedByBattle=true;u.NativeBattleIndex=12;}
+            var other=new BattleCompleteState{BattleGuid=901,NativeBattleIndex=12,BattleType="Normal",
+                BattleState="ContenderRound",CurrentRound=0,IsAmbush=false,AttackerEmpireIndex=1,
+                AttackerMainArmyGuid=33,DefenderEmpireIndex=72,DefenderMainArmyGuid=500,
+                BattleTileIndex=1,BattleColumn=1,BattleRow=0,
+                ViewerTurn=new(){EmpireIndex=1,ViewerRole="Attacker",OwnGroupRole="Attacker",
+                    OwnContenderVerified=true,BattleState="ContenderRound",PlayerControlEnabled=true},
+                Report=new(){Available=true,SimulationBattleState="ContenderRound",RoundCount=0,
+                    Warnings={BattleReportReadings.PartialRoster},Units={new(){ArmyGuid=44,UnitGuid=440,
+                        BattleUnitGuid=441,EmpireIndex=1,TileIndex=2,Column=2,Row=0,IsVisibleToViewer=true}}}};
+            z.Military.ActiveBattles.Add(other);
+            BattlefieldVisibility.Project(z);
+            Assert(BattleScope.IsSafe(a,[0,1,2]) && BattleScope.IsSafe(z,[0,1,2]) &&
+                PublicBattleMarker.IsCurrent(a,pin) && pin.ViewerBattleSlot==0 && other.ViewerBattleSlot==0 &&
+                ally.ViewerBattleSlot==0 && other.DefenderEmpireIndex==-1 && other.DefenderMainArmyGuid==0,
+                "Unexpected viewer projection.");
+            var cmd=SimulationOrderToolHandler.TranslateToBridgeCommand("two-fights","attack",new(){
+                {"armyId","33"},{"mode","direct"},{"targetId","500"},{"useInstantResolve","false"}},a).Cmd!;
+            var t=new GameActionResultDto{ActionId=cmd.ActionId,ActionType=cmd.ActionType,Succeeded=true,
+                OrderType="OrderCreateBattle",OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1,
+                SubmittedTargetTile=2,SubmittedTargetKind="Army",EngagementReceipt=token};
+            const string active="Engagement verified for army 33 in battleId=901";
+            void Check(OrderOutcomeKind kind,bool site,bool closed)
+            {
+                var r=SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1,cmd,t,a,z);
+                Assert(r.Outcome==kind && r.Feedback.Contains(active)==site &&
+                    r.Feedback.Contains("Battle 99 closed | Victory (Retreat)")==closed &&
+                    r.Feedback.Contains("NEW ACTIVE BATTLE ALERT") && !r.Feedback.Contains(token) &&
+                    !r.Feedback.Contains("MUST_NOT_RENDER"),"Incorrect attribution of active and closed battles.");
+            }
+            Check(OrderOutcomeKind.Applied,true,false); // Losing sight and gaining a friendly member do not veto.
+            z.Diplomacy.KnownMinorFactions.Add(new(){MinorEmpireIndex=73});
+            var note=EndNote(1,73);note.ViewerEmpireIndex=1;note.ObservedAtTurn=z.Meta.Turn;
+            note.Fields["VictoryType"]="Retreat";note.Fields["WasAmbush"]="False";
+            note.Fields["OwnGroupRole"]="Attacker";note.EngagementReceipt="01020304050607080910111213141517";
+            z.EventsAndNotifications.RecentNotifications.Add(note);
+            z.EventsAndNotifications.NotificationCount=1;
+            Check(OrderOutcomeKind.Applied,true,false); // Another attack's outcome must stay separate.
+            // New case. The exact ticket names closed battle 99 with known minor 72.
+            // The live one (901) now has a different, unknown defender. Project it again.
+            z.Diplomacy.KnownMinorFactions.Add(new(){MinorEmpireIndex=72});
+            other.DefenderEmpireIndex=71;other.DefenderMainArmyGuid=501;
+            BattlefieldVisibility.Project(z);
+            note.Fields["DefenderEmpireIndex"]="72";note.EngagementReceipt=token;
+            Assert(BattleScope.IsSafe(z,[0,1,2]) && other.DefenderEmpireIndex==-1 &&
+                other.DefenderMainArmyGuid==0 && ally.ViewerBattleSlot==other.ViewerBattleSlot,"Projection changed.");
+            Assert(ParticipantAftermath.DirectResult(a,z,t,72)?.Id==99,"Missing exact prior engagement.");
+            Check(OrderOutcomeKind.Applied,false,true);
+            z.Meta.SeatObservationSequence=10;Check(OrderOutcomeKind.PendingOrUnverified,false,false);
+            z.Meta.SeatObservationSequence=11;
+            note.Fields.Remove("DefenderEmpireIndex");Check(OrderOutcomeKind.PendingOrUnverified,false,false);
+            note.Fields["DefenderEmpireIndex"]="72";
+            note.ViewerEmpireIndex=2;Check(OrderOutcomeKind.PendingOrUnverified,false,false);note.ViewerEmpireIndex=1;
+            note.Fields["BattleGUID"]="901";Check(OrderOutcomeKind.PendingOrUnverified,false,false);
+            note.Fields["BattleGUID"]="99";
+            a.EventsAndNotifications.RecentNotifications.Add(note);Check(OrderOutcomeKind.PendingOrUnverified,false,false);
+            a.EventsAndNotifications.RecentNotifications.Clear();
+            z.EventsAndNotifications.RecentNotifications.Add(note);Check(OrderOutcomeKind.PendingOrUnverified,false,false);
+        });
         Run("T300 closed battle window shows only the participating side, never an untrusted raw payload",()=>
         {
             foreach (int seat in Enumerable.Range(0,4))

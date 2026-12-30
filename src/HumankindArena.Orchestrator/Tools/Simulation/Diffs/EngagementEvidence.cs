@@ -129,8 +129,9 @@ public sealed partial class SimulationOrderToolHandler
         }
         var observed=after.Military.ActiveBattles.Where(b=>b.BattleGuid!=0 && b.AttackerEmpireIndex==me &&
             !before.Military.ActiveBattles.Any(o=>o.BattleGuid==b.BattleGuid) && Member(b));
-        DisputedEngagement Key(BattleCompleteState b)=>new(before.Meta.GameId,before.Meta.LoadId,
-            before.Meta.Turn,me,before.Meta.SandboxFrame,cmd.ActionId,cmd.ActionType,actor,target,tile,b.BattleGuid);
+        DisputedEngagement SiegeOrFieldKey(ulong id)=>new(before.Meta.GameId,before.Meta.LoadId,
+            before.Meta.Turn,me,before.Meta.SandboxFrame,cmd.ActionId,cmd.ActionType,actor,target,tile,id);
+        DisputedEngagement Key(BattleCompleteState b)=>SiegeOrFieldKey(b.BattleGuid);
         bool Target(BattleCompleteState b)
         {
             if (foe!=null)
@@ -209,9 +210,64 @@ public sealed partial class SimulationOrderToolHandler
                 (s.BesiegerEmpireIndex==me || s.MainBesiegerEmpireIndex==me) && s.DefenderEmpireIndex==b.DefenderEmpireIndex);
         }
         var matches=observed.Where(Target).Take(2).ToArray();
+        // A third-party slot or a friendly unit cannot identify the missing defender.
+        // When this very order has an aftermath, never assign it to a different masked
+        // field battle on location alone. Leave the live battle alert independent.
+        if (foe!=null && before.Meta.NumberOfMajorEmpires>0 && foe.OwnerEmpireIndex>=before.Meta.NumberOfMajorEmpires &&
+            matches is [{DefenderEmpireIndex:-1,DefenderMainArmyGuid:0} provisional] &&
+            ActionAvailabilityEvaluator.SupportsBridgeVersion(after,0,6,20) &&
+            Guid.TryParseExact(ticket.EngagementReceipt,"N",out var issued) && issued!=Guid.Empty &&
+            after.EventsAndNotifications?.RecentNotifications is {} notices &&
+            notices.Any(n=>n?.EngagementReceipt==ticket.EngagementReceipt))
+        {
+            disputes?.Add(Key(provisional));
+            if (BoundNativeChange(cmd,ticket,native,before,after) && ConsistentNativeResult(ticket) &&
+                IdentifiedObservation(before) && before.Meta.EmpireGuid!=0 && before.Meta.EmpireGuid==after.Meta.EmpireGuid &&
+                before.Meta.SeatObservationSequence is >0 && after.Meta.SeatObservationSequence>before.Meta.SeatObservationSequence &&
+                before.Meta.CapturedAtUtc!=default && after.Meta.CapturedAtUtc>before.Meta.CapturedAtUtc &&
+                notices.Where(n=>n?.EngagementReceipt==ticket.EngagementReceipt).Take(2).ToArray() is [var note] &&
+                note.ViewerEmpireIndex==me && note.ObservedAtTurn==after.Meta.Turn &&
+                note.Fields?.GetValueOrDefault("OwnGroupRole")=="Attacker" &&
+                note.Fields.GetValueOrDefault("WasAmbush")=="False" &&
+                ParticipantAftermath.DirectResult(before,after,ticket,foe.OwnerEmpireIndex) is {} closed &&
+                closed.Id!=provisional.BattleGuid && closed.Notification==note.NotificationId &&
+                !ClosedArmyResultContradicts(me,tile,target,foe.OwnerEmpireIndex,ticket,closed,before,after))
+                return (OrderOutcomeKind.Applied,$"Engagement for own army {actor} closed before refresh. "+closed.Summary);
+            return (OrderOutcomeKind.PendingOrUnverified,
+                "No matching engagement has been verified. Do not resend the attack. Check the military panel.");
+        }
         // In the non-major fallback, site alignment cannot override a conflicting contact.
         // Use current public contacts solely to veto a conflict after counting all candidates.
         var battles=after.Military.ActiveBattles;
+        // The battle pin can be the viewer's own position. At field confirmation a
+        // current, different defender site and two live contacts can contradict
+        // that weak match. Never use the second contact as a new target.
+        if (foe!=null && before.Meta.NumberOfMajorEmpires>0 && foe.OwnerEmpireIndex>=before.Meta.NumberOfMajorEmpires &&
+            matches is [var engaged] && engaged.DefenderEmpireIndex==-1 &&
+            engaged.DefenderMainArmyGuid==0 &&
+            ActionAvailabilityEvaluator.SupportsBridgeVersion(after,0,6,20) &&
+            (disputes?.Contains(Key(engaged))==true || engaged.BattleType=="Normal" &&
+            engaged.BattleState=="Confirmation" && engaged.CurrentRound==-1 &&
+            engaged.BattleTileIndex==source.TileIndex &&
+            engaged.ViewerTurn is {OwnContenderVerified:true,BattleState:"Confirmation",ViewerRole:"Attacker"} &&
+            engaged.Report is {Available:true,SimulationBattleState:"Confirmation",RoundCount:-1,
+                IsAmbush:false,DefenderEmpireIndex:-1,DefenderTileIndex:>=0} report &&
+            report.AttackerEmpireIndex==me && report.AttackerTileIndex==source.TileIndex &&
+            report.DefenderTileIndex!=tile && report.DefenderTileIndex!=source.TileIndex &&
+            engaged.ViewerBattleSlot is int at && at>=0 && at<battles.Count && ReferenceEquals(battles[at],engaged) &&
+            FieldIdentity.VisibleForeignArmy(after,tile) is {ViewerBattleSlot:null} visibleTarget &&
+            visibleTarget.ArmyGuid==target && visibleTarget.OwnerEmpireIndex==foe.OwnerEmpireIndex && visibleTarget.IsInvisible!=true &&
+            FieldIdentity.VisibleForeignArmy(after,report.DefenderTileIndex) is {ArmyGuid:>0} opposing &&
+            opposing.ArmyGuid!=target && opposing.ViewerBattleSlot==at && opposing.IsInvisible!=true &&
+            after.Military.VisibleForeignArmies.Count(a=>a!=null && (a.ArmyGuid==target || a.ArmyGuid==opposing.ArmyGuid ||
+                a.TileIndex==tile || a.TileIndex==report.DefenderTileIndex))==2))
+        {
+            disputes?.Add(Key(engaged));
+            bool accepted=BoundNativeChange(cmd,ticket,native,before,after) && ConsistentNativeResult(ticket);
+            return (OrderOutcomeKind.PendingOrUnverified,
+                "No matching engagement has been verified. "+(accepted?"Attack order accepted. ":"")+
+                "Do not resend the attack. Check the military panel.");
+        }
         if (foe!=null && matches is [var masked] && masked.DefenderEmpireIndex==-1 &&
             masked.DefenderMainArmyGuid==0 && before.Meta.NumberOfMajorEmpires>0 &&
             foe.OwnerEmpireIndex>=before.Meta.NumberOfMajorEmpires &&
@@ -234,6 +290,33 @@ public sealed partial class SimulationOrderToolHandler
             disputes?.Add(Key(masked));
             return wait;
         }
+        // A member's lock or report can identify attendance, not who opened a siege.
+        // Count first. In a group siege the first listed besieger can differ from the attacker.
+        bool acceptedSiegeOrder=foe==null && ticket.SubmittedVisibleSettlement is >0 &&
+            BoundNativeChange(cmd,ticket,native,before,after) && ConsistentNativeResult(ticket);
+        (OrderOutcomeKind,string) UnlinkedSiege()=>(OrderOutcomeKind.PendingOrUnverified,
+            (acceptedSiegeOrder?"Attack accepted. ":"")+"No verified link from this order to the start of a siege. "+
+            "Do not repeat the attack. Check the military panel.");
+        if (foe==null && ticket.SubmittedVisibleSettlement is >0 && matches.Length>0)
+        {
+            bool uncertain=matches.Length!=1 ||
+                ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) &&
+                (!acceptedSiegeOrder || ticket.SubmittedTargetTile!=tile) ||
+                FieldOperationRules.Visible(before,tile)?.VisibleDistrictGuid is ulong selected && selected!=0 && selected!=target;
+            foreach (var candidate in matches)
+            {
+                bool conflict=candidate.AttackerMainArmyGuid!=0 && candidate.AttackerMainArmyGuid!=actor ||
+                    SiegeReceiptConflict(ticket,candidate,before,after);
+                if (conflict) disputes?.Add(Key(candidate));
+                uncertain |= conflict || candidate.AttackerMainArmyGuid==0 || disputes?.Contains(Key(candidate))==true ||
+                    candidate.IsFinished || candidate.IsAmbush==true ||
+                    !string.IsNullOrEmpty(ticket.EngagementReceipt) &&
+                    after.EventsAndNotifications?.RecentNotifications?.Any(n=>n?.EngagementReceipt==ticket.EngagementReceipt)==true ||
+                    after.Military.ActiveSieges.Where(s=>s?.BattleGuid==candidate.BattleGuid).Take(2).ToArray()
+                        is not [{SiegeDataStale:false}];
+            }
+            if (uncertain)return UnlinkedSiege();
+        }
         if (matches.Length==1)
         {
             var b=matches[0];
@@ -250,7 +333,8 @@ public sealed partial class SimulationOrderToolHandler
             return (OrderOutcomeKind.Applied,$"Engagement for own army {actor} closed before refresh. "+receipt.Summary);
         if (matches.Length==0 && foe==null && !IsTimeoutResult(ticket) &&
             ClosedDistrictResult(me,tile,ticket,before,after) is { } districtReceipt)
-            return (OrderOutcomeKind.Applied,$"{(districtReceipt.Siege?"Siege engagement":"Engagement")} for own army {actor} closed before refresh. "+districtReceipt.Summary);
+            return disputes?.Contains(SiegeOrFieldKey(districtReceipt.Id))==true ? UnlinkedSiege() :
+                (OrderOutcomeKind.Applied,$"{(districtReceipt.Siege?"Siege engagement":"Engagement")} for own army {actor} closed before refresh. "+districtReceipt.Summary);
         if (matches.Length==0 && foe==null &&
             CurrentSiegeWithFog(me,cmd,ticket,before,after,actor,target,tile) is {} siegeNotice)
             return siegeNotice;
@@ -261,6 +345,7 @@ public sealed partial class SimulationOrderToolHandler
             source.GoToDestinationTileIndex != tile && ticket.OrderType?.Contains("GoToAndCreateBattle", StringComparison.Ordinal) == true)
             return PendingApproach(actor,target,tile,me,ticket,before,after,source,army) is {} message
                 ? (OrderOutcomeKind.Applied,message) : wait;
+        if (foe==null && disputes?.Any(d=>d==SiegeOrFieldKey(d.Battle))==true)return UnlinkedSiege();
         string move=army!=null && army.Units.Count>0
             ? " Current army MP "+EnginePanelInspector.FormatArmyMpDisplay(army.Units.Min(u=>u.MovementRatio),army.MovementSpeed)+".":"";
         if (foe!=null && army!=null && PriorApproachTile(cmd,ticket,before,after,source,army,foe,tile))

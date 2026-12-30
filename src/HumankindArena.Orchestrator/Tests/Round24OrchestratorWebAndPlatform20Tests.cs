@@ -416,6 +416,129 @@ public static class Round24OrchestratorWebAndPlatform20Tests
                 "GiftAccepted without money debit must remain PendingOrUnverified.");
         });
 
+        run("Gift reply 285: distinct directions, complete inboxes and peer isolation at the actual verifier", () =>
+        {
+            static TurnNotificationDto Reply(bool yes, int id, int peer = 2)
+            {
+                string kind = yes ? "GiftAccepted" : "GiftRefused";
+                string key = yes ? "EmpireWhoAccepted" : "EmpireWhoRefused";
+                return new()
+                {
+                    NotificationId = id, Category = kind, DataType = kind + "NotificationData",
+                    ViewerEmpireIndex = 1, ObservedAtTurn = 40, FirstSeenTurn = 40, IsNewThisTurn = true,
+                    PayloadComplete = false, Payload = new() { [key] = peer },
+                    Fields = new() { [key] = peer.ToString(System.Globalization.CultureInfo.InvariantCulture) }
+                };
+            }
+            static EmpireCompleteHumanView Page(bool draft, params TurnNotificationDto[] notices)
+            {
+                int frame = draft ? 500 : 505;
+                var v = BuildLiveView(1, 40, frame, bridgeVersion: "0.6.20");
+                v.Meta.EmpireGuid = 301;
+                v.Meta.SeatObservationSequence = draft ? 20 : 21;
+                v.Meta.CapturedAtUtc = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero).AddMilliseconds(frame);
+                v.Economy.MoneyStockExact = draft ? 500m : 350m;
+                v.Diplomacy.MajorRelations.Add(new()
+                {
+                    OtherEmpireIndex = 2, OtherIsAlive = true, IsFullyKnown = true, DiplomaticState = "Peace",
+                    GiftDraft = draft ? new OwnGiftDraftDto
+                    {
+                        Sender = 1, Recipient = 2, Review = "current", Money = 150m, Influence = 0m, Entities = new()
+                    } : null
+                });
+                v.EventsAndNotifications = new()
+                {
+                    RecentNotifications = notices.ToList(), NotificationCount = notices.Length,
+                    NotificationsTruncated = false, UnreadableNotificationCount = 0
+                };
+                return v;
+            }
+            static (OrderOutcomeKind Outcome, string Feedback) Check(EmpireCompleteHumanView a, EmpireCompleteHumanView b) =>
+                SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1,
+                    Cmd("configure_gift", new() { ["otherEmpireIndex"] = "2", ["op"] = "propose", ["review"] = "current" }),
+                    OkTicket("configure_gift", "OrderDiplomaticAction"), a, b);
+            static bool Pending(EmpireCompleteHumanView a, EmpireCompleteHumanView b)
+            {
+                var r = Check(a, b);
+                return r.Outcome == OrderOutcomeKind.PendingOrUnverified &&
+                       !r.Feedback.Contains("accepted immediately") && !r.Feedback.Contains("refused immediately");
+            }
+
+            foreach (bool yes in new[] { true, false })
+            {
+                var b = Page(false, Reply(yes, 41));
+                if (!yes) b.Economy.MoneyStockExact = 500m;
+                var single = Check(Page(true), b);
+                Assert(single.Outcome == OrderOutcomeKind.Applied &&
+                       single.Feedback.Contains(yes ? "accepted immediately" : "refused immediately"),
+                    "A single partial native gift notification should preserve the original reply.");
+                Assert(Check(Page(true), Page(false, Reply(yes, 41), Reply(!yes, 42, 3))).Outcome == OrderOutcomeKind.Applied,
+                    "A different peer must not make this gift ambiguous.");
+                Assert(Check(Page(true, Reply(!yes, 40)), Page(false, Reply(!yes, 40), Reply(yes, 41))).Outcome ==
+                       OrderOutcomeKind.Applied, "An unchanged notification from before the order is not a new reply.");
+                Assert(Pending(Page(true), Page(false, Reply(yes, 41), Reply(!yes, 42), Reply(!yes, 43))),
+                    "Two opposite notices must not be treated as zero.");
+                Assert(Pending(Page(true), Page(false, Reply(yes, 41), Reply(!yes, 42), Reply(!yes, 42))),
+                    "A repeated opposing notification ID must block the apparent single reply.");
+                Assert(Pending(Page(true), Page(false, Reply(yes, 41), Reply(!yes, 42), Reply(yes, 42, 3))),
+                    "An ID collision across contacts must not pick a winner.");
+                Assert(Pending(Page(true, Reply(yes, 40, 3)), Page(false, Reply(!yes, 40), Reply(yes, 41))),
+                    "Reusing an earlier ID with changed peer or direction is ambiguous.");
+                var missing = Page(true);
+                missing.EventsAndNotifications.RecentNotifications = null!;
+                Assert(Pending(missing, b), "An absent pre-order inbox was treated as empty.");
+                var old = Page(true);
+                old.EventsAndNotifications.NotificationCount = null;
+                Assert(Pending(old, b), "A partial header fell back to an unframed pair.");
+                var partial = Page(false, Reply(yes, 41));
+                partial.EventsAndNotifications.NotificationsTruncated = true;
+                Assert(Pending(Page(true), partial), "An incomplete result page must not prove exclusivity.");
+                var conflict = Reply(yes, 41);
+                conflict.Payload[yes ? "EmpireWhoAccepted" : "EmpireWhoRefused"] = 3;
+                Assert(Pending(Page(true), Page(false, conflict)), "Peer mismatch across public projections.");
+                var serialized = Reply(yes, 41);
+                serialized.Payload[yes ? "EmpireWhoAccepted" : "EmpireWhoRefused"] = JsonSerializer.SerializeToElement(2);
+                Assert(Check(Page(true), Page(false, serialized)).Outcome == OrderOutcomeKind.Applied,
+                    "A deserialized integer contact stopped matching.");
+                var incomplete = Page(true);
+                incomplete.EventsAndNotifications.UnreadableNotificationCount = 1;
+                Assert(Pending(incomplete, b), "A missing earlier notification may already contain this reply.");
+                var reused = Page(true, Reply(yes, 40));
+                reused.Meta.SeatObservationSequence = b.Meta.SeatObservationSequence;
+                Assert(Pending(reused, b), "Non-advancing observations did not prove a fresh reply.");
+                var oldReply = Reply(yes, 41);
+                oldReply.Turn = 39;
+                Assert(Pending(Page(true), Page(false, oldReply)), "A dated earlier reply was credited.");
+                var other = Reply(yes, 41);
+                other.ViewerEmpireIndex = 3;
+                Assert(Pending(Page(true), Page(false, other)), "Another player's notice was used.");
+
+                // A global sequence alone can never replace a missing per-seat clock.
+                var start = Page(true);
+                var end = Page(false, Reply(yes, 41));
+                if (!yes) end.Economy.MoneyStockExact = 500m;
+                foreach (var page in new[] { start, end })
+                {
+                    page.Meta.SeatObservationSequence = null;
+                    page.Meta.CapturedAtUtc = default;
+                    page.Meta.EmpireGuid = 0;
+                    page.EventsAndNotifications.NotificationCount = null;
+                    page.EventsAndNotifications.UnreadableNotificationCount = null;
+                    page.EventsAndNotifications.NotificationsTruncated = null;
+                }
+                Assert(Check(start, end) == single, "Unstamped compatibility lost the original verdict or wording.");
+                start.Meta.ObservationSequence = 10;
+                Assert(Pending(start, end), "A solitary input sequence selected legacy compatibility.");
+                end.Meta.ObservationSequence = 11;
+                Assert(Pending(start, end), "Global clocks cannot establish seat-local freshness.");
+                start.Meta.ObservationSequence = null;
+                Assert(Pending(start, end), "A solitary result sequence selected legacy compatibility.");
+                var scoped = Page(true);
+                scoped.Meta.ObservationSequence = 12;
+                Assert(Check(scoped, b) == single, "The optional global clock overrode valid seat observations.");
+            }
+        });
+
         run("R24-6 (B-P1-3): CityAdminPreflights liberate_settlement rejects captured/capital cities and permits own non-capital non-captured City", () =>
         {
             var view = BuildLiveView(seat: 1, turn: 40, frame: 500);

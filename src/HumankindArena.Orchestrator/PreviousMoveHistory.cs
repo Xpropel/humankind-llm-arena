@@ -17,7 +17,7 @@ namespace HumankindArena.Orchestrator
         private sealed record Scope(string Run,string Version,int Seat,ulong Empire,int Width,int Height,bool Wrap);
         private sealed record Note(Scope Scope,int Turn,int Frame,long Sequence,DateTimeOffset Time,
             ulong Army,ulong[] Members,int Goal,Guid Receipt,bool Redirected,int? AfterContinuation=null,
-            bool RedirectAtRest=false);
+            bool RedirectAtRest=false,int? ReturnedTile=null);
         private readonly Dictionary<(int Seat,ulong Army),Note> notes=new();
 
         private static Scope? Identify(EmpireCompleteHumanView? v,int seat,int turn)
@@ -98,9 +98,18 @@ namespace HumankindArena.Orchestrator
 
             if(!BoundRecord(t,first,result))return null;
             var b=last.Meta;
+            bool clear=start.State=="Idle" && moved.State=="Idle" &&
+                moved.OwnCondition?.CanFurtherGoToAction==false && moved.GoToDestinationTurn is >=0 and <int.MaxValue &&
+                FieldIdentity.Visible(last,moved.TileIndex)?.VisibleArmyGuid==id &&
+                ShownCell(first,target) && ShownCell(last,target) && ShownCell(last,moved.TileIndex);
             return new(scope,t.Turn,b.SandboxFrame,b.SeatObservationSequence!.Value,b.CapturedAtUtc,id,original.Units,
-                target,receipt,redirected,RedirectAtRest:redirected && start.TileIndex==moved.TileIndex);
+                target,receipt,redirected,RedirectAtRest:redirected && start.TileIndex==moved.TileIndex,
+                ReturnedTile:clear?moved.TileIndex:null);
         }
+
+        private static bool ShownCell(EmpireCompleteHumanView v,int tile) =>
+            RouteDisclosure.CurrentCell(v,tile) &&
+            v.Map.ExploredHexTiles.Count(h=>h.Column==tile%v.Meta.WorldWidth && h.Row==tile/v.Meta.WorldWidth)==1;
 
         private static bool BoundRecord(ToolCallAuditLine t,EmpireCompleteHumanView first,ToolProcessOutcome result)
         {
@@ -187,8 +196,10 @@ namespace HumankindArena.Orchestrator
             if(result.AuditedActions is {Count:0})return;
             lock(notes){
                 int seat=line.EmpireIndex;
+                // A later audited action consumes the optional mixed-group reading.
+                afterStop.Remove(seat,out var priorStop);
                 if(Guid.TryParseExact(line.ReceiptId,"N",out var duplicate) &&
-                    notes.Any(x=>x.Key.Seat==seat && x.Value.Receipt==duplicate)){
+                    (priorStop?.Receipt==duplicate || notes.Any(x=>x.Key.Seat==seat && x.Value.Receipt==duplicate))){
                     foreach(var old in notes.Where(x=>x.Key.Seat==seat).Select(x=>x.Key).ToArray())notes.Remove(old);
                     return;
                 }
@@ -201,6 +212,18 @@ namespace HumankindArena.Orchestrator
                            FollowRoute(n,before,result.UpdatedView) is not {} next)notes.Remove(key);
                         else notes[key]=next;
                     }
+                    // A later action cannot restamp the previous move's observed tile.
+                    // A successful same-observation notebook mirror carries no game order.
+                    if(n.ReturnedTile!=null && notes.TryGetValue(key,out var retained) &&
+                       (!normal || !line.Succeeded || !result.Succeeded || line.PendingVerification || line.ToolName!="save_notes" ||
+                        before==null || !ReferenceEquals(before,result.UpdatedView) || before.Meta.SandboxFrame!=n.Frame ||
+                        before.Meta.SeatObservationSequence!=n.Sequence || before.Meta.CapturedAtUtc!=n.Time ||
+                        string.IsNullOrWhiteSpace(line.ToolCallId) ||
+                        result.AuditedActions is not [{Cmd:{ActionType:"update_strategic_scratchpad",ActionId:var cmdId},
+                            Res:{Succeeded:true,IsTimeout:false,ActionType:"update_strategic_scratchpad",
+                                OrderType:"EmpireMemoryScratchpad",OrderResponse:"NotGameOrder",ActionId:var replyId}}] ||
+                        cmdId!=line.ToolCallId || replyId!=cmdId))
+                        notes[key]=retained with {ReturnedTile=null};
                 }
                 if(normal && line.ToolName=="move_army" && Capture(line,before,result) is {} note)
                     notes[(seat,note.Army)]=note;
@@ -236,6 +259,14 @@ namespace HumankindArena.Orchestrator
                     }else{
                         if(next || a.GoToDestinationTileIndex!=null || a.GoToDestinationTurn!=null)continue;
                         status=a.TileIndex==n.Goal?"At the selected tile. GoTo inactive.":"Away from the selected tile. GoTo inactive. Cause unknown.";
+                        // This is a pair of positions, not a path or a cause. Keep the
+                        // original wording whenever the extra reading cannot fit or be shown.
+                        if(a.TileIndex!=n.Goal && n.ReturnedTile is int at && ShownCell(v,n.Goal) &&
+                            ShownCell(v,at) && ShownCell(v,a.TileIndex)){
+                            int w=scope.Width;
+                            string detail=FormattableString.Invariant($"F{n.Frame} ({at%w},{at/w}). Off target ({n.Goal%w},{n.Goal/w}). GoTo off. Cause unknown.");
+                            if(detail.Length<=status.Length)status=detail;
+                        }
                     }
                     if(n.Redirected && a.TileIndex!=n.Goal && a.OwnCondition.HasGoToAction==false)
                         status+=" Last turn's redirect is no longer active. Use map_route for a read-only preview.";

@@ -10,6 +10,7 @@ public static partial class ArchitectureUnitTests
     private static void RunMarchReadings(Action<string,Action> run)
     {
         RunOngoingMove277Tests(run);
+        RunPartialMove285(run);
         RunContinuationFlags283(run);
         RunMoveWire280(run);
         MoveSegmentControls280(run);
@@ -295,6 +296,169 @@ public static partial class ArchitectureUnitTests
             }
             a.OwnCondition.HasGoToAction=true;a.GoToDestinationTileIndex=null;
             Assert(!Tag().Contains("cancel_move"),"Missing destination");
+        });
+        RunMoveBattleLink285(run);
+    }
+
+    // Only projected player DTOs. Army 33 requests tile 3 and stops at tile 1.
+    private static void RunMoveBattleLink285(Action<string,Action> run)
+    {
+        const string joined="this army joined a new active battle";
+        const string uncertain="No new active battle verified for this army.";
+        static EmpireCompleteHumanView Page(bool post,string version="0.6.20")
+        {
+            var v=FieldView(1);
+            v.Meta.BridgeVersion=version;v.Meta.IsAlive=true;v.Meta.EmpireGuid=115;
+            v.Meta.SandboxFrame=post?103:100;v.Meta.SeatObservationSequence=post?29:28;
+            v.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(v.Meta.SandboxFrame);
+            v.Military.VisibleForeignArmies.Clear();
+            v.Military.OwnSquadrons.Clear();
+            v.Map.ExploredHexTiles[2].VisibleArmyGuid=0;
+            var a=v.Military.OwnArmies.Single();
+            a.Column=a.TileIndex=post?1:0;a.MovementSpeed=4;a.UnitsTotalCount=a.Units.Count;
+            a.OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=false,HasGoToAction=false};
+            foreach(var u in a.Units){u.MovementRatio=1;u.MovementRatioExact=1;}
+            v.Map.ExploredHexTiles[a.TileIndex].VisibleArmyGuid=a.ArmyGuid;
+            v.Military.OwnArmies.Add(new(){ArmyGuid=44,OwnerEmpireIndex=1,TileIndex=1,Column=1,Row=0,
+                IsLocked=false,OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=false},
+                UnitsTotalCount=1,Units=[new(){UnitGuid=45,DefinitionName="Scout",HealthRatio=1}]});
+            v.Military.OwnArmyCount=v.Military.OwnArmiesTotalCount=2;
+            v.Map.ExploredHexTiles[1].VisibleArmyGuid=44;
+            return v;
+        }
+        static BattleCompleteState Record(EmpireCompleteHumanView v,ulong id=140,string state="ContenderRound")
+        {
+            var b=new BattleCompleteState{BattleGuid=id,NativeBattleIndex=70+v.Military.ActiveBattles.Count,
+                BattleTileIndex=1,BattleColumn=1,BattleRow=0,BattleState=state,IsAmbush=false,
+                AttackerEmpireIndex=1,DefenderEmpireIndex=2,ViewerTurn=new(){EmpireIndex=1,ViewerRole="Attacker",
+                    OwnGroupRole="Attacker",OwnContenderVerified=true,BattleState=state},
+                Report=new(){Available=true,SimulationBattleState=state}};
+            v.Military.ActiveBattles.Add(b);
+            return b;
+        }
+        static void Member(BattleCompleteState b,ulong army)=>b.Report.Units.Add(new(){
+            ArmyGuid=army,UnitGuid=army==33?31UL:45UL,BattleUnitGuid=army+1000UL,
+            EmpireIndex=1,IsVisibleToViewer=true,TileIndex=1,Column=1,Row=0});
+        static void Project(EmpireCompleteHumanView v)
+        {
+            BattlefieldVisibility.Project(v);
+            Assert(BattleScope.IsSafe(v,new(){0,1,2},out var reason),"Battle projection "+reason);
+            Assert(PlayerViewBoundary.HasSafeOperations(v,new(){0,1,2},out var detail),"Army projection "+detail);
+        }
+        static (OrderOutcomeKind Outcome,string Feedback) Read(EmpireCompleteHumanView a,EmpireCompleteHumanView z)
+        {
+            Project(a);Project(z);
+            var request=SimulationOrderToolHandler.TranslateToBridgeCommand("step","move_army",new(){
+                {"armyId","33"},{"x","3"},{"y","0"},{"maxTurns","1"}},a);
+            Assert(request.Error==null && request.Cmd!=null,"Synthetic order translation.");
+            var command=CommandPreFlightSanitizer.SanitizeBatch(a,[request.Cmd!]).SanitizedCommands.Single();
+            Assert(command.Parameters["tileIndex"]=="3" && command.Parameters["armyGuid"]=="33" &&
+                SimulationOrderToolHandler.ValidateAgainstLiveState(command,a)==null,"Selection rejected.");
+            var ticket=new GameActionResultDto{ActionId=command.ActionId,ActionType="move_army",OrderType="OrderGoTo",
+                Succeeded=true,OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1,
+                OutcomeKind=OrderOutcomeKind.PendingOrUnverified};
+            var result=SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1,command,ticket,a,z);
+            ticket.OutcomeKind=result.Outcome;
+            Assert(ticket.Succeeded && OrderAudit.VerifiedActions([ticket])==(result.Outcome==OrderOutcomeKind.Applied?1:0),
+                "Pending movement counted as an observed effect.");
+            return result;
+        }
+        run("R285 move: the site of another own army's battle cannot establish membership",()=>{
+            foreach(string version in new[]{"0.6.17","0.6.19","0.6.20","0.6.21"})
+            {
+                var a=Page(false,version);var z=Page(true,version);
+                var b=Record(z);Member(b,44);
+                var other=z.Military.OwnArmies[1];other.NativeBattleIndex=b.NativeBattleIndex;
+                other.IsLocked=true;other.OwnCondition.IsLockedByBattle=true;
+                var r=Read(a,z);
+                Assert(b.AttackerMainArmyGuid==0 && b.DefenderMainArmyGuid==0 &&
+                    z.Military.OwnArmies[0].ViewerBattleSlot==null && other.ViewerBattleSlot==0 &&
+                    b.Report.Units.Single().ArmyGuid==44 && r.Feedback.Contains("[NEW ACTIVE BATTLE ALERT]"),
+                    "Lost the independent battle or synthetic roles.");
+                if(version is "0.6.17" or "0.6.19")
+                    Assert(r.Outcome==OrderOutcomeKind.Applied && r.Feedback.Contains(joined),"Legacy branch changed.");
+                else Assert(r.Outcome==OrderOutcomeKind.PendingOrUnverified && r.Feedback.Contains(uncertain) &&
+                    r.Feedback.Contains("Do not resubmit") && !r.Feedback.Contains(joined) &&
+                    !r.Feedback.Contains("newBattle=False"),"Location credited as participation.");
+            }
+        });
+        run("R285 move: a result waiting for acknowledgement is not a new active engagement",()=>{
+            foreach(var (state,finished) in new[]{("Result",false),("ResultAcknowledge",true),
+                ("ResultAcknowledge",false),("Finished",false),("Cancelled",false),("None",false),("ContenderRound",true)})
+            {
+                var v=Page(true);var b=Record(v,140,state);b.AttackerMainArmyGuid=33;Member(b,33);
+                b.IsFinished=finished;
+                var r=Read(Page(false),v);
+                Assert(r.Outcome==OrderOutcomeKind.PendingOrUnverified && r.Feedback.Contains(uncertain) &&
+                    !r.Feedback.Contains(joined) && (!b.IsFinished || !r.Feedback.Contains("[NEW ACTIVE BATTLE ALERT]")),
+                    "A terminal row was treated as live membership.");
+            }
+            var slotOnly=Page(true);
+            slotOnly.Military.OwnArmies[0].NativeBattleIndex=Record(slotOnly).NativeBattleIndex;
+            Assert(Read(Page(false),slotOnly).Outcome==OrderOutcomeKind.PendingOrUnverified,
+                "A projected slot without a battle lock was treated as evidence.");
+            var old=Page(false);var next=Page(true);
+            Record(old).AttackerMainArmyGuid=44;Record(next).AttackerMainArmyGuid=33;
+            Assert(Read(old,next).Outcome==OrderOutcomeKind.PendingOrUnverified,"Existing battle counted as new.");
+        });
+        run("R285 redirect: engaging at the old goal does not report arrival at the new tile",()=>{
+            foreach(bool active in new[]{false,true})
+            {
+                var prior=Page(false);var current=Page(true);
+                var old=prior.Military.OwnArmies[0];var moved=current.Military.OwnArmies[0];
+                old.GoToDestinationTileIndex=1;old.GoToDestinationTurn=1;
+                old.OwnCondition!.HasGoToAction=true;
+                if(active)
+                {
+                    moved.OwnCondition!.HasGoToAction=true;
+                    moved.GoToDestinationTileIndex=1;moved.GoToDestinationTurn=0;
+                }
+                foreach(var u in moved.Units){u.MovementRatio=.5f;u.MovementRatioExact=.5m;}
+                var b=Record(current);b.AttackerMainArmyGuid=33;Member(b,33);
+                var r=Read(prior,current);
+                Assert(r.Outcome==OrderOutcomeKind.Applied && r.Feedback.Contains(joined) &&
+                    r.Feedback.Contains("to `(1,0)` and stopped short of `(3,0)`") &&
+                    r.Feedback.Contains("active GoTo=(1,0)") == active &&
+                    !r.Feedback.Contains("active GoTo=(3,0)") &&
+                    !r.Feedback.Contains("arrived",StringComparison.OrdinalIgnoreCase),
+                    "Battle participation was used to claim the newly selected tile.");
+            }
+        });
+        run("R285 move: explicit main, own member or matching locked slot still verifies",()=>{
+            foreach(string kind in new[]{"attacker","defender","member","slot","second"})
+            {
+                var v=Page(true);var a=v.Military.OwnArmies[0];
+                if(kind=="second")Member(Record(v,139),44);
+                var b=Record(v);
+                if(kind=="attacker")b.AttackerMainArmyGuid=33;
+                else if(kind=="defender")
+                {
+                    b.DefenderEmpireIndex=1;b.AttackerEmpireIndex=2;b.DefenderMainArmyGuid=33;
+                    b.ViewerTurn.ViewerRole=b.ViewerTurn.OwnGroupRole="Defender";
+                }
+                else if(kind=="slot")
+                {
+                    a.IsLocked=true;a.OwnCondition.IsLockedByBattle=true;a.NativeBattleIndex=b.NativeBattleIndex;
+                }
+                else Member(b,33);
+                var r=Read(Page(false),v);
+                Assert(r.Outcome==OrderOutcomeKind.Applied && r.Feedback.Contains(joined) &&
+                    !r.Feedback.Contains(uncertain) && (kind=="slot" || a.OwnCondition.IsLockedByBattle==false),
+                    "Lost an explicit participant.");
+            }
+        });
+        run("R285 move: separate MP and lock evidence still applies, without inventing a battle",()=>{
+            var v=Page(true);Member(Record(v),44);
+            v.Military.OwnArmies[0].Units[0].MovementRatioExact=.5m;
+            v.Military.OwnArmies[0].Units[0].MovementRatio=.5f;
+            var r=Read(Page(false),v);
+            Assert(r.Outcome==OrderOutcomeKind.Applied && r.Feedback.Contains("movement spent") &&
+                !r.Feedback.Contains(joined),"Independent movement evidence lost.");
+            v=Page(true);Member(Record(v),44);
+            v.Military.OwnArmies[0].OwnCondition.IsLockedByBattle=true;
+            r=Read(Page(false),v);
+            Assert(r.Outcome==OrderOutcomeKind.Applied && r.Feedback.Contains("specific battle unconfirmed") &&
+                !r.Feedback.Contains(joined),"A new lock was tied to the wrong battle.");
         });
     }
 }

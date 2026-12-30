@@ -8,6 +8,57 @@ internal sealed partial class Trial
     void CompareWire(J v,int t,int e,int frame)=>CompareWire(v,t,e,frame,Digest(v.GetRawText()));
     // Execute only on an SR37 opening witness. Every change remains in memory and
     // passes the checks used by the real audit. Never rewrite a trial or a receipt.
+    static void CheckOpeningStarValues(Action<bool,string> check)
+    {
+        const string start="- **Culture & Era Status**: Synthetic | EraStars=`";
+        const string end=" | NextEraUnlocked=`False`";
+        const string old=start+"3 earned (final era — no further era evolution)`";
+        const string shown=old+" | EraStarsRequired=`0`";
+        const string ordinary=start+"11/7`";
+        void Test(string id,string row,string earned="",string required="") =>
+            check(OpeningStarValues([row])==(earned,required),"02.stars."+id);
+        Test("ratio",ordinary+end,"11","7");
+        Test("zero-earned",start+"0/5`","0","5");
+        Test("legacy-final",old+end,"3");
+        Test("earned-without-rule",start+"12 earned (no threshold listed)`"+end,"12");
+        Test("displayed-zero",shown+end,"3","0");
+        Test("nonzero",shown.Replace("Required=`0","Required=`8")+end,"3","8");
+        Test("changed",shown.Replace("3 earned","4 earned")+end,"4","0");
+        Test("earned-only-catch-up",old+" (CategoryStars=`3`)"+end,"3");
+        Test("zero-denominator",start+"3/0`");
+        Test("wrong-heading",shown.Replace("Status**:", "Status** note:"));
+        const string cities="## [L2.4] Settlements";
+        const string memory="## [L4] Notebook";
+        var fromLive=OpeningBar([OpeningBarTitle,ordinary,cities,memory,OpeningBarTitle,shown]);
+        check(OpeningStarValues(fromLive)==("11","7"),"02.stars.pasted-copy");
+        check(OpeningStarValues(OpeningBar([memory,OpeningBarTitle,shown]))==("",""),"02.stars.notebook-only");
+        check(OpeningStarValues(OpeningBar([OpeningBarTitle,cities,shown,memory,old]))==("",""),"02.stars.wrong-section");
+        check(OpeningBar([OpeningBarTitle,shown,OpeningBarTitle,shown]).Length==0,"02.stars.ambiguous-bar");
+        check(OpeningBar([OpeningBarTitle+" stale",shown]).Length==0,"02.stars.invalid-title");
+        check(OpeningBar(["## [L3.1] History",OpeningBarTitle,ordinary]).Length==0,"02.stars.past-history");
+        const string stock="- **Macro Yields & Stocks**: Money=`97`";
+        const string prefix="- **Macro Yields & Stocks**: ";
+        check(UniqueOpeningLine(OpeningBar([OpeningBarTitle,stock,cities,memory,stock]),prefix)==stock,
+            "02.economy.live-only");
+        check(UniqueOpeningLine(OpeningBar([OpeningBarTitle,cities,memory,stock]),prefix)=="",
+            "02.economy.no-historical-fill");
+        check(UniqueOpeningLine(OpeningBar([OpeningBarTitle,stock,stock,cities]),prefix)=="",
+            "02.economy.duplicate");
+        Test("unknown",start+"unknown`"+end);
+        Test("negative",old.Replace("3 earned","-3 earned"));
+        Test("padded",shown.Replace("Required=`0","Required=`00"));
+        Test("wrong-status",old.Replace("no further","more"));
+        Test("nearby-threshold",old+end+" | EraStarsRequired=`0`");
+        Test("not-the-opening",shown.Replace("Culture & Era Status","Overview"));
+        Test("repeat",shown+" | EraStarsRequired=`0`");
+        Test("two-pairs",ordinary+" | EraStars=`11/7`");
+        Test("broken-quote",shown[..^1]);
+        Test("third-component",start+"2/5/7`");
+        Test("int-overflow",shown.Replace("3 earned","2147483648 earned"),"","0");
+        check(OpeningStarValues([ordinary,shown])==("",""),"02.stars.duplicate-row");
+        check(OpeningStarValues(["unrelated EraStars=`3/0`",old+end])==("3",""),"02.stars.ignore-body");
+    }
+
     internal int Exercise()
     {
         var outcome=new List<string>();
@@ -38,6 +89,7 @@ internal sealed partial class Trial
         checks.Clear();CompareOverview(doc.P("MetricOpening"),shifted,1,0,frame);
         Verify(Saw("OverviewToSeat","MoneyStockExact","Mismatch"),"01.false-money");
         checks.Clear();CompareWire(seat,1,0,frame);
+        CheckOpeningStarValues(Verify);
         Verify(Saw("SeatToPrompt","MoneyStockExact","Match"),"02.original");
         checks.Clear();CompareWire(shifted,1,0,frame);
         Verify(Saw("SeatToPrompt","MoneyStockExact","Mismatch"),"02.amount");

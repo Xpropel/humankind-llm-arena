@@ -5,6 +5,21 @@ namespace HumankindArena.Orchestrator.Tools;
 
 public sealed partial class SimulationOrderToolHandler
 {
+    // Some city attacks do not publish an active receipt. Never infer one from the city.
+    // A contradictory or reused token, when present, vetoes attribution for this battle.
+    private static bool SiegeReceiptConflict(GameActionResultDto ticket,BattleCompleteState current,
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after)
+    {
+        var issued=ticket.EngagementReceipt;
+        var seen=current.OwnEngagementReceipt;
+        if (!string.IsNullOrEmpty(seen) && seen!=issued)return true;
+        if (string.IsNullOrEmpty(issued))return false;
+        return !Guid.TryParseExact(issued,"N",out var id) || id==Guid.Empty ||
+            before.Military.ActiveBattles.Any(b=>b?.OwnEngagementReceipt==issued) ||
+            after.Military.ActiveBattles.Any(b=>!ReferenceEquals(b,current) && b?.OwnEngagementReceipt==issued) ||
+            before.EventsAndNotifications?.RecentNotifications?.Any(n=>n?.EngagementReceipt==issued)==true;
+    }
+
     // An active group siege may list a different first besieger. A participant
     // view can prove the actor's current lock without proving the causal target.
     private static (OrderOutcomeKind Outcome,string Feedback)? CurrentSiegeWithFog(int me,GameActionCommandDto cmd,GameActionResultDto ticket,

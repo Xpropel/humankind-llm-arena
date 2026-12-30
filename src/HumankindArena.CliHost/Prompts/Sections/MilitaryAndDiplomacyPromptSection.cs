@@ -364,8 +364,7 @@ public static partial class TurnPromptAssembler
             {
                 var prop = r.PendingAgreementProposition;
                 bool isCountered = string.Equals(prop.Status, "Countered", StringComparison.OrdinalIgnoreCase);
-                bool viewerIsAgrSigner = prop.SignerEmpireIndex == m.EmpireIndex;
-                string bribePart = $", {EnginePanelInspector.FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsAgrSigner, canCounter: !isCountered, exact: prop.BribeExact)}";
+                string bribePart = $", {EnginePanelInspector.AgreementPriceClause(view, r, prop)}";
                 if (prop.SignerEmpireIndex == m.EmpireIndex)
                 {
                     string respActs = EnginePanelInspector.AgreementReplyHint(view, r);
@@ -566,7 +565,7 @@ public static partial class TurnPromptAssembler
                     offersShort = parts.Count > 0 ? string.Join("; ", parts) : "None";
                     if (et.Offers.Count > 0 && tradePurchasePossible && !tradePricingLegendRendered)
                     {
-                        pricingLegend = " | _OneTimePrice=instant per-copy fee. CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ. To buy one resource choose op=buy and a new TOTAL count or buyAllAffordable=true. Open `view_panel(tab=\"diplomacy\")` for `ForecastLinkUpkeep`._";
+                        pricingLegend = OpeningTradeLegend(view, compact: false);
                         tradePricingLegendRendered = true;
                     }
                     else
@@ -613,7 +612,7 @@ public static partial class TurnPromptAssembler
                         }
                         if (et.Offers.Count > 0 && tradePurchasePossible && !tradePricingLegendRendered)
                         {
-                            pricingLegend = " | _OneTimePrice=instant per-copy fee. CurrentUpkeep=partner link upkeep per turn. Bought and Received can differ. To buy one resource choose op=buy and a new TOTAL count or buyAllAffordable=true. Open `view_panel(tab=\"diplomacy\")` for `ForecastLinkUpkeep`._";
+                            pricingLegend = OpeningTradeLegend(view, compact: false);
                             tradePricingLegendRendered = true;
                         }
                         else

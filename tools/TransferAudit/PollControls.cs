@@ -6,6 +6,7 @@ internal sealed partial class Trial
 {
     void PollControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit)
     {
+        BeforeDispatchBuyoutControls(check,edit);
         int counter=0;void Test(bool ok)=>check(ok,"132.asof."+(++counter));
         J Data(object o)=>JsonSerializer.SerializeToElement(o);
         const string p="PRE-LATE-A",q="POST-LATE-B";

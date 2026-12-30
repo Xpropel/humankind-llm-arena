@@ -37,6 +37,7 @@ public static partial class ArchitectureUnitTests
                     VisibilityState="LiveVisible",VisibleArmyGuid=row.ArmyGuid});
             }
         }
+        RunMixedContinuation285(run,Frame,MarkOwn);
         RunArrivalReadings281(run,Frame,MarkOwn);
         run("SR37 continue_routes separates the own roster, map flag and GoTo in a valid group receipt",()=>{
             const string arrived="At destination, route ended.";

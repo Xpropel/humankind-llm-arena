@@ -138,7 +138,8 @@ internal sealed partial class Trial
   MoveSegmentControls280(check,edit);
   RetreatingRouteControls(check,edit,w,command,tool,facts);
   trial.directTargets.Add((observed,result));
-  var existing=Data(new{Rows=new[]{new{Turn=8,Seat=1,Round=4,Frame=25,Army="44",RequestedTile=18,Status="NoNextOpening",
+  DeferredGroupControls(check,edit,trial,w.Parameters,SourceView(40,18,null),Sim(40,18,null));
+  var existing=Data(new{Rows=new[]{new{Turn=8,Seat=1,Round=4,Frame=25,Army="44",RequestedTile=18,Intervening=false,Status="NoNextOpening",
       OperatorFollowup=new{Samples=8,OffClock=2,SameRoute=6,AllMatch=false}}}});
   J Summary()=>Data(trial.TransitSummary(existing)).List("Rows").Single();
   var noReceiver=Summary();

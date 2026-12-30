@@ -101,6 +101,11 @@ internal sealed partial class Trial
             cityQueueMissingScope++;
             if(CityQueueWindow(w,pre,post,order,tool,rows) is {} gap)cityQueueGaps.Add(gap);
         }
+        if(!live && !preparation && m.S("Status")=="Completed" &&
+            outcome is {State:"Unavailable",Evidence:"NoScopedSimulationPair"} &&
+            w.Kind=="buyout_construction" && w.Order=="OrderBuyoutConstructionAt" &&
+            w.Parameters.S("currency")=="Money" && tool.S("ToolName")=="city_buyout" && order.Known())
+            cashWindows.Add(BeforeDispatchBuyout(w,order,tool,pre,post,rows));
         return outcome;
     }
     TargetAssessment DirectResultCore(ActionWitness w,J pre,J post,Check[] rows)

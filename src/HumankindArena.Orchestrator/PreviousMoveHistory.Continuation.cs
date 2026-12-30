@@ -65,7 +65,7 @@ namespace HumankindArena.Orchestrator
 
         // A group has one receipt. Rebuild every signed route line, then keep
         // only individually marked armies still short of their own destination.
-        private static Note[] CaptureContinuationGroup(ToolCallAuditLine t,EmpireCompleteHumanView? first,ToolProcessOutcome result)
+        private Note[] CaptureContinuationGroup(ToolCallAuditLine t,EmpireCompleteHumanView? first,ToolProcessOutcome result)
         {
             if(first==null || t is not {ToolName:"army_upkeep",Succeeded:true,VerifiedActions:1,OrderRows:1,
                 PendingVerification:false,IsEndTurnGate:false,ProviderCallSequence:>0,Round:>0,
@@ -84,6 +84,7 @@ namespace HumankindArena.Orchestrator
                 p.GetValueOrDefault("origins")!=string.Join(",",actors.Select(a=>a.TileIndex.ToString(CultureInfo.InvariantCulture))))return [];
 
             var goals=new HashSet<int>();
+            int? stopped=null;
             var keep=new List<Note>();
             var m=last.Meta;
             foreach(var actor in actors){
@@ -98,7 +99,11 @@ namespace HumankindArena.Orchestrator
                     !RouteDisclosure.CurrentCell(first,goal) || !RouteDisclosure.CurrentCell(last,goal))return [];
                 bool marked=FieldIdentity.Visible(last,b.TileIndex)?.VisibleArmyGuid==id;
                 if(!active){
-                    if(!marked || b.TileIndex!=goal || b.GoToDestinationTileIndex!=null || b.GoToDestinationTurn!=null)return [];
+                    if(!marked || b.GoToDestinationTileIndex!=null || b.GoToDestinationTurn!=null)return [];
+                    if(b.TileIndex!=goal){
+                        if(actors.Length!=2 || stopped!=null)return [];
+                        stopped=b.TileIndex;
+                    }
                     continue;
                 }
                 if(b.GoToDestinationTileIndex!=goal || b.GoToDestinationTurn is not >=0 || b.TileIndex==goal)return [];
@@ -107,6 +112,19 @@ namespace HumankindArena.Orchestrator
             }
             if(keep.Count==0 || !SimulationOrderToolHandler.ContinuingMovePair(cmd,response,first,last) ||
                 !BoundRecord(t,first,result))return [];
+            if(stopped is int tile){
+                // Never add a mixed pair to the ordinary history suffix. Require a complete,
+                // replayed receipt with one individually verified early stop and one active peer.
+                if(scope.Version=="0.6.20" && !notes.Keys.Any(k=>k.Seat==t.EmpireIndex) &&
+                    !string.IsNullOrWhiteSpace(t.ToolCallId) && actors.All(x=>x.GoToDestinationTurn<int.MaxValue) &&
+                    keep is [var other] && !goals.Contains(tile) && t.TargetKey=="" && result.TargetKey=="" &&
+                    response.VerificationMessage?.Contains("continue_routes cannot resume this army.",StringComparison.Ordinal)==true &&
+                    other.AfterContinuation is int at && actors.All(x=>OneCell(first,x.TileIndex)) &&
+                    goals.All(x=>OneCell(first,x) && OneCell(last,x)) && OneCell(last,tile) && OneCell(last,at) &&
+                    actors.Select(x=>x.TileIndex).Concat(goals).Append(tile).Append(at).Distinct().Count()==6)
+                    afterStop[t.EmpireIndex]=other;
+                return [];
+            }
             return keep.ToArray();
         }
     }

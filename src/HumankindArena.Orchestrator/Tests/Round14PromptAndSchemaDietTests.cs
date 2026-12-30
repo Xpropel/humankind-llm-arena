@@ -170,6 +170,96 @@ public static class Round14PromptAndSchemaDietTests
                 $"Compact-first + non-compact-second trade partners must render pricing legend exactly once (got {revLegendCount}).");
         });
 
+        Run("Trade guide 285: use the partner field once for small, compact and multi-contact openings", () =>
+        {
+            var manuals = LoadManuals();
+            foreach (int[] counts in new[] { new[] {4}, new[] {15, 3}, new[] {0, 3, 15} })
+            {
+                var v = BuildSymmetricTurnView(1, "0.6.20", counts);
+                string text = TurnPromptAssembler.Assemble(v, manuals, matchMaxTurns: 600).PromptMarkdown;
+                const string start = " | _OneTimePrice=instant per-copy fee";
+                int at = text.IndexOf(start, StringComparison.Ordinal);
+                Assert(at >= 0 && CountOccurrences(text, start) == 1, "Missing or repeated trade legend.");
+                int end = text.IndexOf("._", at, StringComparison.Ordinal);
+                Assert(end > at, "Incomplete trade legend.");
+                string legend = text[at..(end + 2)];
+                int limit = counts[0] > 12 ? 182 : 258;
+                Assert(legend.Contains("`view_panel(tab=\"diplomacy\")`") &&
+                       legend.Contains("`NextNewTypeLinkUpkeep` if set") && !legend.Contains("ForecastLinkUpkeep") &&
+                       legend.Contains("Bought and Received can differ") && legend.Length <= limit &&
+                       Encoding.UTF8.GetByteCount(legend) <= limit, "Wrong field or oversized trade legend.");
+                if (counts.Length == 3)
+                    Assert(legend.Contains("op=buy") && legend.Contains("TOTAL count") &&
+                           legend.Contains("buyAllAffordable=true"), "Folded offer instructions were lost.");
+            }
+        });
+
+        Run("Trade guide 285: current overview distinguishes a zero forecast, a missing price and a disabled link", () =>
+        {
+            var v = BuildSymmetricTurnView(1, "0.6.20", [2]);
+            var link = v.Diplomacy.MajorRelations.Single().ExternalTrade!;
+            string Show(string? target = null) => EnginePanelInspector.InspectPanel(v, "diplomacy", target);
+            link.HasUpkeepPreview = true;
+            link.IncreaseResourceUpkeep = 0f;
+            link.IncreaseResourceUpkeepExact = 0m;
+            const string zero = "NextNewTypeLinkUpkeep=`0/t`";
+            Assert(Show().Contains(zero) && Show("2").Contains(zero) && !Show().Contains("ForecastLinkUpkeep="),
+                "The visible zero quote must be reported at the partner level.");
+            link.IncreaseResourceUpkeep = null;
+            link.IncreaseResourceUpkeepExact = null;
+            link.DecreaseResourceUpkeep = 4f;
+            link.DecreaseResourceUpkeepExact = 4m;
+            Assert(Show().Contains("NextNewTypeLinkUpkeep=`unknown`") && !Show().Contains(zero),
+                "A removal price cannot establish an add-type price.");
+            link.HasUpkeepPreview = false;
+            Assert(!Show().Contains("NextNewTypeLinkUpkeep=") && Show("2").Contains("ForecastUpkeep=`unavailable`"),
+                "Disabled preview advertised a stale price.");
+        });
+
+        Run("Trade guide 285: only omitted rows determine the shared or purchased label", () =>
+        {
+            var v = BuildSymmetricTurnView(1, "0.6.20", [2]);
+            var link = v.Diplomacy.MajorRelations.Single().ExternalTrade!;
+            var share = link.Offers[1];
+            share.IsSharedExchange = true;
+            share.SharedCount = 2;
+            share.NativeDeliveredAccessCount = 2m;
+            share.ValidAccesses = [new() { Value = 2 }];
+            share.FrozenAccesses = [];
+            var method = typeof(TurnPromptAssembler).GetMethod("BuildCompactTradeOffersSummary",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+            string Summary(int cap, bool legend = false) =>
+                (string)method.Invoke(null, new object[] {v, 2, link, legend, cap, 0})!;
+            Assert(share.PurchasedCount == 0 && share.SharedDelivery()?.Delivered == 2 &&
+                   Summary(2).Contains("Bought=0, Shared=2/2") && !Summary(2).Contains("view_panel trade"),
+                "Explicit shared delivery was lost.");
+            string current = Summary(1, true);
+            Assert(current.Contains("+1 other shared types (view_panel trade)") &&
+                   !current.Contains("other purchased types") && !Summary(1).Contains("OneTimePrice=instant"),
+                "An omitted shared row became a purchase or added a second legend.");
+            v.Meta.BridgeVersion = "0.6.15";
+            string legacy = Summary(1, true);
+            Assert(legacy.Contains("+1 other purchased types (view_panel trade)") &&
+                   legacy.Contains("for exact `ForecastLinkUpkeep`") && !legacy.Contains("NextNewTypeLinkUpkeep") &&
+                   current.Length <= legacy.Length && Encoding.UTF8.GetByteCount(current) <= Encoding.UTF8.GetByteCount(legacy),
+                "Legacy compact rendering changed or summary grew.");
+            var prices = typeof(TurnPromptAssembler).GetMethod("OpeningTradeLegend",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+            string Full() => (string)prices.Invoke(null, new object[] {v, false})!;
+            string oldFull = Full();
+            v.Meta.BridgeVersion = "0.6.16";
+            Assert(oldFull.Length == 258 && oldFull.Contains("for `ForecastLinkUpkeep`._") &&
+                   Full().Contains("`NextNewTypeLinkUpkeep` if set") && Full().Length <= oldFull.Length,
+                "Guide did not switch at the diplomacy panel version.");
+            v.Meta.BridgeVersion = "0.6.20";
+            link.Offers.Add(new() {ResourceType="Resource12", ResourceName="Luxury12", AvailableCount=2, PurchasedCount=1});
+            Assert(Summary(1).Contains("+2 more bought/shared") && Summary(2).Contains("+1 other purchased types"),
+                "The displayed rows must not decide the omitted label.");
+            share.NativeDeliveredAccessCount = 1m;
+            Assert(share.SharedDelivery() == null && Summary(1).Contains("+1 other purchased types") &&
+                   !Summary(1).Contains("more bought/shared"), "A conflicting shared source was counted as verified.");
+        });
+
         Run("Round14-A3: OPT 3.6 Slimmed ToolsJson Ceiling, Full 54-Tool Contract Preservation & 4-Empire Schema Symmetry", () =>
         {
             Assert(TurnToolCatalog.AllSpecs.Count == 54,

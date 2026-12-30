@@ -99,6 +99,53 @@ public sealed partial class SimulationOrderToolHandler
             other?.All(u=>u?.UnitGuid is >0 && !army.Units.Any(x=>x.UnitGuid==u.UnitGuid))==true;
     }
 
+    // Here the army moved, but neither arrival nor a new route to the requested
+    // tile was observed. The only corroboration would be a lower formation minimum.
+    private static string? PartialMoveConflict(EmpireCompleteHumanView before,EmpireCompleteHumanView after,
+        ArmyCompleteState first,ArmyCompleteState last,int target)
+    {
+        if(!ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20))return null;
+        bool previous=first.OwnCondition?.HasGoToAction==true &&
+            first.GoToDestinationTileIndex is int goal && goal>=0 && goal!=target &&
+            (last.GoToDestinationTileIndex==goal || last.TileIndex==goal);
+        bool comparable=SameMovementRoster(first,last) && Unique(before,first) && Unique(after,last);
+        if(!previous && comparable)return null;
+
+        const string status="OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit.";
+        const string inspect=" Recheck view_panel(tab=\"military\").";
+        var a=before.Meta;var b=after.Meta;
+        if(a.SeatObservationSequence is long old && b.SeatObservationSequence is long now && now<=old ||
+            a.CapturedAtUtc!=default && b.CapturedAtUtc!=default && b.CapturedAtUtc<=a.CapturedAtUtc)
+            return status+" Observation order is uncertain."+inspect;
+        int width=a.WorldWidth;
+        string Listed(ArmyCompleteState army)
+        {
+            string action=army.OwnCondition switch
+            {
+                {HasGoToAction:true}=>"on",
+                {HasGoToAction:false,CanFurtherGoToAction:not true}=>"off",
+                _=>"unknown"
+            };
+            string tile=army.GoToDestinationTileIndex is int t && t>=0 ? $"({t%width},{t/width})" : "unlisted";
+            return $"{action}, goal {tile}";
+        }
+        return $"{status} Army {first.ArmyGuid} F{a.SandboxFrame} ({first.Column},{first.Row}) -> "+
+            $"F{b.SandboxFrame} ({last.Column},{last.Row}). Requested ({target%width},{target/width}). "+
+            $"GoTo before {Listed(first)}. Now {Listed(last)}."+
+            (previous?" Reroute unconfirmed.":"")+
+            (comparable?"":" Movement cost cannot be compared across these rosters.")+inspect;
+
+        // Older compact own rows can omit both the count and the verification flag.
+        // In that case still require unique positive member IDs at both endpoints.
+        static bool Unique(EmpireCompleteHumanView v,ArmyCompleteState army) =>
+            army.OwnCondition?.OwnRosterVerified!=false &&
+            (army.UnitsTotalCount==army.Units.Count ||
+                army.UnitsTotalCount==-1 && army.OwnCondition?.OwnRosterVerified==null) &&
+            army.Units.All(u=>u.UnitGuid is ulong id &&
+                ViewerUnitFacts.TryLocate(v,id,out var owner,out _) && owner==army &&
+                v.Military.OwnSquadrons?.Any(s=>s?.Units?.Any(x=>x?.UnitGuid==id)==true)==false);
+    }
+
     // Verify the identity of both ends before interpreting movement points, arrival or a queued route.
     internal static bool MovementCellsMatch(TurnMetaAndVictoryState b, TurnMetaAndVictoryState f,
         ArmyCompleteState start, ArmyCompleteState finish,int target)

@@ -82,9 +82,7 @@ public static partial class EnginePanelInspector
                 var prop = r.PendingAgreementProposition;
                 if (IsActivePendingAgreementStatus(prop.Status))
                 {
-                    bool isCountered = string.Equals(prop.Status, "Countered", StringComparison.OrdinalIgnoreCase);
-                    bool viewerIsAgrSigner = prop.SignerEmpireIndex == view.Meta.EmpireIndex;
-                    string bribePart = $", {FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsAgrSigner, canCounter: !isCountered,exact:prop.BribeExact)}";
+                    string bribePart = $", {AgreementPriceClause(view, r, prop)}";
                     string respActs = AgreementReplyHint(view, r, panel: true);
                     string propHint = prop.SignerEmpireIndex == view.Meta.EmpireIndex
                         ? $" => **[INCOMING — Awaiting YOUR response]** {respActs}"

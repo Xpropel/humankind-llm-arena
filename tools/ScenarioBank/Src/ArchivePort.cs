@@ -407,9 +407,91 @@ public static partial class ArchivePort
                                VerifyArchive(opSrc, opArch.FinalPath).Equal,
                                "F05 operator report auto-discovered via scenario_reference.json Id");
 
+            CheckIndexedViews(tmp, src);
             Console.WriteLine("ArchivePort self-test: 9/9 passed");
             return 0;
         }
         finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true); }
+    }
+
+    private static void CheckIndexedViews(string tmp, string source)
+    {
+        var roots = new[] { Path.Combine(tmp, "memo", "src_run"), Path.Combine(tmp, "memo", "copy") };
+        foreach (string root in roots) CopyTreeWithRetry(source, root);
+        const string rel = "action_views/T0001_E0_seq0001_pre_action.json";
+        const string invalid = "IndexReferenceInvalid";
+        const string valid = "{\"Meta\":{\"GameId\":\"g1\",\"LoadId\":\"l1\",\"Turn\":1,\"EmpireIndex\":0,\"SandboxFrame\":10}}";
+        int checks = 0;
+        void Verify(string body, string? code, Action<JsonObject>? editSecond = null)
+        {
+            byte[] bytes = ScenarioJson.Utf8NoBom.GetBytes(body);
+            string sha = Convert.ToHexString(SHA256.HashData(bytes));
+            var first = new JsonObject
+            {
+                ["Seq"] = 1, ["Seat"] = 0, ["Turn"] = 1, ["SandboxFrame"] = 10,
+                ["Stage"] = "pre_action", ["RelativePath"] = rel, ["Deduplicated"] = false,
+                ["Bytes"] = bytes.Length, ["Sha256"] = sha
+            };
+            var second = first.DeepClone().AsObject();
+            second["Seq"] = 2; second["Deduplicated"] = true; second["Sha256"] = sha.ToLowerInvariant();
+            editSecond?.Invoke(second);
+            string ledger = first.ToJsonString() + "\n" + second.ToJsonString() + "\n";
+            foreach (string root in roots)
+            {
+                File.WriteAllBytes(Path.Combine(root, rel), bytes);
+                File.WriteAllText(Path.Combine(root, "action_view_index.jsonl"), ledger, ScenarioJson.Utf8NoBom);
+            }
+            var v = VerifyArchive(roots[0], roots[1]);
+            checks++;
+            ScenarioJson.Check(v.Code == code && v.Writes == 0 && (code == null
+                ? v.Equal && v.Passes == 2 && v.Files == 9 && ScenarioJson.IsHex64(v.InventorySha256, true)
+                : !v.Equal && v.Passes == 0 && v.Files == 0 && v.InventorySha256 == ""),
+                "Action view control " + checks);
+        }
+        Verify(valid, null);
+        Verify(valid, invalid, r => r["Turn"] = 2);
+        Verify(valid, invalid, r => r["SandboxFrame"] = 11);
+        Verify(valid, invalid, r => r["Seat"] = 1);
+        Verify(valid, invalid, r => r["Seq"] = 3);
+        Verify(valid, invalid, r => r["RelativePath"] = "action_views/other.json");
+        Verify(valid, invalid, r => r["Deduplicated"] = false);
+        Verify(valid, invalid, r => r["Bytes"] = 1);
+        Verify(valid, invalid, r => r["Sha256"] = new string('0', 64));
+        Verify("{}", invalid);
+        Verify("{\"Meta\":[]}", invalid);
+        foreach (string k in new[] { "GameId", "LoadId", "Turn", "EmpireIndex", "SandboxFrame" })
+        {
+            JsonObject doc = JsonNode.Parse(valid)!.AsObject();
+            JsonObject meta = doc["Meta"]!.AsObject();
+            meta.Remove(k);
+            Verify(doc.ToJsonString(), invalid);
+            foreach (string bad in new[] { "null", "true", "[]", "{}", "9223372036854775808", "\"0\"", "\"1\"", "\"10\"", "\"G1\"", "\"L1\"" })
+            {
+                meta[k] = JsonNode.Parse(bad);
+                Verify(doc.ToJsonString(), invalid);
+            }
+        }
+        Verify(valid.Replace("10}", "10.0}"), invalid);
+        Verify(valid.Replace("10}", "1e1}"), invalid);
+        Verify(valid[..^1] + ",\"Other\":{\"nested\":0,\"nest\\u0065d\":1}}", "InvalidJsonContent");
+        Verify("\uFEFF" + valid, "InvalidJsonContent");
+        foreach (string root in roots)
+        foreach (string file in new[] { "match_manifest.json", "scenario_reference.json" })
+        {
+            string path = Path.Combine(root, file);
+            var doc = ReadStrictJsonObjectStrict(path);
+            doc.Remove("GameId");
+            if (file == "match_manifest.json") doc["LastLoadId"] = "different";
+            File.WriteAllText(path, doc.ToJsonString(), ScenarioJson.Utf8NoBom);
+        }
+        Verify("{\"Meta\":{\"Turn\":1,\"EmpireIndex\":0,\"SandboxFrame\":10,\"LoadId\":[]}}", null);
+        ScenarioJson.Check(checks == 71, "Incomplete action view controls");
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        var shape = typeof(ArchivePort).GetNestedType("IndexedViewMeta", all);
+        var fields = shape?.GetFields(all | System.Reflection.BindingFlags.Instance);
+        ScenarioJson.Check(shape?.IsValueType == true && fields is { Length: 5 } &&
+            fields.Count(f => f.FieldType == typeof(long)) == 3 && fields.Count(f => f.FieldType == typeof(string)) == 2,
+            "Action view cache values must not retain JSON nodes or backing documents");
+        Console.WriteLine($"ArchivePort indexed views: {checks} controls passed. Cache field types verified.");
     }
 }

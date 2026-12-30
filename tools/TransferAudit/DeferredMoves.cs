@@ -89,6 +89,45 @@ internal sealed partial class Trial
             !value.Contains("now at ",StringComparison.Ordinal);
     }
 
+    // An intervention is a later selection, not evidence that it succeeded.
+    // Null blocks linkage without assigning an ambiguous group to this army.
+    static bool? DeferredIntervention(IEnumerable<J> following,int turn,int seat,string army)
+    {
+        static string[] Tokens(J value)
+        {
+            if(value.ValueKind==JsonValueKind.String)return value.GetString()!.Split(',');
+            if(value.ValueKind!=JsonValueKind.Array || value.GetArrayLength()==0)return [];
+            var kind=value[0].ValueKind;
+            if(kind is not (JsonValueKind.Number or JsonValueKind.String) ||
+               value.EnumerateArray().Any(x=>x.ValueKind!=kind))return [];
+            // Keep exact decimal spelling, including UInt64 IDs beyond double precision.
+            return value.EnumerateArray().Select(x=>kind==JsonValueKind.Number?x.GetRawText():x.GetString()!).ToArray();
+        }
+        static bool Origin(string value)=>int.TryParse(value,System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture,out int n) && n>=0 &&
+            n.ToString(System.Globalization.CultureInfo.InvariantCulture)==value;
+
+        bool? found=false;
+        foreach(var later in following){
+            if(later.I("EmpireIndex")!=seat || later.I("Turn")!=turn ||
+               later.S("Outcome") is not ("Applied" or "PendingOrUnverified"))continue;
+            var p=later.P("Parameters");
+            if(new[]{"armyGuid","attackerArmyGuid","sourceArmyGuid","targetArmyGuid"}.Any(k=>p.P(k).Value()==army))
+                return true;
+            bool action=later.S("ActionType")=="further_actions",order=later.S("OrderType")=="OrderFurtherActions";
+            var group=p.P("armyIds");
+            if(!action && !order && group.ValueKind==JsonValueKind.Undefined)continue;
+            if(!action || !order || !UniqueKeys(later) || !PositiveId(army)){found=null;continue;}
+            var ids=Tokens(group);
+            if(ids.Length==0 || !UniquePositive(ids)){found=null;continue;}
+            if(ids.Contains(army,StringComparer.Ordinal))return true;
+            // A truncated list of other armies cannot clear an earlier uncertainty.
+            var origins=Tokens(p.P("origins"));
+            if(p.EnumerateObject().Count()!=2 || origins.Length!=ids.Length || !origins.All(Origin))found=null;
+        }
+        return found;
+    }
+
     object DeferredMoves()
     {
         var report=new List<object>();
@@ -105,10 +144,7 @@ internal sealed partial class Trial
                 report.Add(new{x.Turn,x.Seat,x.Round,x.Frame,Status="UnboundOrder"});continue;
             }
             string id=order.At("Parameters.armyGuid").Value();
-            bool Alters(J later)=>later.I("EmpireIndex")==x.Seat && later.I("Turn")==x.Turn &&
-                later.S("Outcome") is "Applied" or "PendingOrUnverified" &&
-                new[]{"armyGuid","attackerArmyGuid","sourceArmyGuid","targetArmyGuid"}.Any(k=>later.P("Parameters").P(k).Value()==id);
-            bool intervening=orders.SkipWhile(r=>!r.Equals(order)).Skip(1).Any(Alters);
+            bool? intervening=DeferredIntervention(orders.SkipWhile(r=>!r.Equals(order)).Skip(1),x.Turn,x.Seat,id);
             string status=live?"WaitingForNextOpening":"NoNextOpening";
             bool? same=null;OpeningJourney? journey=null;LaterReissue? reissue=null;
             int? observedTile=null;bool? currentRoute=null;
@@ -118,13 +154,13 @@ internal sealed partial class Trial
                 if(active is [var own] && KnownPosition(own,start.Width,start.Height,x.Seat) &&
                     requested>=0 && requested<(long)start.Width*start.Height && start.Frame>x.Frame){
                     observedTile=own.Tile;currentRoute=own.Moving.HasValue?own.Moving==true && own.To==requested:null;
-                    status=intervening?"InterveningOrder":own.Tile==requested?"AtRequestedTile":currentRoute==true?
-                        "RouteStillActive":"ElsewhereOrRouteChanged";
+                    status=intervening==true?"InterveningOrder":intervening==null?"UnboundContinuationGroup":
+                        own.Tile==requested?"AtRequestedTile":currentRoute==true?"RouteStillActive":"ElsewhereOrRouteChanged";
                     if(directByView.TryGetValue(start.ViewHash,out var proof) && proof.Frame==start.Frame &&
                         proof.Turn==x.Turn+1 && proof.Viewer==x.Seat && proof.Width==start.Width && proof.Height==start.Height){
                         var native=Identified(proof.Actual,"Armies",id);
                         if(native.Known())same=TileOf(native,proof)==own.Tile;
-                        if(!intervening){
+                        if(intervening==false){
                             journey=AtNextOpening(x,id,requested,start,proof);
                             reissue=ReissuedTarget(x,order,id,requested,start,journey);
                         }
@@ -133,7 +169,7 @@ internal sealed partial class Trial
             }
             report.Add(new{x.Turn,x.Seat,x.Round,x.Frame,Army=id,RequestedTile=requested,Immediate="InTransit",
                 SpecificReceipt=FullyReturned(x) || DetailedNext(x),Intervening=intervening,NextFrame=start?.Frame,
-                OperatorFollowup=later || intervening?null:AfterSegment(x,id,requested),
+                OperatorFollowup=later || intervening!=false?null:AfterSegment(x,id,requested),
                 NextViewSha256=start?.ViewHash,NextTile=observedTile,SameRoute=currentRoute,SameSimulationPosition=same,OpeningJourney=journey,Reissue=reissue,Status=status});
         }
         return new{Scope="Next player opening and operator readings are separate. A later position cannot prove immediate arrival or causal attribution.",Count=pending.Length,Rows=report};

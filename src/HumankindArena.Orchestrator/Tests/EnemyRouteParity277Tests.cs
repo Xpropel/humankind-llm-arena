@@ -304,7 +304,7 @@ public static partial class ArchitectureUnitTests
                     row.ArmyGuid=id; row.TileIndex=row.Column=tile; row.NativeBattleIndex=native;
                     m.VisibleForeignArmies.Add(row); v.Map.ExploredHexTiles[tile].VisibleArmyGuid=id;
                 }
-                bool replaced=layout is "moved" or "both" or "substitute" or "other-battle";
+                bool replaced=layout is "moved" or "both" or "substitute" or "other-battle" or "other-defender";
                 var b=new BattleCompleteState{BattleGuid=4804,NativeBattleIndex=17,BattleTileIndex=2,BattleColumn=2,BattleRow=0,
                     BattleState="Confirmation",IsAmbush=false,AttackerEmpireIndex=1,DefenderEmpireIndex=5,
                     AttackerMainArmyGuid=1489,DefenderMainArmyGuid=replaced?2601UL:2599UL,
@@ -314,6 +314,21 @@ public static partial class ArchitectureUnitTests
                 m.ActiveBattles.Add(b);
                 switch(layout)
                 {
+                    case "other-defender":
+                    case "with-neighbour":
+                    case "old-report":
+                    case "lost-report":
+                        // The native battle pin locates the player at 1. The order selected 2.
+                        // A different live army at 0 participates. Only one layout puts the
+                        // confirmed defender there while the requested army stays out of the slot.
+                        b.BattleType="Normal"; b.CurrentRound=-1; b.BattleTileIndex=b.BattleColumn=1;
+                        b.Report=new(){Available=true,RoundCount=-1,IsAmbush=false,AttackerEmpireIndex=1,
+                            DefenderEmpireIndex=5,AttackerTileIndex=1,DefenderTileIndex=layout=="with-neighbour"?2:0,
+                            SimulationBattleState=layout=="old-report"?"Deployment":"Confirmation"};
+                        if(layout=="lost-report") b.Report=null;
+                        Show(2599,2,layout=="with-neighbour"?17:null);
+                        Show(2601,0,17);
+                        break;
                     case "lost": break;
                     case "moved": Show(2599,0,null); Show(2601,2,17); break;
                     case "both": Show(2599,2,17); Show(2601,2,17); break;
@@ -350,9 +365,43 @@ public static partial class ArchitectureUnitTests
                 Assert(result.Outcome==(expected?OrderOutcomeKind.Applied:OrderOutcomeKind.PendingOrUnverified) &&
                     result.Feedback.Contains("Engagement verified for army 1489 in battleId=4804")==expected &&
                     !result.Feedback.Contains(receipt),"Site evidence misbound: "+layout);
+                if(layout!="other-defender")return;
+                Assert(b.Report?.DefenderTileIndex==0 &&
+                    FieldIdentity.VisibleForeignArmy(v,2) is {ArmyGuid:2599,ViewerBattleSlot:null} &&
+                    FieldIdentity.VisibleForeignArmy(v,0) is {ArmyGuid:2601,ViewerBattleSlot:0} &&
+                    result.Feedback.Contains("Attack order accepted.") && result.Feedback.Contains("Do not resend") &&
+                    !result.Feedback.Contains("2601") && !result.Feedback.Contains("ViewerBattleSlot") &&
+                    result.Feedback.Contains("NEW ACTIVE BATTLE ALERT"),"Lost an independent alert or attributed the contact.");
+                ticket.PostOrderResponseValue=0;
+                var inconsistent=SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1,cmd,ticket,input,v);
+                ticket.PostOrderResponseValue=1;
+                Assert(inconsistent.Outcome!=OrderOutcomeKind.Applied && !inconsistent.Feedback.Contains("Attack order accepted."),
+                    "An inconsistent numeric reply asserted acceptance.");
+                var moving=SimulationOrderToolHandler.TranslateToBridgeCommand("check-go","attack",new()
+                {
+                    {"armyId","1489"},{"targetId","2599"},{"mode","move"},{"maxTurns","2"},{"acceptHostileAtDestination","true"}
+                },input).Cmd!;
+                var route=new GameActionResultDto{ActionId=moving.ActionId,ActionType=moving.ActionType,Succeeded=true,
+                    OrderType="OrderGoToAndCreateBattle",OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1,
+                    SubmittedTargetTile=2,SubmittedTargetKind="Army",EngagementReceipt=receipt};
+                var conflicts=new HashSet<SimulationOrderToolHandler.DisputedEngagement>();
+                var routed=SimulationOrderToolHandler.VerifyDuringReadback(1,moving,route,input,v,conflicts);
+                Assert(routed.Outcome==OrderOutcomeKind.PendingOrUnverified && conflicts.Count==1 &&
+                    routed.Feedback.Contains("Do not resend"),"A routed attack bound to the wrong defender.");
+                v.Meta.SandboxFrame++; v.Meta.SeatObservationSequence++;
+                v.Meta.CapturedAtUtc=v.Meta.CapturedAtUtc.AddSeconds(1);
+                m.VisibleForeignArmies.Clear(); m.VisibleForeignArmyCount=m.VisibleForeignArmiesTotalCount=0;
+                m.ForeignArmyUnitsTotalCount=0;
+                v.Map.ExploredHexTiles[0].VisibleArmyGuid=v.Map.ExploredHexTiles[2].VisibleArmyGuid=0;
+                b.Report=null;
+                var later=SimulationOrderToolHandler.VerifyDuringReadback(1,moving,route,input,v,conflicts);
+                Assert(later.Outcome==OrderOutcomeKind.PendingOrUnverified && later.Feedback.Contains("Do not resend"),
+                    "Later contact loss erased the conflict.");
             }
             Check("same",true); Check("lost",true); Check("nearby",true); Check("separate",true);
             Check("moved",false); Check("both",false); Check("substitute",false); Check("other-battle",false);
+            Check("other-defender",false); Check("with-neighbour",true);
+            Check("old-report",true); Check("lost-report",true);
         });
 
         Run("EnemyRoute277 refusal links the existing engagement only for the current participant",()=>

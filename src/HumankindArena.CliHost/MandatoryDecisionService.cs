@@ -73,7 +73,7 @@ public static partial class MandatoryDecisionService
                 rel.PendingAgreementProposition.SignerEmpireIndex == selfIdx)
             {
                 bool isCountered = string.Equals(rel.PendingAgreementProposition.Status, "Countered", StringComparison.OrdinalIgnoreCase);
-                string bribePart = $", {EnginePanelInspector.FormatPropositionMoneyClause(rel.PendingAgreementProposition.Status, rel.PendingAgreementProposition.Bribe, viewerIsSigner: true, canCounter: !isCountered,exact:rel.PendingAgreementProposition.BribeExact)}";
+                string bribePart = $", {EnginePanelInspector.AgreementPriceClause(view, rel, rel.PendingAgreementProposition)}";
                 string reply = EnginePanelInspector.AgreementReplyHint(view, rel);
                 string header = isCountered ? "Countered Agreement Proposal" : "Incoming Agreement Proposal";
                 string verb = isCountered ? "countered your" : "proposed";

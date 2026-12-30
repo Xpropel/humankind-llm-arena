@@ -256,7 +256,11 @@ public static partial class TurnPromptAssembler
         string starProgressText = isFinalEra && ec.EraStarsEarned >= 0
             ? $"{ec.EraStarsEarned} earned (final era — no further era evolution)"
             : HumankindArena.CliHost.EraDisplay.StarProgress(ec.EraStarsEarned, ec.EraStarsRequired);
-        sb.AppendLine($"- **Culture & Era Status**: {curCulture} (Affinity=`{ec.AffinityOrientation}`{(string.IsNullOrEmpty(affGuide) ? "" : $" [{affGuide}]")}, AffinityStarFameMult=`x{CityReadings.Text(CityReadings.Value(ec.CulturalEraStarFameMultiplierExact, ec.CulturalEraStarFameMultiplier))}`) | EraStars=`{starProgressText}`{catchupHeaderTag} | NextEraUnlocked=`{ec.IsNextEraUnlocked?.ToString() ?? "unknown"}` | NextFactionChosen=`{ec.HasChosenNextFaction}`{nextChoiceTag}{(string.IsNullOrWhiteSpace(ec.NextFactionName) ? "" : $" (`{ec.NextFactionName}`)")}");
+        // A final-era description alone does not disclose the numeric requirement.
+        string requiredTag = isFinalEra && m.BridgeVersion == "0.6.20" &&
+            ec.EraStarsEarned >= 0 && ec.EraStarsRequired == 0 && ec.IsNextEraUnlocked == false
+            ? $" | EraStarsRequired=`{ec.EraStarsRequired}`" : string.Empty;
+        sb.AppendLine($"- **Culture & Era Status**: {curCulture} (Affinity=`{ec.AffinityOrientation}`{(string.IsNullOrEmpty(affGuide) ? "" : $" [{affGuide}]")}, AffinityStarFameMult=`x{CityReadings.Text(CityReadings.Value(ec.CulturalEraStarFameMultiplierExact, ec.CulturalEraStarFameMultiplier))}`) | EraStars=`{starProgressText}`{requiredTag}{catchupHeaderTag} | NextEraUnlocked=`{ec.IsNextEraUnlocked?.ToString() ?? "unknown"}` | NextFactionChosen=`{ec.HasChosenNextFaction}`{nextChoiceTag}{(string.IsNullOrWhiteSpace(ec.NextFactionName) ? "" : $" (`{ec.NextFactionName}`)")}");
 
         // R23 (P1-2): Hoist Strategic & Luxury Resource Ledger ABOVE Era Star Categories so Oil/Aluminium/Uranium
         // are never silently chopped off by MaxL23Chars compaction in Era 5-6 matches with maxed stars.

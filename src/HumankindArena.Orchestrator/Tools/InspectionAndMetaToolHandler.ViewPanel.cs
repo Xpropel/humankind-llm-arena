@@ -55,9 +55,7 @@ public sealed partial class InspectionAndMetaToolHandler
         if (normTarget is "catalog_effects" || normTarget.StartsWith("catalog_effects:", StringComparison.Ordinal))
             return CityCatalogClauses.Read(view,ctx.EmpireIndex,ctx.Turn,normTab,targetId,args.GetValueOrDefault("page"));
         if (CityCatalogClauses.Misplaced(normTab,targetId))
-            return new(false,"ERROR [InvalidCatalogSelection] Start with catalog_effects:<cityId>:<definitionName> for the listed clauses "+
-                "or effects:<cityId>:<definitionName> for a live card. Copy the exact name and numeric ID from the same city catalog.",
-                audited,view,"InvalidCatalogSelection",normTab);
+            return new(false,CityCatalogClauses.MisplacedFeedback(ctx,view,args),audited,view,"InvalidCatalogSelection",normTab);
         if (normTab is "cities" or "settlements" && (normTarget.Contains(":buyout:") || normTarget.Contains(":buyouts:")))
         {
             if (ctx.EmpireIndex != view.Meta.EmpireIndex || ctx.Turn != view.Meta.Turn)
