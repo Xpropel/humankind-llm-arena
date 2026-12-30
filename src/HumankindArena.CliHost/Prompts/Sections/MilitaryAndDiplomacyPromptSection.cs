@@ -196,7 +196,7 @@ public static partial class TurnPromptAssembler
             // Batch 2 (P0-B) [L2.9]: real engine upgrade/heal legality (own armies only). Rendered only when
             // there is an upgrade decision or a blocked heal to expose; legacy snapshots add nothing.
             string upgradeHealDiagnostics = FormatArmyUpgradeHealDiagnosticsLine(a, view);
-            CollectRouteChecks(view, a, mpRatio, armyLine, routeChecks, atGoalChecks);
+            CollectRouteChecks(ctx, a, mpRatio, armyLine, routeChecks, atGoalChecks);
             ownFullLines.Add($"- {armyLine}");
             ownFullLines.Add($"  - Units ({a.Units.Count}): {unitsDetail}");
             if (!string.IsNullOrEmpty(upgradeHealDiagnostics))
@@ -368,10 +368,14 @@ public static partial class TurnPromptAssembler
                 string bribePart = $", {EnginePanelInspector.FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsAgrSigner, canCounter: !isCountered, exact: prop.BribeExact)}";
                 if (prop.SignerEmpireIndex == m.EmpireIndex)
                 {
-                    string respActs = EnginePanelInspector.ProposalReplyHint(view.Meta.EmpireIndex, r, treaty: false);
+                    string respActs = EnginePanelInspector.AgreementReplyHint(view, r);
                     string tag = isCountered ? "COUNTERED AGREEMENT PROPOSAL" : "INCOMING AGREEMENT PROPOSAL";
                     string verb = isCountered ? "countered" : "proposed";
                     urgentSb.AppendLine($"- **[{tag}]** (Same-Turn Mandatory) Empire #{r.OtherEmpireIndex} {verb} `{prop.Category}` (`Status={prop.Status}`{bribePart}) => {respActs}{PendingAgreementLevel.Hint(view,r)}");
+                }
+                else if (EnginePanelInspector.CounterAwaitingPeer(view,r,treaty:false))
+                {
+                    urgentSb.AppendLine($"- **[OUTBOUND AGREEMENT COUNTER]** `{prop.Category}` awaiting original proposer E{r.OtherEmpireIndex} (`Status={prop.Status}`{bribePart}).");
                 }
                 else if (prop.InitiatorEmpireIndex == m.EmpireIndex)
                 {
@@ -386,15 +390,7 @@ public static partial class TurnPromptAssembler
             {
                 foreach (var tp in r.PendingTreatyPropositions)
                 {
-                    bool incomingTreaty = tp.SignerEmpireIndex == m.EmpireIndex;
-                    string tTerms = EnginePanelInspector.FormatTreatyTermsSummary(tp.TreatyType, tp.Bribe, tp.PropositionStatus, incomingTreaty, tp.BribeExact);
-                    string legalActs = EnginePanelInspector.ProposalReplyHint(view.Meta.EmpireIndex, r, treaty: true);
-                    string tLine = incomingTreaty
-                        ? $"- **[INCOMING TREATY PROPOSITION — Same-Turn Mandatory]** `{tp.TreatyType}` (`Status=`{tp.PropositionStatus}``, From E{tp.InitiatorEmpireIndex}, Proposed T{tp.TurnProposed} | {tTerms}) => {legalActs}"
-                        : (tp.InitiatorEmpireIndex == m.EmpireIndex && tp.SignerEmpireIndex >= 0
-                            ? $"- **[OUTBOUND TREATY PROPOSITION]** You proposed `{tp.TreatyType}` (`Status=`{tp.PropositionStatus}``, awaiting Empire #{tp.SignerEmpireIndex}'s same-turn response; does NOT block your `end_turn` | {tTerms})."
-                            : $"- **[TREATY PROPOSITION — Respondability=unknown/unlinked]** `{tp.TreatyType}` (`Status=`{tp.PropositionStatus}``, Initiator={SurrenderBalance.FormatEmpireSeat(tp.InitiatorEmpireIndex)}, Signer={SurrenderBalance.FormatEmpireSeat(tp.SignerEmpireIndex)} | {tTerms} — refresh diplomacy panel).");
-                    urgentSb.AppendLine(tLine);
+                    urgentSb.AppendLine(TreatyBriefing(view, r, tp));
                 }
             }
             if (!LiveSocietyReadout.Current(view) && (r.PendingTreatyPropositions == null || r.PendingTreatyPropositions.Count == 0) &&
@@ -851,7 +847,7 @@ public static partial class TurnPromptAssembler
         // Reserve separate budgets so military guidance cannot displace diplomacy.
         string militaryChunk = CapTextAtLineBoundary(sectionText[..diplomacyStart].TrimEnd(),
             militarySubBudget, "view_panel(tab=\"military\") / map_atlas / map_hex");
-        militaryChunk = FitMilitaryRoutes(view, militaryChunk, militarySubBudget, routeChecks, atGoalChecks);
+        militaryChunk = FitMilitaryRoutes(ctx, militaryChunk, militarySubBudget, routeChecks, atGoalChecks);
         string diplomacyChunk = CapTextAtLineBoundary(sectionText[diplomacyStart..].TrimEnd(),
             diplomacySubBudget, "view_panel(tab=\"diplomacy\")");
         return (militaryChunk + "\n" + DiplomaticTargets.WithPartialContactNote(view,visibleRelations,diplomacyChunk,diplomacySubBudget)).TrimEnd();

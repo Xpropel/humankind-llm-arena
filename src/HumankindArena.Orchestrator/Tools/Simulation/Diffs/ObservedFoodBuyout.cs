@@ -76,8 +76,7 @@ public sealed partial class SimulationOrderToolHandler
         var a=before.Meta;var b=after.Meta;
         var head=first.ConstructionQueue[0];
         var proof=ticket.ObservedBuyout!;
-        if(FoodPurchaseStatus(first.ActiveStatuses,last.ActiveStatuses,b.Turn) is not {} status ||
-            first.LiveMeasures?.ExactYields?.FoodProduced is not decimal food0 ||
+        if(first.LiveMeasures?.ExactYields?.FoodProduced is not decimal food0 ||
             last.LiveMeasures?.ExactYields?.FoodProduced is not decimal food1 ||
             first.LiveMeasures.Growth is not {Net:{} net0,Stock:{} stock0} ||
             last.LiveMeasures.Growth is not {Net:{} net1,Stock:{} stock1} ||
@@ -96,6 +95,18 @@ public sealed partial class SimulationOrderToolHandler
             !BalanceReading.Consistent(before.Economy.InfluenceStock,influence,before.Economy.InfluenceStockRaw,scale) ||
             !BalanceReading.Consistent(after.Economy.InfluenceStock,influence,after.Economy.InfluenceStockRaw,scale)))return "";
         static string N(decimal value)=>value.ToString("G29",CultureInfo.InvariantCulture);
+        if(FoodPurchaseStatus(first.ActiveStatuses,last.ActiveStatuses,b.Turn) is not {} status)
+        {
+            // Two independent visible status readings. No status instance ID is available.
+            if(!ScienceThenFoodReadings(ticket,before,after,first,last))return "";
+            var old=first.ActiveStatuses[0];var now=last.ActiveStatuses[0];
+            string ids=FormattableString.Invariant($"\nCity {first.SettlementGuid} | Bought [0] constructionId={proof.ConstructionId} | Current [0] constructionId={last.ConstructionQueue[0].ConstructionId}");
+            string prior=FormattableString.Invariant($"F{a.SandboxFrame} O{a.SeatObservationSequence} {old.DefinitionName} running (applied T{old.TurnWhenApplied}, {old.RemainingTurns}/{old.InitialDuration} turns left)");
+            string later=FormattableString.Invariant($"F{b.SandboxFrame} O{b.SeatObservationSequence} {now.DefinitionName} running (applied T{now.TurnWhenApplied}, {now.RemainingTurns}/{now.InitialDuration} turns left)");
+            string detail=$"{ids} | {prior} | {later} | Food output {N(food0)} -> {N(food1)} | Food net/t {N(net0)} -> {N(net1)} | "+
+                $"Growth stock {N(stock0)} -> {N(stock1)}. These readings do not establish cause or expiry.";
+            return detail.Length<=400?detail:"";
+        }
         string current=last.ConstructionQueue.Count==0?"Queue now empty":
             $"Current [0] constructionId={last.ConstructionQueue[0].ConstructionId}"+
             (last.ConstructionQueue[0].Category=="EmpireWideConstructionParticipation"?" (shared project)":"");
@@ -103,5 +114,36 @@ public sealed partial class SimulationOrderToolHandler
             $"{current} | Food output {N(food0)} -> {N(food1)} | Net growth {N(net0)} -> {N(net1)}/t | Growth stock {N(stock0)} -> {N(stock1)}. "+
             $"At F{b.SandboxFrame} {status.DefinitionName} is running (applied T{status.TurnWhenApplied}, "+
             $"{status.RemainingTurns} of {status.InitialDuration} turns left). Other events may affect these readings.";
+    }
+
+    // Used only after the paid queue head, surviving rows and exact food deltas passed.
+    private static bool ScienceThenFoodReadings(GameActionResultDto ticket,EmpireCompleteHumanView before,
+        EmpireCompleteHumanView after,SettlementCompleteState first,SettlementCompleteState last)
+    {
+        var a=before.Meta;var b=after.Meta;
+        if(first.ActiveStatuses is not [{DefinitionName:"Status_City_RepeatableScience",
+               CategoryName:"StatusCategory_City_RepeatableScience",State:"Running",InitialDuration:>1 and <int.MaxValue} old] ||
+           last.ActiveStatuses is not [{DefinitionName:"Status_City_RepeatableFood",
+               CategoryName:"StatusCategory_City_RepeatableFood",State:"Running"} now] ||
+           a.Turn<2 || old.TurnWhenApplied!=a.Turn-1 || now.TurnWhenApplied!=b.Turn ||
+           now.InitialDuration!=old.InitialDuration || old.RemainingTurns!=old.InitialDuration ||
+           now.RemainingTurns!=now.InitialDuration || a.BridgeVersion!="0.6.20" || a.EmpireGuid is not >0 ||
+           a.EmpireGuid!=b.EmpireGuid || a.IsReady!=false || b.IsReady!=false ||
+           a.CapturedAtUtc.Offset!=TimeSpan.Zero || b.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+           ticket.ValidationStatus!=null || ticket.ValidationFrame!=null || ticket.ValidationReadings!=null ||
+           !first.IsAbleToProduce || !last.IsAbleToProduce || !SiteObservation(before,first) || !SiteObservation(after,last) ||
+           !EditableQueueToolHandler.ConstructionLocations(before,after,first.SettlementGuid) ||
+           last.ConstructionQueue is not [{Category:"ExtensionDistrict",TargetTileIndex:>=0},..] ||
+           first.ConstructionQueue.Any(q=>string.IsNullOrWhiteSpace(q.Category) || q.Category=="EmpireWideConstructionParticipation") ||
+           !ValidBuyoutWallet(before.Economy) || !ValidBuyoutWallet(after.Economy))return false;
+        static bool Mirrors(SettlementCompleteState city)
+        {
+            var y=city.LiveMeasures.ExactYields;var g=city.LiveMeasures.Growth;
+            return y.FoodProduced is decimal food && city.FoodProduced==(float)food && city.Yields?.Food==(float)food &&
+                y.Population is decimal pop && pop<=16777215 && city.Population==(float)pop &&
+                g.Net is decimal net && city.GrowthNet==(float)net && g.Stock is decimal stock && stock>=0 &&
+                city.GrowthStock==(float)stock;
+        }
+        return Mirrors(first) && Mirrors(last);
     }
 }

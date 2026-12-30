@@ -570,7 +570,7 @@ public static partial class EnginePanelInspector
         }
     }
 
-    private static void AppendActiveBattlesSection(StringBuilder sb, EmpireCompleteHumanView view, bool compactOverview, bool highCapacity = false)
+    private static void AppendActiveBattlesSection(StringBuilder sb, EmpireCompleteHumanView view, bool compactOverview, bool highCapacity = false, bool replyOnly = false)
     {
         var mil = view.Military;
         if (mil.ActiveBattles.Count == 0) return;
@@ -605,7 +605,9 @@ public static partial class EnginePanelInspector
             AppendBattleExternalSupportDetails(sb, b, view.Meta.EmpireIndex);
             if (CanInspectBattleTurn(b, view.Meta.EmpireIndex))
                 sb.AppendLine($"  - Own unit turns in `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
-            string commandHint = FormatBattleCommandRoutingHint(b, view);
+            string commandHint = replyOnly && TacticalGuard.AllyReinforcementCandidate(b, view.Meta.EmpireIndex)
+                ? $"Ally reinforcement candidate (not a participant). Inspect battle:{b.BattleGuid}:join:<armyId>:<tile>. Reinforcement orders are unavailable in this reply."
+                : FormatBattleCommandRoutingHint(b, view);
             if (!string.IsNullOrEmpty(commandHint))
                 sb.AppendLine($"  - {commandHint}");
         }

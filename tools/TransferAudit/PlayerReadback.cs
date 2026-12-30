@@ -7,7 +7,7 @@ internal sealed partial class Trial
 {
     // A tool's input frame is the player's snapshot. Some native previews have a
     // separate menu clock or no clock at all. Never label the path solver as sampled.
-    void CompareDynamicInput(J tool,string body,string? delivery)
+    void CompareDynamicInput(J tool,string body,string? delivery,WakeRouteSlot? wake=null)
     {
         if(referenceToken==null || !tool.B("Succeeded") || delivery!=null || body.Length==0)return;
         string name=tool.S("ToolName");
@@ -27,6 +27,7 @@ internal sealed partial class Trial
         if(frame<0 || !ReferenceFor(t,e,frame,Stamp(tool.P("Delivery"),"InputCapturedAtUtc"),name,out var snapshot)){
             Fact("InputFrame","available","","NoNativeFrame");return;
         }
+        string signed=body;
         if(route && tool.At("Delivery.RouteAlert").ValueKind!=System.Text.Json.JsonValueKind.Undefined){
             if(RouteReadCore(tool,body) is not string answer){Fact("AlertBoundary","valid","invalid");return;}
             body=answer;
@@ -101,7 +102,10 @@ internal sealed partial class Trial
                     string clarified=exact.Replace("For the whole army use move_army with ",
                         "Check an existing GoTo in view_panel(tab=\"military\"). For a new whole-army order use move_army with ",
                         StringComparison.Ordinal);
-                    Fact("TerrainOnly","1",withheld==exact || withheld==clarified?"1":"0");
+                    bool scoped=wake!=null && actual.I("TileIndex")>=0 && actual.I("TileIndex")<snapshot.I("Tiles") &&
+                        actual.I("TileIndex")!=tile && !Visible(cx,cy) && snapshot.S("Game")==game && snapshot.S("Load")==load &&
+                        snapshot.I("Frame")==frame && snapshot.I("Turn")==t && WakeTerrainText(wake,tool,signed,terrain);
+                    Fact("TerrainOnly","1",withheld==exact || withheld==clarified || scoped?"1":"0");
                 }
                 return;
             }

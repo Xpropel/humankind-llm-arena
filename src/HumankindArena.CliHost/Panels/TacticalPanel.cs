@@ -45,7 +45,8 @@ public static partial class EnginePanelInspector
         BattleCompleteState battle,
         bool alreadyPrintedDeployment = false,
         bool alreadyPrintedEdges = false,
-        bool includeTerrainGrid = true)
+        bool includeTerrainGrid = true,
+        bool replyOnly = false)
     {
         int viewer = view.Meta.EmpireIndex;
         var t = battle.ViewerTurn;
@@ -117,7 +118,9 @@ public static partial class EnginePanelInspector
                 if (includeTerrainGrid && !alreadyPrintedEdges && visibleEdges.Count > 0)
                 {
                     sb.AppendLine("Visible reinforcement edges: " + string.Join(" ", visibleEdges.Select(XY)));
-                    sb.AppendLine("Note: reinforcement edges lie on the active battle arena perimeter (ordinary map_route may block them); check range:<armyId>:<turns> before move_reinforce, and use army_upkeep(op=reinforce) only if DirectJoin=true.");
+                    sb.AppendLine(replyOnly
+                        ? "These perimeter edges may be blocked in map_route. Reinforcement orders are unavailable in this reply."
+                        : "Note: reinforcement edges lie on the active battle arena perimeter (ordinary map_route may block them); check range:<armyId>:<turns> before move_reinforce, and use army_upkeep(op=reinforce) only if DirectJoin=true.");
                 }
                 else if (!includeTerrainGrid && !alreadyPrintedEdges && visibleEdges.Count > 0 &&
                          (t.VisibleArenaTiles == null || t.VisibleArenaTiles.Count == 0))

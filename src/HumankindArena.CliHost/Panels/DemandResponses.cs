@@ -216,14 +216,10 @@ public static partial class EnginePanelInspector
             : $" [OWN {kind} AttachedTerritory: {name} (cityId={owner.SettlementGuid}); AcceptDemands affects an attached territory of this settlement — exact cession outcome is not pre-simulated pre-order]";
     }
 
-    internal static string PaymentReading(DemandPaymentDto pay)
-    {
-        string debt=pay.WouldEnterOrIncreaseDebt?" Debt allowed. The engine can deduct the full amount even when stock is insufficient.":"";
-        string extra=pay.IncludesOtherTerms?" Review the other terms too.":"";
-        return FormattableString.Invariant($"Accepting this bundle charges {pay.MoneyDueOnAcceptance:G29} Money · {pay.Grievances} grievance(s) · stock {pay.CurrentStock:G29} → {pay.AfterMoneyTerms:G29} before other changes.")+debt+extra;
-    }
+    public static List<string> FormatPerEmpireDemandsLines(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, string indent = "- ", bool compact = false) =>
+        DemandLines(view,rel,indent,compact,false);
 
-    public static List<string> FormatPerEmpireDemandsLines(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, string indent = "- ", bool compact = false)
+    internal static List<string> DemandLines(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, string indent, bool compact, bool replyOnly)
     {
         var lines = new List<string>();
         int me = view.Meta.EmpireIndex;
@@ -235,6 +231,7 @@ public static partial class EnginePanelInspector
         bool lockedAtWar = IsIncomingDemandLockedByWar(rel);
         var (isAlreadyRefused, canAccept, canRefuse, canStall) = InspectIncomingDemandResponseState(rel,view);
         bool isAlreadyStalled = !lockedAtWar && !isAlreadyRefused && IsIncomingDemandAlreadyStalled(rel);
+        string Status(string action) => DemandStateForReply(view, rel, action, replyOnly);
 
         foreach (var d in incoming)
         {
@@ -249,11 +246,12 @@ public static partial class EnginePanelInspector
             {
                 lines.Add(compact
                     ? $"{indent}**[INCOMING DEMAND from E{other} — FROZEN AT WAR (`WrongDiplomaticAction`)]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, WarScoreCost=`{DemandQuote(view,d)}`, T{d.TurnCreated})."
-                    : $"{indent}**[INCOMING DEMAND from Empire #{other} — FROZEN AT WAR (`WrongDiplomaticAction`)]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`FrozenAtWar` [engine raw=`{d.Status}`], WarScoreCost=`{DemandQuote(view,d)}`, Created=T{d.TurnCreated}) — peacetime `AcceptDemands`/`RefuseDemands`/`StallForTime` are **UNAVAILABLE while AT WAR** (`WrongDiplomaticAction`); resolve via War Score & `surrender_terms` or White Peace (`ProposeEndWarTreaty`).");
+                    : $"{indent}**[INCOMING DEMAND from Empire #{other} — FROZEN AT WAR (`WrongDiplomaticAction`)]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`FrozenAtWar` [engine raw=`{d.Status}`], WarScoreCost=`{DemandQuote(view,d)}`, Created=T{d.TurnCreated}) — peacetime `AcceptDemands`/`RefuseDemands`/`StallForTime` are **UNAVAILABLE while AT WAR** (`WrongDiplomaticAction`)" +
+                      (replyOnly ? "." : "; resolve via War Score & `surrender_terms` or White Peace (`ProposeEndWarTreaty`)."));
             }
             else if (isAlreadyRefused && !canRefuse)
             {
-                string note = canAccept && !canStall ? "only `AcceptDemands` (yield) remains callable" :
+                string note = replyOnly ? "Check the reply list for this contact" : canAccept && !canStall ? "only `AcceptDemands` (yield) remains callable" :
                     canAccept || canStall ? $"Remaining responses [{FormatDemandResponseActions(rel,view:view)}]" :
                     "neither `RefuseDemands` nor `AcceptDemands` is callable again";
                 string historical = canAccept || canStall ? "" : "; historical casus belli, non-actionable";
@@ -279,12 +277,12 @@ public static partial class EnginePanelInspector
                 lines.Add(incoming.Count == 0
                     ? $"{indent}**[INCOMING DEMAND ACTIVE from Empire #{other}]** Exact terms unavailable in your snapshot. A grievance held by you is a separate claim."
                     : $"{indent}**[INCOMING DEMAND from Empire #{other} — non-live/Invalid row(s) only; {(blockedIncoming ? "no unambiguous active terms; DemandUnavailable — refresh diplomacy" : "no active terms confirmed (native embassy still offers crisis response)")}]**");
-            string acceptStatus=IsBlockedDemandOpt(rel,"AcceptDemands",view)?"blocked (DemandUnavailable)":UnverifiedTerritory(view,rel)?"unverified territory":DemandOptionState(rel,"AcceptDemands",view);
-            string state = $"Accept={acceptStatus}, Refuse={DemandOptionState(rel, "RefuseDemands", view)}, Stall={DemandOptionState(rel, "StallForTime", view)}";
+            string acceptStatus=IsBlockedDemandOpt(rel,"AcceptDemands",view)?"blocked (DemandUnavailable)":UnverifiedTerritory(view,rel)?"unverified territory":Status("AcceptDemands");
+            string state = $"Accept={acceptStatus}, Refuse={Status("RefuseDemands")}, Stall={Status("StallForTime")}";
             if (compact)
             {
                 string bundleNote = activeCount > 1 ? $" ({activeCount}-demand bundle)" : string.Empty;
-                string stallNote = canStall ? " | `StallForTime` is currently available." : string.Empty;
+                string stallNote = canStall && !replyOnly ? " | `StallForTime` is currently available." : string.Empty;
                 string payNote = canAccept && IncludesIncomingConversion(view,other)
                     ? " | "+AcceptanceWarning(view,other)
                     : canAccept && DemandBundle.Payment(view, other) is {} pay
@@ -311,9 +309,9 @@ public static partial class EnginePanelInspector
                     lines.Add($"{indent}`RefuseDemands` declines the bundle without concessions. The claim can remain on record and block proposals or trade.");
                 if (canAccept || canRefuse || isAlreadyRefused)
                     lines.Add($"{indent}Acceptance or withdrawal by E{other} can remove the claim. Other trade and treaty restrictions may remain.");
-                if (canStall)
+                if (canStall && !replyOnly)
                     lines.Add($"{indent}`StallForTime` is currently available. Check the updated embassy after use.");
-                if (isAlreadyStalled && canAccept && canRefuse)
+                if (isAlreadyStalled && canAccept && canRefuse && !replyOnly)
                     lines.Add($"{indent}`AcceptDemands`/`RefuseDemands` remain callable.");
             }
         }
@@ -328,7 +326,8 @@ public static partial class EnginePanelInspector
             {
                 lines.Add(compact
                     ? $"{indent}**[OUTBOUND DEMAND YOU -> E{other} — FROZEN AT WAR]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, WarScoreCost=`{DemandQuote(view,d)}`, T{d.TurnCreated})."
-                    : $"{indent}**[OUTBOUND DEMAND by YOU -> Empire #{other} — FROZEN AT WAR]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`FrozenAtWar` [engine raw=`{d.Status}`], WarScoreCost=`{DemandQuote(view,d)}`, Created=T{d.TurnCreated}) — `WithdrawDemands` is locked during War (`WrongDiplomaticAction`); claim via War Score & `surrender_terms`.");
+                    : $"{indent}**[OUTBOUND DEMAND by YOU -> Empire #{other} — FROZEN AT WAR]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`FrozenAtWar` [engine raw=`{d.Status}`], WarScoreCost=`{DemandQuote(view,d)}`, Created=T{d.TurnCreated}) — `WithdrawDemands` is locked during War (`WrongDiplomaticAction`)" +
+                      (replyOnly ? "." : "; claim via War Score & `surrender_terms`."));
             }
             else
             {
@@ -337,7 +336,7 @@ public static partial class EnginePanelInspector
                     DiplomacyNumbers.Read(withdrawOpt!.MyWarSupportGainExact, withdrawOpt.MyWarSupportGain, signed: true) is decimal wWs && wWs != 0m
                     ? $", preview MyWS={wWs.ToString("+0.###;-0.###;0", System.Globalization.CultureInfo.InvariantCulture)} may be deferred or cleared on CrisisStatus reset (not guaranteed immediate in-frame or 1:1 net on next turn)"
                     : string.Empty;
-                lines.Add($"{indent}**[OUTBOUND DEMAND by YOU -> Empire #{other}]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`{d.Status}`, Created=T{d.TurnCreated}, WithdrawDemands={DemandOptionState(rel, "WithdrawDemands", view)}{withdrawWsNote}).");
+                lines.Add($"{indent}**[OUTBOUND DEMAND by YOU -> Empire #{other}]** Demand#{DemandIdentity.Label(d)}: `{d.GrievanceType}` ({terms}{convTag}, Status=`{d.Status}`, Created=T{d.TurnCreated}, WithdrawDemands={Status("WithdrawDemands")}{withdrawWsNote}).");
             }
         }
         return lines;

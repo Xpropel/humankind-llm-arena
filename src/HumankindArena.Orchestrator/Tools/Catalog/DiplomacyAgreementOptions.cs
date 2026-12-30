@@ -76,12 +76,119 @@ internal static class DiplomacyAgreementOptions
             : pooled;
     }
 
-    // A single typed, published agreement is the only mandatory input here.
-    // Retain the normal menu on incomplete or conflicting evidence. The
-    // existing execution-time checks still decide whether a reply is legal.
+    // Only narrow a reply menu containing a current treaty. Names in the ordinary enum are pooled
+    // across partners. Recompute the actual pairs from this frame, including other pending replies.
+    private static void TreatyWake(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
+        IReadOnlyList<MandatoryDecisionItem> pending)
+    {
+        const string tool="diplomacy";
+        if(v?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,EmpireGuid:>0,EmpireIndex:>=0} m ||
+           m.EmpireIndex>=m.NumberOfMajorEmpires || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+           v.Diplomacy?.GrievanceViewerEmpireIndex!=m.EmpireIndex || v.Diplomacy.MajorRelations is not {} relations ||
+           menu.ActiveToolNames.Count!=menu.OpenAiTools.Count || menu.ActiveToolNames.Count(x=>x==tool)!=1 ||
+           menu.ExcludedToolsWithReason.ContainsKey(tool) || !TurnToolCatalog.TryGetSpec(tool,out var spec))return;
+        int i=menu.ActiveToolNames.IndexOf(tool);
+        if(menu.OpenAiTools[i] is not JsonObject original || original.DeepClone() is not JsonObject copy ||
+           copy["type"]?.ToString()!="function" || copy["function"] is not JsonObject fn || fn["name"]?.ToString()!=tool ||
+           fn["parameters"] is not JsonObject args || args["type"]?.ToString()!="object" ||
+           args["required"] is not JsonArray required || !required.Select(x=>x?.ToString()).SequenceEqual(["empireId","action"]) ||
+           args["properties"] is not JsonObject fields || fields.Count!=6 ||
+           fields["empireId"] is not JsonObject who || who["type"]?.ToString()!="integer" ||
+           fields["action"] is not JsonObject what || what["type"]?.ToString()!="string" ||
+           who["enum"] is not JsonArray ids || what["enum"] is not JsonArray names)return;
+        string[] editor=["currency","amount","giftEntityId","include"];
+        if(editor.Any(k=>fields[k] is not JsonObject))return;
+
+        var duties=pending.Where(x=>x.Category is "DiplomaticProposal" or "DiplomaticGift" or "EnforcedDemand").ToArray();
+        if(duties.Any(x=>!x.IsHardEngineLock || x.IsAdvisoryOnly || x.DiplomaticPeer is null or <0))return;
+        string[] verbs=["SignTreaty","IgnoreTreaty","CounterTreaty","InsultTreaty",..Replies,
+            "AcceptGift","RefuseGift","AcceptDemands","RefuseDemands"];
+        var pairs=new SortedDictionary<int,List<string>>();
+        foreach(var group in duties.GroupBy(x=>x.DiplomaticPeer!.Value))
+        {
+            int peer=group.Key;
+            if(relations.Where(x=>x?.OtherEmpireIndex==peer).Take(2).ToArray() is not [var r] ||
+               !Scoped(v,r) || r.AvailableActions==null || r.AvailableActions.Any(x=>x==null) ||
+               ids.Count(x=>x is JsonValue id && id.TryGetValue<int>(out int value) && value==peer)!=1 ||
+               group.Any(x=>x.Category=="DiplomaticProposal" && !Published(x.ReferenceId,r)))return;
+            string number=peer.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var options=new List<string>();
+            foreach(string verb in verbs)
+            {
+                var rows=r.AvailableActions.Where(x=>string.Equals(x.Action?.Trim(),verb,StringComparison.OrdinalIgnoreCase))
+                    .Take(2).ToArray();
+                if(rows.Length==0)continue;
+                if(rows is not [var row] || row.Action!=verb)return;
+                // A counter signature also needs a reviewable price. This is the same check as the
+                // visible reply list, independent of the category and signer gate used for dispatch.
+                if(!ActionAvailabilityEvaluator.IsHumanActionableDiplomaticOption(v,r,row) ||
+                   !PlayerReplyScope.Allows(spec,new(){{"empireId",number},{"action",verb}},v))continue;
+                if(names.Count(x=>x is JsonValue label && label.TryGetValue<string>(out var s) && s==verb)!=1)return;
+                options.Add(verb);
+            }
+            if(options.Count>0)pairs.Add(peer,options);
+        }
+        if(pairs.Count==0)
+        {
+            // The obligation may still exist. Leave its panel, gate and other tools intact.
+            menu.ExcludedToolsWithReason[tool]="NoConfirmedDiplomacyReply";
+            menu.ActiveToolNames.RemoveAt(i);
+            menu.OpenAiTools.RemoveAt(i);
+            return;
+        }
+        fn["description"]=FormattableString.Invariant($"T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame}. Required replies only. Send only empireId and action. Recheck if the offer changes.");
+        who["enum"]=System.Text.Json.JsonSerializer.SerializeToNode(pairs.Keys.ToArray());
+        who["description"]="Use the contact listed for this reply.";
+        what["enum"]=System.Text.Json.JsonSerializer.SerializeToNode(verbs.Where(x=>pairs.Values.Any(a=>a.Contains(x))).ToArray());
+        what["description"]="Use only these pairs. "+string.Join(". ",pairs.Select(x=>
+            FormattableString.Invariant($"E{x.Key} {string.Join("/",x.Value)}")))+".";
+        foreach(string key in editor)fields.Remove(key);
+        var wire=OpenAiStreamingClient.CompactJsonOptions;
+        string prior=System.Text.Json.JsonSerializer.Serialize(original,wire);
+        bool Fits()
+        {
+            string current=System.Text.Json.JsonSerializer.Serialize(copy,wire);
+            return current.Length<=prior.Length &&
+                System.Text.Encoding.UTF8.GetByteCount(current)<=System.Text.Encoding.UTF8.GetByteCount(prior);
+        }
+        if(!Fits())
+        {
+            what["description"]="Names are pooled. Use only a reply shown for this contact in the diplomacy overview.";
+            if(!Fits())return;
+        }
+        menu.OpenAiTools[i]=copy;
+
+        bool Published(string reference,MajorDiplomaticRelationDto r)
+        {
+            bool Same(DiplomaticPropositionDto? other,string kind,string status,int from,int signer,int turn,
+                float? price,decimal? exact)=>signer==m.EmpireIndex && turn>=0 && turn<=m.Turn &&
+                (from!=signer || status=="Countered") && status is ("Proposed" or "Countered") &&
+                DiplomaticViewerRules.IsBilateralProposal(m.EmpireIndex,r.OtherEmpireIndex,from,signer) &&
+                !string.IsNullOrWhiteSpace(kind) && kind!="None" && BalanceReading.Consistent(price,exact) && !(exact<0) &&
+                (other==null || other.Category==kind && other.Status==status && other.InitiatorEmpireIndex==from &&
+                 other.SignerEmpireIndex==signer && other.TurnProposed==turn && other.TurnRefused==null &&
+                 other.Bribe==price && other.BribeExact==exact);
+            if(r.PendingTreatyPropositions is [var t] && t!=null &&
+               reference==$"{r.OtherEmpireIndex}:Treaty:{t.PropositionStatus}")
+                return Same(r.Conflict?.Treaty,t.TreatyType,t.PropositionStatus,t.InitiatorEmpireIndex,t.SignerEmpireIndex,
+                    t.TurnProposed,t.Bribe,t.BribeExact);
+            return r.PendingAgreementProposition is {TurnRefused:null} a &&
+                reference==$"{r.OtherEmpireIndex}:Agreement:{a.Status}" &&
+                Same(r.Conflict?.Agreement,a.Category,a.Status,a.InitiatorEmpireIndex,a.SignerEmpireIndex,
+                    a.TurnProposed,a.Bribe,a.BribeExact);
+        }
+    }
+
+    // Only called on a wake palette. Keep the original single-agreement path for turns without
+    // a required treaty. The existing execution-time checks still decide whether a reply is legal.
     internal static void SingleReply(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
         IReadOnlyList<MandatoryDecisionItem> pending)
     {
+        if(pending.Any(x=>x.Category=="DiplomaticProposal" && x.ReferenceId?.Contains(":Treaty:",StringComparison.Ordinal)==true))
+        {
+            TreatyWake(menu,v,pending);
+            return;
+        }
         const string tool="diplomacy";
         if (pending is not [{Category:"DiplomaticProposal",DiplomaticPeer:int peer,IsHardEngineLock:true,
                 IsAdvisoryOnly:false} item] || !ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20) ||

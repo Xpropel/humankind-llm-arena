@@ -6,6 +6,7 @@ internal sealed partial class Trial
 {
     static void AttestedPreviewControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit)
     {
+        ArmyRequestNoticeControls(check,edit);
         int index=0;
         void Verify(bool ok)=>check(ok,"251.preview-origin."+(++index));
         const string stamp="2026-12-27T11:07:50.0000000Z",header="[Player view T11 E1 F23]\n";

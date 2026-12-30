@@ -68,10 +68,10 @@ public static partial class TurnPromptAssembler
         for (int guardLevel = 0; guardLevel <= PromptBudget.MaxGuardLevel; guardLevel++)
         {
             var verbosity = PromptVerbosity.ForLevel(guardLevel);
-            List<(string Before,string After)>? queuePlan = guardLevel==0 ? [] : null;
+            HudDetailPlan? detailPlan = guardLevel==0 ? new(normalOpening) : null;
             l2 = BuildLayer2ComprehensiveHudState(
                 view, previousTurnRejections, matchMaxTurns, publicFameEraStars, endGameConditions,
-                excludedTools, verbosity, effectivePolicy, queuePlan);
+                excludedTools, verbosity, effectivePolicy, detailPlan);
             l4 = StrategicNotebookPromptRenderer.RenderForPrompt(notebook, verbosity, effectivePolicy);
             l4 = CapTextAtLineBoundary(l4, effectivePolicy.ResolveL4TotalChars(guardLevel),
                 "view_panel(tab=\"notes\") for the full notebook");
@@ -90,13 +90,19 @@ public static partial class TurnPromptAssembler
 
             long room=(long)Math.Min(effectivePolicy.SoftBudgetChars,effectivePolicy.TargetUserPromptChars)
                 - l1.Length - l2.Length - l3.Length - l4.Length - framing;
-            l2=FillQueueTails(l2,queuePlan,room);
+            l2=FillQueueTails(l2,detailPlan?.Queue,room);
             l4 = StrategicNotebookPromptRenderer.FillPreviousChronicle(notebook, view, effectivePolicy,
                 normalOpening && !string.IsNullOrWhiteSpace(runDirectory), guardLevel, l4,
                 (long)l1.Length + l2.Length + l3.Length + framing);
             noteWindow?.Prepare(notebook, view, effectivePolicy,
                 normalOpening && !string.IsNullOrWhiteSpace(runDirectory), guardLevel, l4,
                 (long)l1.Length + l2.Length + l3.Length + framing);
+            if(detailPlan?.RouteRows is {Count:>0})
+            {
+                long safeRoom=(long)Math.Min(effectivePolicy.SoftBudgetChars,effectivePolicy.TargetUserPromptChars)
+                    - l1.Length - l2.Length - l3.Length - l4.Length - framing;
+                l2=detailPlan.FinishAfterNotes(l2,safeRoom,noteWindow);
+            }
             var full = new StringBuilder(l1.Length + l2.Length + l3.Length + l4.Length + 128);
             full.AppendLine(l1);
             full.AppendLine();

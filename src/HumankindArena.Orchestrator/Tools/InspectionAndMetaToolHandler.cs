@@ -164,7 +164,7 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                             audited, fresh, "ArmyDestroyedSinceTurnStart", army.ArmyGuid.ToString(CultureInfo.InvariantCulture));
                     }
                 }
-                var routeText=LiveMapDatabase.FormatRoutePreview(view,army,x.Value,y.Value,preview);
+                var routeText=LiveMapDatabase.FormatRouteRead(view,army,x.Value,y.Value,preview,ctx.ReplyOnlyGuidance);
                 routeText=RouteReading.RangeHint(view,query,preview,call.ArgumentsJson,routeText);
                 var recordedRoute=RouteReading.Capture(view,query,preview,call.ArgumentsJson);
                 if(recordedRoute!=null)routeText=recordedRoute.ActiveDestination(view,query,call.ArgumentsJson,routeText);
@@ -273,7 +273,8 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                         audited,view,"BattlePreviewUnavailable",targetKey);
 
                 return new ToolProcessOutcome(true,
-                    FormatBattlePreviewResult(view, ownArmy, preview, armyIdArg.Value)+FormatSplitPreviewBlocks(previewRequest,preview,view,ownArmy), audited, view, TargetKey: targetKey)
+                    FormatBattlePreviewResult(view, ownArmy, preview, armyIdArg.Value, replyOnly: ctx.ReplyOnlyGuidance)+
+                    FormatSplitPreviewBlocks(previewRequest,preview,view,ownArmy), audited, view, TargetKey: targetKey)
                     .WithPreviewIssue(BattlePreviewIssues.Bind(previewMark,ctx,call,view,previewRequest,preview));
             }
 

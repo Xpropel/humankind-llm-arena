@@ -74,7 +74,7 @@ public static partial class MandatoryDecisionService
             {
                 bool isCountered = string.Equals(rel.PendingAgreementProposition.Status, "Countered", StringComparison.OrdinalIgnoreCase);
                 string bribePart = $", {EnginePanelInspector.FormatPropositionMoneyClause(rel.PendingAgreementProposition.Status, rel.PendingAgreementProposition.Bribe, viewerIsSigner: true, canCounter: !isCountered,exact:rel.PendingAgreementProposition.BribeExact)}";
-                string reply = EnginePanelInspector.ProposalReplyHint(selfIdx, rel, treaty: false);
+                string reply = EnginePanelInspector.AgreementReplyHint(view, rel);
                 string header = isCountered ? "Countered Agreement Proposal" : "Incoming Agreement Proposal";
                 string verb = isCountered ? "countered your" : "proposed";
                 string line = $"**[HARD LOCK | {header}]** Empire #{rel.OtherEmpireIndex} {verb} `{rel.PendingAgreementProposition.Category}` agreement (`Status={rel.PendingAgreementProposition.Status}`{bribePart}) => {reply}{PendingAgreementLevel.Hint(view,rel)}";
@@ -114,7 +114,7 @@ public static partial class MandatoryDecisionService
                     pendingTp?.Bribe,
                     isCounteredTreaty ? "Countered" : "Proposed",
                     viewerIsSigner: true,exact:pendingTp?.BribeExact);
-                string reply = EnginePanelInspector.ProposalReplyHint(selfIdx, rel, treaty: true);
+                string reply = EnginePanelInspector.TreatyReplyHint(view, rel);
                 string header = isCounteredTreaty ? "Countered Treaty Proposal" : "Incoming Treaty Proposal";
                 string line = $"**[HARD LOCK | {header}]** Empire #{rel.OtherEmpireIndex} has a pending **{treatyKind}** ({treatyTerms}) awaiting your same-turn response => {reply}";
                 items.Add(new MandatoryDecisionItem
@@ -247,7 +247,10 @@ public static partial class MandatoryDecisionService
                 int.TryParse(blocker.ReferenceId, out int demandOtherIdx))
             {
                 var demandRelation = view.Diplomacy.MajorRelations.FirstOrDefault(r => r.OtherEmpireIndex == demandOtherIdx);
-                string replies = EnginePanelInspector.FormatDemandResponseActions(demandRelation, includeStall: false,view:view);
+                string replies = demandRelation!=null && ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20)
+                    ? string.Join(" | ",new[]{"AcceptDemands","RefuseDemands"}
+                        .Where(a=>EnginePanelInspector.WakeDemandResponse(view,demandRelation,a)).Select(a=>$"\"{a}\""))
+                    : EnginePanelInspector.FormatDemandResponseActions(demandRelation, includeStall: false,view:view);
                 string hint = replies.Length > 0
                     ? $"Call `diplomacy(empireId={demandOtherIdx}, action={replies})`"
                     : $"No reply confirmed available. Refresh `view_panel(tab=\"diplomacy\", targetId=\"{demandOtherIdx}\")`.";

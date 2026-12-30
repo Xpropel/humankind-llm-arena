@@ -453,6 +453,42 @@ public static class Round13TacticalAndWakeUpDietTests
 
     public static void RunAll(Action<string, Action> Run, Action<bool, string> Assert)
     {
+        foreach (var shape in new[] { "one", "many", "terrain", "plain" })
+        Run("R283 wake battle checks remain visible, strategic orders stay closed " + shape, () =>
+        {
+            var v = BuildLateGameView(); var manuals = LoadManuals();
+            var b = BuildSiegeBattleWith40IdenticalWalls(v, 91409UL, out _, out string fog);
+            v.Meta.MandatoryTurnBlockers.Add(new() { Category = "ActiveBattle", ReferenceId = "91409" });
+            var a = v.Military.OwnArmies[1]; var t = b.ViewerTurn;
+            t.VisibleReinforcementEdges = t.VisibleArenaTiles.Take(shape == "many" ? 20 : shape == "plain" ? 0 : 1).ToList();
+            bool rows = shape is "one" or "many";
+            if (rows)
+            {
+                b.Reinforcements.Add(new() { OwnCandidate = true, IsVisibleToViewer = true, EmpireIndex = 0,
+                    ArmyGuid = a.ArmyGuid, TileIndex = a.TileIndex, CanJoinHere = true, OrderCheckFrame = 420,
+                    PositionJoinAllowed = false, PositionJoinCheckFrame = 420 });
+                b.Reinforcements.Add(new() { ArmyGuid = 7654321, EmpireIndex = 1, IsVisibleToViewer = false });
+            }
+            string Panel() => EnginePanelInspector.InspectPanel(v, "military", "battle:91409", null, null, null, null, true);
+            string normal = Panel(); const string closed = "Reinforcement orders are unavailable in this reply.";
+            Assert(!normal.Contains(closed) && normal.Contains("Use army_upkeep(op=reinforce") == rows &&
+                normal.Contains("only if DirectJoin=true") == (shape == "terrain"), "Ordinary panel control");
+            foreach (var policy in new PromptBudgetPolicy?[] { null, PromptBudgetPolicy.HighCapacity1M70 })
+            foreach (var text in new[] { TurnPromptAssembler.WakeUpReply(v, manuals, policy:policy)?.PromptMarkdown,
+                TurnPromptAssembler.TacticalReply(v, manuals, policy)?.PromptMarkdown })
+            {
+                int at = text?.IndexOf("## Battle 91409", StringComparison.Ordinal) ?? -1;
+                Assert(at >= 0, "Missing reply panel"); string panel = text![at..];
+                Assert(!panel.Contains("army_upkeep") && !panel.Contains("move_reinforce") && panel.Contains("battle_command") &&
+                    !panel.Contains(fog) && !panel.Contains("7654321") && panel.Contains(closed) == (rows || shape == "terrain" && policy != null),
+                    "Reply offered a strategic action, lost a tactical option or disclosed a hidden row");
+                Assert(!rows || panel.Contains("OrderCheck(ValidateOrderJoinBattle)=True@F420") &&
+                    panel.Contains("PositionCheck(RequestJoinBattleAvailability)=Blocked:Unknown@F420") &&
+                    panel.Contains("Joined=NotConfirmed") && panel.Contains("Visible reinforcement edges"), "Lost admission evidence");
+            }
+            Assert(Panel() == normal, "Reply mode leaked to a later strategic panel");
+        });
+
         Run("Round13-B1: OPT 3.2 TacticalPanel groups 40 identical fortified districts with deterministic coords, >=5,000 char savings, distinct entries preserved, and FoW intact", () =>
         {
             var view = BuildLateGameView(seat: 0, turn: 180);

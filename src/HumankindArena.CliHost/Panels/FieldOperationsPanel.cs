@@ -417,7 +417,7 @@ public static partial class EnginePanelInspector
         }
     }
 
-    private static string RenderFieldOperations(EmpireCompleteHumanView view)
+    private static string RenderFieldOperations(EmpireCompleteHumanView view, bool replyOnly = false)
     {
         int seat = view.Meta.EmpireIndex;
         var mil = view.Military;
@@ -527,7 +527,8 @@ public static partial class EnginePanelInspector
             string timer = t.IsStealing && t.SetupRemainingTurns == 0
                 ? string.Empty : $", SetupLeft={FormatFieldTimer(t.SetupRemainingTurns)}";
             string stopHint = active && bound
-                ? $" | Stop: agent_action(op=steal_trade, armyId={actor!.ArmyGuid}, x={t.Column}, y={t.Row}, stop=true) / preview: stealing_trade:army:{actor.ArmyGuid}"
+                ? (replyOnly ? $" | Inspect stealing_trade:army:{actor!.ArmyGuid}. Stop orders are unavailable in this reply."
+                    : $" | Stop: agent_action(op=steal_trade, armyId={actor!.ArmyGuid}, x={t.Column}, y={t.Row}, stop=true) / preview: stealing_trade:army:{actor.ArmyGuid}")
                 : string.Empty;
             sb.AppendLine($"- {armyTag}Trade theft @ ({t.Column},{t.Row}) [tile {t.TileIndex}] | Stealing={t.IsStealing}{timer}, Phase={phase} | Stealer=E{seat}, AllocationVerified={t.AllocationVerified} (Bridge){stopHint}");
         }
@@ -539,9 +540,11 @@ public static partial class EnginePanelInspector
         }
         if (found > 0)
         {
-            if (view.Diplomacy?.ExpansionActive != false)
+            if (!replyOnly && view.Diplomacy?.ExpansionActive != false)
                 sb.AppendLine("Use agent_action with armyId, x and y. Use unitId for track_army, disorganize_army and decoy. Tracking and disorganizing also require targetArmyId for the visible foreign army at x,y. Start an ongoing operation with stop=false. Stop a listed ongoing city, district or trade operation with the same selection and stop=true.");
-            sb.AppendLine("Inspect a visible target via military targetId=\"bombard:artillery_strike:<armyId>:<unitId>:<x>:<y>\". Choose exactly one unit ID per artillery preview. Use army_upkeep with op=artillery_strike and units=<unitId> for a separate order.");
+            sb.AppendLine("Inspect a visible target via military targetId=\"bombard:artillery_strike:<armyId>:<unitId>:<x>:<y>\". Choose exactly one unit ID per artillery preview. " +
+                (replyOnly ? "Strategic orders are unavailable in this reply."
+                           : "Use army_upkeep with op=artillery_strike and units=<unitId> for a separate order."));
         }
         sb.AppendLine("Use `view_panel(tab=\"military\", targetId=\"army_actions:<armyId>\")` for mixed-army per-unit action legality, or `targetId=\"ransack\"` for full active ransack rewards & infiltration gains.");
         if (view.Diplomacy?.ExpansionActive != true)

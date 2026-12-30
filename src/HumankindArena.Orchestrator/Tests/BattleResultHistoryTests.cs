@@ -40,6 +40,29 @@ public static partial class ArchitectureUnitTests
             Assert(ledger.Read(v.Meta,v.Meta.LoadId).Single().OwnUnits[0].EmpireIndex==0,"Cache retained a mutable wire object.");
         });
 
+        Run("PinReview283: a captured withdrawal can be read next turn without recreating a pending pin",()=>
+        {
+            var v=Result(0);
+            var row=Report(0);
+            row.VictoryType="Retreat";row.WasSiege=false;
+            row.OwnUnits[0].HealthRatioAfter=0.75m;row.OwnUnits[0].IsDead=false;
+            Assert(!BattlePin.ShouldRetainNotification(0,BattlePin.StatusDismissed,0,0,true,false),
+                "A dismissed notification must not be kept as a pending pin.");
+            // The synthetic history starts at the output of the cleanup projection.
+            // No acknowledgment ticket or assumed next request populates it.
+            var ledger=new BattleResultHistory();
+            ledger.Observe("unit-test","current",0,126,330,[row]);
+            v.Military.RetainedBattleResults=ledger.Read(v.Meta,v.Meta.LoadId);
+            string detail=Panel(v);
+            Assert(BattleResultHistory.Safe(v) && detail.Contains("Defeat (Retreat)") &&
+                detail.Contains("your losses=0/1") && detail.Contains("Source=ArchivedAftermath") &&
+                detail.Contains("AckPin=not_pending_in_current_view") && !PlayerMissionReports.Pending(v).Any() &&
+                !detail.Contains("acknowledge_report(") && !detail.Contains("battle_command("),detail);
+            v.Meta.Turn++;
+            Assert(ledger.Read(v.Meta,v.Meta.LoadId).Count==0 && !Panel(v).Contains("Defeat (Retreat)"),
+                "An old defense resurfaced outside the one-turn archive.");
+        });
+
         Run("Battle history excludes another seat, loaded save, game, future frame and expired turn",()=>
         {
             var ledger=new BattleResultHistory();

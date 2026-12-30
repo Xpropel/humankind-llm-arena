@@ -33,6 +33,18 @@ public sealed record PendingAgreementLevel(int Viewer,int Peer,int Turn,int Fram
         return i>=0 && i+1<levels.Length && levels[i+1]==next && Array.IndexOf(levels,max)>i;
     }
 
+    // A legacy response can lack the upgrade preview. Only the direction of
+    // a known track is checked here. This cannot prove who signed a proposal.
+    public static bool LegacyUpgrade(MajorDiplomaticRelationDto from,MajorDiplomaticRelationDto to,string track)
+    {
+        if(from.DiplomaticState!=to.DiplomaticState || from.CurrentLevels==null || to.CurrentLevels==null)return false;
+        string prior=from.CurrentLevels.Level(track),now=to.CurrentLevels.Level(track);
+        if(from.MaximumLevels is {} cap)return Adjacent(from.DiplomaticState,track,prior,now,cap.Level(track));
+        var levels=Levels(from.DiplomaticState,track);
+        int i=Array.IndexOf(levels,prior);
+        return i>=0 && i+1<levels.Length && levels[i+1]==now;
+    }
+
     static bool SameSet(string? text,IReadOnlyList<string> items)
     {
         if(string.IsNullOrEmpty(text) || text.Length>640 || text.Any(char.IsControl))return false;

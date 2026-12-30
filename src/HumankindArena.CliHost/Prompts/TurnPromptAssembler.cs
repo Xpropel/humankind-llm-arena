@@ -275,7 +275,8 @@ public static partial class TurnPromptAssembler
         PromptVerbosity? Verbosity = null,
         PromptBudgetPolicy? Policy = null)
     {
-        internal List<(string Before,string After)>? QueuePlan {get;init;}
+        internal HudDetailPlan? DetailPlan {get;init;}
+        internal List<(string Before,string After)>? QueuePlan => DetailPlan?.Queue;
         public PromptVerbosity Level => Verbosity ?? PromptVerbosity.Full;
         public PromptBudgetPolicy BudgetPolicy => Policy ?? PromptBudgetPolicy.Legacy80K;
     }
@@ -304,7 +305,7 @@ public static partial class TurnPromptAssembler
         IReadOnlyDictionary<string, string>? excludedTools = null,
         PromptVerbosity? verbosity = null,
         PromptBudgetPolicy? policy = null,
-        List<(string Before,string After)>? queuePlan = null)
+        HudDetailPlan? detailPlan = null)
     {
         var sb = new StringBuilder(32768);
         var m = view.Meta;
@@ -334,7 +335,7 @@ public static partial class TurnPromptAssembler
             sb.AppendLine($"- Experiment cutoff `T{experimentStop}` (operator schedule). Game limits are shown separately.");
         if (view.UnavailableSections is { Count: > 0 })
             sb.AppendLine($"**Snapshot incomplete** {string.Join(", ", view.UnavailableSections)}. Treat affected values and empty lists as unknown.");
-        var ctx = new HudPromptContext(view, appearedResources, previousTurnRejections, selfName, curCulture, mandatoryItems, matchMaxTurns, publicFameEraStars, endGameConditions, excludedTools, verbosity, policy){QueuePlan=queuePlan};
+        var ctx = new HudPromptContext(view, appearedResources, previousTurnRejections, selfName, curCulture, mandatoryItems, matchMaxTurns, publicFameEraStars, endGameConditions, excludedTools, verbosity, policy){DetailPlan=detailPlan};
         foreach (var buildSection in Layer2SectionPipeline)
         {
             string sectionText = CapLayer2SectionGroup(buildSection(ctx), verbosity ?? PromptVerbosity.Full, policy);

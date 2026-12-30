@@ -51,6 +51,7 @@ internal static partial class CombatPreviews17Tests
         TestOwnershipAndFowChecks();
         TestFormattingAndEndToEndReadAsync();
         RunExtendedTests();
+        TestReplyOnlyPreviews();
     }
 
     private static void Assert(bool condition, string message)

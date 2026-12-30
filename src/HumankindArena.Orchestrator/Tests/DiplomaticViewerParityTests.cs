@@ -7,6 +7,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunDiplomaticViewerParityTests(Action<string, Action> Run)
     {
+        RunTreatyReply283(Run);
         Run("Diplomacy. Proposal terms are conditional, direct changes stay immediate", () =>
         {
             foreach (string action in new[] { "ProposeAllianceTreaty", "ProposeEndWarTreaty", "ProposeEndCrisisTreaty",

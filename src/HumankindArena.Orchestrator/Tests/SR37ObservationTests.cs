@@ -44,6 +44,7 @@ public static partial class ArchitectureUnitTests
         RunFoundingTransitChecks(run);
         RunAgreementLevelChecks(run);
         RunSignedLevelChecks(run);
+        RunSignedPeace283(run);
         RunStrengthReadback259(run);
         RunExtractorObservationChecks(run);
         RunCityResearchChecks(run);

@@ -9,6 +9,8 @@ namespace HumankindArena.CliHost;
 public sealed class ThreeFragmentOpening(string first, string second, string end)
 {
     private string? ordinary, whole, scope;
+    internal bool HasPreparedExpansion => ordinary != null && whole != null && scope != null;
+
     private static string Scope(EmpireCompleteHumanView v)
     {
         var m = v.Meta;

@@ -42,9 +42,7 @@ public static partial class TurnPromptAssembler
         state.AppendLine("Use the current acting unit and a visible target. After a command, check its receipt and any change of phase. An absent contact does not establish the outcome.");
         foreach (ulong id in ids)
         {
-            string selected = highCapacity
-                ? EnginePanelInspector.InspectPanel(view, "military", $"battle:{id}", null, null, null, null, highCapacity: true)
-                : EnginePanelInspector.InspectPanel(view, "military", $"battle:{id}");
+            string selected = EnginePanelInspector.InspectReplyBattle(view, id, highCapacity);
             if (!selected.Contains($"## Battle {id}",StringComparison.Ordinal))return null;
             state.AppendLine(selected);
             state.AppendLine($"To refresh, call view_panel(tab=\"military\",targetId=\"battle:{id}\").");
@@ -200,9 +198,7 @@ public static partial class TurnPromptAssembler
         // Dossier 1: Active battles (exact participant battle panel; OPT 3.2 groups identical fortified districts).
         foreach (ulong id in battleIds)
         {
-            string selected = highCapacity
-                ? EnginePanelInspector.InspectPanel(view, "military", $"battle:{id}", null, null, null, null, highCapacity: true)
-                : EnginePanelInspector.InspectPanel(view, "military", $"battle:{id}");
+            string selected = EnginePanelInspector.InspectReplyBattle(view, id, highCapacity);
             if (!selected.Contains($"## Battle {id}", StringComparison.Ordinal))
                 return null;
             if (!highCapacity)
@@ -448,7 +444,7 @@ public static partial class TurnPromptAssembler
             bool isCountered = string.Equals(prop.Status, "Countered", StringComparison.OrdinalIgnoreCase);
             bool viewerIsSigner = prop.SignerEmpireIndex == seat;
             string bribePart = EnginePanelInspector.FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsSigner, canCounter: !isCountered, exact: prop.BribeExact);
-            string replyHint = viewerIsSigner ? " => " + EnginePanelInspector.ProposalReplyHint(seat, r, treaty: false) : string.Empty;
+            string replyHint = viewerIsSigner ? " => " + EnginePanelInspector.AgreementReplyHint(view, r) : string.Empty;
             sb.AppendLine($"- **Pending Agreement**: `{prop.Category}` (`{prop.Status}`, Initiator=E{prop.InitiatorEmpireIndex}, Signer=E{prop.SignerEmpireIndex}, {bribePart}){replyHint}{PendingAgreementLevel.Hint(view,r)}");
         }
 
@@ -460,7 +456,7 @@ public static partial class TurnPromptAssembler
                 if (tp == null) continue;
                 bool incoming = tp.SignerEmpireIndex == seat;
                 string terms = EnginePanelInspector.FormatTreatyTermsSummary(tp.TreatyType, tp.Bribe, tp.PropositionStatus, incoming, tp.BribeExact);
-                string replyHint = incoming ? " => " + EnginePanelInspector.ProposalReplyHint(seat, r, treaty: true) : string.Empty;
+                string replyHint = incoming ? " => " + EnginePanelInspector.TreatyReplyHint(view, r) : string.Empty;
                 sb.AppendLine($"- **Pending Treaty**: `{tp.TreatyType}` (`{tp.PropositionStatus}`, Initiator=E{tp.InitiatorEmpireIndex}, Signer=E{tp.SignerEmpireIndex}, T{tp.TurnProposed} | {terms}){replyHint}");
             }
         }
@@ -476,7 +472,8 @@ public static partial class TurnPromptAssembler
         }
 
         // Active / Incoming Demands with this peer (exact terms, grievance types, bundle payment, replies)
-        foreach (string demandLine in EnginePanelInspector.FormatPerEmpireDemandsLines(view, r, "- "))
+        bool repliesOnly = ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 20);
+        foreach (string demandLine in EnginePanelInspector.DemandLines(view, r, "- ", false, repliesOnly))
             sb.AppendLine(demandLine);
 
         // Pending Gifts with this peer
@@ -507,7 +504,7 @@ public static partial class TurnPromptAssembler
         if (r.AvailableActions is { Count: > 0 })
         {
             var replyActions = r.AvailableActions
-                .Where(a => a != null && ActionAvailabilityEvaluator.IsHumanActionableDiplomaticOption(view, r, a) && IsWakeUpDiplomaticAction(a.Action))
+                .Where(a => a != null && ActionAvailabilityEvaluator.IsHumanActionableDiplomaticOption(view, r, a) && IsWakeUpDiplomaticAction(a.Action, repliesOnly, view, r))
                 .ToList();
             if (replyActions.Count > 0)
             {
@@ -530,12 +527,17 @@ public static partial class TurnPromptAssembler
         return sb.ToString().TrimEnd();
     }
 
-    private static bool IsWakeUpDiplomaticAction(string? action)
+    private static bool IsWakeUpDiplomaticAction(string? action, bool repliesOnly,
+        EmpireCompleteHumanView view, MajorDiplomaticRelationDto relation)
     {
         if (string.IsNullOrWhiteSpace(action)) return false;
-        return action.EndsWith("Agreement", StringComparison.OrdinalIgnoreCase) ||
-               action.EndsWith("Treaty", StringComparison.OrdinalIgnoreCase) ||
-               action.EndsWith("Demands", StringComparison.OrdinalIgnoreCase) ||
+        if (repliesOnly)
+            return EnginePanelInspector.IsProposalReply(action) || action is "AcceptGift" or "RefuseGift" ||
+                EnginePanelInspector.WakeDemandResponse(view,relation,action);
+        if (action.EndsWith("Agreement", StringComparison.OrdinalIgnoreCase) ||
+            action.EndsWith("Treaty", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return action.EndsWith("Demands", StringComparison.OrdinalIgnoreCase) ||
                action.EndsWith("Gift", StringComparison.OrdinalIgnoreCase) ||
                action.Contains("Surrender", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(action, "StallForTime", StringComparison.OrdinalIgnoreCase);

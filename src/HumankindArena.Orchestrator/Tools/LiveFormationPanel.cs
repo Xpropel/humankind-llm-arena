@@ -137,7 +137,7 @@ internal static partial class LiveFormationPanel
     }
 
     internal static async Task<ToolProcessOutcome> ReadAsync(EmpireCompleteHumanView view,int seat,int turn,
-        string target,string? page,Func<FormationSelection,CancellationToken,Task<FormationMenu?>>? inspect,CancellationToken ct)
+        string target,string? page,Func<FormationSelection,CancellationToken,Task<FormationMenu?>>? inspect,CancellationToken ct,bool replyOnly=false)
     {
         const string key="military";
         ToolProcessOutcome Reject()=>new(false,
@@ -243,7 +243,7 @@ internal static partial class LiveFormationPanel
                 }
             }
             if (row.Name=="StealTerritory" && row.Ready==true && !q.Air)
-                sb.Append(" | Menu check only. "+TerritoryActionAdvice.ForArmy(view,q.Formation,response.Frame));
+                sb.Append(" | Menu check only. "+TerritoryActionAdvice.ForRead(view,q.Formation,response.Frame,replyOnly));
             else if (row.Name == "AttackArmy" && row.Ready == true)
                 sb.Append(" | Menu check only. No path or attack order verified. With maxTurns, use the same route options in map_route and battle_preview. "+
                     "Omission uses the game cursor. Choose acceptHostileAtDestination=true only to allow a foreign army at the endpoint, including an ally.");

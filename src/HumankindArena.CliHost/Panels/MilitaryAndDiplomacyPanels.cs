@@ -85,9 +85,9 @@ public static partial class EnginePanelInspector
                     bool isCountered = string.Equals(prop.Status, "Countered", StringComparison.OrdinalIgnoreCase);
                     bool viewerIsAgrSigner = prop.SignerEmpireIndex == view.Meta.EmpireIndex;
                     string bribePart = $", {FormatPropositionMoneyClause(prop.Status, prop.Bribe, viewerIsAgrSigner, canCounter: !isCountered,exact:prop.BribeExact)}";
-                    string respActs = ProposalReplyHint(view.Meta.EmpireIndex, r, treaty: false);
+                    string respActs = AgreementReplyHint(view, r, panel: true);
                     string propHint = prop.SignerEmpireIndex == view.Meta.EmpireIndex
-                        ? $" => **[INCOMING — Awaiting YOUR response]** [Actionable: accept/refuse] (Same-Turn Mandatory) {respActs}"
+                        ? $" => **[INCOMING — Awaiting YOUR response]** {respActs}"
                         : ReturnedAgreementCounter(view,r) ?? (prop.InitiatorEmpireIndex == view.Meta.EmpireIndex
                             ? $" => **[OUTBOUND — Awaiting Empire #{prop.SignerEmpireIndex}'s same-turn response before Turn End]** [Outgoing: no accept/refuse; awaiting peer] (does NOT block your `end_turn`; HUMANKIND has no cancel/withdraw button for pending outbound agreements)"
                             : " => **[Respondability=unknown/unlinked — Initiator/Signer does not match your seat; refresh diplomacy panel]**");
@@ -104,9 +104,11 @@ public static partial class EnginePanelInspector
                 {
                     bool incomingTreaty = tp.SignerEmpireIndex == view.Meta.EmpireIndex;
                     string tTerms = FormatTreatyTermsSummary(tp.TreatyType, tp.Bribe, tp.PropositionStatus, incomingTreaty,tp.BribeExact);
-                    string legalTreatyActs = ProposalReplyHint(view.Meta.EmpireIndex, r, treaty: true);
+                    string legalTreatyActs = TreatyReplyHint(view, r, panel: true);
                     string tHint = incomingTreaty
-                        ? $" => **[INCOMING — Awaiting YOUR response]** [Actionable: accept/refuse] (Same-Turn Mandatory) {legalTreatyActs}"
+                        ? $" => **[INCOMING — Awaiting YOUR response]** {legalTreatyActs}"
+                        : CounterAwaitingPeer(view,r,treaty:true)
+                            ? $" => **[OUTBOUND COUNTER]** Awaiting original proposer E{r.OtherEmpireIndex}. Signing and payment unconfirmed."
                         : (tp.InitiatorEmpireIndex == view.Meta.EmpireIndex && tp.SignerEmpireIndex >= 0
                             ? $" => **[OUTBOUND — Awaiting Empire #{tp.SignerEmpireIndex}'s same-turn response before Turn End]** [Outgoing: no accept/refuse; awaiting peer] (does NOT block your `end_turn`)"
                             : " => **[Respondability=unknown/unlinked — Initiator/Signer does not match your seat; refresh diplomacy panel]**");
@@ -400,7 +402,7 @@ public static partial class EnginePanelInspector
     public static string RenderMilitaryPanelForPolicy(EmpireCompleteHumanView view, string? targetId, PromptBudgetPolicy? policy) =>
         RenderMilitaryPanel(view, targetId, policy?.IsHighCapacity == true);
 
-    private static string RenderMilitaryPanel(EmpireCompleteHumanView view, string? targetId = null, bool highCapacity = false)
+    private static string RenderMilitaryPanel(EmpireCompleteHumanView view, string? targetId = null, bool highCapacity = false, bool replyOnly = false)
     {
         if (string.Equals(targetId?.Trim(),"reports",StringComparison.OrdinalIgnoreCase))
             return PlayerMissionReports.Panel(view);
@@ -417,11 +419,11 @@ public static partial class EnginePanelInspector
         }
         if (targetId?.Trim().StartsWith("squadron:",StringComparison.OrdinalIgnoreCase) == true) { string sqToken = targetId.Trim()["squadron:".Length..]; return AppendAirOperationsSquadronTelemetry(RenderAirOperations(view, sqToken), view, sqToken); }
         if (string.Equals(targetId?.Trim(), "operations", StringComparison.OrdinalIgnoreCase))
-            return RenderFieldOperations(view);
+            return RenderFieldOperations(view, replyOnly);
         if (IsRansackOrInfiltrationSummarySelector(targetId))
             return FormatRansacksAndInfiltrationsPanel(view);
         if (targetId?.Trim().StartsWith("battle:", StringComparison.OrdinalIgnoreCase) == true)
-            return RenderBattleTurnPanel(view, targetId.Trim()["battle:".Length..], highCapacity ? PromptBudgetPolicy.HighCapacity1M70 : null);
+            return RenderBattleTurnPanel(view, targetId.Trim()["battle:".Length..], highCapacity ? PromptBudgetPolicy.HighCapacity1M70 : null, replyOnly);
         static string FormationName(string? name) => string.IsNullOrWhiteSpace(name) ? "" :
             " Name=" + MapIdentity.Name(name);
         if (targetId?.Trim().StartsWith("unit:", StringComparison.OrdinalIgnoreCase) == true)
@@ -446,7 +448,7 @@ public static partial class EnginePanelInspector
         if (focus==null)sb.AppendLine(MilitaryRosterReading(view));
         string control=BattleControlSummary(view);
         if (control.Length>0)sb.AppendLine(control);
-        if(focus==null && ArmyReadinessOptions.FurtherControl(view) is {} further)sb.AppendLine("- "+further);
+        if(focus==null && (replyOnly ? FurtherRouteRead(view) : ArmyReadinessOptions.FurtherControl(view)) is {} further)sb.AppendLine("- "+further);
         string queueLocks=QueueBattleLocks(view,focus?.TileIndex);
         if (queueLocks.Length>0)sb.AppendLine(queueLocks);
         int worldW = Math.Max(1, view.Meta.WorldWidth);
@@ -470,7 +472,7 @@ public static partial class EnginePanelInspector
         bool compactOverview = focus == null && mil.OwnArmies.Count >= 6;
         bool supportsLiveCare = ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 17);
         if (focus == null) {
-            AppendActiveBattlesSection(sb, view, compactOverview, highCapacity);
+            AppendActiveBattlesSection(sb, view, compactOverview, highCapacity, replyOnly);
             string siegesSection = FormatActiveSiegesSection(view);
             if (!string.IsNullOrEmpty(siegesSection)) sb.AppendLine(siegesSection);
             if (mil.OwnArmies.Count > 0) {
@@ -491,7 +493,7 @@ public static partial class EnginePanelInspector
             string unitsSection = compactOverview
                 ? FormatUnitCompositionCompact(a.Units, includePatrol: false)
                 : $"Units: [{FormatArmyUnitRoster(a, compact: true, live: supportsLiveCare, viewerEmpireIndex: view.Meta.EmpireIndex)}]";
-            string seaRisk = FormatArmySeaRiskTag(a, view);
+            string seaRisk = PanelSeaRiskTag(a, view, replyOnly);
             string embarkedTag = FormatArmyEmbarkedTag(a);
             string healTag = compactOverview && supportsLiveCare
                 ? FormatCompactOverviewCareTag(a, view, upgrade: false)
@@ -719,7 +721,8 @@ public static partial class EnginePanelInspector
         return $"{type} reports CanLostAtSea={a.CanLostAtSea}{countdown}{damage}";
     }
 
-    public static string FormatArmySeaRiskTag(ArmyCompleteState a, EmpireCompleteHumanView? view)
+    public static string FormatArmySeaRiskTag(ArmyCompleteState a, EmpireCompleteHumanView? view) => PanelSeaRiskTag(a,view,false);
+    private static string PanelSeaRiskTag(ArmyCompleteState a, EmpireCompleteHumanView? view, bool replyOnly)
     {
         if (a.IsLostAtSea == true)
         {
@@ -729,7 +732,7 @@ public static partial class EnginePanelInspector
         if (IsArmyOnDeepWater(a, view) && a.CanLostAtSea)
         {
             string turnsPart = a.TurnsBeforeDyingInDeepWater is >0 and <int.MaxValue ? $" (`DeepWaterTurnsLeft={a.TurnsBeforeDyingInDeepWater}`)" : string.Empty;
-            string gotoWarn = a.GoToDestinationTileIndex is not >=0 ? string.Empty : DeepWaterRoute(a);
+            string gotoWarn = a.GoToDestinationTileIndex is not >=0 ? string.Empty : DeepWaterRoute(a,replyOnly);
             string state=a.IsLostAtSea==null && ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20) ? ", IsLostAtSea=`unknown`":"";
             return $", **ON_DEEP_WATER (`AtHighSea`)**, CanLostAtSea=`True`{state}{turnsPart}{gotoWarn}";
         }

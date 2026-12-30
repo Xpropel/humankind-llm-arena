@@ -51,22 +51,23 @@ internal sealed partial class Trial
 
     // The unknown marker describes the withheld route. It cannot certify a
     // direct check, a cause, or an action. Match complete renderer records.
-    static bool WithheldPreview(J args,string body)
+    static bool WithheldPreview(J args,string body,bool currentSplit=false)
     {
         const string noVerdict="UnavailableReason=\u0060ApproachUnavailable\u0060. No combat verdict was returned.";
         const string error="ERROR [BattlePreviewUnavailable]: ";
         const string compact=noVerdict+" NO order was dispatched.\n[ApproachRoutePreview] Status=Unavailable\nGoToOrderValid=unknown";
+        string original=body;
         body=body.Replace("\r\n","\n");
         // Preserve the compact record. The unframed suffix is only a routing
         // fragment; BoundPreviewOrder still requires the error header.
-        if(body==compact)return true;
+        if(body==compact)return !currentSplit;
         static bool Id(J arg)=>ulong.TryParse(arg.Value(),NumberStyles.None,CultureInfo.InvariantCulture,out var id) && id>0;
         if(!Id(args.P("armyId")))return false;
-        if(body==error+"no approach.\n- "+compact)return true;
+        if(body==error+"no approach.\n- "+compact)return !currentSplit;
         var lines=body.Split('\n');
         if(lines.Length is not (7 or 8) ||
            !lines[0].StartsWith(error,StringComparison.Ordinal) ||
-           lines[1]!="- "+noVerdict ||
+           (!currentSplit && lines[1]!="- "+noVerdict) ||
            lines[2]!="- READ-ONLY: NO order was dispatched and no attack semantics were changed." ||
            lines[^2]!="[ApproachRoutePreview] Status=Unavailable — EntireRouteVisible preserved; no fog path revealed.")return false;
         string reason=lines[0][error.Length..];
@@ -101,6 +102,24 @@ internal sealed partial class Trial
         };
         if(order=="" || lines[^1]!="[BattleCreationEligibility] Visible=unknown@F? | Previewable=unknown | DirectOrderValid="+order+
             "@F? | GoToOrderValid=unknown | PublicReason=ApproachUnavailable")return false;
+        // R283 reports a direct result independently of the withheld approach.
+        // Recognize only the host's exact bodies, after the signed read and selector checks.
+        if(currentSplit){
+            const string answered="UnavailableReason=\u0060ApproachUnavailable\u0060. No combat verdict for the requested approach. See the separate direct check.";
+            string status=result.Split(' ')[0]; // Full direct line and eligibility already matched above.
+            bool directRead=status is "Confirmed" or "EngineInvalid" or "Finished";
+            bool city=args.P("targetCityId").Known();
+            if(reason!="Cannot confirm this route in the current player view." ||
+               lines[1]!="- "+(directRead?answered:noVerdict) || lines[3]!=retry ||
+               lines.Length!=(city?7:8) || status=="NotAdjacent")return false;
+            if(original!=body && original!=string.Join("\r\n",lines.Take(4))+(city?"":"\n"+lines[4])+
+               "\r\n"+lines[^3]+"\r\n"+lines[^2]+"\n"+lines[^1])return false;
+            if(city)return directRead;
+            if(status!="Confirmed")
+                return lines[4]=="The requested approach has no visible result. Neither a path nor a blocker is established. "+
+                    (directRead?"Wait for a change before repeating this direct preview.":
+                                "Refresh the player view before another direct preview.");
+        }
         if(lines.Length==7)return true;
         // Additional selector advice requires the corresponding single selector.
         if(args.P("targetX").Known() || args.P("targetY").Known() || args.P("targetTileIndex").Known() ||
@@ -142,7 +161,7 @@ internal sealed partial class Trial
            body.Contains("This exact read has failed",StringComparison.OrdinalIgnoreCase) ||
            body.Contains("[Rechecked.",StringComparison.OrdinalIgnoreCase))return "Unbound";
         if(!SplitOrigin(tool,ref body,out var position))return "Unbound";
-        if(position==null && split=="AsRecorded" && ArmyWarningText(tool,original))return ArmyWarningOnly;
+        if(position==null && split=="AsRecorded" && ArmyAdviceKey(tool,original) is {} advice)return advice;
         string result=RoutedPreviewAudit(tool,body);
         if(position!=null && result!="Withheld")return "Unbound";
         if(result=="Separated"){
@@ -165,9 +184,9 @@ internal sealed partial class Trial
         if(!Parse(tool.S("ArgumentsJson")).P("maxTurns").Known())return;
         PreviewOriginPoint? origin=null;
         var actual=state==null?BoundPreviewPosition(tool,text,out origin):"Unbound";
-        if(actual==ArmyWarningOnly){
+        if(actual is ArmyWarningOnly or SplitAdviceOnly){
             armyAdvicePending.Add((tool.I("Turn"),tool.I("EmpireIndex"),tool.I("Round"),tool.P("Delivery").I("InputFrame"),
-                tool.I("ProviderCallSequence"),adviceReceiver));
+                tool.I("ProviderCallSequence"),adviceReceiver,actual));
             return;
         }
         if(actual=="Withheld" && origin!=null)VerifyOriginPosition(tool,origin);

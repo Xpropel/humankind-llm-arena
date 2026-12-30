@@ -10,6 +10,7 @@ public static partial class ArchitectureUnitTests
     private static void RunMarchReadings(Action<string,Action> run)
     {
         RunOngoingMove277Tests(run);
+        RunContinuationFlags283(run);
         RunMoveWire280(run);
         MoveSegmentControls280(run);
         const string raw="""{"armyId":"690","x":30,"y":31,"maxTurns":2,"acceptDirectTransition":false}""";

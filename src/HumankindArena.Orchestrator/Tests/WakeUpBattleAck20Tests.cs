@@ -12,7 +12,7 @@ using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator;
 
-internal static class WakeUpBattleAck20Tests
+internal static partial class WakeUpBattleAck20Tests
 {
     private static readonly string StrikeKey = new('A', 64);
     private static readonly string BattlePinKey = new('B', 64);
@@ -141,8 +141,50 @@ internal static class WakeUpBattleAck20Tests
             .ToArray();
     }
 
+    internal static void RunPinReview283(Action<string, Action> run)
+    {
+        run("PinReview283: single optional pin uses its enum and warns that tool results may go unseen", () =>
+        {
+            var view = BuildView(withBattlePin: true);
+            var source = EmpireTurnToolSession.PlayerPalette(view, new HashSet<string>(), manual: true, replies: true);
+            var offered = source;
+            var old = JsonSerializer.Serialize(source.OpenAiTools);
+            string prior = $"Pending reportId (1 total, 1 battle result pin(s)): {BattlePinKey[..12]}.... Use exact full 64-hex ID from military reports / wake-up prompt.";
+            const string next = "Battle pin (1 total). Use the exact 64-hex ID in enum. Reply count is a cap. This wake may end before you see tool results.";
+            Assert(EmpireTurnToolSession.ShouldOfferPostResolutionBattlePinRound(view, new HashSet<int>(), false, false) &&
+                EmpireTurnToolSession.MarkPinReview(ref offered, view, 1, 39, 11, 11, true), "Offer was not marked.");
+            var wire = JsonSerializer.Serialize(offered.OpenAiTools);
+            Assert(old.Contains(prior) && old.Replace(prior, next, StringComparison.Ordinal) == wire &&
+                wire.Length < old.Length && JsonSerializer.Serialize(source.OpenAiTools) == old &&
+                offered.ActiveToolNames.SequenceEqual(source.ActiveToolNames) &&
+                ExtractReportIdEnum(offered).SequenceEqual(new[] { BattlePinKey }) &&
+                !EmpireTurnToolSession.MarkPinReview(ref offered, view, 1, 39, 11, 11, true),
+                "Only the review help may change, once. The current enum and source menu must survive.");
+        });
+        run("PinReview283: keep ordinary, stale, other-seat and ambiguous menus intact", () =>
+        {
+            var v = BuildView(withBattlePin: true);
+            var source = EmpireTurnToolSession.PlayerPalette(v, new HashSet<string>(), manual: true, replies: true);
+            var wire = JsonSerializer.Serialize(source.OpenAiTools);
+            void Reject(EmpireCompleteHumanView view, int round=11, int offer=11, bool trusted=true)
+            {
+                var current = source;
+                Assert(!EmpireTurnToolSession.MarkPinReview(ref current, view, 1, 39, round, offer, trusted) &&
+                    ReferenceEquals(source, current) && wire == JsonSerializer.Serialize(current.OpenAiTools), "Unexpected pin cue.");
+            }
+            Reject(v, offer: 0); Reject(v, round: 12); Reject(v, round: 1, offer: 1); Reject(v, trusted: false);
+            Reject(BuildView(seat: 2, withBattlePin: true)); Reject(BuildView(turn: 40, withBattlePin: true));
+            Reject(BuildView(withBattlePin: true, battlePinDismissed: true)); Reject(BuildView(withStrike: true));
+            Reject(BuildView(withBattlePin: true, withSecondBattlePin: true));
+            Reject(BuildView(withSecondBattlePin: true));
+            v.UnavailableSections.Add("Domain9.Military"); Reject(v);
+        });
+    }
+
     internal static void Run(Action<string, Action> run)
     {
+        RunRoster283(run);
+        RunPinReview283(run);
         run("WakeUpAck20-1: PlayerReplyScope.Filter omits acknowledge_report unless a valid BattlePin.Action report is pending", () =>
         {
             var consumed = new HashSet<string>();

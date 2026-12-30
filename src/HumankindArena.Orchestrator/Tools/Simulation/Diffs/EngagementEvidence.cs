@@ -263,6 +263,10 @@ public sealed partial class SimulationOrderToolHandler
                 ? (OrderOutcomeKind.Applied,message) : wait;
         string move=army!=null && army.Units.Count>0
             ? " Current army MP "+EnginePanelInspector.FormatArmyMpDisplay(army.Units.Min(u=>u.MovementRatio),army.MovementSpeed)+".":"";
+        if (foe!=null && army!=null && PriorApproachTile(cmd,ticket,before,after,source,army,foe,tile))
+            return (OrderOutcomeKind.PendingOrUnverified,
+                FormattableString.Invariant($"Army {actor}: GoTo was active for the submitted tile at F{before.Meta.SandboxFrame} and F{after.Meta.SandboxFrame}.")+move+
+                " New route and combat unverified. Recheck contacts and battle alerts. Do not resend to check.");
         return (OrderOutcomeKind.PendingOrUnverified,"No matching active battle or own result was found."+move+
             " A direct adjacent engagement can be legal at zero MP. No cause or casualty inferred. Refresh the military and notifications panels before retrying.");
     }

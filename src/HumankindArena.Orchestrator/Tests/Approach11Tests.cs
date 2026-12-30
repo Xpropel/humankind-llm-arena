@@ -50,6 +50,64 @@ public static partial class ArchitectureUnitTests
             return result;
         }
 
+        Run("R283 a failed visible approach and NotAdjacent cannot recommend an unchanged direct preview",()=>
+        {
+            for(int seat=0;seat<4;seat++)
+            {
+                var v=Sample(seat);var r=Failure(v);
+                r.TargetSelector="targetArmyId";r.ApproachPreviewStatus="Fail";r.ApproachFailureReason="ApproachFail";
+                r.DirectPreviewStatus="NotAdjacent";r.AttackerIsAdjacent=false;
+                r.DirectPreviewMessage="Attacker is not adjacent to the target tile for a direct preview without movement. No order sent.";
+                var failed=Read(v,Args(),r);
+                Assert(!failed.Succeeded && failed.ErrorCode=="BattlePreviewUnavailable" &&
+                    failed.Feedback.Contains("PathResultStatus=Fail") && failed.Feedback.Contains("maxTurns=2") &&
+                    failed.Feedback.Contains("[DirectEngagementPreview] Status=NotAdjacent") &&
+                    failed.Feedback.Contains("A direct preview requires adjacency.") &&
+                    !failed.Feedback.Contains("omit all route fields",StringComparison.OrdinalIgnoreCase) &&
+                    failed.Feedback.Contains("GoToOrderValid=unverified") && failed.Feedback.Contains("No order sent."),
+                    "The reported path failure became an immediately available direct route.");
+                var city=Args();city.Remove("targetArmyId");city["targetCityId"]="1315";
+                r.TargetSelector="targetCityId";r.DefenderKind="MainBorough";r.EffectiveApproach=null;
+                var generic=Read(v,city,r);
+                Assert(!generic.Succeeded && generic.Feedback.Contains("A direct preview requires adjacency.") &&
+                    !generic.Feedback.Contains("omit all route fields",StringComparison.OrdinalIgnoreCase),
+                    "An unbound city approach recommended an unchanged direct request.");
+            }
+        });
+        Run("R283 the direct result survives a failed or withheld route without authorizing an order",()=>
+        {
+            foreach(bool withheld in new[]{true,false})
+            foreach(string direct in new[]{"EngineInvalid","Finished","Confirmed","Stale","Unavailable"})
+            {
+                var v=Sample();var r=Failure(v);
+                v.Map.ExploredHexTiles[2].VisibleArmyGuid=0;v.Map.ExploredHexTiles[1].VisibleArmyGuid=500;
+                var target=v.Military.VisibleForeignArmies.Single(x=>x.ArmyGuid==500);
+                target.Column=target.TileIndex=r.BattleColumn=r.BattleTileIndex=1;
+                r.TargetSelector="targetArmyId";r.AttackerIsAdjacent=true;
+                r.DirectPreviewStatus=direct;
+                bool answered=direct is "EngineInvalid" or "Finished" or "Confirmed";
+                if(answered){r.DirectEngineValid=direct=="Confirmed";r.DirectIsFinished=direct=="Finished";}
+                r.ApproachPreviewStatus=withheld?"Unavailable":"Fail";
+                if(withheld)
+                {
+                    r.Message="Cannot confirm this route in the current player view.";
+                    r.ApproachStatus=FieldApproachStatus.Unknown;r.UnavailableReason="ApproachUnavailable";
+                    r.RequestStatus=null;r.PathResultStatus=null;r.EffectiveApproach=null;
+                }
+                r.ApproachFailureReason=r.UnavailableReason;
+                var result=Read(v,Args(),r);string body=result.Feedback;
+                Assert(!result.Succeeded && result.ErrorCode=="BattlePreviewUnavailable" &&
+                    body.Contains("[DirectEngagementPreview] Status="+direct) &&
+                    body.Contains("[ApproachRoutePreview] Status="+r.ApproachPreviewStatus) &&
+                    body.Contains("No combat verdict for the requested approach.")==answered &&
+                    body.Contains("omit all route fields",StringComparison.OrdinalIgnoreCase)==(direct=="Confirmed") &&
+                    !body.Contains("DirectOrderValid=true") && !body.Contains("GoToOrderValid=true") &&
+                    !body.Contains("attack(") && !body.Contains("move_army(") &&
+                    (!withheld || !body.Contains("map_route") && !body.Contains("PathResultStatus=") &&
+                        !body.Contains("acceptHostileAtDestination") && !body.Contains("500")),
+                    "Mixed direct and approach checks "+direct);
+            }
+        });
         Run("Approach11 four seats get the actual omitted option once without an invented combat verdict",()=>
         {
             for(int i=0;i<4;i++)

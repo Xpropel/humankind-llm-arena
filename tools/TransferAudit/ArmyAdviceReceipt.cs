@@ -7,6 +7,8 @@ internal sealed partial class Trial
     // These sentences describe the lack of a verdict. They cannot prove a
     // route, a blocker, current visibility, an issued order or a battle.
     const string ArmyWarningOnly="WithheldArmyNotAdjacentAdvice";
+    // Exact read-only text only. The direct status does not authorize a battle or prove a path.
+    const string SplitAdviceOnly="WithheldApproachDirectStatus";
     static string WithheldArmyNotice(string nl)=>
         "ERROR [BattlePreviewUnavailable]: Cannot confirm this route in the current player view."+nl+
         "- UnavailableReason=\u0060ApproachUnavailable\u0060. No combat verdict was returned."+nl+
@@ -21,17 +23,35 @@ internal sealed partial class Trial
         "[BattleCreationEligibility] Visible=unknown@F? | Previewable=unknown | DirectOrderValid=unknown@F? | GoToOrderValid=unknown | PublicReason=ApproachUnavailable";
 
     // Called only after the original clock, body digest, role and zero-row checks.
-    static bool ArmyWarningText(J tool,string original)
+    static string? ArmyAdviceKey(J tool,string original)
     {
         var d=tool.P("Delivery");
         if(tool.P("Succeeded").ValueKind!=JsonValueKind.False || tool.S("ErrorCode")!="BattlePreviewUnavailable" ||
            tool.I("VerifiedActions")!=0 || tool.I("ProviderCallSequence")<1 || string.IsNullOrWhiteSpace(tool.S("ToolCallId")) ||
            tool.P("PendingVerification").ValueKind!=JsonValueKind.False || tool.P("IsEndTurnGate").ValueKind!=JsonValueKind.False ||
-           d.P("PanelAlert").Known() || d.P("OrderText").Known() || d.P("MovementAlert").Known() ||
-           (original!=WithheldArmyNotice("\r\n") && original!=WithheldArmyNotice("\n")))return false;
-        var a=Parse(tool.S("ArgumentsJson"));
-        return WholeObject(a,3) && a.I("maxTurns")>0 && PositiveId(a.S("armyId")) &&
-            PositiveId(a.S("targetArmyId")) && a.S("armyId")!=a.S("targetArmyId");
+           d.P("PanelAlert").Known() || d.P("OrderText").Known() || d.P("MovementAlert").Known())return null;
+        string raw=tool.S("ArgumentsJson");
+        var a=Parse(raw);
+        bool city=a.P("targetCityId").Known();
+        string own=a.S("armyId"),target=a.S(city?"targetCityId":"targetArmyId");
+        int turns=a.I("maxTurns");
+        bool simple=WholeObject(a,3);
+        if((!simple && !(WholeObject(a,4) && IsReadyFlag(a,"acceptHostileAtDestination"))) ||
+           turns<1 || !PositiveId(own) || !PositiveId(target) || own==target)return null;
+        bool warning=!city && (original==WithheldArmyNotice("\r\n") || original==WithheldArmyNotice("\n"));
+        if(simple && warning)return ArmyWarningOnly;
+
+        // RequestIdentity adds exactly one LF and the caller's own request, never a result.
+        // The argument digest and typed echo bind the foreign selector, which is not printed.
+        if(raw.Length>512 || raw.Contains('\\') || tool.S("TargetKey")!="battle_preview:"+own ||
+           tool.P("ReceiptId").ValueKind!=JsonValueKind.Null || tool.P("Observation").ValueKind!=JsonValueKind.Null ||
+           a.P("maxTurns").GetRawText()!=turns.ToString(System.Globalization.CultureInfo.InvariantCulture))return null;
+        if(d.P("ReadAlert").Known() || d.P("RouteAlert").Known() || d.P("TurnAlert").Known())return null;
+        if(warning)return ArmyWarningOnly;
+        if(WithheldPreview(a,original,currentSplit:true))return SplitAdviceOnly;
+        if(!simple || city)return null;
+        string label=FormattableString.Invariant($"\nRequest only. Own armyId={own}, requested maxTurns={turns}.");
+        return original==WithheldArmyNotice("\r\n")+label || original==WithheldArmyNotice("\n")+label ? ArmyWarningOnly : null;
     }
 
     // Both requests have already passed Request(), including their byte digests.
@@ -49,6 +69,7 @@ internal sealed partial class Trial
         int k=Array.FindIndex(rows,x=>x.S("role")=="tool" && x.S("tool_call_id")==id);
         if(i<0 || k<=i || rows[k].S("content")!=body || k-i+issued.Length>rows.Length ||
            rows[k-i-1].S("role")!="assistant")return 0;
+        if(tool.S("ToolName")=="battle_preview" && (c.I("SubPhaseIndex")!=1 || k-i+issued.Length!=rows.Length))return 0;
         var echo=rows[k-i-1].List("tool_calls").ToArray();
         if(echo.Length!=issued.Length)return 0;
         for(int j=0;j<issued.Length;j++){
@@ -60,12 +81,12 @@ internal sealed partial class Trial
         return recipient.Received;
     }
 
-    readonly List<(int T,int E,int R,int Frame,int Source,int Next)> armyAdvicePending=[];
+    readonly List<(int T,int E,int R,int Frame,int Source,int Next,string Kind)> armyAdvicePending=[];
     void CompleteArmyAdvice()
     {
-        foreach(var (t,e,r,f,source,next) in armyAdvicePending){
+        foreach(var (t,e,r,f,source,next,kind) in armyAdvicePending){
             bool exact=next>source && transitProviders.Contains(source) && transitProviders.Contains(next);
-            CheckValue("PreviewOrderBoundary",t,e,r,f,ArmyWarningOnly,"bounded",exact?"bounded":"",exact?null:"Unbound");
+            CheckValue("PreviewOrderBoundary",t,e,r,f,kind,"bounded",exact?"bounded":"",exact?null:"Unbound");
         }
         armyAdvicePending.Clear();
     }

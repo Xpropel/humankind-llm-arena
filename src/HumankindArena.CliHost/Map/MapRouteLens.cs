@@ -40,11 +40,17 @@ public static partial class LiveMapDatabase
         int targetY,
         RoutePreviewResponseDto? enginePreview,
         int? maxDeepWaterCoords,
-        bool highCapacity = false)
+        bool highCapacity = false) =>
+        FormatRouteRead(view, army, targetX, targetY, enginePreview, false, maxDeepWaterCoords, highCapacity);
+
+    public static string FormatRouteRead(EmpireCompleteHumanView view, ArmyCompleteState army, int targetX, int targetY,
+        RoutePreviewResponseDto? enginePreview, bool replyOnly,
+        int? maxDeepWaterCoords = DefaultRouteDeepWaterSampleLimit, bool highCapacity = false)
     {
         var m = view.Meta;
         if (Version.TryParse(m.BridgeVersion,out var protocol) && protocol>=new Version(0,6,17))
-            return FormatNativePath(view,army,targetX,targetY,enginePreview);
+            return replyOnly ? RenderNativePath(view,army,targetX,targetY,enginePreview,true)
+                             : FormatNativePath(view,army,targetX,targetY,enginePreview);
         if (army.Column == targetX && army.Row == targetY)
         {
             string mpLeft = EnginePanelInspector.FormatArmyMpDisplay(EnginePanelInspector.RemainingMovement(army),army.MovementSpeed);

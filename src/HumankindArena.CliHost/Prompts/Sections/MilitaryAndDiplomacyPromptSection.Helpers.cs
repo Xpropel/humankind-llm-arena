@@ -4,21 +4,48 @@ namespace HumankindArena.CliHost;
 
 public static partial class TurnPromptAssembler
 {
-    private static void CollectRouteChecks(EmpireCompleteHumanView view, ArmyCompleteState army, float? movement,
+    // A counteroffer returns to the initiator, who may now be the signer.
+    private static string TreatySourceLabel(string? status, int initiator, int signer, int peer) =>
+        status == "Proposed" && initiator == peer && peer >= 0 && signer != peer
+            ? $"From E{peer}"
+            : $"Original initiator={SurrenderBalance.FormatEmpireSeat(initiator)}, Current signer={SurrenderBalance.FormatEmpireSeat(signer)}";
+
+    private static string TreatyBriefing(EmpireCompleteHumanView view, MajorDiplomaticRelationDto r, PendingTreatyPropositionDto tp)
+    {
+        var m = view.Meta;
+        bool incomingTreaty = tp.SignerEmpireIndex == m.EmpireIndex;
+        string tTerms = EnginePanelInspector.FormatTreatyTermsSummary(tp.TreatyType, tp.Bribe, tp.PropositionStatus, incomingTreaty, tp.BribeExact);
+        if (incomingTreaty)
+        {
+            string legalActs = EnginePanelInspector.TreatyReplyHint(view, r);
+            return $"- **[INCOMING TREATY PROPOSITION — Same-Turn Mandatory]** `{tp.TreatyType}` (`Status={tp.PropositionStatus}`, {TreatySourceLabel(tp.PropositionStatus, tp.InitiatorEmpireIndex, tp.SignerEmpireIndex, r.OtherEmpireIndex)}, Proposed T{tp.TurnProposed} | {tTerms}) => {legalActs}";
+        }
+        if (EnginePanelInspector.CounterAwaitingPeer(view, r, treaty: true))
+            return $"- **[OUTBOUND TREATY COUNTER]** `{tp.TreatyType}` awaiting original proposer E{r.OtherEmpireIndex} (`Status={tp.PropositionStatus}`, Proposed T{tp.TurnProposed} | {tTerms}).";
+        if (tp.InitiatorEmpireIndex == m.EmpireIndex && tp.SignerEmpireIndex >= 0)
+            return $"- **[OUTBOUND TREATY PROPOSITION]** You proposed `{tp.TreatyType}` (`Status=`{tp.PropositionStatus}``, awaiting Empire #{tp.SignerEmpireIndex}'s same-turn response; does NOT block your `end_turn` | {tTerms}).";
+        return $"- **[TREATY PROPOSITION — Respondability=unknown/unlinked]** `{tp.TreatyType}` (`Status=`{tp.PropositionStatus}``, Initiator={SurrenderBalance.FormatEmpireSeat(tp.InitiatorEmpireIndex)}, Signer={SurrenderBalance.FormatEmpireSeat(tp.SignerEmpireIndex)} | {tTerms} — refresh diplomacy panel).";
+    }
+
+    private static void CollectRouteChecks(HudPromptContext ctx, ArmyCompleteState army, float? movement,
         string row, List<(string Row,string Cue)> checks, List<(string Row,string Cue)> atGoal)
     {
+        var view = ctx.View;
+        if (army.OwnCondition?.HasGoToAction == true) ctx.DetailPlan?.RouteRows?.Add((army,"- " + row));
         if (EnginePanelInspector.PositiveRouteCheck(view, army, movement) is {Length:>0} pending)
             checks.Add(("- " + row, pending));
         else if (EnginePanelInspector.AtActiveGoal(view, army) is {Length:>0} unconfirmed)
             atGoal.Add(("- " + row, unconfirmed));
     }
 
-    private static string FitMilitaryRoutes(EmpireCompleteHumanView view, string chunk, int budget,
+    private static string FitMilitaryRoutes(HudPromptContext ctx, string chunk, int budget,
         List<(string Row,string Cue)> checks, List<(string Row,string Cue)> atGoal)
     {
         chunk = EnginePanelInspector.AddRouteChecks(chunk, budget, checks);
-        chunk = EnginePanelInspector.AddCurrentRouteGuide(view, chunk, budget);
-        return atGoal.Count == 0 ? chunk : EnginePanelInspector.AddRouteChecks(chunk, budget, atGoal);
+        chunk = EnginePanelInspector.AddCurrentRouteGuide(ctx.View, chunk, budget);
+        if (atGoal.Count != 0) chunk = EnginePanelInspector.AddRouteChecks(chunk, budget, atGoal);
+        ctx.DetailPlan?.Consider(ctx.View, chunk, budget, checks);
+        return chunk;
     }
 
     /// <summary>Counts how many complete <c>Own Army</c> rows the shown prefix of a full 2-3-line-per-army list contains.</summary>

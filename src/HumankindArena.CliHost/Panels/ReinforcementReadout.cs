@@ -83,7 +83,10 @@ public static class ReinforcementReadout
 
     // A visible edge in the player's movement overlay is a possible cursor
     // selection. It proves neither a path to that edge nor battle admission.
-    public static string ForRange(EmpireCompleteHumanView v,MovementSelection q,MovementRange range)
+    public static string ForRange(EmpireCompleteHumanView v,MovementSelection q,MovementRange range) =>
+        ForRange(v,q,range,false);
+
+    public static string ForRange(EmpireCompleteHumanView v,MovementSelection q,MovementRange range,bool replyOnly)
     {
         if (v?.Meta==null || q?.Viewer!=v.Meta.EmpireIndex || !range.Safe(v,q) ||
             v.Military.ActiveBattles==null || v.Meta.WorldWidth<=0)return "";
@@ -102,9 +105,12 @@ public static class ReinforcementReadout
                 range.SandboxFrame!=v.Meta.SandboxFrame;
             bool retreating=r.PositionJoinAllowed==false && BattleReinforcementDtoExtensions.PublicJoinRefusal(r.PositionJoinFailure) &&
                 r.PositionJoinFailure.Names[0]=="CannotIncludeRetreatingArmy";
-            if(stale)sb.AppendLine("Refresh the current battle and army together before choosing a reinforcement order.");
-            else if (r.CanJoinHere==true && r.PositionJoinAllowed!=false)
-                sb.AppendLine($"Direct option army_upkeep(op=reinforce, armyId={q.Army}, battleId={b.BattleGuid}).");
+            const string closed = "Reinforcement orders are unavailable in this reply.";
+            bool direct=r.CanJoinHere==true && r.PositionJoinAllowed!=false;
+            if(stale)sb.AppendLine(replyOnly ? "Refresh the current battle and army together."
+                : "Refresh the current battle and army together before choosing a reinforcement order.");
+            else if (direct)
+                sb.AppendLine(replyOnly ? closed : $"Direct option army_upkeep(op=reinforce, armyId={q.Army}, battleId={b.BattleGuid}).");
             var edges=Edges(v,b);
             if (edges==null) { sb.AppendLine("Reinforcement edge data unavailable.");continue; }
             if (range.PathResultStatus!="Success" && range.NoReachableTiles!=true)
@@ -113,11 +119,14 @@ public static class ReinforcementReadout
             var matches=edges.Where(visibleStops.Contains).Select(tile=>$"({tile%width},{tile/width})").ToArray();
             if (matches.Length==0)
             {
-                sb.AppendLine("No visible battle edge in this movement result. Direct entry is a separate check. Do not repeat blocked arena-perimeter join attempts; use DirectJoin only when CanJoinHere=true. An unlisted edge has no confirmed route here. A separate path check may return PlayerPathUnavailable.");
+                sb.AppendLine(replyOnly
+                    ? "No visible battle edge in this movement result. An unlisted edge has no confirmed route here."
+                    : "No visible battle edge in this movement result. Direct entry is a separate check. Do not repeat blocked arena-perimeter join attempts; use DirectJoin only when CanJoinHere=true. An unlisted edge has no confirmed route here. A separate path check may return PlayerPathUnavailable.");
                 continue;
             }
             sb.AppendLine("Visible edges also in this range "+string.Join(" ",matches));
             if(stale || retreating)continue;
+            if(replyOnly) { if(!direct)sb.AppendLine(closed);continue; }
             sb.AppendLine($"For a combined order use army_upkeep(op=move_reinforce, armyId={q.Army}, battleId={b.BattleGuid}, x=…, y=…, maxTurns={q.MaxTurns}). The engine checks the path and admission separately.");
         }
         return sb.ToString().TrimEnd();

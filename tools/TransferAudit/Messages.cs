@@ -221,9 +221,9 @@ internal sealed partial class Trial
                            m.P("RedactedConfig").I("PlayerRoundsPerTurn"),this) is {} majorEcho)
                         majorFieldEchoes.TryAdd(tool,majorEcho);
                     CheckBuyerPage(tool,body,state);
-                    if(state==null)RangeAudit(tool,body,false);
-                    CheckTacticalPanel(tool,body,state);
-                    CompareDynamicInput(tool,body,state);
+                    CompareRouteReads(tool,body,state,state==null && phase>1 && chosen && echo && oneToOne &&
+                        !pending && messages.Length==1 && i+1<known.Length ?
+                        ReadWakeRoute(c,known[i+1],doc,next,issued,tool,body,m.P("RedactedConfig")) : null);
                     RecordRouteType(tool,body,state,routeCheckStart);
                     CheckQueueStop(t,e,r,tool,body,state);
                     if(!live && name=="city_queue" && tool.S("ErrorCode")==ProjectSelectionStop && state==null &&
@@ -261,7 +261,7 @@ internal sealed partial class Trial
                             name=="surrender_terms" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?WinWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,
                             name=="diplomacy" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
-                            ?TreatyOfferWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0);
+                            ?TreatyOfferWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,phase>1 && name=="battle_command"?next:default);
                 }
                 NoteReceiptWindow(c,stream,i+1<known.Length?known[i+1]:default,issued,digests.Length,
                     chosen && oneToOne && issued.All(w=>!repeated.Contains(w.S("ToolCallId")) &&
@@ -289,7 +289,7 @@ internal sealed partial class Trial
         CompleteArmyAdvice();
         CompleteDeniedGuides();
     }
-    void CompareActions(int t,int e,int phase,int r,J tool,string body,string? delivery,int windowReceiver=0,ArrivalBatch? window=null,bool exactReceiver=false,int conversionReceiver=0,int winnerReceiver=0,int offerReceiver=0){
+    void CompareActions(int t,int e,int phase,int r,J tool,string body,string? delivery,int windowReceiver=0,ArrivalBatch? window=null,bool exactReceiver=false,int conversionReceiver=0,int winnerReceiver=0,int offerReceiver=0,J wakeNext=default){
         string name=tool.S("ToolName"),id=tool.S("ToolCallId"),receipt=tool.S("ReceiptId");
         var rows=orders.Where(a=>a.I("EmpireIndex")==e && a.I("Turn")==t && a.I("SubPhaseIndex")==phase &&
             a.I("Round")==r && a.S("ToolCallId")==id && receipt!="" && a.S("ReceiptId")==receipt).ToArray();
@@ -483,7 +483,7 @@ internal sealed partial class Trial
             if(name=="battle_command" && kind=="retreat_battle" && independent.Evidence=="NoRetainedContender")
                 independent=WithClosedWithdrawal(c,a,tool,position,rows.Length,befores[0],afters[0],start,independent);
             if(rows.Length==1 && kind is ("retreat_battle" or "ack_battle_aftermath"))
-                ObserveExitPin(c,a,tool,independent,windowReceiver);
+                ObserveExitPin(c,a,tool,independent,windowReceiver,wakeNext);
             if(name=="move_army" && kind=="move_army"){
                 NoteArrivalMarker(c,tool,independent,start);
                 RecordTransit(c,a,tool,independent,start);

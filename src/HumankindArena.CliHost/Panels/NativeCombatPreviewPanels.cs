@@ -142,7 +142,10 @@ public static partial class NativeCombatPreviewPanels
         return $"{Num(pop.MinExact)}–{Num(pop.MaxExact)} ({dest})";
     }
 
-    public static string Format(EmpireCompleteHumanView view, NativeCombatQueryResponse resp)
+    public static string Format(EmpireCompleteHumanView view, NativeCombatQueryResponse resp) =>
+        FormatRead(view, resp, false);
+
+    public static string FormatRead(EmpireCompleteHumanView view, NativeCombatQueryResponse resp, bool replyOnly)
     {
         if (resp == null || !resp.Succeeded)
             return EnginePanelInspector.SanitizePlayerText(FormatUnavailable(view, resp));
@@ -161,7 +164,7 @@ public static partial class NativeCombatPreviewPanels
             CombatPreviewChecks.InstantBattleKind when resp.InstantBattle != null =>
                 FormatInstantBattle(view, resp, resp.InstantBattle),
             CombatPreviewChecks.JoinBattleKind when resp.JoinBattle != null =>
-                FormatJoinBattle(view, resp, resp.JoinBattle),
+                FormatJoinBattle(view, resp, resp.JoinBattle, replyOnly),
             CombatPreviewChecks.SquadronPatrolKind when resp.SquadronPatrol != null =>
                 FormatSquadronPatrol(view, resp, resp.SquadronPatrol),
             CombatPreviewChecks.UseAirportKind when resp.UseAirport != null =>
@@ -183,9 +186,9 @@ public static partial class NativeCombatPreviewPanels
             CombatPreviewChecks.RansackTradeNodeKind when resp.RansackTradeNode != null =>
                 FormatRansackTradeNode(view, resp, resp.RansackTradeNode),
             CombatPreviewChecks.StealTargetKind when resp.StealTarget != null =>
-                FormatStealTarget(view, resp, resp.StealTarget),
+                FormatStealTarget(view, resp, resp.StealTarget, replyOnly),
             CombatPreviewChecks.LeechTargetsKind when resp.LeechTargets != null =>
-                FormatLeechTargets(view, resp, resp.LeechTargets),
+                FormatLeechTargets(view, resp, resp.LeechTargets, replyOnly),
             CombatPreviewChecks.StealingTradeKind when resp.StealingTrade != null =>
                 resp.StealingTrade.StealingTradeInfoIndex < 0
                     ? FormatStealingTrade(view, resp, resp.StealingTrade).Replace("- StealingTradeInfoIndex: `-1` | ", "- ", StringComparison.Ordinal)
@@ -195,7 +198,7 @@ public static partial class NativeCombatPreviewPanels
             CombatPreviewChecks.TerritoryStealthBreakdownKind when resp.TerritoryStealthBreakdown != null =>
                 FormatTerritoryStealthBreakdown(view, resp, resp.TerritoryStealthBreakdown),
             CombatPreviewChecks.NuclearReadinessKind when resp.NuclearReadiness != null =>
-                FormatNuclearReadiness(view, resp, resp.NuclearReadiness),
+                FormatNuclearReadiness(view, resp, resp.NuclearReadiness, replyOnly),
             _ => FormatUnavailable(view, resp)
         };
 
@@ -369,7 +372,7 @@ public static partial class NativeCombatPreviewPanels
     }
 
     private static string FormatJoinBattle(
-        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, JoinBattlePreviewDto p)
+        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, JoinBattlePreviewDto p, bool replyOnly)
     {
         var sb = new StringBuilder(256);
         sb.AppendLine(Header("Join Battle Preview", view, resp));
@@ -389,7 +392,9 @@ public static partial class NativeCombatPreviewPanels
                 string refusal = BattleReinforcementDtoExtensions.PublicJoinRefusal(hvRow.DirectJoinFailure)
                     ? hvRow.DirectJoinFailure!.Names[0]
                     : "unknown";
-                sb.AppendLine($"- Warning: Live battle snapshot disagrees for armyId=`{p.ArmyGuid}` (CanJoin=`{BoolVal(hvRow.CanJoin)}`, CanJoinHere=`{BoolVal(hvRow.CanJoinHere)}`, DirectJoinFailure=`{refusal}`) — refresh military/battle state before ordering reinforce/move_reinforce.");
+                sb.AppendLine($"- Warning: Live battle snapshot disagrees for armyId=`{p.ArmyGuid}` (CanJoin=`{BoolVal(hvRow.CanJoin)}`, CanJoinHere=`{BoolVal(hvRow.CanJoinHere)}`, DirectJoinFailure=`{refusal}`) — " +
+                    (replyOnly ? "refresh the panel. Reinforcement orders are unavailable in this reply."
+                               : "refresh military/battle state before ordering reinforce/move_reinforce."));
             }
             else if (p.CanJoin == false && ownRef is [var orderRow] && orderRow.CanJoinHere == true)
             {

@@ -96,7 +96,7 @@ public sealed partial class EmpireTurnToolSession
         if (_spentRounds > 0 && (isWakeUpSubPhase || _spentRounds >= maxRoundsOverride))
             throw new InvalidDataException("The previous player session cannot resume in this phase.");
         if (_interruption != null) urgentBanner = _interruption;
-        _replyOnly = isWakeUpSubPhase;
+        _ctx.ReplyOnlyGuidance = _replyOnly = isWakeUpSubPhase;
         _ctx.AfterReady = afterReady && _replyOnly && !requireFinalConfirmation;
         int maxRounds = Math.Max(1, maxRoundsOverride);
         var sessionResult = new EmpireTurnSessionResult { EmpireIndex = _empireIndex };
@@ -160,7 +160,7 @@ public sealed partial class EmpireTurnToolSession
         bool turnEnded = false;
         int rejectedFinalBatchSize = 0;
         var initialBattlePinIds = BattlePin.Active(currentView).Select(n => n.NotificationId).ToHashSet();
-        bool offeredNewPins = false;
+        int pinReviewRound = 0;
         DynamicToolPaletteSnapshot? cachedPalette = initialPalette;
         int cachedToolSchemaChars = initialToolSchemaChars, cachedSchemaTokens = initialSchemaTokens;
         var cachedRoundBudget = roundBudget;
@@ -172,10 +172,10 @@ public sealed partial class EmpireTurnToolSession
         RequestBudgetCheck? previousInput=null;
         for (int round = _spentRounds + 1; round <= maxRounds && !turnEnded; round++)
         {
-            if (_replyOnly && !requireFinalConfirmation && round > 1 && MandatoryDecisionService.EvaluateSameTurnWakeUpItems(currentView).Count == 0)
+            bool pinReply = _replyOnly && !requireFinalConfirmation && round > 1 && MandatoryDecisionService.EvaluateSameTurnWakeUpItems(currentView).Count == 0;
+            if (pinReply)
             {
-                if (ShouldOfferPostResolutionBattlePinRound(currentView, initialBattlePinIds, offeredNewPins, _closing != null))
-                    offeredNewPins = true;
+                if (ShouldOfferPostResolutionBattlePinRound(currentView, initialBattlePinIds, pinReviewRound != 0, _closing != null)) pinReviewRound = round;
                 else
                 {
                     turnEnded = true;
@@ -193,7 +193,8 @@ public sealed partial class EmpireTurnToolSession
                                 ReferenceEquals(_closing, cachedClosing) &&
                                 currentToolCallTotal == cachedToolCallTotal;
             var palette = reusePalette ? cachedPalette! : AvailableTools(currentView);
-            if (DynamicActionSchemaPersonalizer.MarkEarlierResearch(_ctx, ref palette)) reusePalette = false;
+            if (DynamicActionSchemaPersonalizer.MarkEarlierResearch(_ctx, ref palette) ||
+                MarkPinReview(ref palette, currentView, _empireIndex, _turn, round, pinReviewRound, !_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation)) reusePalette = false;
             int roundToolSchemaChars = cachedToolSchemaChars, roundSchemaTokens = cachedSchemaTokens;
             roundBudget = cachedRoundBudget;
             if (!reusePalette)
@@ -217,18 +218,18 @@ public sealed partial class EmpireTurnToolSession
             _closing?.AppendLimit(messages, round, maxRounds);
             WakeToolReceipts.KeepReceiptTail(messages,userPrompt,receiptOffset,round,maxRounds);
             userPrompt=WakeOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
-            var previousMenu=pendingMenu;
-            pendingMenu=null;
+            var previousMenu=pendingMenu; pendingMenu=null;
             bool cueEligible=CanShowFaith(isWakeUpSubPhase,subPhaseIndex,round,maxRounds,cb,profile);
             if(!_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation &&
                cb?.EqualBudgetResearchMode==true && profile.IsXsRelay() &&
                (retired is {} cue ? cue.For(palette,initialView,currentView) :
                    PreviewHistoryMenu(palette,currentView,messages,round,maxRounds,subPhaseIndex) ??
-                   (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null)) is {} marked)
+                   (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null) ??
+                   (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null)) is {} marked)
                 FitSeatMenu(sysPrompt,cb,profile,roundBudget,messages,marked,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
-            FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,
-                ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
+            FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
+            var peace=OpenPeace(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset);
             var decisionQueues = EditableQueueToolHandler.DecisionQueues.Capture(currentView);
             string phaseTag = isWakeUpSubPhase ? $" WakeUp(SubPhase#{subPhaseIndex})" : string.Empty;
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);
@@ -280,7 +281,7 @@ public sealed partial class EmpireTurnToolSession
                 previousQueueReceiptId: queueClaim!=null && complete && syntheticAuditParsed.ParseSucceeded &&
                     MatchTelemetryRecorder.ComputeAuditWireMatches(callRes,profile)==true ? queueClaim : null,
                 previousRoundReceiptId: receipts.BattleId,
-                previousAgreementReceiptIds: receipts.AgreementIds,
+                previousAgreementReceiptIds: receipts.AgreementIds ?? peace?.Source(callRes,profile,complete && syntheticAuditParsed.ParseSucceeded),
                 budgetTelemetry: LlmCallAuditRecord.BuildBudgetTelemetry(cb, sysChars, callRes.ToolSchemaChars, roundToolSchemaChars, roundSchemaTokens, roundBudget.EffectiveOutputReserveTokens, roundPolicy.ContinuationHardBudgetChars, preRet, postRet, roundBudget.EffectiveInputBudgetTokens, roundBudget.BudgetMode, callRes.UsageReported, callRes.PromptTokens, continuationMetrics.CompactedEntries, callRes.ParallelToolCallsWireSent, continuationMetrics.RawChars, continuationMetrics.Chars));
             LogLlmCallCompleted(round, callRes, audit);
             _cashPass?.Bind(audit,callRes,round);
@@ -487,7 +488,6 @@ public sealed partial class EmpireTurnToolSession
         sessionResult.InactiveFrame ??= _ctx.InactiveFrame;
         if (!sessionResult.ReplyExpired && !sessionResult.InactiveFrame.HasValue && _ctx.ShouldSyncMapAtTurnEnd && (!_ctx.ShouldSyncMapOnEveryMutation || !_ctx.SpatialStateMutatedThisTurn))
             LiveMapDatabase.SyncEmpirePlayerMap(_recorder.RunDirectory, currentView);
-
         _closing?.Finish(sessionResult, currentView, _toolCallCounts, maxRounds, _ctx.LastRefreshFailed || _ctx.InputClosed);
         if (!sessionResult.ReplyExpired && !sessionResult.InactiveFrame.HasValue)
             FinishWake(receipts,allowMove:isWakeUpSubPhase && subPhaseIndex>1 && !sessionResult.ProviderFailed &&

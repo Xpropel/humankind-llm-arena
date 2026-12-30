@@ -181,7 +181,8 @@ public sealed partial class SimulationOrderToolHandler
                     if (!EnginePanelInspector.CanAnswerProposal(view.Meta.EmpireIndex, rel, dAct))
                         return $"ERROR [DiplomacyUnavailable]: `{dAct}` is not a confirmed reply for E{view.Meta.EmpireIndex} " +
                             $"(Available={matchAct?.IsAvailable}, CanAfford={matchAct?.CanAfford}, Flags={matchAct?.FailureFlags}). " +
-                            EnginePanelInspector.ProposalReplyHint(view.Meta.EmpireIndex, rel, dAct.EndsWith("Treaty", StringComparison.OrdinalIgnoreCase));
+                            (dAct.EndsWith("Treaty", StringComparison.OrdinalIgnoreCase) ? EnginePanelInspector.TreatyReplyHint(view, rel)
+                                : EnginePanelInspector.AgreementReplyHint(view, rel));
                     break;
                 }
                 if (matchAct == null && rel.AvailableActions.Count > 0)
@@ -216,13 +217,13 @@ public sealed partial class SimulationOrderToolHandler
                                           (string.Equals(rel.PendingAgreementProposition.Status, "Proposed", StringComparison.OrdinalIgnoreCase) ||
                                            string.Equals(rel.PendingAgreementProposition.Status, "Countered", StringComparison.OrdinalIgnoreCase))
                                 ? rel.PendingAgreementProposition : null;
-                            if (inTreaty != null || canRespondTreaty)
+                            if (inTreaty != null || (canRespondTreaty && !ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 20)))
                             {
-                                answerHint = $" (**INCOMING TREATY PROPOSITION from Empire #{otherIdx}**: awaiting YOUR answer. {EnginePanelInspector.ProposalReplyHint(selfIdx, rel, treaty: true)})";
+                                answerHint = $" (**INCOMING TREATY PROPOSITION from Empire #{otherIdx}**: awaiting YOUR answer. {EnginePanelInspector.TreatyReplyHint(view, rel)})";
                             }
-                            else if ((pendAgr != null && pendAgr.SignerEmpireIndex == selfIdx) || canRespondAgreement)
+                            else if ((pendAgr != null && pendAgr.SignerEmpireIndex == selfIdx) || (canRespondAgreement && !ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 20)))
                             {
-                                answerHint = $" (**INCOMING AGREEMENT PROPOSAL from Empire #{otherIdx}**: awaiting YOUR answer. {EnginePanelInspector.ProposalReplyHint(selfIdx, rel, treaty: false)})";
+                                answerHint = $" (**INCOMING AGREEMENT PROPOSAL from Empire #{otherIdx}**: awaiting YOUR answer. {EnginePanelInspector.AgreementReplyHint(view, rel)})";
                             }
                             else if (ConsulateBinding.Incoming(view.Meta,rel))
                             {
@@ -256,7 +257,7 @@ public sealed partial class SimulationOrderToolHandler
                                 answerHint = current;
                             else if (prop != null && EnginePanelInspector.IsActivePendingAgreementStatus(prop.Status) && prop.SignerEmpireIndex == view.Meta.EmpireIndex)
                             {
-                                answerHint = $" (**INCOMING AGREEMENT PROPOSAL from Empire #{otherIdx}**: `{prop.Category}` [`{prop.Status}`] is awaiting YOUR response; only 1 pending bilateral agreement proposal per empire pair is allowed at a time.{cdNote} {EnginePanelInspector.ProposalReplyHint(view.Meta.EmpireIndex, rel, treaty: false)})";
+                                answerHint = $" (**INCOMING AGREEMENT PROPOSAL from Empire #{otherIdx}**: `{prop.Category}` [`{prop.Status}`] is awaiting YOUR response; only 1 pending bilateral agreement proposal per empire pair is allowed at a time.{cdNote} {EnginePanelInspector.AgreementReplyHint(view, rel)})";
                             }
                             else if (prop != null && !string.Equals(prop.Status, "None", StringComparison.OrdinalIgnoreCase) && prop.InitiatorEmpireIndex == view.Meta.EmpireIndex)
                             {

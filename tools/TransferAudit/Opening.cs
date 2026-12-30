@@ -71,6 +71,9 @@ internal sealed partial class Trial
         string user=doc.List("messages").FirstOrDefault(x=>x.S("role")=="user").S("content");
         var lines=user.Split('\n').Select(s=>s.TrimEnd('\r')).ToArray();
         CityDisplay(v,lines,turn,seat,frame);
+        if(ContinuationDisplay(v,doc,lines,turn,seat,frame) is {} flags)
+            CheckValue("MilitaryRouteFlags",turn,seat,1,frame,"CurrentGroup","Match",flags,
+                flags is "Match" or "Mismatch" ? null : flags);
         NoteOutpostStart(v,turn,seat,frame,viewDigest,entries[0],lines);
         ComparePromptQueues(v,lines,turn,seat,frame);
         DepositOpening(v,lines,doc,turn,seat,frame,entries[0],viewDigest);

@@ -8,7 +8,10 @@ public static partial class LiveMapDatabase
 {
     // The live path service only emits engine observations. Older offline records have their own renderer.
     private static string FormatNativePath(EmpireCompleteHumanView view, ArmyCompleteState army,int x,int y,
-        RoutePreviewResponseDto? answer)
+        RoutePreviewResponseDto? answer) => RenderNativePath(view,army,x,y,answer,false);
+
+    private static string RenderNativePath(EmpireCompleteHumanView view,ArmyCompleteState army,int x,int y,
+        RoutePreviewResponseDto? answer,bool replyOnly)
     {
         const string missing="Route unavailable. Refresh this formation and destination.";
         var m=view.Meta;
@@ -35,8 +38,11 @@ public static partial class LiveMapDatabase
                 known[0].VisibilityState=="ExploredFogged" && FormationButtonChecks.Identifier(known[0].TerrainType))
                 return $"Route withheld outside live sight. Your explored map shows {known[0].TerrainType} at ({x},{y}). " +
                     "Travel time, path, costs and blockers are unknown. " +
-                    $"Check an existing GoTo in view_panel(tab=\"military\"). For a new whole-army order use move_army with armyId={army.ArmyGuid}, x={x}, y={y} and an explicit maxTurns. " +
-                    "The game must return a complete path to that cell. No order sent.";
+                    "Check an existing GoTo in view_panel(tab=\"military\"). " +
+                    (replyOnly
+                        ? $"Read-only request with armyId={army.ArmyGuid}, x={x}, y={y} and an explicit maxTurns. Whole-army moves are unavailable in this reply. "
+                        : $"For a new whole-army order use move_army with armyId={army.ArmyGuid}, x={x}, y={y} and an explicit maxTurns. The game must return a complete path to that cell. ") +
+                    "No order sent.";
         }
         if (answer.RequestStatus is not (null or "Completed"))
             return answer.RequestStatus is "Stale" or "Timeout" or "Incomplete" or "DispatchUnavailable" or "RequestFailed"
@@ -49,7 +55,7 @@ public static partial class LiveMapDatabase
                 ? $"No confirmable LiveVisible route for Army {army.ArmyGuid} ({army.Column},{army.Row}) → ({x},{y}) "
                 : $"No confirmable route for Army {army.ArmyGuid} ({army.Column},{army.Row}) → ({x},{y}) (origin outside live sight) ");
             sbTerrain.Append("(no steps or path status were disclosed). No order sent.");
-            var terrainNotes = DescribeFailDestinationObservations(view, army, destHex, x, y);
+            var terrainNotes = DescribeFailDestinationObservations(view, army, destHex, x, y, replyOnly);
             if (terrainNotes.Count > 0)
             {
                 sbTerrain.AppendLine();
@@ -84,7 +90,7 @@ public static partial class LiveMapDatabase
             }
             if (answer.PathResultStatus == "Fail")
             {
-                var notes = DescribeFailDestinationObservations(view, army, destHex, x, y);
+                var notes = DescribeFailDestinationObservations(view, army, destHex, x, y, replyOnly);
                 if (notes.Count > 0)
                 {
                     sb.AppendLine();
@@ -131,7 +137,9 @@ public static partial class LiveMapDatabase
             else if (ownOccupant is [var ownAtDest])
             {
                 string distTag = FormationButtonChecks.Identifier(destHex.DistrictName) ? $" (district={destHex.DistrictName})" : string.Empty;
-                sb.AppendLine($"- Note: acceptFriendlyAtDestination=true allowed pathfinding onto own armyId={ownAtDest.ArmyGuid} at ({x},{y}){distTag}, but native OrderGoTo rejects stopping on any tile occupied by another army (ArmyMap check runs before District/Settlement). Use army_transfer(op=\"merge\") or target an adjacent open hex.");
+                sb.AppendLine($"- Note: acceptFriendlyAtDestination=true allowed pathfinding onto own armyId={ownAtDest.ArmyGuid} at ({x},{y}){distTag}, but native OrderGoTo rejects stopping on any tile occupied by another army (ArmyMap check runs before District/Settlement). " +
+                    (replyOnly ? "Army transfers are unavailable in this reply."
+                               : "Use army_transfer(op=\"merge\") or target an adjacent open hex."));
             }
         }
         for (int i=0;i<answer.Steps.Count;i++)
@@ -157,7 +165,8 @@ public static partial class LiveMapDatabase
         ArmyCompleteState army,
         HexTileCompleteState destHex,
         int x,
-        int y)
+        int y,
+        bool replyOnly)
     {
         var destNotes = new List<string>(4);
         var actorNotes = new List<string>(3);
@@ -219,7 +228,9 @@ public static partial class LiveMapDatabase
         {
             bool isReinforceEdge = arenaBattle.ViewerTurn?.VisibleReinforcementEdges?.Contains(tile) == true;
             string edgeSuffix = isReinforceEdge
-                ? $" (listed reinforcement perimeter edge of battleId={arenaBattle.BattleGuid}; map_route may report this edge blocked. Admission is checked separately. Check range:<armyId>:<turns> before move_reinforce. Use army_upkeep(op=reinforce) only if DirectJoin=true)"
+                ? $" (listed reinforcement perimeter edge of battleId={arenaBattle.BattleGuid}; map_route may report this edge blocked. Admission is checked separately. " +
+                    (replyOnly ? "Check range:<armyId>:<turns>. Reinforcement orders are unavailable in this reply.)"
+                               : "Check range:<armyId>:<turns> before move_reinforce. Use army_upkeep(op=reinforce) only if DirectJoin=true)")
                 : (arenaBattle.ViewerTurn?.VisibleReinforcementEdges != null
                     ? $" (interior arena tile of battleId={arenaBattle.BattleGuid}, not a listed reinforcement edge)"
                     : string.Empty);

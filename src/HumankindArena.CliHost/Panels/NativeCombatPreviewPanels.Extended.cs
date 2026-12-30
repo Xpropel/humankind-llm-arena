@@ -113,7 +113,7 @@ public static partial class NativeCombatPreviewPanels
     }
 
     private static string FormatStealTarget(
-        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, StealTargetPreviewDto p)
+        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, StealTargetPreviewDto p, bool replyOnly)
     {
         var sb = new StringBuilder(384);
         sb.AppendLine(Header("Steal Territory Target Preview", view, resp));
@@ -128,17 +128,19 @@ public static partial class NativeCombatPreviewPanels
             sb.AppendLine("- VisibilityNote: no visible target currently (hidden vs absent cannot be distinguished)");
         else if (p.HasStealableTarget == true)
             sb.AppendLine("- Note: HasStealableTarget=True reports territory eligibility only. "+
-                TerritoryActionAdvice.ForArmy(view,p.ArmyGuid,resp.SandboxFrame));
+                TerritoryActionAdvice.ForRead(view,p.ArmyGuid,resp.SandboxFrame,replyOnly));
         sb.AppendLine(ReadOnlyFooter);
         return sb.ToString().TrimEnd();
     }
 
     private static string FormatLeechTargets(
-        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, LeechTargetsPreviewDto p)
+        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, LeechTargetsPreviewDto p, bool replyOnly)
     {
         var sb = new StringBuilder(512);
         sb.AppendLine(Header("Trade Leech Targets Preview", view, resp));
-        sb.AppendLine("Only currently visible trade targets are shown. An empty list gives no information about hidden routes. Confirm the army's position before using agent_action(op=steal_trade).");
+        sb.AppendLine("Only currently visible trade targets are shown. An empty list gives no information about hidden routes. " +
+            (replyOnly ? "Trade theft orders are unavailable in this reply."
+                       : "Confirm the army's position before using agent_action(op=steal_trade)."));
         sb.AppendLine($"- ArmyGuid: `{p.ArmyGuid}` | TerritoryIndex: `{p.TerritoryIndex}`");
         if (p.Targets == null)
         {
@@ -297,7 +299,7 @@ public static partial class NativeCombatPreviewPanels
     }
 
     private static string FormatNuclearReadiness(
-        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, NuclearReadinessPreviewDto p)
+        EmpireCompleteHumanView view, NativeCombatQueryResponse resp, NuclearReadinessPreviewDto p, bool replyOnly)
     {
         var sb = new StringBuilder(512);
         sb.AppendLine(Header("Nuclear Readiness Preview", view, resp));
@@ -336,7 +338,8 @@ public static partial class NativeCombatPreviewPanels
             if (p.WillDeclareWar.HasValue)
             {
                 string warNote = p.WillDeclareWar.Value
-                    ? " (declaring war first is required before `air_command(op=\"nuclear_strike\")` can launch — it does NOT auto-declare war)"
+                    ? (replyOnly ? " (war declaration required first, no automatic declaration)"
+                                 : " (declaring war first is required before `air_command(op=\"nuclear_strike\")` can launch — it does NOT auto-declare war)")
                     : string.Empty;
                 sb.AppendLine($"- WarDeclarationRequiredFirst (WillDeclareWar): `{BoolVal(p.WillDeclareWar)}`{warNote}");
             }
@@ -346,9 +349,9 @@ public static partial class NativeCombatPreviewPanels
                                u.FailureFlags.Contains("SelectionDontHaveAbility", StringComparison.OrdinalIgnoreCase)) == true) ||
             (!string.IsNullOrWhiteSpace(p.TargetFailureFlags) &&
              p.TargetFailureFlags.Contains("SelectionDontHaveAbility", StringComparison.OrdinalIgnoreCase));
-        AppendNuclearLaunchStep(sb, view, p);
+        AppendNuclearLaunchStep(sb, view, p, replyOnly);
         if (hasMissingNuclearAbility)
-            AppendNuclearAbilityAndSiloGuidance(sb, view, p);
+            AppendNuclearAbilityAndSiloGuidance(sb, view, p, replyOnly);
         sb.AppendLine(ReadOnlyFooter);
         return sb.ToString().TrimEnd();
     }
@@ -384,7 +387,7 @@ public static partial class NativeCombatPreviewPanels
     }
 
     private static void AppendNuclearLaunchStep(
-        StringBuilder sb, EmpireCompleteHumanView? view, NuclearReadinessPreviewDto p)
+        StringBuilder sb, EmpireCompleteHumanView? view, NuclearReadinessPreviewDto p, bool replyOnly)
     {
         if (p.SquadronGuid == 0UL)
             return;
@@ -396,6 +399,16 @@ public static partial class NativeCombatPreviewPanels
                 .Select(u => u.UnitGuid)
                 .Distinct()
                 .ToList();
+
+        if (replyOnly)
+        {
+            sb.AppendLine("- Air orders are unavailable in this reply.");
+            if (readyIds.Count > 0 && !p.TargetTileIndex.HasValue)
+                sb.AppendLine($"- Inspect a live-visible target with `view_panel(tab=\"military\", targetId=\"nuclear:{p.SquadronGuid}:<x>,<y>\")`.");
+            if (readyIds.Count > 0 && p.TargetTileIndex.HasValue && p.CanStrikeTarget == true && !p.WillDeclareWar.HasValue)
+                sb.AppendLine("- WarDeclarationRequiredFirst (WillDeclareWar): `unknown`");
+            return;
+        }
 
         sb.AppendLine("### Launch Step");
         if (readyIds.Count == 0)
@@ -449,7 +462,7 @@ public static partial class NativeCombatPreviewPanels
     }
 
     private static void AppendNuclearAbilityAndSiloGuidance(
-        StringBuilder sb, EmpireCompleteHumanView view, NuclearReadinessPreviewDto p)
+        StringBuilder sb, EmpireCompleteHumanView view, NuclearReadinessPreviewDto p, bool replyOnly)
     {
         sb.AppendLine("### Nuclear Capability & Silo Guidance");
         sb.AppendLine(
@@ -491,7 +504,8 @@ public static partial class NativeCombatPreviewPanels
         }
         else
         {
-            sb.AppendLine("- Own Missile Silos (0): none listed (build a Missile Silo and produce a nuclear-capable missile to launch nuclear strikes).");
+            sb.AppendLine(replyOnly ? "- Own Missile Silos (0): none listed."
+                : "- Own Missile Silos (0): none listed (build a Missile Silo and produce a nuclear-capable missile to launch nuclear strikes).");
         }
 
         var nuclearSquadrons = new List<string>();

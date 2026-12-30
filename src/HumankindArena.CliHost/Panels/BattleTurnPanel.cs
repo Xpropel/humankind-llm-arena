@@ -17,9 +17,21 @@ public static partial class EnginePanelInspector
     public static string RenderBattleTurnPanelForPolicy(EmpireCompleteHumanView view, string id, PromptBudgetPolicy? policy) =>
         RenderBattleTurnPanel(view, id, policy);
 
-    private static string RenderBattleTurnPanel(EmpireCompleteHumanView view, string id, PromptBudgetPolicy? policy = null)
+    public static string InspectReplyMilitary(EmpireCompleteHumanView view, string? id, bool highCapacity) =>
+        FinishPanel(view, RenderMilitaryPanel(view, id, highCapacity, replyOnly: true));
+
+    // Same participant and publication checks as the ordinary battle panel.
+    // A strategic reinforcement check cannot offer an order during a reply.
+    internal static string InspectReplyBattle(EmpireCompleteHumanView view, ulong id, bool highCapacity) =>
+        FinishPanel(view, RenderBattleTurnPanel(view, id.ToString(CultureInfo.InvariantCulture),
+            highCapacity ? PromptBudgetPolicy.HighCapacity1M70 : null, replyOnly: true));
+
+    private static string RenderBattleTurnPanel(EmpireCompleteHumanView view, string id, PromptBudgetPolicy? policy = null,
+        bool replyOnly = false)
     {
-        const string missing = "No matching participant battle (only active battles where you are a participant expose turn panels; third-party or observer-only Confirmation battles do not). If an own army is LockedByBattle, check `army_upkeep(op=\"reinforce\"/\"move_reinforce\")` eligibility or wait for the phase to advance.";
+        const string reinforcementClosed = "Reinforcement orders are unavailable in this reply.";
+        string missing = replyOnly ? "No matching participant battle. " + reinforcementClosed
+            : "No matching participant battle (only active battles where you are a participant expose turn panels; third-party or observer-only Confirmation battles do not). If an own army is LockedByBattle, check `army_upkeep(op=\"reinforce\"/\"move_reinforce\")` eligibility or wait for the phase to advance.";
         var parts=id.Split(':',StringSplitOptions.TrimEntries);
         string section=parts.Length==1?"":parts[1].ToLowerInvariant();
         if (parts.Length>2 || parts.Length==2 && section is not ("targets" or "roster" or "terrain" or "support"))return missing;
@@ -40,7 +52,8 @@ public static partial class EnginePanelInspector
             {
                 string side = !string.IsNullOrEmpty(battle.ViewerTurn?.OwnGroupRole) ? $", side={battle.ViewerTurn.OwnGroupRole}" : string.Empty;
                 string allyEdges = ReinforcementReadout.FormatVisibleEdgeSummary(view, battle, maxShown: policy?.IsHighCapacity == true ? int.MaxValue : 24, requireHexFlag: true);
-                return $"Battle {guid} (State={BattleActionPolicy.NormalizeStateName(battle.BattleState)}{side}): ally reinforcement candidate (not yet a participant). Optional — no order required. {FormatVisibleBattleArmiesWithoutRoles(view, battle, viewer)} {allyEdges} Inspect `battle:{guid}:join:<armyId>:<tile>` or use `army_upkeep(op=\"reinforce\", armyId=..., battleId={guid})` if CanJoinHere=true (no coordinates; or `op=\"move_reinforce\"` with `x, y, maxTurns`). Note: if this battle ends or retreats mid-turn, a locked army may stay IsLocked until turn advance and reinforce/move_reinforce returns ReinforcementUnavailable.";
+                return $"Battle {guid} (State={BattleActionPolicy.NormalizeStateName(battle.BattleState)}{side}): ally reinforcement candidate (not yet a participant). Optional — no order required. {FormatVisibleBattleArmiesWithoutRoles(view, battle, viewer)} {allyEdges} Inspect `battle:{guid}:join:<armyId>:<tile>`" +
+                    (replyOnly ? ". " + reinforcementClosed : $" or use `army_upkeep(op=\"reinforce\", armyId=..., battleId={guid})` if CanJoinHere=true (no coordinates; or `op=\"move_reinforce\"` with `x, y, maxTurns`). Note: if this battle ends or retreats mid-turn, a locked army may stay IsLocked until turn advance and reinforce/move_reinforce returns ReinforcementUnavailable.");
             }
             if (ObservedThirdPartyBattle(view, battle))
                 return $"Battle {guid} (State={BattleActionPolicy.NormalizeStateName(battle.BattleState)}): third-party observer only (not under your control). No order required. {FormatVisibleBattleArmiesWithoutRoles(view, battle, viewer)} If an own army is LockedByBattle near this arena, use `army_upkeep(op=\"reinforce\"/\"move_reinforce\")` only if eligible, or wait for the phase to advance.";
@@ -369,6 +382,8 @@ public static partial class EnginePanelInspector
             }
             if (turn?.OwnContenderVerified==true && !battle.IsFinished && battle.Reinforcements is { Count: > 0 })
             {
+                string edgeGuide = "These perimeter edges lie inside the active battle arena (map_route may report them blocked)." +
+                    (replyOnly ? "" : " Check range:<armyId>:<turns> before selecting move_reinforce with x, y and maxTurns; do not repeat move_reinforce to edges that return PlayerPathUnavailable. Admission is checked separately.");
                 var edges=ReinforcementReadout.Edges(view,battle)?.ToArray();
                 if (edges==null)
                 {
@@ -385,17 +400,19 @@ public static partial class EnginePanelInspector
                 else if (section == "" && policy?.IsHighCapacity != true && edges.Length >= 12)
                 {
                     sb.AppendLine($"Visible reinforcement edges: {edges.Length} tiles — inspect `view_panel(tab=\"military\", targetId=\"battle:{guid}:terrain\")` for full edge coordinates.");
-                    sb.AppendLine("These perimeter edges lie inside the active battle arena (map_route may report them blocked). Check range:<armyId>:<turns> before selecting move_reinforce with x, y and maxTurns; do not repeat move_reinforce to edges that return PlayerPathUnavailable. Admission is checked separately.");
+                    sb.AppendLine(edgeGuide);
                     printedEdges = true;
                 }
                 else
                 {
                     int width=view.Meta.WorldWidth;
                     sb.AppendLine("Visible reinforcement edges "+string.Join(" ",edges.Select(t=>$"({t%width},{t/width})")));
-                    sb.AppendLine("These perimeter edges lie inside the active battle arena (map_route may report them blocked). Check range:<armyId>:<turns> before selecting move_reinforce with x, y and maxTurns; do not repeat move_reinforce to edges that return PlayerPathUnavailable. Admission is checked separately.");
+                    sb.AppendLine(edgeGuide);
                     printedEdges = true;
                 }
-                sb.AppendLine("OrderCheck(ValidateOrderJoinBattle) is the boolean direct order check; PositionCheck(RequestJoinBattleAvailability) reports current position status separately (they can disagree). Use army_upkeep(op=reinforce, armyId=…, battleId="+guid+") without coordinates.");
+                sb.AppendLine("OrderCheck(ValidateOrderJoinBattle) is the boolean direct order check; PositionCheck(RequestJoinBattleAvailability) reports current position status separately (they can disagree)." +
+                    (replyOnly ? " Reinforcement orders are unavailable in this reply."
+                               : " Use army_upkeep(op=reinforce, armyId=…, battleId="+guid+") without coordinates."));
             }
             var refusalGroups = new Dictionary<(string Source, string Reason), List<(BattleReinforcementDto Row, HexTileCompleteState? ApproachTile)>>();
             var refusalOrder = new List<(string Source, string Reason)>();
@@ -457,7 +474,7 @@ public static partial class EnginePanelInspector
             bool collapseTerrain = section == "" && policy?.IsHighCapacity != true &&
                 ((turn.VisibleArenaTiles != null && turn.VisibleArenaTiles.Count >= 12) ||
                  (turn.VisibleReinforcementEdges != null && turn.VisibleReinforcementEdges.Count >= 12));
-            AppendBattlefield(sb, view, battle, printedDeployment, printedEdges, includeTerrainGrid: !collapseTerrain);
+            AppendBattlefield(sb, view, battle, printedDeployment, printedEdges, includeTerrainGrid: !collapseTerrain, replyOnly: replyOnly);
         }
         if (report is not { Available: true } || report.Units == null)
             return sb.AppendLine("Own unit report unavailable.").ToString();

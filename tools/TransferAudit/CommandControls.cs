@@ -86,6 +86,8 @@ internal sealed partial class Trial
     }
     void RangeEvidenceControls(Action<bool,string> check)
     {
+        WakeRouteReadControls(check);
+        ContinuationDisplayControls(check);
         string[] lines=["Army and battle controls F318. Range result F319. Check current controls before joining.",
             "Native range status Success. The current turn counts as turn 1.","- y=1 · (1,1) (3,1)[ShallowWater:Safe]",
             "- y=3 · (0,3)[DeepWater:AtHighSea/LostAtSea]"];

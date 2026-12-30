@@ -731,7 +731,7 @@ internal static class LiveCombatPreviewPanel
         string? page,
         Func<NativeCombatQueryRequest, EmpireCompleteHumanView, CancellationToken, Task<NativeCombatQueryResponse?>>? query,
         CancellationToken ct,
-        bool requireManualBattles = false)
+        bool requireManualBattles = false, bool replyOnly = false)
     {
         string key = string.Equals(tab?.Trim(), "territories", StringComparison.OrdinalIgnoreCase)
             ? "territories"
@@ -798,7 +798,7 @@ internal static class LiveCombatPreviewPanel
             return Reject("CombatPreviewUnavailable",
                 "Verified live map coordinates are required to validate this preview. Refresh and try again.");
 
-        string formatted = NativeCombatPreviewPanels.Format(view, resp);
+        string formatted = NativeCombatPreviewPanels.FormatRead(view, resp, replyOnly);
         if (!PanelPages.ReadSelection(formatted, page, out var paged, false))
             return new(false, paged, new(), view, "InvalidPage", key);
         return new(true, paged, new(), view, TargetKey: key);

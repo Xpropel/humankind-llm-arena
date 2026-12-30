@@ -45,6 +45,28 @@ public sealed partial class SimulationOrderToolHandler
             to.CurrentLevels?.Level(category)!=level)return "";
         return $" Your embassy shows the returned {category} counteroffer as Refused. The current agreement remains {level}. This record does not confirm a payment.";
     }
+    // A cleared slot and a different level can also follow a downgrade or
+    // a change of relationship. Require the same visible upgrade as the
+    // cross-turn receipt, without manufacturing a receipt or reading history.
+    private static bool ObservedSignedUpgrade(int me,GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after)
+    {
+        var m=before.Meta;var n=after.Meta;
+        if(!BoundNativeChange(cmd,ticket,"OrderDiplomaticAction",before,after) || !ConsistentNativeResult(ticket) ||
+           !IdentifiedObservation(before) || m.EmpireIndex!=me || m.EmpireGuid==0 || m.EmpireGuid!=n.EmpireGuid ||
+           !m.IsAlive || !n.IsAlive || m.WorldSeed!=null || n.WorldSeed!=null || m.NumberOfMajorEmpires!=n.NumberOfMajorEmpires ||
+           m.SeatObservationSequence is not >0 || n.SeatObservationSequence is not >0 ||
+           n.SeatObservationSequence<=m.SeatObservationSequence || m.CapturedAtUtc==default || n.CapturedAtUtc<=m.CapturedAtUtc ||
+           cmd.Parameters is not {Count:3} p || p.GetValueOrDefault("review") is not {Length:64} review ||
+           !int.TryParse(p.GetValueOrDefault("otherEmpireIndex"),NumberStyles.None,CultureInfo.InvariantCulture,out int peer) ||
+           peer==me || peer<0 || peer>=m.NumberOfMajorEmpires || p["otherEmpireIndex"]!=peer.ToString(CultureInfo.InvariantCulture) ||
+           SignedLevelReceipt.Read(before,peer) is not {} old || SignedLevelReceipt.Read(after,peer) is not {} now ||
+           old.PendingAgreementProposition is not {} offer || offer.TurnRefused!=null ||
+           offer.Status=="Countered" && offer.InitiatorEmpireIndex!=me ||
+           offer.BribeExact<0 || offer.Bribe<0 || !BalanceReading.Consistent(offer.Bribe,offer.BribeExact))return false;
+        return SignedLevelReceipt.Confirmed(before,old,now,review,m.Turn)!=null;
+    }
+
     // A successful ticket only proves the engine accepted a request. Verify its
     // effect at the named embassy, even if other players are changing treaties.
     private static (OrderOutcomeKind Outcome,string Feedback)? BilateralEvidence(int me,GameActionCommandDto command,
@@ -58,6 +80,12 @@ public sealed partial class SimulationOrderToolHandler
         if (!gift && EnginePanelInspector.IsDemandAction(action))return null;
         var waiting=(OrderOutcomeKind.PendingOrUnverified,
             "Awaiting the selected bilateral change. Review this partner's proposals and active agreements before sending another request.");
+        if(!gift && action=="SignAgreement" &&
+           (before.Meta.BridgeVersion!=after.Meta.BridgeVersion ||
+            ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) &&
+            !ObservedSignedUpgrade(me,command,ticket,before,after)))
+            return (OrderOutcomeKind.PendingOrUnverified,
+                "Agreement upgrade unconfirmed. Check this partner's current diplomacy panel. Do not resubmit automatically.");
         string expected=gift && action=="amount"?"OrderUpdateGiftFimsInfo":
             gift && action=="entity"?"OrderUpdateGiftInfo":"OrderDiplomaticAction";
         if (!ticket.Succeeded || IsTimeoutResult(ticket) || ticket.OrderType!=expected || after.Meta.SandboxFrame<=before.Meta.SandboxFrame ||
@@ -98,7 +126,9 @@ public sealed partial class SimulationOrderToolHandler
             string? old=from.CurrentLevels?.Level(category), current=to.CurrentLevels?.Level(category);
             if (string.IsNullOrWhiteSpace(old) || old=="Unknown" || string.IsNullOrWhiteSpace(current) ||
                 current=="Unknown" || old==current ||
-                action=="SignAgreement" && from.NextLevels!=null && from.NextLevels.Level(category)!=current)return false;
+                action=="SignAgreement" && (from.NextLevels!=null && from.NextLevels.Level(category)!=current ||
+                    !ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) &&
+                    !PendingAgreementLevel.LegacyUpgrade(from,to,category)))return false;
             detail=$" {category} agreement {old} -> {current}.";
             return true;
         }

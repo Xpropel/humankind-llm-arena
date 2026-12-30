@@ -42,7 +42,8 @@ public sealed partial class InspectionAndMetaToolHandler
             case "ApproachFail" when preview.PathResultStatus=="Fail":
                 errorCode = "BattlePreviewUnavailable";
                 headline = "ERROR [BattlePreviewUnavailable]";
-                nextSteps = "Check map_route with your selected army and visible destination. Omit all route fields for a direct preview.";
+                nextSteps = "Check map_route with your selected army and visible destination. " +
+                    (BattleApproachFeedback.DirectAdvice(preview) ?? "Omit all route fields for a direct preview.");
                 break;
             case "TimedOut":
                 errorCode = "BattlePreviewTimedOut";
@@ -84,7 +85,9 @@ public sealed partial class InspectionAndMetaToolHandler
         var sb = new StringBuilder();
         sb.AppendLine($"{headline}: {(string.IsNullOrWhiteSpace(preview.Message) ? "battle preview unavailable." : preview.Message)}");
         if (!preview.Succeeded && reason.StartsWith("Approach",StringComparison.Ordinal) && preview.EngineValid==null)
-            sb.AppendLine($"- UnavailableReason=`{reason}`. No combat verdict was returned.");
+            sb.AppendLine($"- UnavailableReason=`{reason}`. " + (BattleApproachFeedback.SeparateDirectResult(preview)
+                ? "No combat verdict for the requested approach. See the separate direct check."
+                : "No combat verdict was returned."));
         else sb.AppendLine($"- UnavailableReason=`{(string.IsNullOrEmpty(reason) ? "Unknown" : reason)}` (Succeeded={preview.Succeeded}, IsValid={preview.IsValid}).");
         sb.AppendLine("- READ-ONLY: NO order was dispatched and no attack semantics were changed.");
         sb.AppendLine($"- Next steps: {nextSteps}");
@@ -514,7 +517,8 @@ public sealed partial class InspectionAndMetaToolHandler
         BattlePreviewDto preview,
         ulong armyId,
         ulong requestedArmyGuid = 0UL,
-        string? resolvedFromDistrictMessage = null)
+        string? resolvedFromDistrictMessage = null,
+        bool replyOnly = false)
     {
         var sb = new StringBuilder(2048);
         int worldWidth = Math.Max(1, view.Meta.WorldWidth);
@@ -662,6 +666,11 @@ public sealed partial class InspectionAndMetaToolHandler
         {
             if (isCityDistrictBattle)
                 sb.AppendLine("- If you intend to initiate this **City Siege / MainBorough Assault**, verify the selected district and current attack eligibility first.");
+            return sb.ToString().TrimEnd();
+        }
+        if (replyOnly)
+        {
+            sb.AppendLine("- Starting a new battle is unavailable in this reply.");
             return sb.ToString().TrimEnd();
         }
         string fightIntent = isCityDistrictBattle

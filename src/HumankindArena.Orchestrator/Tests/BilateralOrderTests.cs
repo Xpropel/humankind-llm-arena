@@ -7,6 +7,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunBilateralOrderTests(Action<string,Action> Run)
     {
+        RunAgreementEvidence283(Run);
         static EmpireCompleteHumanView View(bool later=false)
         {
             var v=FieldView(1);v.Meta.IsAlive=true;

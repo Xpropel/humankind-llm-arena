@@ -658,7 +658,10 @@ public static partial class EnginePanelInspector
         string effectiveStatus = !string.IsNullOrWhiteSpace(propositionStatus)
             ? propositionStatus!
             : (bribe > 0f && !isEndWar ? "Countered" : "Proposed");
-        string bribeClause = FormatPropositionMoneyClause(effectiveStatus, bribe, viewerIsSigner, canCounter: !isEndWar,exact:exact);
+        // Proposed has no immediate counter transfer. A missing offer price says nothing about action costs.
+        string bribeClause = isEndWar && propositionStatus == "Proposed" && bribe == null && exact == null
+            ? "No bribe quoted. Check action costs."
+            : FormatPropositionMoneyClause(effectiveStatus, bribe, viewerIsSigner, canCounter: !isEndWar,exact:exact);
         if (isEndWar)
         {
             return $"Terms=`WHITE PEACE ONLY` (0 territories ceded, 0 vassalization, {bribeClause}; signing ends War -> Peace, cancels active battles/sieges between you, liberates occupied cities back to their original owners, and resets both War Supports to 0 — territorial/reparation/vassal concessions exist ONLY in `surrender_terms`, NEVER in `EndWar` regardless of free-text telegram claims)";
@@ -703,10 +706,35 @@ public static partial class EnginePanelInspector
         return p == null || Matches(p.InitiatorEmpireIndex, p.SignerEmpireIndex, p.Status);
     }
 
-    public static string ProposalReplyHint(int me, MajorDiplomaticRelationDto rel, bool treaty)
+    public static string ProposalReplyHint(int me, MajorDiplomaticRelationDto rel, bool treaty) =>
+        FormatProposalReplies(rel, (treaty ? TreatyReplies : AgreementReplies).Where(a => CanAnswerProposal(me, rel, a)));
+
+    public static string TreatyReplyHint(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, bool panel = false) =>
+        ReviewedReplyHint(view, rel, true, panel);
+
+    public static string AgreementReplyHint(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, bool panel = false) =>
+        ReviewedReplyHint(view, rel, false, panel);
+
+    private static string ReviewedReplyHint(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel, bool treaty, bool panel)
     {
-        var options = (treaty ? TreatyReplies : AgreementReplies).Where(a => CanAnswerProposal(me, rel, a))
-            .Select(a => $"\"{a}\"").ToList();
+        const string both = "[Actionable: accept/refuse] ";
+        const string mandatory = "(Same-Turn Mandatory) ";
+        if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 20))
+            return (panel ? both + mandatory : "") + ProposalReplyHint(view.Meta.EmpireIndex, rel, treaty);
+
+        // Mirror the visible action list. The reply review binds one offer, including a price for a counter-signature.
+        bool Available(string action) =>
+            rel.AvailableActions?.FirstOrDefault(a => a?.Action == action) is { } row &&
+            ActionAvailabilityEvaluator.IsHumanActionableDiplomaticOption(view, rel, row);
+        var choices = (treaty ? TreatyReplies : AgreementReplies).Where(Available).ToArray();
+        string badge = choices.Contains(treaty ? "SignTreaty" : "SignAgreement") &&
+            choices.Contains(treaty ? "IgnoreTreaty" : "IgnoreAgreement") ? both : "";
+        return (panel ? badge + mandatory : "") + FormatProposalReplies(rel, choices);
+    }
+
+    private static string FormatProposalReplies(MajorDiplomaticRelationDto rel, IEnumerable<string> choices)
+    {
+        var options = choices.Select(a => $"\"{a}\"").ToList();
         return options.Count > 0
             ? $"Call `diplomacy(empireId={rel.OtherEmpireIndex}, action={string.Join(" | ", options)})`"
             : $"No reply confirmed available. Refresh `view_panel(tab=\"diplomacy\", targetId=\"{rel.OtherEmpireIndex}\")`.";

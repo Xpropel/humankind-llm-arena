@@ -125,6 +125,12 @@ namespace HumankindArena.Orchestrator
                         "B08 late summary/panel mismatch: " + s);
                 }
 
+                string withoutButtons = EnginePanelInspector.InspectPanel(view, "diplomacy", "1");
+                Assert(withoutButtons.Contains("No reply confirmed available", StringComparison.Ordinal) &&
+                    !withoutButtons.Contains("[Actionable: accept/refuse]", StringComparison.Ordinal),
+                    "B08 an incoming proposal alone must not imply two usable actions.");
+                rel.AvailableActions.Add(new() { Action = "SignAgreement", IsAvailable = true, CanAfford = true, FailureFlags = "None" });
+                rel.AvailableActions.Add(new() { Action = "IgnoreAgreement", IsAvailable = true, CanAfford = true, FailureFlags = "None" });
                 string incomingDip = EnginePanelInspector.InspectPanel(view, "diplomacy", "1");
                 Assert(incomingDip.Contains("[INCOMING — Awaiting YOUR response]** [Actionable: accept/refuse]", StringComparison.Ordinal),
                     "B08 incoming agreement must mark [Actionable: accept/refuse]:\n" + incomingDip);

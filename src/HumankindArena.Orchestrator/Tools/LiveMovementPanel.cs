@@ -8,7 +8,8 @@ namespace HumankindArena.Orchestrator.Tools;
 internal static class LiveMovementPanel
 {
     internal static async Task<ToolProcessOutcome> ReadAsync(EmpireCompleteHumanView view,int seat,int turn,
-        string selector,string? page,Func<MovementSelection,CancellationToken,Task<MovementRange?>>? inspect,CancellationToken ct)
+        string selector,string? page,Func<MovementSelection,CancellationToken,Task<MovementRange?>>? inspect,CancellationToken ct,
+        bool replyOnly=false)
     {
         const string key="military";
         ToolProcessOutcome Reject(string detail,string code="MovementRangeUnavailable")=>
@@ -56,14 +57,15 @@ internal static class LiveMovementPanel
         sb.AppendLine($"## Visible movement range · {horizon} turn(s) · armyId={id} at {At(selected.Origin)}");
         sb.AppendLine($"Native range status {result.PathResultStatus}. The current turn counts as turn 1.");
         sb.AppendLine($"Army and battle controls F{view.Meta.SandboxFrame}. Range result F{result.SandboxFrame}."+
-            (view.Meta.SandboxFrame==result.SandboxFrame?"":" Check current controls before joining."));
+            (view.Meta.SandboxFrame==result.SandboxFrame?"":replyOnly
+                ? " Different frames." : " Check current controls before joining."));
         if (result.NoReachableTiles==true)
             sb.AppendLine("The completed search returned zero reachable tiles inside the visible area.");
         else if (result.VisibleStops.Count==0)
             sb.AppendLine("No visible movement destinations remain in this result.");
         else
             sb.AppendLine("Search limited to live sight. Use map_route with the same maxTurns to check an endpoint.");
-        string reinforcement=ReinforcementReadout.ForRange(view,selected,result);
+        string reinforcement=ReinforcementReadout.ForRange(view,selected,result,replyOnly);
         if (reinforcement.Length>0)sb.AppendLine(reinforcement);
         sb.AppendLine($"Listed candidates {result.VisibleStops.Count}.");
         var ownArmy = FieldOperationRules.Army(view, id);

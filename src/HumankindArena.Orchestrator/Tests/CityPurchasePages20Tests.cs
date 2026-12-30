@@ -8,6 +8,7 @@ public static partial class ArchitectureUnitTests
     private static void RunCityPurchasePages20Tests(Action<string,Action> run)
     {
         RunScienceReceipt282Tests(run);
+        RunFoodReadings283Tests(run);
         static AvailableConstructionDto Price(string name,decimal cost,bool? affordable) => new()
         {
             Category="Repeatable",IsAvailable=true,DefinitionName=name,LocalizedName=name,IsPositionable=false,

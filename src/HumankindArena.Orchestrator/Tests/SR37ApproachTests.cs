@@ -90,5 +90,105 @@ public static partial class ArchitectureUnitTests
             b.Military.OwnArmies[0].GoToDestinationTileIndex=2;
             Assert(Read(b,Field(true)).Outcome==OrderOutcomeKind.PendingOrUnverified,"Stale destination.");
         });
+        static (OrderOutcomeKind Outcome,string Feedback) Repeated(
+            Action<EmpireCompleteHumanView,EmpireCompleteHumanView,GameActionResultDto>? edit=null)
+        {
+            var b=Field(false);var f=Field(true);
+            foreach(var v in new[]{b,f})
+            {
+                v.Meta.EmpireGuid=44;v.Meta.IsReady=false;v.Meta.BridgeVersion="0.6.20";
+                v.Meta.SeatObservationSequence=v==b?4:5;
+                v.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(v==b?60:61);
+                v.Military.OwnArmiesTotalCount=v.Military.OwnArmyCount=1;
+                var a=v.Military.OwnArmies.Single();
+                a.State="Idle";a.IsAutoExplore=false;a.IsLocked=false;a.MovementSpeed=4;
+                a.OwnCondition.HasGoToAction=true;a.OwnCondition.OwnRosterVerified=true;
+                a.GoToDestinationTileIndex=2;a.UnitsTotalCount=1;
+                a.Units=[new(){UnitGuid=771,MovementRatio=0.5f,MovementRatioExact=0.5m}];
+                v.Map.ExploredHexTiles[a.TileIndex].VisibleArmyGuid=a.ArmyGuid;
+            }
+            var cmd=new GameActionCommandDto{ActionId="again",ActionType="goto_and_create_battle",
+                Parameters=new(){["attackerArmyGuid"]="2768",["targetGuid"]="2707",["maxTurns"]="2"}};
+            var t=new GameActionResultDto{ActionId=cmd.ActionId,ActionType=cmd.ActionType,
+                OrderType="OrderGoToAndCreateBattle",Succeeded=true,OrderResponse="Valid",
+                PostOrderResponse="Valid",PostOrderResponseValue=1,SubmittedTargetKind="Army",SubmittedTargetTile=2};
+            edit?.Invoke(b,f,t);
+            return SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(0,cmd,t,b,f);
+        }
+        const string oldRoute="Army 2768: GoTo was active for the submitted tile at F525 and F530.";
+        run("SR37-283 previous active tile is no proof of a new approach, pursuit, combat or arrival",()=>
+        {
+            var current=Repeated();
+            Assert(current.Outcome==OrderOutcomeKind.PendingOrUnverified &&
+                current.Feedback.StartsWith(oldRoute,StringComparison.Ordinal) &&
+                current.Feedback.Contains("Current army MP") && current.Feedback.Contains("Do not resend to check.") &&
+                !current.Feedback.Contains("Approach queued") && !current.Feedback.Contains("2707"),current.Feedback);
+            var lost=Repeated((_,f,_)=>{
+                f.Military.VisibleForeignArmies.Clear();
+                f.Map.ExploredHexTiles[2].VisibleArmyGuid=0;
+                f.Map.ExploredHexTiles[2].VisibilityState="ExploredFogged";
+            });
+            var moved=Repeated((_,f,_)=>{
+                var contact=f.Military.VisibleForeignArmies.Single();contact.Column=contact.TileIndex=0;
+                f.Map.ExploredHexTiles[2].VisibleArmyGuid=0;f.Map.ExploredHexTiles[0].VisibleArmyGuid=contact.ArmyGuid;
+            });
+            Assert(current==lost && current==moved,"A later contact change leaked into the own route notice.");
+            var stationary=Repeated((_,f,_)=>{
+                var a=f.Military.OwnArmies[0];a.Column=a.TileIndex=0;
+                f.Map.ExploredHexTiles[1].VisibleArmyGuid=0;f.Map.ExploredHexTiles[0].VisibleArmyGuid=a.ArmyGuid;
+            });
+            Assert(stationary==current,"Two observations do not prove progress or motion.");
+        });
+        run("SR37-283 require two complete own readings and the same accepted attack",()=>
+        {
+            foreach(var edit in new Action<EmpireCompleteHumanView,EmpireCompleteHumanView,GameActionResultDto>[]{
+                (b,_,_)=>b.Military.OwnArmies[0].OwnCondition.HasGoToAction=false,
+                (_,f,_)=>f.Military.OwnArmies[0].OwnCondition.HasGoToAction=null,
+                (_,f,_)=>f.Military.OwnArmies[0].GoToDestinationTileIndex=0,
+                (_,f,_)=>f.Military.OwnArmies[0].IsLocked=true,
+                (_,f,_)=>f.Military.OwnArmies[0].IsAutoExplore=true,
+                (_,f,_)=>f.Military.OwnArmies[0].IsRetreating=true,
+                (_,f,_)=>f.Military.OwnArmies[0].OwnCondition.OwnRosterVerified=null,
+                (_,f,_)=>f.Military.OwnArmies[0].Units[0].UnitGuid=772,
+                (_,f,_)=>f.Military.OwnArmies[0].UnitsTotalCount=2,
+                (_,f,_)=>f.Military.OwnArmies.Add(f.Military.OwnArmies[0]),
+                (b,_,_)=>b.Military.VisibleForeignArmies.Add(b.Military.VisibleForeignArmies[0]),
+                (b,_,_)=>b.Map.ExploredHexTiles[2].VisibilityState="ExploredFogged",
+                (_,f,_)=>f.Map.ExploredHexTiles[1].VisibleArmyGuid=0,
+                (_,f,_)=>f.Military.OwnArmyCount=2,
+                (_,f,_)=>f.Meta.EmpireIndex=1,
+                (_,f,_)=>f.Meta.LoadId="new",
+                (b,f,_)=>f.Meta.CapturedAtUtc=b.Meta.CapturedAtUtc,
+                (b,f,_)=>f.Meta.SeatObservationSequence=b.Meta.SeatObservationSequence,
+                (_,_,t)=>t.ActionId="other",
+                (_,_,t)=>t.SubmittedTargetTile=3,
+                (_,_,t)=>t.PathResultStatus="Fail",
+                (_,_,t)=>t.EngineFailureFlags=["Blocked"],
+                (_,_,t)=>t.PostOrderResponseValue=null,
+                (_,_,t)=>t.PostOrderResponse="Rejected",
+                (_,_,t)=>t.IsTimeout=true,
+                (_,_,t)=>t.Succeeded=false})
+            {
+                var r=Repeated(edit);
+                Assert(r.Outcome!=OrderOutcomeKind.Applied && !r.Feedback.Contains(oldRoute),r.Feedback);
+            }
+        });
+        run("SR37-283 preserve new approach and verified engagement precedence",()=>
+        {
+            var route=Repeated((b,_,_)=>{
+                var a=b.Military.OwnArmies.Single();a.OwnCondition.HasGoToAction=false;a.GoToDestinationTileIndex=null;
+            });
+            Assert(route.Outcome==OrderOutcomeKind.Applied &&
+                route.Feedback.StartsWith("Approach queued for army 2768. Combat has not been verified.",StringComparison.Ordinal) &&
+                route.Feedback.EndsWith("Route active. Check the next battle alert before issuing another attack.",StringComparison.Ordinal),
+                route.Feedback);
+            var fight=Repeated((_,f,_)=>{
+                var b=TacticalView(0).Military.ActiveBattles.Single();
+                b.AttackerMainArmyGuid=2768;b.DefenderMainArmyGuid=2707;b.DefenderEmpireIndex=2;
+                f.Military.ActiveBattles.Add(b);
+            });
+            Assert(fight.Outcome==OrderOutcomeKind.Applied && fight.Feedback.StartsWith("Engagement verified",StringComparison.Ordinal)
+                && !fight.Feedback.Contains(oldRoute),fight.Feedback);
+        });
     }
 }

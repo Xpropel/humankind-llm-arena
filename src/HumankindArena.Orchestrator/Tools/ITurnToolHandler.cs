@@ -49,6 +49,8 @@ public sealed class ToolSessionContext
     internal bool LastRefreshFailed { get; private set; }
     public bool NeedsFreshViewBeforeNextMutation { get; set; }
     internal bool AfterReady { get; set; }
+    // Rendering only. Authorization belongs to PlayerReplyScope and the dispatch guards.
+    internal bool ReplyOnlyGuidance { get; set; }
 
     internal void MarkRefreshFailed()
     {

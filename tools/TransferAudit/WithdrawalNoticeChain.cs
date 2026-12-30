@@ -6,8 +6,9 @@ internal sealed partial class Trial
 {
     // Internal comparison key only. Do not serialize the report handle, scope or notice.
     sealed record ExitScope(int Turn,int Seat,string Game,string Load,string Empire,string Token,int Process,
-        int W,int H,int Scale,bool Wrap);
-    sealed record ExitPin(ExitScope Scope,string Battle,int Notice,int Loss,int Members,string Handle,string State);
+        int W,int H,int Scale,bool Wrap,int Phase=1);
+    sealed record ExitPin(ExitScope Scope,string Battle,int Notice,int Loss,int Members,string Handle,string State,
+        WakeReportSeal? Seal=null);
     sealed record ExitPoint(int Frame,int Obs,DateTimeOffset Captured,DateTimeOffset Began,DateTimeOffset End,
         int Revision,string Simulation,string View);
     sealed record ExitLeg(ExitPin Key,int Source,int Round,int SignedReceiver,string Action,string Receipt,
@@ -80,14 +81,25 @@ internal sealed partial class Trial
            lost.I("ViewerEmpireIndex")!=seat || lost.I("FirstSeenTurn")!=t || lost.I("ObservedAtTurn")!=t ||
            lost.P("Fields").S("IsRetreat")!="True" || !lost.P("Payload").B("IsRetreat") ||
            lost.At("Fields.BattleGUID").Known() || lost.At("Payload.BattleGUID").Known())return false;
-        var pins=view.P("Military").List("ReportAcknowledgements").Where(x=>x.S("ReportId")==key.Handle ||
+        var offered=view.P("Military").List("ReportAcknowledgements").ToArray();
+        // Keep the original participant pair unique across both later captures.
+        // BattlePin.Current and Dismissed do not accept mixed pins or an active deletion lock.
+        if(key.Scope.Phase>1 && (!lost.B("IsNewThisTurn") || lost.P("ParticipantVerdictNotificationId").Known() ||
+            lost.P("Turn").Known() && lost.I("Turn")!=t || note.P("Turn").Known() && note.I("Turn")!=t ||
+            notices.Any(n=>n.I("ParticipantVerdictNotificationId")==number) ||
+            offered.Any(p=>p.ValueKind!=JsonValueKind.Object) ||
+            dismissed && note.S("Flags").Split(new[]{'|',',',' '},StringSplitOptions.RemoveEmptyEntries).Contains("DeletionLock")))
+            return false;
+        var pins=offered.Where(x=>x.S("ReportId")==key.Handle ||
             x.P("ResultBattleGuid").Value()==key.Battle).Take(2).ToArray();
         if(dismissed ? pins.Length!=0 : pins is not [var pin] || !CurrentPin(pin,seat,t) ||
+           key.Scope.Phase>1 && (!WakeId(pin.P("ResultBattleGuid")) || pin.P("TileIndex").Known()) ||
            pin.S("Action")!="ack_battle_aftermath" || pin.S("ReportId")!=key.Handle ||
            pin.P("ResultBattleGuid").Value()!=key.Battle || pin.S("Phase")!=status)return false;
         return sim.I("Seat")==seat && sim.I("PersonalReadback")==1 &&
             sim.List("Aftermath").Where(x=>x.P("Battle").Value()==key.Battle || x.I("Notice")==number)
-                .Take(2).ToArray() is [var result] && WholeObject(result,7) && result.I("Viewer")==seat && result.B("Contender") &&
+                .Take(2).ToArray() is [var result] && result.I("Viewer")==seat && result.B("Contender") &&
+            (key.Scope.Phase==1 ? WholeObject(result,7) : WakeNoticeShape(result,note,lost,key,dismissed)) &&
             WakeId(result.P("Battle")) && result.P("Battle").Value()==key.Battle && result.I("Notice")==number &&
             result.I("Rounds")==0 && result.S("State")==status && WakeFlag(result,"Obsolete",false);
     }
@@ -101,8 +113,14 @@ internal sealed partial class Trial
         int source=tool.I("ProviderCallSequence");
         string call=row.S("ActionId"),receipt=row.S("ReceiptId"),message=row.S("VerificationMessage");
         var left=w.Before.P("Meta");var right=w.After.P("Meta");
-        if(w.Phase!=1 || row.S("PhaseKind")!="Interactive" || w.Round<=0 || w.Seat is <0 or >3 ||
-           tool.P("PhaseKind").Known() && tool.S("PhaseKind")!="Interactive" ||
+        bool wake=w.Phase>1;
+        string phase=wake?"WakeUp":"Interactive";
+        if(w.Phase<=0 || row.S("PhaseKind")!=phase || w.Round<=0 || w.Seat is <0 or >3 ||
+           tool.P("PhaseKind").Known() && tool.S("PhaseKind")!=phase ||
+           wake && (row.I("SubPhase")!=(w.Phase-1L)*20+w.Round ||
+               tool.P("SubPhaseIndex").ValueKind!=JsonValueKind.Undefined && tool.I("SubPhaseIndex")!=w.Phase ||
+               tool.P("PhaseKind").ValueKind!=JsonValueKind.Undefined && tool.S("PhaseKind")!=phase ||
+               !WakeExitSignature(w,tool,message,ack)) ||
            w.Kind!=(ack?"ack_battle_aftermath":"retreat_battle") ||
            w.Order!=(ack?"OrderChangeNotificationStatus":"OrderBattleRetreat") ||
            call!=tool.S("ToolCallId") || !OwnSingleActionBound(w,row,tool,0,1,ack?"acknowledge_report":"battle_command") ||
@@ -119,7 +137,7 @@ internal sealed partial class Trial
            a.Snapshot.I("Process")<=0 || a.Snapshot.S("Token")=="" || left.S("GameId")=="" || left.S("LoadId")=="")
             return null;
         var scope=new ExitScope(w.T,w.Seat,left.S("GameId"),left.S("LoadId"),left.P("EmpireGuid").Value(),
-            a.Snapshot.S("Token"),a.Snapshot.I("Process"),a.Width,a.Height,a.Scale,left.B("WorldWrap"));
+            a.Snapshot.S("Token"),a.Snapshot.I("Process"),a.Width,a.Height,a.Scale,left.B("WorldWrap"),w.Phase);
         if(ExitReading(w.Before,a,pre,scope,timeline) is not {} start ||
            ExitReading(w.After,b,post,scope,timeline) is not {} finish || start.Captured>=finish.Began)return null;
         string battle;
@@ -140,7 +158,9 @@ internal sealed partial class Trial
             battle=w.Parameters.S("battleGuid");
             if(value is not {State:"Unavailable",Evidence:"NoRetainedContender"} || w.Delivery!=null || receiver<=source ||
                !PositiveId(battle) || w.Args.S("action")!="retreat" || w.Args.S("battleId")!=battle ||
-               message!=$"Your new battle report confirms withdrawal from battle {battle}. Own group Defender. Native result Defeat, Retreat. Reported rounds 0. [Stage=AftermathConfirmed; ReportPin=check_reports; AckOrder=separate; TurnRelease=separate]" ||
+               (wake ? value is not {OwnWithdrawalObservation:"OwnMemberMovedAndNativeRetreatDefeat",
+                       WakeDefenseReadback:null,SingleDefenseReadback:null} :
+                   message!=$"Your new battle report confirms withdrawal from battle {battle}. Own group Defender. Native result Defeat, Retreat. Reported rounds 0. [Stage=AftermathConfirmed; ReportPin=check_reports; AckOrder=separate; TurnRelease=separate]") ||
                w.Body!="SUCCESS: "+message || VerifiedBody(tool.P("Delivery"),w.Body)!=w.Body ||
                !ExitOrigin(w,tool,battle,a,b,timeline))return null;
         }
@@ -149,6 +169,10 @@ internal sealed partial class Trial
            !pin.S("ReportId").All(char.IsAsciiHexDigit) || pin.S("Phase")!="None")return null;
         var key=new ExitPin(scope,battle,note.I("NotificationId"),note.I("ParticipantVerdictNotificationId"),
             note.P("Payload").I("DefenderUnits"),pin.S("ReportId"),pin.S("Phase"));
+        if(wake){
+            if(WakeSeal(v,ack?a.Actual:b.Actual,key) is not {} seal)return null;
+            key=key with{Seal=seal};
+        }
         if(!ExitNotice(v,ack?a.Actual:b.Actual,key,false) || ack && !ExitNotice(w.After,b.Actual,key,true))return null;
         return new(key with{Handle=Digest(key.Handle)},source,w.Round,ack?0:receiver,call,receipt,start,finish,ack);
     }
@@ -170,11 +194,14 @@ internal sealed partial class Trial
               !WakeId(u.P("UnitGuid")) || u.P("HealthRatio").D() is not (>0 and <=1)) ||
            !UniquePositive(units.Select(u=>u.P("UnitGuid").Value())) ||
            !UniquePositive(units.Select(u=>u.P("BattleUnitGuid").Value())))return false;
+        if(w.Phase>1)
+            return units is [var subject] && WakeObservation(w.Before,a,timeline,id,note,units,false,out _) &&
+                WakeRosterOrigin(w,tool,old,note,subject,a,b);
         return WakeObservation(w.Before,a,timeline,id,note,units,false,out _) &&
                WakeObservation(w.After,b,timeline,id,note,units,true,out _);
     }
 
-    void ObserveExitPin(ActionWitness w,J row,J tool,TargetAssessment value,int receiver)
+    void ObserveExitPin(ActionWitness w,J row,J tool,TargetAssessment value,int receiver,J wakeNext=default)
     {
         if(value.Pre==null || value.Post==null || !directByView.TryGetValue(value.Pre,out var a) ||
            !directByView.TryGetValue(value.Post,out var b) ||
@@ -184,6 +211,7 @@ internal sealed partial class Trial
            orders.Count(x=>x.I("Turn")==w.T && x.I("EmpireIndex")==w.Seat &&
               (x.S("ActionId")==row.S("ActionId") || x.S("ReceiptId")==row.S("ReceiptId") ||
                x.S("ToolCallId")==row.S("ToolCallId")))!=1)return;
+        if(w.Phase>1 && !WakeExitBatch(w,tool,receiver,calls,tools,SignPassage,m.P("RedactedConfig"),wakeNext))return;
         if(ExitRead(w,row,tool,value,a,b,revisions,receiver) is {} leg)exitLegs.Add(leg);
     }
 
@@ -194,6 +222,8 @@ internal sealed partial class Trial
         var x=a.End;var y=b.Start;
         // Exact reuse, a fresh player read of the same native revision, or a later, separate native reading.
         bool later=x.Obs<y.Obs && x.Captured<y.Captured && !x.View.Same(y.View);
+        // A wake handoff must be a fresh, immediately adjacent player capture of this very sample.
+        if(a.Key.Scope.Phase>1 && (a.Key.Seal==null || !later || y.Obs!=x.Obs+1L || y.Frame!=x.Frame))return false;
         if(x!=y && !(later && (x.Frame==y.Frame && x.Revision==y.Revision && x.Began==y.Began &&
             x.End==y.End && x.Simulation.Same(y.Simulation) || x.Frame<y.Frame && x.Captured<y.Began)))return false;
         var relative=orders.Where(o=>o.I("Turn")==a.Key.Scope.Turn && o.I("EmpireIndex")==a.Key.Scope.Seat &&

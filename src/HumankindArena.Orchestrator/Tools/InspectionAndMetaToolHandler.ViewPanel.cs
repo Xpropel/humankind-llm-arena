@@ -146,11 +146,11 @@ public sealed partial class InspectionAndMetaToolHandler
         if (string.Equals(tab?.Trim(), "military", StringComparison.OrdinalIgnoreCase) &&
             targetId?.Trim().StartsWith("range:", StringComparison.OrdinalIgnoreCase) == true)
             return await LiveMovementPanel.ReadAsync(view, ctx.EmpireIndex, ctx.Turn, targetId.Trim(),
-                args.GetValueOrDefault("page"), ctx.Bridge == null ? null : ctx.Bridge.TryMovementRangeAsync, ct);
+                args.GetValueOrDefault("page"), ctx.Bridge == null ? null : ctx.Bridge.TryMovementRangeAsync, ct, ctx.ReplyOnlyGuidance);
         if (string.Equals(tab?.Trim(), "military", StringComparison.OrdinalIgnoreCase) &&
             targetId?.Trim().StartsWith("actions:", StringComparison.OrdinalIgnoreCase) == true)
             return await LiveFormationPanel.ReadAsync(view, ctx.EmpireIndex, ctx.Turn, targetId.Trim(),
-                args.GetValueOrDefault("page"), ctx.Bridge == null ? null : ctx.Bridge.TryFormationMenuAsync, ct);
+                args.GetValueOrDefault("page"), ctx.Bridge == null ? null : ctx.Bridge.TryFormationMenuAsync, ct, replyOnly: ctx.ReplyOnlyGuidance);
         if (string.Equals(tab?.Trim(), "military", StringComparison.OrdinalIgnoreCase) &&
             targetId?.Trim().StartsWith("army_actions:", StringComparison.OrdinalIgnoreCase) == true)
         {
@@ -203,7 +203,7 @@ public sealed partial class InspectionAndMetaToolHandler
         if (LiveCombatPreviewPanel.TryParseSelector(tab, targetId, out _))
             return await LiveCombatPreviewPanel.ReadAsync(view, ctx.EmpireIndex, ctx.Turn, tab!.Trim(), targetId!.Trim(),
                 args.GetValueOrDefault("page"), ctx.Bridge == null ? null : ctx.Bridge.TryCombatPreviewAsync, ct,
-                requireManualBattles: ctx.Config.RequireManualBattles);
+                requireManualBattles: ctx.Config.RequireManualBattles, replyOnly: ctx.ReplyOnlyGuidance);
         if (IsCampUnitRule(tab,targetId))
             return await ReadCampRuleAsync(ctx,view,args.GetValueOrDefault("page"),audited,ct);
         if (LiveEmpirePreviewPanel.TryParseSelector(tab, targetId, out _) ||
@@ -375,7 +375,12 @@ public sealed partial class InspectionAndMetaToolHandler
                     panelLiveRules = null;
             }
         }
-        string renderedPanel = highCapacity
+        bool replyMilitary = ctx.ReplyOnlyGuidance && lowerTab is ("military" or "armies" or "battles");
+        if (replyMilitary && (ctx.EmpireIndex != display.Meta.EmpireIndex || ctx.Turn != display.Meta.Turn))
+            return new(false, ToolSessionContext.NoLiveView, audited, view, "SnapshotUnavailable", lowerTab);
+        string renderedPanel = replyMilitary
+            ? EnginePanelInspector.InspectReplyMilitary(display, targetId, highCapacity)
+            : highCapacity
             ? EnginePanelInspector.InspectPanel(
                 display, tab, full ? null : targetId,
                 ctx.PublicFameEraStars, ctx.Recorder?.RunDirectory,

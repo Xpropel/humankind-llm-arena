@@ -26,6 +26,13 @@ public sealed partial class EmpireTurnToolSession
         receipts.Observe(tc.Name,row.ReceiptId,input,result,_config.RequireManualBattles,tc.Id,source.CallSequence);
         if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
            !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
+           _strikeRound is {} wake && input!=null && tc.Name=="diplomacy" && committed.Count==1 &&
+           result.AuditedActions is [{Cmd:{} order}] && order.Parameters?.GetValueOrDefault("action")=="SignTreaty" &&
+           row.EmpireIndex==_empireIndex && row.Turn==_turn && source.Round==round && source.SubPhaseIndex==phase &&
+           committed.TryGetValue(tc.Id,out var text))
+            _recorder.ExpiredPanels.StagePeace(wake,profile,source,batch,row,input,result,text.TrimEnd());
+        if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
+           !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
            _strikeRound is {} request && input!=null && tc.Name=="battle_command" &&
            row.EmpireIndex==_empireIndex && row.Turn==_turn && source.Round==round && source.SubPhaseIndex==phase)
         {
@@ -50,7 +57,8 @@ internal sealed partial class ExpiredPanelReads
 {
     internal const string StrikeHeader="[Past own attack T";
     private sealed record Strike(Clock At,int Start,decimal Prior,decimal Later,string Model,DateTimeOffset Recorded,string? LostActor);
-    private sealed record LastCall(object Token,Strike? Item=null,bool Closed=false);
+    private sealed record LastCall(object Token,Strike? Item=null,bool Closed=false,
+        SignedPeace? Peace=null,bool PeaceSeen=false,SignedPeace? OfferedPeace=null);
     private readonly Dictionary<int,LastCall> strikes=[];
 
     internal void StageStrike(object request,LlmEndpointProfile profile,LlmCallAuditRecord source,
@@ -116,10 +124,15 @@ internal sealed partial class ExpiredPanelReads
 
     // A quoted mailbox label is not a host notice. Exempt only an exact replay
     // of this viewer's already rendered L3. No inexact or truncated reconstruction.
-    private static bool StrikeConflict(string prompt,EmpireCompleteHumanView view,bool high)
+    private static bool StrikeConflict(string prompt,EmpireCompleteHumanView view,bool high)=>
+        ReminderConflict(prompt,view,high,null);
+
+    private static bool ReminderConflict(string prompt,EmpireCompleteHumanView view,bool high,string? agreementMarker)
     {
-        static bool Marker(ReadOnlySpan<char> s)=>s.Contains(StrikeHeader,StringComparison.OrdinalIgnoreCase) ||
-            s.Contains("[Own moves T",StringComparison.OrdinalIgnoreCase) || s.Contains(Header,StringComparison.OrdinalIgnoreCase);
+        bool Marker(ReadOnlySpan<char> s)=>agreementMarker!=null
+            ? s.Contains(agreementMarker,StringComparison.OrdinalIgnoreCase)
+            : s.Contains(StrikeHeader,StringComparison.OrdinalIgnoreCase) ||
+              s.Contains("[Own moves T",StringComparison.OrdinalIgnoreCase) || s.Contains(Header,StringComparison.OrdinalIgnoreCase);
         if(!Marker(prompt))return false;
         const string mail="<!-- LAYER 3: DIPLOMATIC MESSAGES -->\n";
         string nl=Environment.NewLine,edge=nl+nl+"---"+nl+nl;
@@ -145,7 +158,8 @@ internal sealed partial class ExpiredPanelReads
         lock(strikes)
         {
             strikes.TryGetValue(seat,out var prior);
-            strikes[seat]=new(request);
+            strikes[seat]=new(request,OfferedPeace:ordinary && prior is {Closed:true,Item:null} &&
+                !ReferenceEquals(request,prior.Token) ? prior.Peace : null);
             if(!ordinary || prior is not {Closed:true,Item:{} valid} || ReferenceEquals(request,prior.Token))return prompt;
             note=valid;
         }

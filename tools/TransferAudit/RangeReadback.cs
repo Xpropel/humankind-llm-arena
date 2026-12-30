@@ -30,7 +30,8 @@ internal sealed partial class Trial
         return true;
     }
 
-    static bool VerifiedRange(string[] lines,J item,int[] cells,int width,int frame,int horizon,string id,int start)
+    static bool VerifiedRange(string[] lines,J item,int[] cells,int width,int frame,int horizon,string id,int start,
+        WakeRouteSlot? delayed=null)
     {
         int returned=item.I("SearchFrame");string state=item.S("State");
         if(start<0 || start>=(long)width*item.I("Height") || start!=item.I("Origin") || frame<0 ||
@@ -39,12 +40,13 @@ internal sealed partial class Trial
             Digest(string.Join(",",cells))!=item.S("CandidateSha256") || state is not ("Success" or "Fail") ||
             state=="Fail" && cells.Length!=0)return false;
         string expected=$"Army and battle controls F{frame}. Range result F{returned}."+
-            (frame==returned?"":" Check current controls before joining.");
+            (frame==returned?"":delayed!=null && delayed.Tool.At("Delivery.Range").Equals(item)
+                ?" Different frames.":" Check current controls before joining.");
         return lines.Count(x=>x==expected)==1 &&
             lines.Count(x=>x==$"Native range status {state}. The current turn counts as turn 1.")==1 &&
             lines.Count(x=>x.StartsWith("Army and battle controls F",StringComparison.Ordinal))==1;
     }
-    void RangeAudit(J tool,string body,bool retired)
+    void RangeAudit(J tool,string body,bool retired,WakeRouteSlot? wake=null)
     {
         if(tool.S("ToolName")!="view_panel" || !tool.B("Succeeded"))return;
         var args=Parse(tool.S("ArgumentsJson"));
@@ -75,7 +77,8 @@ internal sealed partial class Trial
         Record("PrintedSet","Match");
         bool confirmed=note.Known() && note.I("Viewer")==e && note.I("Turn")==t && note.I("InputFrame")==frame &&
             note.S("Scope")==Digest(Digest(game)+Digest(load)) && note.I("Width")==width && note.I("Height")==height &&
-            VerifiedRange(lines,note,cells,width,frame,horizon,id,origin);
+            VerifiedRange(lines,note,cells,width,frame,horizon,id,origin,
+                !retired && WakeRangeClock(wake,tool,body)?wake:null);
         Record("FilteredNativeSet",!note.Known()?"NoRangeEvidence":confirmed?"Match":"Mismatch");
         int seq=tool.I("ProviderCallSequence");
         var prior=calls.Where(q=>q.I("CallSequence")==seq).ToArray();

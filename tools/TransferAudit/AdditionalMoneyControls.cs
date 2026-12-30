@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using J=System.Text.Json.JsonElement;
 using static Source;
@@ -9,7 +8,6 @@ internal sealed partial class Trial
         ActionWitness seed,J action,J tool,J pre,J post,SimulationWitness left,SimulationWitness right)
     {
         void Case(bool result,string key)=>check(result,"AdditionalMoney."+key);
-        J D(object obj)=>JsonSerializer.SerializeToElement(obj);
         static JsonNode Clone(J item)=>JsonNode.Parse(item.GetRawText())!;
         static JsonNode Diplomacy(JsonNode n)=>n["Diplomacy"]!;
         static JsonNode Relation(JsonNode n)=>Diplomacy(n)["MajorRelations"]![0]!;

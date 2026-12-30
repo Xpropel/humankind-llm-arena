@@ -11,6 +11,19 @@ internal static class BattleApproachFeedback
     public const string Help="Omit all route fields for a direct preview. maxTurns asks for a path first. " +
         "Choose acceptHostileAtDestination=true to allow a foreign army at the endpoint, including an ally. Omission uses the game cursor.";
 
+    // Direct results and path results are separate. Use only the already published split fields.
+    internal static bool SeparateDirectResult(BattlePreviewDto p) =>
+        (p.DirectPreviewStatus,p.DirectEngineValid,p.DirectIsFinished) is
+            ("Confirmed",true,false) or ("EngineInvalid",false,false) or ("Finished",_,true);
+
+    internal static string? DirectAdvice(BattlePreviewDto p) => p.DirectPreviewStatus switch
+    {
+        "NotAdjacent" => "A direct preview requires adjacency. Recheck after positions change.",
+        "EngineInvalid" or "Finished" => "Wait for a change before repeating this direct preview.",
+        "Stale" or "NotVisible" or "Unavailable" => "Refresh the player view before another direct preview.",
+        _ => null
+    };
+
     internal static string Unconfirmed(BattlePreviewRequestDto q,BattlePreviewDto p)
     {
         if(p.UnavailableReason!="ApproachUnavailable" || p.Succeeded || p.IsValid || !string.IsNullOrEmpty(p.PathResultStatus) ||
@@ -47,6 +60,8 @@ internal static class BattleApproachFeedback
                 "Destination options are requests only. No applied route settings were reported. "+
                 "A direct preview requires adjacency. Route options cannot move the army. "+
                 "Recheck current positions and visibility. Wait for a change before repeating this preview.";
+        if((p.DirectPreviewStatus!="NotAdjacent" || p.AttackerIsAdjacent!=false) && DirectAdvice(p) is string next)
+            return "\nThe requested approach has no visible result. Neither a path nor a blocker is established. "+next;
         return "\nThe requested approach has no visible result. Neither a path nor a blocker is established. "+
             "An AttackArmy menu check does not validate a route. For an occupied destination, review the tool card option for allowing a foreign army at the endpoint. "+
             (p.DirectPreviewStatus=="NotAdjacent" && p.AttackerIsAdjacent==false
@@ -93,7 +108,8 @@ internal static class BattleApproachFeedback
         if (p.UnavailableReason!="ApproachFail" || p.PathResultStatus!="Fail" || p.EffectiveApproach==null ||
             !PlayerViewBoundary.Matches(view.Meta.EmpireIndex,q,p))return null;
         const string head="ERROR [BattlePreviewUnavailable] ApproachFail · PathResultStatus=Fail · ";
-        string text=head+Effective(p,q.Approach)+". No combat verdict. No order sent.";
+        string text=head+Effective(p,q.Approach)+(SeparateDirectResult(p)
+            ? ". No combat verdict for the requested approach. No order sent." : ". No combat verdict. No order sent.");
         if (view.Meta.GameId!=q.ExpectedGameId || view.Meta.LoadId!=q.ExpectedLoadId ||
             view.Meta.Turn!=q.ExpectedTurn || view.Meta.WorldSeed.HasValue || view.UnavailableSections?.Count!=0 ||
             view.Map?.HexTilesIncluded!=true || view.Map.ExploredHexTiles==null ||
@@ -105,7 +121,8 @@ internal static class BattleApproachFeedback
         string fortBlocker=SimulationOrderToolHandler.FormatVisibleFortificationBlocker(cell,view);
         if (p.DefenderKind is "District" or "MainBorough")
             return fortBlocker.Length>0
-                ? text+$"\nTarget hex observation: {fortBlocker}. Path failure cause is unconfirmed; omit route fields for a direct preview from an adjacent tile."
+                ? text+$"\nTarget hex observation: {fortBlocker}. Path failure cause is unconfirmed"+
+                    (DirectAdvice(p) is string next ? ". "+next : "; omit route fields for a direct preview from an adjacent tile.")
                 : text;
         if (p.DefenderKind!="Army" ||
             FieldIdentity.VisibleForeignArmy(view,p.BattleTileIndex) is not {} target || target.IsInvisible==true ||
@@ -120,7 +137,7 @@ internal static class BattleApproachFeedback
             ? $" {fortBlocker}. Path failure cause is unconfirmed. "
             : " No specific blocker was identified. ";
         return text+"\n"+option+cause+
-            "For a direct preview from the current position, omit all route fields. "+
+            (DirectAdvice(p) ?? "For a direct preview from the current position, omit all route fields.")+" "+
             "For movement, check map_route with the same target and your chosen options.";
     }
 }

@@ -143,6 +143,40 @@ public sealed partial class EmpireTurnToolSession
         palette.OpenAiTools[index] = copy;
     }
 
+    // This is the one optional report review after the last obligation clears.
+    // The numbered clock still shows the configured cap, not a guaranteed next request.
+    internal static bool MarkPinReview(ref DynamicToolPaletteSnapshot palette, EmpireCompleteHumanView view,
+        int seat, int turn, int round, int offeredRound, bool trusted)
+    {
+        if (!trusted || round < 2 || round != offeredRound || view?.Meta is not { IsAlive: true, BridgeVersion: "0.6.20" } m ||
+            seat < 0 || m.EmpireIndex != seat || m.Turn != turn || turn <= 0 ||
+            string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+            !HasDecisionFrame(view) || view.UnavailableSections is not { Count: 0 } ||
+            view.Military.ActiveBattles.Count != 0 || palette.ActiveToolNames.Count != palette.OpenAiTools.Count)
+            return false;
+        const string tool = "acknowledge_report";
+        int index = palette.ActiveToolNames.IndexOf(tool);
+        if (index < 0 || index != palette.ActiveToolNames.LastIndexOf(tool) ||
+            PlayerMissionReports.Pending(view).Where(x => x.Action == BattlePin.Action).Take(2).ToArray() is not [var pin] ||
+            pin.ReportId is not { Length: 64 } id || palette.OpenAiTools[index] is not JsonObject original ||
+            original["function"] is not JsonObject fn || fn["name"]?.ToString() != tool ||
+            fn["parameters"] is not JsonObject schema || schema["properties"] is not JsonObject props ||
+            props["reportId"] is not JsonObject field || field["enum"] is not JsonArray { Count: 1 } ids ||
+            ids[0] is not JsonValue key || !key.TryGetValue<string>(out var offered) || offered != id ||
+            field["description"] is not JsonValue text || !text.TryGetValue<string>(out var old) ||
+            old != $"Pending reportId (1 total, 1 battle result pin(s)): {id[..12]}.... Use exact full 64-hex ID from military reports / wake-up prompt.")
+            return false;
+        var copy = original.DeepClone();
+        copy["function"]!["parameters"]!["properties"]!["reportId"]!["description"] =
+            "Battle pin (1 total). Use the exact 64-hex ID in enum. Reply count is a cap. This wake may end before you see tool results.";
+        palette = new DynamicToolPaletteSnapshot {
+            ActiveToolNames = [..palette.ActiveToolNames], OpenAiTools = [..palette.OpenAiTools],
+            ExcludedToolsWithReason = new(palette.ExcludedToolsWithReason, palette.ExcludedToolsWithReason.Comparer)
+        };
+        palette.OpenAiTools[index] = copy;
+        return true;
+    }
+
     internal static void RefreshHighCapacityExclusionReasons(
         DynamicToolPaletteSnapshot palette,
         EmpireCompleteHumanView current,
