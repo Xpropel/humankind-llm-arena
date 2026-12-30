@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
     private static void RunOccupationAndDemandTests(Action<string,Action> Run)
     {
         RunRefusedDemandQuoteTests(Run);
+        RunNegotiationAlert286Tests(Run);
         static EmpireCompleteHumanView Claim()
         {
             var v=FieldView();v.Meta.Turn=356;

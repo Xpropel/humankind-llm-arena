@@ -341,6 +341,7 @@ public sealed partial class MatchTelemetryRecorder
         if(callResult.CodexUnclosed is {} counts && counts.MatchesFailure(rec))rec.CodexUnclosed=counts;
         LlmCallAuditRecord.ApplyBudgetTelemetry(rec, budgetTelemetry);
         rec.PreviousMoveSegments=callResult.MoveTailCandidate?.Finish(rec);
+        rec.DecisionView=Interlocked.Exchange(ref callResult.DecisionCandidate,null)?.Finish(this,rec,callResult);
         WriteUtf8Atomic(metaFile, JsonSerializer.Serialize(rec, PrettyJson));
 
         lock (_fileLock)

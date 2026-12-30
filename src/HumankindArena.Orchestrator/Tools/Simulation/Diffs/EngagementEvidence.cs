@@ -343,8 +343,12 @@ public sealed partial class SimulationOrderToolHandler
              FieldOperationRules.Visible(before, tile) is { } visHex && !string.IsNullOrEmpty(visHex.DistrictName));
         if (validQueuedTarget && ticket.Succeeded && army != null && army.GoToDestinationTileIndex == tile &&
             source.GoToDestinationTileIndex != tile && ticket.OrderType?.Contains("GoToAndCreateBattle", StringComparison.Ordinal) == true)
-            return PendingApproach(actor,target,tile,me,ticket,before,after,source,army) is {} message
-                ? (OrderOutcomeKind.Applied,message) : wait;
+        {
+            if(PendingApproach(actor,target,tile,me,ticket,before,after,source,army) is not {} message)return wait;
+            if(foe!=null && ConflictingApproachDefense(cmd,ticket,before,after,source,army,tile) is {} conflict)
+                return (OrderOutcomeKind.PendingOrUnverified,conflict);
+            return (OrderOutcomeKind.Applied,message);
+        }
         if (foe==null && disputes?.Any(d=>d==SiegeOrFieldKey(d.Battle))==true)return UnlinkedSiege();
         string move=army!=null && army.Units.Count>0
             ? " Current army MP "+EnginePanelInspector.FormatArmyMpDisplay(army.Units.Min(u=>u.MovementRatio),army.MovementSpeed)+".":"";

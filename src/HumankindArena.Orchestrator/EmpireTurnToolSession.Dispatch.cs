@@ -145,7 +145,7 @@ public sealed partial class EmpireTurnToolSession
     private async Task<ToolProcessOutcome> DispatchNonTerminalToolAsync(
         LlmToolCall tc,
         EmpireCompleteHumanView view,
-        EditableQueueToolHandler.DecisionQueues decisionQueues,
+        EditableQueueToolHandler.DecisionQueues decisionQueues, SurrenderDecision terms,
         CancellationToken ct)
     {
         if (!TryReserveNonTerminalToolDispatch(tc, view, out var spec, out var args, out var handler, out var immediateReject))
@@ -154,6 +154,8 @@ public sealed partial class EmpireTurnToolSession
         if (decisionQueues.CheckBuyout(tc.Id, spec!, args, view) is { } stale) return stale;
         if (handler is EditableQueueToolHandler editor)
             return await editor.ExecuteSelectionAsync(_ctx, tc, spec!, args, view, decisionQueues, ct);
+        if (handler is SimulationOrderToolHandler orders && spec!.Name is ("surrender_terms" or "diplomacy"))
+            return await orders.ExecuteDecisionAsync(_ctx,tc,spec,args,view,terms,ct);
         if (ParallelSafeReadOnlyTools.Contains(tc.Name) && string.Equals(tc.Name,spec!.Name,StringComparison.OrdinalIgnoreCase))
             return await ExecuteQueryAsync(tc,spec,view,()=>handler!.ExecuteAsync(_ctx,tc,spec,args,view,ct),ct);
         return await handler!.ExecuteAsync(_ctx, tc, spec!, args, view, ct);

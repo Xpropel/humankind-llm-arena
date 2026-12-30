@@ -98,6 +98,7 @@ internal sealed partial class Trial
         ExerciseBinding(Verify);
         ExerciseMaxEnvelope(Verify);
         WireSizeControls(Verify);
+        DecisionClockControls(Verify,Edited);
         CheckRetries(Verify);
         CheckRegionLinks(Verify);
         OpeningCityControls(Verify,Edited);

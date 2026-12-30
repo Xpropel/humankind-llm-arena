@@ -24,13 +24,12 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
         "culture_transition"
     };
 
-    public async Task<ToolProcessOutcome> ExecuteAsync(
-        ToolSessionContext ctx,
-        LlmToolCall call,
-        ToolSpec spec,
-        Dictionary<string, string> args,
-        EmpireCompleteHumanView view,
-        CancellationToken ct)
+    public Task<ToolProcessOutcome> ExecuteAsync(ToolSessionContext ctx,LlmToolCall call,ToolSpec spec,
+        Dictionary<string,string> args,EmpireCompleteHumanView view,CancellationToken ct) =>
+        ExecuteDecisionAsync(ctx,call,spec,args,view,null,ct);
+
+    internal async Task<ToolProcessOutcome> ExecuteDecisionAsync(ToolSessionContext ctx,LlmToolCall call,
+        ToolSpec spec,Dictionary<string,string> args,EmpireCompleteHumanView view,SurrenderDecision? decision,CancellationToken ct)
     {
         var audited = new List<(GameActionCommandDto Cmd, GameActionResultDto Res)>();
         string lower = (call.Name ?? spec.Name).Trim().ToLowerInvariant();
@@ -97,6 +96,7 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
                 audited,view,vCode,targetScopeKey);
         }
 
+        if (decision?.Check(cmd,view) is {} rejectedTerms) return rejectedTerms;
         string b1Suffix = FormatB1BuyAllWarningForCommand(cmd, view) is string b1W ? " " + b1W : string.Empty;
         ctx.Recorder?.RecordActionView(ctx.Turn, ctx.EmpireIndex, lower, cmd.ActionType, "pre_action", view, cmd.ActionId);
         var plainMove=lower=="move_army" ? PlainMoveRead.Capture(ctx,view,call.Id,cmd) : null;

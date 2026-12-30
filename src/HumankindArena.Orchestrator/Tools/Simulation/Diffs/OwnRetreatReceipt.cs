@@ -223,6 +223,9 @@ internal sealed record OwnRetreatReceipt(ulong BattleGuid,int NotificationId,int
             var retained=current.Military.RetainedBattleResults.Where(r=>
                 r!=null && r.BattleGuid==old.BattleGuid && r.ObservedAtTurn==input.Meta.Turn &&
                 r.ViewerEmpireIndex==me && r.GameId==input.Meta.GameId && r.LoadId==input.Meta.LoadId &&
+                // History records the cleanup observation time.
+                // A tie cannot establish order. Safe(current) already checks the upper bound.
+                r.ObservedAtFrame is int observed && observed>input.Meta.SandboxFrame &&
                 r.OwnGroupRole==role && r.VictoryType=="Retreat" && r.GroupResult=="Defeat" &&
                 !(role!=old.ViewerTurn.ViewerRole && r.WasSiege!=true) &&
                 !(old.BattleType=="Normal" && r.WasSiege==true) &&

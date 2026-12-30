@@ -29,6 +29,8 @@ public sealed class LlmCallAuditRecord
     // Operator-side receipt only. Never add this digest to a player observation.
     public string? RequestSha256 {get;set;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DecisionViewStamp? DecisionView {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public MoveSegmentStamp? PreviousMoveSegments {get;set;}
     public string? PreviousRoundReceiptId {get;set;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

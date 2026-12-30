@@ -115,6 +115,7 @@ public static partial class ArchitectureUnitTests
             edit?.Invoke(b,f,t);
             return SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(0,cmd,t,b,f);
         }
+        RunApproachConflict286(run,Repeated);
         const string oldRoute="Army 2768: GoTo was active for the submitted tile at F525 and F530.";
         run("SR37-283 previous active tile is no proof of a new approach, pursuit, combat or arrival",()=>
         {

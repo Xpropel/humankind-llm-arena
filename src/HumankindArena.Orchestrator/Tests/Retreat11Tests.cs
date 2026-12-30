@@ -314,6 +314,55 @@ public static partial class ArchitectureUnitTests
                     "Carried a result screen or the other side's withdrawal across turns.");
             }
         });
+        // Keep valid history visible even when it cannot be assigned to this command.
+        static void CheckRetainedFrame(int? delta,bool readable,bool confirmed)
+        {
+            foreach(bool attacking in new[]{false,true})
+            {
+                var a=Frame(0,40,attacking);var z=Frame(0,46,attacking);
+                var cmd=Command(a);var ticket=Ticket();var battle=a.Military.ActiveBattles.Single();
+                a.Meta.IsReady=true;z.Meta.Turn++;z.Military.ActiveBattles.Clear();
+                var retained=new RetainedBattleResult
+                {
+                    GameId=a.Meta.GameId,LoadId=a.Meta.LoadId,ViewerEmpireIndex=0,NotificationId=7,
+                    ObservedAtTurn=a.Meta.Turn,ObservedAtFrame=a.Meta.SandboxFrame+delta,BattleGuid=battle.BattleGuid,
+                    OwnGroupRole=battle.ViewerTurn.OwnGroupRole,GroupResult="Defeat",VictoryType="Retreat",
+                    WasSiege=false,WasAmbush=false,NumberOfRounds=0,NumberOfOwnUnits=1
+                };
+                z.Military.RetainedBattleResults.Add(retained);
+                Assert(HumankindArena.PlayerScope.BattleResultHistory.Safe(z)==readable,
+                    "Unexpected archive visibility at the retention boundary.");
+                var edge=SimulationOrderToolHandler.TryBoundaryEndRound(0,cmd,ticket,a,z);
+                var result=Verify(a,z,ticket,cmd);
+                Assert(confirmed
+                    ? edge?.Outcome==OrderOutcomeKind.Applied && result.Outcome==OrderOutcomeKind.Applied &&
+                      result.Feedback.Contains("confirms withdrawal",StringComparison.Ordinal)
+                    : edge==null && result.Outcome==OrderOutcomeKind.PendingOrUnverified &&
+                      !result.Feedback.Contains("confirms withdrawal",StringComparison.Ordinal),
+                    "Wrong cross-turn retreat disposition for retained frame offset "+delta);
+                Assert(z.Military.RetainedBattleResults.Single()==retained && ticket.Succeeded &&
+                    ticket.PostOrderResponseValue==1,"Readback changed the archive or the accepted ticket.");
+            }
+        }
+        run("R286 retained retreat before the command input stays unverified",()=>CheckRetainedFrame(-1,true,false));
+        run("R286 retained retreat tied with the command input stays unverified",()=>CheckRetainedFrame(0,true,false));
+        run("R286 retained retreat permits the first later frame and inclusive result frame",()=>
+        {
+            CheckRetainedFrame(1,true,true);
+            CheckRetainedFrame(6,true,true);
+            CheckRetainedFrame(7,false,false);
+            CheckRetainedFrame(null,false,false);
+        });
+        run("R286 a carried own notification can still confirm retreat without an archived frame",()=>
+        {
+            var a=Frame(0,40);var z=Frame(0,46);var cmd=Command(a);
+            a.Meta.IsReady=true;z.Meta.Turn++;z.Military.ActiveBattles.Clear();
+            var note=Notice(a,z,visibleOpponent:true);
+            note.Turn=note.FirstSeenTurn=a.Meta.Turn;
+            note.ObservedAtTurn=z.Meta.Turn;note.IsNewThisTurn=false;note.Flags="UsedToBeDeletionLocked";
+            Assert(z.Military.RetainedBattleResults.Count==0 &&
+                Verify(a,z,Ticket(),cmd).Outcome==OrderOutcomeKind.Applied,"Lost the independent carried notice.");
+        });
         run("R278 a result screen without an own withdrawal report stays pending until the bound result",()=>
         {
             var a=Frame(0,6737);var z=Frame(0,6759);

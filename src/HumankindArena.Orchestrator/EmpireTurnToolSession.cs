@@ -230,7 +230,8 @@ public sealed partial class EmpireTurnToolSession
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
             var peace=FinishOpening(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);
-            var decisionQueues = EditableQueueToolHandler.DecisionQueues.Capture(currentView);
+            var selection = (Queues: EditableQueueToolHandler.DecisionQueues.Capture(currentView), Terms: SurrenderDecision.Capture(currentView,_empireIndex,_turn));
+            var point=MatchTelemetryRecorder.DecisionPoint.Capture(_ctx,initialView,currentView,subPhaseIndex,isWakeUpSubPhase);
             string phaseTag = isWakeUpSubPhase ? $" WakeUp(SubPhase#{subPhaseIndex})" : string.Empty;
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);
             Console.WriteLine($"  [LLM T{_turn} E{_empireIndex} ({currentView.EraAndCulture.CurrentFactionName}){phaseTag} Round#{round}/{maxRounds}] Calling {profile.Model} (dynamicTools={palette.ActiveToolNames.Count}, excluded={palette.ExcludedToolsWithReason.Count}, reasoning={profile.ReasoningEffort}, {budgetTag})...");
@@ -254,14 +255,13 @@ public sealed partial class EmpireTurnToolSession
             string? originalAssistantText = callRes.Content;
             if (string.IsNullOrWhiteSpace(callRes.Content) && callRes.ToolCalls.Count > 0)
                 callRes.Content = FormatToolCallsForArchive(callRes.ToolCalls);
+            callRes.DecisionCandidate=complete && syntheticAuditParsed.ParseSucceeded ? point : null;
             var audit = _recorder.RecordLlmCall(
                 _turn,
                 subPhase: subPhaseIndex,
                 callIndexWithinTurn: ComputeCallIndexWithinTurn(subPhaseIndex, round, maxRounds, _config.PlayerRoundsPerTurn, _config.TacticalWakeUpRounds),
-                _empireIndex,
-                _ctx.EnglishEmpireName,
-                currentView.EraAndCulture.CurrentFactionName,
-                currentView.EraAndCulture.CurrentEraIndex,
+                _empireIndex, _ctx.EnglishEmpireName,
+                currentView.EraAndCulture.CurrentFactionName, currentView.EraAndCulture.CurrentEraIndex,
                 sysPrompt,
                 promptForAudit,
                 callRes,
@@ -314,13 +314,13 @@ public sealed partial class EmpireTurnToolSession
             ToolCallAuditLine? wakeInspection=null;
             var panelErrors = new ToolDeliveryProof.FirstPanelFailure.Batch(messages[^1].ToolCalls);
             var toolFeedbackById = new Dictionary<string, string>(StringComparer.Ordinal);
-            bool anyActionFailedInThisRound = false, pendingOrderInRound = false;
+            bool anyActionFailedInThisRound = false, pendingOrderInRound = false, finalRoundMixedMutation = false;
             TrialReplies.TacticalContinuationReceipt? finalTacticalReceipt = null;
-            bool finalRoundMixedMutation = false;
             var nonTerminalCalls = callRes.ToolCalls.Take(callRes.ToolCalls.Count - (pendingEndTurnCall == null ? 0 : 1)).ToList();
             void RecordNonTerminalResult(LlmToolCall tc, ToolProcessOutcome outcome, double elapsedMs, EmpireCompleteHumanView? toolInput = null)
             {
                 var committed = RecordNonTerminalResultCore(tc, outcome, elapsedMs, round, subPhaseIndex, isWakeUpSubPhase, maxRounds, audit.CallSequence, sessionResult, toolFeedbackById, panelErrors, ref anyActionFailedInThisRound, toolInput, inputError);
+                selection.Terms.Observe(tc,outcome);
                 moveTrail?.Observe(audit,committed);
                 if (!isWakeUpSubPhase && tc.Name=="city_buyout") ObserveDistrict(audit,committed,toolInput,outcome,toolFeedbackById);
                 if(cueEligible && round+1<maxRounds && tc.Name is ("city_buyout" or "attack" or "auto_explore") && inputError==null &&
@@ -402,7 +402,7 @@ public sealed partial class EmpireTurnToolSession
                         var callSw = Stopwatch.StartNew();
                         var toolInput = currentView;
                         using var auditScope = new InterruptedTool(_ctx, tc, round, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive", audit.CallSequence);
-                        var outcome = battleBatch.TryHalt(tc, currentView) ?? await DispatchNonTerminalToolAsync(tc, currentView, decisionQueues, ct);
+                        var outcome = battleBatch.TryHalt(tc, currentView) ?? await DispatchNonTerminalToolAsync(tc, currentView, selection.Queues, selection.Terms, ct);
                         callSw.Stop();
                         if (!attachedPreReadAlert && !string.IsNullOrEmpty(preReadSimultaneousAlert))
                         {

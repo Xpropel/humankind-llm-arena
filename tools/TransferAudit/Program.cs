@@ -128,6 +128,7 @@ internal sealed partial class Trial
     J ReadView(string rel,int t,int e,int frame,string hash,bool gz){
         var v=DecodeVerifiedView(rel,t,e,frame,hash,gz);
         RecordFields(v,hash,gz,t,e,frame);
+        RememberDecisionView(v,hash,gz,t,e,frame);
         StoreRosters(v,t,e,frame,hash);
         NoteEngagements(v,t,e,frame);
         CompareSample(v,t,e,frame,hash);
@@ -221,6 +222,7 @@ internal sealed partial class Trial
         Store("procession-openings.json",ProcessionOpenings(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("xs-max.json",RelayProof());
         Store("wire-sizes.json",WireSizeReport());
+        Store("decision-views.json",DecisionViewReport());
         Store("expired-panel-openings.json",ExpiredPanelOpenings(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("opening-city-positions.json",OpeningCityReport(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         if(MixedAttempt())Store("mixed-max.json",MixedProof());
