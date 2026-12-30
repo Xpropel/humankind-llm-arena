@@ -357,6 +357,7 @@ void verify_four_way_terminal(const fs::path& run_dir,
                               bool manifest_confirmed_end,
                               bool has_min_frame,
                               std::int64_t min_board_frame,
+                              const std::vector<JsonValue>& tm_rows,
                               const std::vector<JsonValue>& aa_rows,
                               bool& out_has_full_terminal,
                               std::vector<AuditExtraFailure>& failures) {
@@ -367,7 +368,7 @@ void verify_four_way_terminal(const fs::path& run_dir,
         audit_strict_reference_and_terminal_extras(
             run_dir, ref_turns, has_manifest ? &manifest_doc : nullptr, has_manifest,
             has_board ? &board_doc : nullptr, has_board, res_parsed ? &res_doc : nullptr,
-            has_res_file, res_parsed, has_min_frame, min_board_frame, aa_rows, failures);
+            has_res_file, res_parsed, has_min_frame, min_board_frame, tm_rows, aa_rows, failures);
     }
     const JsonValue* m_gr = has_manifest ? manifest_doc.find("GameResult") : nullptr;
     const JsonValue* m_fs = has_manifest ? manifest_doc.find("FinalStandings") : nullptr;
@@ -490,7 +491,8 @@ void audit_sr16_consistency(const fs::path& run_dir,
     bool has_full_terminal = false;
     const bool manifest_confirmed_end = manifest.has_confirmed_end && manifest.confirmed_game_end;
     verify_four_way_terminal(run_dir, ref_turns, manifest_doc, has_m, board_doc, has_b,
-                             has_terminal_schema, full_schema, manifest_confirmed_end, has_min_frame, min_board_frame, aa_rows, has_full_terminal, out_failures);
+                             has_terminal_schema, full_schema, manifest_confirmed_end, has_min_frame, min_board_frame,
+                             tm_rows, aa_rows, has_full_terminal, out_failures);
     if (has_m) check_redacted_config(manifest_doc, required_seats, has_full_terminal, out_failures);
 }
 

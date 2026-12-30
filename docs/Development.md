@@ -59,6 +59,12 @@ Verify the unused boundary, the original journal digests and the current game, l
 
 The spectator has access to the whole world. Keep spectator captures and operator records outside all player requests. A battle report describes that battle. For the overall winner, require a published game result and check the final roster against the active victory rule.
 
+## Check a reported elimination
+
+Compare the declared player count with the distinct seat indices in the overview and the turn barrier. Require an explicit life state for each relevant seat. Treat a missing row, a duplicate index or an absent boolean as incomplete evidence. A selected controller can lose its last unit while a different player remains alive.
+
+Record the first game-end signal and the later publication of standings separately. Check the order of both observations against the release of the last played turn. Compare seat identities, life states and exact fame before comparing zero-based and one-based ranks. Preserve the original records if any comparison fails.
+
 ## Model configuration and test coverage
 
 The [sample profiles](../scripts/profiles) document the parameter structure, including a [four-seat example](../scripts/profiles/xs-deepseek-1214.example.json). They contain no user credentials. The reserved host `relay.example.invalid` cannot serve live requests. A separate runtime environment manages real endpoints, model permissions and credentials.

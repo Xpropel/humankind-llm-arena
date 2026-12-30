@@ -346,7 +346,8 @@ public static class ControlAuditPort
                      scores[emp].TryGetDecimal(out decimal bf) && sf == bf;
             }
         }
-        if (ok) ok = AuditPort.VerifyTerminalExtrasJson(m, w, order.Select(x => (long)x.GetInt32()).ToList(), board.GetProperty("FinalFamePerEmpireIndex"), reference.GetProperty("Turn").GetInt32(), r.GetProperty("Turn").GetInt32(), runDir, reference.GetProperty("FingerprintVersion").GetInt32());
+        if (ok) ok = AuditPort.VerifyTerminalExtrasJson(m, w, order.Select(x => (long)x.GetInt32()).ToList(), board.GetProperty("FinalFamePerEmpireIndex"), reference.GetProperty("Turn").GetInt32(), r.GetProperty("Turn").GetInt32(), runDir,
+            reference.GetProperty("FingerprintVersion").GetInt32(), reference, r);
         if (!ok) throw new InvalidDataException("game result does not match the original score provider");
         return true;
     }

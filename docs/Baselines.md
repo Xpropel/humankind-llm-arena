@@ -15,6 +15,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r289` | Verified army selectors, order intent and wake decisions. Two live turns checked after a protected reload. | 3,716 |
 | `sr37-r290` | Updated battle reserve and diplomatic gift checks, lookup feedback and the local spectator. See the verification scope below. | 3,731 |
 | `sr37-r291` | Focused tactical reads, catalog paging, controller checks and comparisons between player views and simulation data. | 3,747 |
+| `sr37-r292` | Complete player rosters, deployment guidance, observation times and final standings. | 3,756 |
 
 ### SHA-256 of the original packages
 
@@ -31,6 +32,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R289 | `BA2FD30ECD5BDE145B8A901770819CB62ACDAF73BE42EAFF310852F39E4D5DB7` |
 | R290 | `4A86B7DA4CF09FAD799D8106CFEB1B9EA14E0C290CD5DD88630B57E94E6748CF` |
 | R291 | `AE76B23D51976DCA58C411C9EC49FEFFB83D77017C7E53AF26C159C9808A053F` |
+| R292 | `285D6F3ED7A26C556F895EB35D501E362CFD3BFB26761DB98EAC52E2FBBDFB08` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -221,6 +223,21 @@ The [spectator](../tools/Observer/atlas/Atlas.md) distinguishes an outpost under
 - The public spectator passed 18 synthetic checks. A separate local check used a recording with three segments and a live map feed. Four viewport widths from 360 to 1,440 pixels passed the layout check. These checks cover the observer only.
 - The source diagnostics retain raw disagreements and pending receipts. An explanation earns no additional order or delivery credit. Full match completion and every possible tactical or diplomatic order remain outside this verification scope. The formal research gate remains closed.
 - Two end-of-game cases still need independent checks. A missing roster row can obscure a surviving seat. The native strict audit can also disagree with a managed result when the first end signal and the published standings arrive on different frames. Check the declared roster and both observations before drawing a conclusion.
+
+## R292 changes
+
+A missing seat can make a match appear to have ended. The runner checks the declared number of major empires, explicit life states and the identities of the selected controllers. A surviving controlled player can keep playing. If every selected controller has been eliminated, the runner can stop without manufacturing a winner or recording an extra turn.
+
+A unit on the player's deployment roster may have no visible marker yet. The battle report identifies the available placement view and keeps deployment requests separate from combat targets. This guidance does not issue an order.
+
+The game may announce its end before publishing the standings. The native and managed audits check the order of these observations and compare the final players, life states, ranks and fame. The transfer audit also checks the opening map in its current section and can explain a historical panel when another seat's observation falls between two records. The original delivery discrepancy remains visible.
+
+### R292 verification
+
+- The private build passed 6,655 managed tests and 212 native self-tests. Of the 14 new roster and deployment cases, eight failed against the preceding behavior. The transfer audit passed 21,616 synthetic controls. The observer and scenario tools each passed 47 self-tests.
+- All six fog-of-war pairs passed across 24 seat trials, including detection of the deliberately exposed data. The 411-entry matrix matched and the strict scan found no unapproved fallbacks across 4,496 sites. Historical checks covered 36 frames from eight earlier recordings.
+- Five offline release checks and five checks against the installed bridge and contracts passed. The source archive matched 3,756 digests. The spectator passed 18 synthetic checks.
+- These results cover the original build and the named offline checks. They do not certify an entire live match, every order in the game or a fresh build of the public checkout. The formal research gate stays closed.
 
 ## Import policy
 

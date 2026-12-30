@@ -11,7 +11,7 @@ using System.Xml.Linq;
 /// C# port of tools/PlayerDataAudit/verify_player_campaign.py + test_player_campaign.py scope checks.
 /// All fixtures are synthetic and confined to temporary directories (zero game or provider calls).
 /// </summary>
-public static class VerifyPlayerCampaignPort
+public static partial class VerifyPlayerCampaignPort
 {
     private const string CampaignMode = "--player-campaign";
     private static readonly string[] IdKeys = { "Host", "Bridge", "Contracts", "Simulation", "Client", "ManualsSha256" };
@@ -23,6 +23,7 @@ public static class VerifyPlayerCampaignPort
         string release = ReadReleaseVersion(root);
         int fpVersion = ReadFingerprintVersion(root);
         RunScopeGateSelfTests(release);
+        TerminalPublicationCases(release, fpVersion);
         string toolDll = Path.Combine(root, "tools", "PlayerDataAudit", "bin", "Release", "net8.0", "PlayerDataAudit.dll");
         if (!File.Exists(toolDll))
         {
@@ -35,7 +36,6 @@ public static class VerifyPlayerCampaignPort
         RunCampaignTrials(root, toolDll, release, fpVersion);
         return 0;
     }
-
     public static void Verify(string repoRoot, string toolDll, int? fingerprintVersion = null)
     {
         string root = Path.GetFullPath(repoRoot);

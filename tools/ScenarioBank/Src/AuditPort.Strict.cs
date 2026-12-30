@@ -1,4 +1,5 @@
 using System;
+using HumankindArena.Audit;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -68,8 +69,10 @@ public static partial class AuditPort
     /// scenario_reference.Build.Game, matching sibling Build keys (e.g. Client),
     /// and InitialEndSignal.{EndGameStatus,CurrentSandboxState}.
     /// </summary>
-    internal static bool VerifyStrictBuildAndSignal(JsonObject manifest, JsonObject? refDoc, JsonObject witness, long fpv)
+    private static bool VerifyStrictBuildAndSignal(JsonObject manifest, JsonObject? refDoc, JsonObject witness, long fpv,
+        TerminalPublicationClock? clock, JsonObject? official, out bool split)
     {
+        split = false;
         if (fpv < 14) return true;
         JsonObject? mBuild = ScenarioJson.GetObj(manifest, "Build");
         JsonObject? mGame = mBuild != null ? ScenarioJson.GetObj(mBuild, "Game") : null;
@@ -97,6 +100,12 @@ public static partial class AuditPort
         }
         if (witness.TryGetPropertyValue("InitialEndSignal", out JsonNode? iesNode) && iesNode is JsonObject ies)
         {
+            // Only the paired metric and result readers may authorize a delayed publication.
+            if (clock != null && official != null && clock.Matches(witness, official))
+            {
+                split = true;
+                return true;
+            }
             if (ScenarioJson.GetStrOrNull(ies, "EndGameStatus") != "EndGame") return false;
             if (ScenarioJson.GetStrOrNull(ies, "CurrentSandboxState") != "SandboxState_GameOver") return false;
         }

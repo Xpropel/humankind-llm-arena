@@ -9,7 +9,7 @@ namespace HumankindArena.ScenarioBank;
 /// C# port of tools/ScenarioBank/test_control_audit.py.
 /// Exercises ControlAuditPort.Evidence, CheckCalls, ToolDigest, ReadJson, and NativeResult.
 /// </summary>
-public static class SbTestControlAuditPort
+public static partial class SbTestControlAuditPort
 {
     private sealed class Fixture : IDisposable
     {
@@ -359,6 +359,7 @@ public static class SbTestControlAuditPort
         }
         Reset();
         ScenarioJson.Check(ControlAuditPort.NativeResult(f.Root) == true, "v14 nominal terminal accepted");
+        PlayedPublicationCases(f.Root, f.Manifest, f.Reference, witness, result);
         foreach (string mode in new[] { "missing_final", "missing_signal", "signal_early_frame", "signal_unplayed_round", "score_plugin_mismatch" })
         {
             Reset();

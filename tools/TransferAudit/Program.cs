@@ -304,6 +304,7 @@ internal sealed partial class Trial
         Store("retired-panel-batches.json",HistoryFollowupReport());
         Store("retired-text-only.json",RetiredTextReport());
         Store("retired-wake-panels.json",WakeHistoryReport());
+        Store("retired-confirmation-interleaving.json",ConfirmationInterleavingReport(Request,DecodeVerifiedView));
         Store("pending-conversions.json",new{DiagnosticOnly=true,HistoricalCredit=0,Rows=conversionReadings});
         Store("local-packing.json",new{DiagnosticOnly=true,
             Scope="Locally archived CLI inputs after an interrupted attempt. Receipt, model activity and usage remain unknown. Scores unchanged.",

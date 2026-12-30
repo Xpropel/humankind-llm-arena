@@ -66,7 +66,8 @@ public sealed partial class ArenaMatchRunner
             throw new InvalidOperationException($"Live player inputs require matching HumankindLLMBridge {ArenaRelease.Current} and Contracts binaries.");
 
         // 2. Start a new match (leaving any old match first when --start-fresh is set) BEFORE switching to ZeroRender
-        var overview = await _bridge.GetOverviewAsync(fresh: true, ct);
+        var overview = startFresh ? await _bridge.GetOverviewAsync(fresh:true,ct)
+            : await _bridge.ReadControllerOverviewAsync(ct);
         int? previousWorldSeed = overview.WorldSeed;
         if (Prepared==null && (overview.Session?.PreparationState=="Held" ||
             resumeRunDirectory!=null && File.Exists(Path.Combine(resumeRunDirectory,"scenario_reference.json"))))
@@ -112,9 +113,11 @@ public sealed partial class ArenaMatchRunner
         }
         else
         {
-            Console.WriteLine($"[Arena] Attached to active match: Turn={overview.Turn}, MajorEmpires={overview.MajorEmpires.Count}, World={overview.WorldWidth}x{overview.WorldHeight}");
+            Console.WriteLine($"[Arena] Attached to active match: Turn={overview.Turn}, MajorEmpires={overview.MajorEmpires?.Count}, World={overview.WorldWidth}x{overview.WorldHeight}");
         }
 
+        if (IsMatchOngoing(overview.EndGameStatus,overview.CurrentSandboxState))
+            RequireCompleteRoster(overview,overview.ReadSeatCount());
         _bridge.BindLiveMatch(overview);
         if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
             MatchTelemetryRecorder.ValidateResume(resumeRunDirectory, overview, _config);
@@ -209,7 +212,7 @@ public sealed partial class ArenaMatchRunner
 
             while (!ct.IsCancellationRequested)
             {
-                overview = await _bridge.GetOverviewAsync(fresh: true, ct);
+                overview = await _bridge.ReadControllerOverviewAsync(ct);
                 if (!overview.IsInGame)
                 {
                     finalStatus = "Stopped";
@@ -240,6 +243,7 @@ public sealed partial class ArenaMatchRunner
                 Console.WriteLine();
                 Console.WriteLine($"==================== TURN {currentTurn} / {_config.MaxTurns} ====================");
 
+                RequireCompleteRoster(overview,initialSeats.Length);
                 var aliveLlmEmpires = overview.MajorEmpires
                     .Where(e => e.IsAlive && llmEmpireIndices.Contains(e.EmpireIndex))
                     .OrderBy(e => e.EmpireIndex)
@@ -247,6 +251,7 @@ public sealed partial class ArenaMatchRunner
 
                 if (aliveLlmEmpires.Count == 0)
                 {
+                    await VerifyNoLiveControllersAsync(overview,llmEmpireIndices,ct);
                     finalStatus = "Completed";
                     completionReason = "No alive LLM-controlled empires remaining.";
                     break;
@@ -606,8 +611,8 @@ public sealed partial class ArenaMatchRunner
         var deadline = DateTimeOffset.UtcNow.AddSeconds(timeoutSec);
         while (DateTimeOffset.UtcNow < deadline && !ct.IsCancellationRequested)
         {
-            var ov = await _bridge.GetOverviewAsync(fresh: true, ct);
-            if (ov.IsInGame && ov.MajorEmpires.Count > 0 &&
+            var ov = await _bridge.ReadControllerOverviewAsync(ct);
+            if (ov.IsInGame && ov.MajorEmpires is {Count:>0} &&
                 (!oldWorldSeedToAvoid.HasValue || (ov.WorldSeed.HasValue && ov.WorldSeed != oldWorldSeedToAvoid.Value && ov.Turn is >=0 and <=2)))
             {
                 Console.WriteLine($"[Arena] Match Started! Turn={ov.Turn}, World={ov.WorldWidth}x{ov.WorldHeight}, Seed={ov.WorldSeed}, MajorEmpires={ov.MajorEmpires.Count}");

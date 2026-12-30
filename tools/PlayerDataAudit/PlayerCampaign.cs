@@ -2,6 +2,7 @@ using HumankindArena.Audit;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 // Audit the human views opened for decisions. Controller and boundary files
 // establish scope only. They never enter the field walker or the temporal cache.
@@ -226,8 +227,12 @@ internal sealed partial class PlayerCampaign
         var sizes=new List<int>();
         bool marker=false;
         long calls=0;
+        var publication = terminal && signature == 14
+            ? new TerminalPublicationClock(JsonObject.Create(manifest)!, JsonObject.Create(reference)!) : null;
         foreach(var row in Lines("turn_metrics.jsonl"))
         {
+            // Observe once while each checked row is alive. Never re-read or re-hash the journal.
+            publication?.Observe(JsonObject.Create(row)!);
             int t=Number(row,"Turn"), frame=Number(row,"OpeningFrame");
             if (between.TryGetValue(t,out var pause))
                 Need(pause.Frame==previousFollowing && frame>=pause.Frame,
@@ -275,7 +280,7 @@ internal sealed partial class PlayerCampaign
              Number(manifest,"LastRecordedTurn")==last+(marker?1:0) &&
              (resumed ? calls<=recorded : calls==recorded),
              "Inconsistent campaign length or player call total.");
-        int endFrame=Finish(lastObserved,previousFollowing);
+        int endFrame=Finish(lastObserved,previousFollowing,marker ? null : publication);
         return new(1,terminal ? "NativeScoreboard" : "HeldAtStop",signature,start,last,completed,lastObserved,
             endFrame,size,players.Length,players.Length==size,adjacent,sizes.ToArray(),
             !manual ? "NotRequested" : signature>=13 ? "HookBound" : "LegacyNoHookEvidence",continuations,

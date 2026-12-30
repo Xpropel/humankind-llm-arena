@@ -3,6 +3,7 @@
 #include "audit_deferred_settlement.hpp"
 #include "audit_request_proof.hpp"
 #include "audit_scoreboard_manifest.hpp"
+#include "audit_signal_clock.hpp"
 #include "secret_scan.hpp"
 
 #include <cctype>
@@ -406,6 +407,7 @@ void audit_strict_reference_and_terminal_extras(const fs::path& run_dir,
                                                 bool res_parsed,
                                                 bool has_min_frame,
                                                 std::int64_t min_board_frame,
+                                                const std::vector<JsonValue>& tm_rows,
                                                 const std::vector<JsonValue>& aa_rows,
                                                 std::vector<AuditExtraFailure>& failures) {
     // 1. E09: scenario_reference.json is mandatory under strict full admission schema.
@@ -492,7 +494,9 @@ void audit_strict_reference_and_terminal_extras(const fs::path& run_dir,
         const JsonValue* bf = board_doc->find("SandboxFrame");
         if (b_ies == nullptr || !b_ies->is_object()) {
             failures.push_back({"SCOREBOARD_INITIAL_END_SIGNAL_MISSING", "native_scoreboard.json missing InitialEndSignal"});
-        } else {
+        } else if (!(strict_v14 && has_manifest && manifest_doc && has_min_frame && has_res_file && res_parsed && res_doc &&
+                     signal_clock::separate_publication(*board_doc, *manifest_doc, ref_doc, *res_doc,
+                                                        tm_rows, ref_turns, min_board_frame))) {
             const JsonValue* es = b_ies->find("EndGameStatus");
             const JsonValue* css = b_ies->find("CurrentSandboxState");
             const JsonValue* it = b_ies->find("Turn");

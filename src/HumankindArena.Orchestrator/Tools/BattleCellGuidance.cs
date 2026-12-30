@@ -203,6 +203,17 @@ internal static class BattleCellGuidance
             b.BattleState=="ContenderRound" && b.EmpirePlayingIndex>=0 && b.EmpirePlayingIndex!=seat;
     }
 
+    // Both callers already verified the battle, participant phase and active seat.
+    // Require a bound player projection before specializing the existing refusal.
+    internal static bool BoundDeployment(EmpireCompleteHumanView v,BattleCompleteState b) =>
+        b.BattleState=="Deployment" && v.Meta.BridgeVersion=="0.6.20" &&
+        BoundObservation(v,v.Meta.EmpireIndex,v.Meta.Turn) && v.Meta.EmpireIndex<v.Meta.NumberOfMajorEmpires &&
+        b.ViewerTurn.AutoDeploy==false && DeploymentEndChecks.OwnParticipant(b,v.Meta.EmpireIndex) &&
+        !b.NativeBattleIndex.HasValue && b.ViewerBattleSlot is int slot && slot>=0 &&
+        slot<v.Military.ActiveBattles.Count && ReferenceEquals(v.Military.ActiveBattles[slot],b) &&
+        b.Report?.Warnings is {Count:0} && b.Report.Units is {Count:>0} && !b.Report.Units.Any(u=>u==null) &&
+        v.Map?.HexTilesIncluded==true && v.Map.ExploredHexTiles!=null && !v.Map.ExploredHexTiles.Any(h=>h==null);
+
     internal static ToolProcessOutcome? Unconfirmed(EmpireCompleteHumanView v,ulong id,ulong actor,int tile,
         int? via,bool needOpponent)
     {
@@ -210,7 +221,9 @@ internal static class BattleCellGuidance
             via is int other && !TacticalRules.LiveCell(v,b,other))return null;
         // Do not diagnose occupancy from partial or contradictory views. The
         // public request could not be bound, even though the cell is in sight.
-        string hint=needOpponent
+        string hint=BoundDeployment(v,b)
+            ? $"Check battle:{id}:roster for placement. Attack previews require your combat round."
+            : needOpponent
             ? $"A visible attack or approach target could not be confirmed. Check battle:{id}:targets."
             : $"This cell is in sight. No matching cursor action was confirmed. Check battle:{id}:unit:{actor} for move candidates or battle:{id}:targets for visible contacts.";
         int width=v.Meta.WorldWidth;

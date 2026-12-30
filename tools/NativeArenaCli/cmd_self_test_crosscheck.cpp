@@ -5,6 +5,7 @@
 #include "audit_release.hpp"
 #include "audit_request_proof.hpp"
 #include "audit_terminal.hpp"
+#include "cmd_self_test_signal_clock.hpp"
 #include "audit_scoreboard_manifest.hpp"
 #include "json_mini.hpp"
 
@@ -542,6 +543,7 @@ void run(int& passed, int& failed) {
 
 void run_terminal_crosscheck_selftest(int& passed, int& failed) {
     loss_test::run(passed, failed);
+    signal_clock_test::run(TempDirTc{}.path, write_tc, check_tc, passed, failed);
     std::vector<AuditExtraFailure> errs;
     const bool base_ok = run_one_mode("ok", errs) && errs.empty();
     check_tc(base_ok, "terminal-crosscheck passes aligned 4-way standings + ref + operator_control", passed, failed);

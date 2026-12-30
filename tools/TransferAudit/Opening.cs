@@ -32,6 +32,40 @@ internal sealed partial class Trial
     static string UniqueOpeningLine(string[] block,string prefix) =>
         block.Where(s=>s.StartsWith(prefix,StringComparison.Ordinal)).Take(2).ToArray() is [var only]?only:"";
 
+    // The current index can be clipped by the military budget. A player can
+    // paste an old index (even its headings) into mail or the notebook.
+    static string OpeningMapLine(string[] lines)
+    {
+        const string title="## [L2.9] Spatial Orientation, Full Military Rosters & Comprehensive Diplomacy";
+        const string prefix="### Spatial Orientation Index";
+        bool hud=false,military=false;
+        string row="";
+        foreach(string line in lines){
+            bool Starts(string key)=>line.StartsWith(key,StringComparison.Ordinal);
+            if(Starts("<!-- LAYER 3:") || Starts("<!-- LAYER 4:") ||
+               Starts("# [L3") || Starts("## [L3") || Starts("### [L3") ||
+               Starts("# [L4") || Starts("## [L4") || Starts("### [L4"))break;
+            if(Starts("# [L2] Turn ")){
+                if(hud)return "";
+                hud=true;
+                continue;
+            }
+            if(!hud)continue;
+            if(line=="---")break;
+            if(Starts("## [L2.9]")){
+                if(military || line!=title)return "";
+                military=true;
+                continue;
+            }
+            if(!military)continue;
+            if(Starts("# [L") || Starts("## [L") || Starts("### Diplomacy, Trade,"))break;
+            if(!Starts(prefix))continue;
+            if(row.Length!=0 || !Starts(prefix+" (Map `"))return "";
+            row=line;
+        }
+        return row;
+    }
+
     // Parse the published counters, never fill a missing number from the player DTO.
     // Reaching a custom last era does not by itself prove a zero requirement.
     static (string Earned,string Required) OpeningStarValues(string[] lines)
@@ -141,7 +175,7 @@ internal sealed partial class Trial
         var stars=OpeningStarValues(bar);
         string fame=UniqueOpeningLine(bar,"- **Fame & Standings**: ");
         string money=UniqueOpeningLine(bar,"- **Macro Yields & Stocks**: ");
-        string map=FirstLine(lines,"### Spatial Orientation Index");
+        string map=OpeningMapLine(lines);
         const string num=@"([+-]?[0-9]+(?:\.[0-9]+)?)";
         void Fact(string key,string expected,string actual)=>CheckValue("SeatToPrompt",turn,seat,1,frame,key,expected,actual);
         void Quantity(string key,decimal? value,string text,string re,int n=1){

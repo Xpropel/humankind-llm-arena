@@ -90,6 +90,7 @@ internal sealed partial class Trial
         Verify(Saw("OverviewToSeat","MoneyStockExact","Mismatch"),"01.false-money");
         checks.Clear();CompareWire(seat,1,0,frame);
         CheckOpeningStarValues(Verify);
+        CheckOpeningSight(Verify);
         Verify(Saw("SeatToPrompt","MoneyStockExact","Match"),"02.original");
         checks.Clear();CompareWire(shifted,1,0,frame);
         Verify(Saw("SeatToPrompt","MoneyStockExact","Mismatch"),"02.amount");

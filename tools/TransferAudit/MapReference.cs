@@ -21,14 +21,17 @@ internal sealed partial class Trial
         Require(explored==e.I("Explored")&&visibleCount==e.I("Visible") &&
             Enumerable.Range(size,known.Length*8-size).All(i=>!Bit(known,i)&&!Bit(visible,i)),"Native mask count conflict");
         var published=new HashSet<int>();
-        int leak=0,duplicates=0,badPosition=0,wrongSight=0,invalid=0;
+        int leak=0,duplicates=0,badPosition=0,wrongSight=0,invalid=0,covered=0;
         var tiles=view.At("Map.ExploredHexTiles");
         if(tiles.ValueKind!=System.Text.Json.JsonValueKind.Array){compare("Cells","present","");return;}
         foreach(var cell in tiles.EnumerateArray()){
             int i=cell.I("TileIndex");
             if(i<0 || i>=size){invalid++;continue;}
-            if(!published.Add(i))duplicates++;
+            bool first=published.Add(i);
+            if(!first)duplicates++;
+            // Keep counting every leaked row. Only distinct known cells cover the explored set.
             if(!Bit(known,i))leak++;
+            else if(first)covered++;
             if(cell.I("Column")!=i%w || cell.I("Row")!=i/w)badPosition++;
             if(Bit(visible,i)?cell.S("VisibilityState")!="LiveVisible":cell.S("VisibilityState") is not ("ExploredFogged" or "Detected"))wrongSight++;
         }
@@ -37,6 +40,6 @@ internal sealed partial class Trial
         compare("Duplicates","0",duplicates.ToString());
         compare("InvalidMapIndex","0",invalid.ToString());
         compare("InvalidCoords","0",badPosition.ToString());
-        compare("OmittedExplored","0",(explored-published.Count+leak).ToString());
+        compare("OmittedExplored","0",(explored-covered).ToString());
     }
 }

@@ -50,6 +50,7 @@ internal sealed partial class Trial
         ExpiredPanelOpeningControls(check,Change);
         CampAssetControls(check,Change);
         OwnConfirmationControls(check,Change);
+        ConfirmationInterleavingControls(check,Change);
         UpgradeFaithControls(check,Change);
         UpgradeFaithBindingControls(check,Change);
         SampleCostControls(check,Change);

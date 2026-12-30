@@ -67,6 +67,7 @@ public static partial class ArchitectureUnitTests
 
     private static void RunEliminationGuardTests(Action<string,Action> run)
     {
+        ControllerCoverage292Tests(run);
         static ArenaMatchConfig Config()=>new(){EmpireCount=2,PlayerSeats=[0,1],RequireManualBattles=true,MapDiskSyncMode="Disabled"};
         static BridgeApiClient Client(LifeReplay data)
         {

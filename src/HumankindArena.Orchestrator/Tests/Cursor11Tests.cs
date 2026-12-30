@@ -8,6 +8,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void Cursor11Tests(Action<string,Action> run)
     {
+        DeploymentDiscovery292Tests(run);
         static BattleCellResult Pair(BattleCellRequest q,bool moving=true)
         {
             return new(){Selection=q,Action=moving?TacticalRules.MoveAttack:TacticalRules.Attack,

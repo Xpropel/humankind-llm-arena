@@ -38,7 +38,9 @@ public static partial class AuditPort
         return true;
     }
 
-    private static List<JsonObject> ReadEvents(string path)
+    private static List<JsonObject> ReadEvents(string path) => ReadEvents(path, exactDecimals: false);
+
+    private static List<JsonObject> ReadEvents(string path, bool exactDecimals)
     {
         ScenarioJson.NoSymlink(path);
         byte[] bytes = File.ReadAllBytes(path);
@@ -53,7 +55,8 @@ public static partial class AuditPort
             string line = text.Substring(pos, end - pos);
             pos = end < text.Length && text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
             if (string.IsNullOrWhiteSpace(line)) continue;
-            rows.Add(ScenarioJson.ReadStrictObjectFromBytes(StrictUtf8NoBom.GetBytes(line), rejectDuplicateKeys: true));
+            rows.Add(ScenarioJson.ReadStrictObjectFromBytes(StrictUtf8NoBom.GetBytes(line),
+                rejectDuplicateKeys: true, exactDecimals: exactDecimals));
         }
         return rows;
     }

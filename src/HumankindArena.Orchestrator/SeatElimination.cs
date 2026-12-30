@@ -7,7 +7,7 @@ namespace HumankindArena.Orchestrator;
 // silently become false, so a negative reading requires explicit typed rows.
 internal static class LifeObservation
 {
-    internal static void RequireExplicit(string raw,string property)
+    internal static void RequireExplicit(string raw,string property,int? declaredCount=null)
     {
         static JsonElement Single(JsonElement node,string key)
         {
@@ -17,6 +17,12 @@ internal static class LifeObservation
             throw new InvalidDataException("Missing or ambiguous life evidence.");
         }
         using var doc=JsonDocument.Parse(raw);
+        if (declaredCount is int expected)
+        {
+            var value=Single(doc.RootElement,"NumberOfMajorEmpires");
+            if (value.ValueKind!=JsonValueKind.Number || !value.TryGetInt32(out int count) || count!=expected)
+                throw new InvalidDataException("Invalid declared empire count.");
+        }
         var rows=Single(doc.RootElement,property);
         if(rows.ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Missing player roster.");
         var seats=new HashSet<int>();
@@ -133,6 +139,34 @@ public sealed partial class ArenaMatchRunner
         state.Config.EnableTacticalBattles==config.EnableTacticalBattles &&
         state.Config.RequireManualBattles==config.RequireManualBattles &&
         (!config.RequireManualBattles || PlayerControlAudit.CurrentManualControl(state));
+
+    internal static void RequireCompleteRoster(GameOverviewDto frame,int count)
+    {
+        if (!frame.IsInGame || count<=0 || frame.NumberOfMajorEmpires!=count ||
+            frame.MajorEmpires?.Count!=count || frame.MajorEmpires.Any(e=>e==null) ||
+            !frame.MajorEmpires.Select(e=>e.EmpireIndex).Order().SequenceEqual(Enumerable.Range(0,count)))
+            throw new InvalidDataException("Incomplete or changed major empire roster. Cannot determine the active players.");
+    }
+
+    // A capped selection keeps its original IDs. A surviving native seat must
+    // never replace a lost controller or prevent a valid end of player control.
+    private async Task VerifyNoLiveControllersAsync(GameOverviewDto frame,List<int> controllers,CancellationToken ct)
+    {
+        var state=await ReadSeatRegisterAsync(frame.GameId,frame.LoadId,frame.ReadFrame(),ct);
+        if (state==null || !ControlsIntact(state,_config) || state.SnapshotReadable==false ||
+            !string.IsNullOrEmpty(state.SnapshotUnavailableReason) ||
+            state.Config.LlmControlledEmpireIndices==null || controllers.Count==0 ||
+            (_config.PlayerSeats is { } requested
+                ? controllers.Except(requested).Any() || frame.MajorEmpires.Any(e=>e.IsAlive && requested.Contains(e.EmpireIndex))
+                : _config.EmpireCount>=frame.MajorEmpires.Count && frame.MajorEmpires.Any(e=>e.IsAlive)) ||
+            !state.Config.LlmControlledEmpireIndices.Order().SequenceEqual(controllers.Order()) ||
+            state.Empires.Count!=frame.MajorEmpires.Count || state.Empires.Any(e=>e==null) ||
+            !state.Empires.Select(e=>e.EmpireIndex).Order().SequenceEqual(Enumerable.Range(0,frame.MajorEmpires.Count)) ||
+            state.Empires.Any(e=>e.IsLlmControlled!=controllers.Contains(e.EmpireIndex) ||
+                e.IsAlive!=frame.MajorEmpires.Single(m=>m.EmpireIndex==e.EmpireIndex).IsAlive) ||
+            controllers.Any(i=>!ConfirmedElimination(frame,state,frame.ReadTurn(),i)))
+            throw new InvalidDataException("Cannot confirm loss of every controlled seat in the current turn barrier.");
+    }
 
     // Budget exhaustion or an unavailable response is never a vote.
     // A genuine provider interruption must continue to pause the run.

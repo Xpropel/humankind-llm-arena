@@ -51,7 +51,7 @@ void collect_invalid_tool_batch_seqs(const std::filesystem::path& run_dir,
                                      std::set<std::int64_t>& out_seqs);
 
 // E09: mandatory scenario_reference.json, manifest/ref Build.Game, sibling Build.Client parity,
-// and strict v14 InitialEndSignal.{EndGameStatus,CurrentSandboxState}.
+// and strict v14 InitialEndSignal.{EndGameStatus,CurrentSandboxState} with the final played clock.
 void audit_strict_reference_and_terminal_extras(const std::filesystem::path& run_dir,
                                                 const std::set<std::int64_t>& ref_turns,
                                                 const JsonValue* manifest_doc,
@@ -63,6 +63,7 @@ void audit_strict_reference_and_terminal_extras(const std::filesystem::path& run
                                                 bool res_parsed,
                                                 bool has_min_frame,
                                                 std::int64_t min_board_frame,
+                                                const std::vector<JsonValue>& tm_rows,
                                                 const std::vector<JsonValue>& aa_rows,
                                                 std::vector<AuditExtraFailure>& failures);
 

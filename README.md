@@ -32,12 +32,12 @@ The [sample profiles](scripts/profiles) contain no credentials and use a reserve
 
 ## Versions
 
-[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R291](docs/Baselines.md#r291-changes) adds focused battle reads, preserves repeatable city projects across catalog pages and checks the identity of surviving players during recovery. The local spectator uses Chinese. Player tools and development guides use English.
+[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R292](docs/Baselines.md#r292-changes) checks player rosters before retiring a seat, guides players through deployment when map markers are incomplete and verifies standings published after the first game-end signal. The spectator uses Chinese. Player tools and development guides use English.
 
-[R291 verification](docs/Baselines.md#r291-verification) records the scope of each check and the remaining limits. A passed release check alone does not establish a winner or complete native coverage.
+[R292 verification](docs/Baselines.md#r292-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r290 sr37-r291
+git diff --stat sr37-r291 sr37-r292
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using HumankindArena.Audit;
 
 namespace HumankindArena.ScenarioBank;
 
@@ -134,7 +136,7 @@ public static partial class AuditPort
         };
     }
 
-    private static bool? NativeResult(string runDir)
+    internal static bool? NativeResult(string runDir)
     {
         JsonObject m = SharedManifestPort.ReadManifest(Path.Combine(runDir, "match_manifest.json"), rejectDuplicateKeys: true, exactDecimals: true);
         string sbPath = Path.Combine(runDir, "native_scoreboard.json");
@@ -190,7 +192,7 @@ public static partial class AuditPort
                   scores.Count == n && scores.All(v => ScenarioJson.IsNumber(v, out _)) &&
                   ReadLong(r["FirstPlaceEmpireIndex"]) == orderInts[0] &&
                   ScenarioJson.SameJson(r["Standings"], expectedStandings) &&
-                  VerifyTerminalExtras(m, witness, orderInts, scores, refStart, rTurn, runDir, ReadLong(refDoc["FingerprintVersion"]));
+                  VerifyTerminalExtras(m, witness, orderInts, scores, refStart, rTurn, runDir, ReadLong(refDoc["FingerprintVersion"]), refDoc, r);
         if (!ok) throw new InvalidDataException("game result does not match the original score provider");
         return true;
     }
@@ -202,23 +204,27 @@ public static partial class AuditPort
         da == db;
 
     internal static bool VerifyTerminalExtrasJson(System.Text.Json.JsonElement m, System.Text.Json.JsonElement w,
-        IReadOnlyList<long> orderInts, System.Text.Json.JsonElement scoresEl, long refStart, long rTurn, string runDir = "", long fpv = 0)
+        IReadOnlyList<long> orderInts, System.Text.Json.JsonElement scoresEl, long refStart, long rTurn, string runDir = "", long fpv = 0,
+        JsonElement reference = default, JsonElement result = default)
     {
         var mj = JsonNode.Parse(m.GetRawText()) as JsonObject;
         var wj = JsonNode.Parse(w.GetRawText()) as JsonObject;
         var sj = JsonNode.Parse(scoresEl.GetRawText()) as JsonArray;
-        return mj != null && wj != null && sj != null && VerifyTerminalExtras(mj, wj, orderInts, sj, refStart, rTurn, runDir, fpv);
+        return mj != null && wj != null && sj != null && VerifyTerminalExtras(mj, wj, orderInts, sj, refStart, rTurn, runDir, fpv,
+            reference.ValueKind == JsonValueKind.Object ? JsonObject.Create(reference) : null,
+            result.ValueKind == JsonValueKind.Object ? JsonObject.Create(result) : null);
     }
 
-    private static bool TryReadTurnMetricsFloor(string runDir, out bool hasMetrics, out long lastPlayed, out bool hasMinFrame, out long minFrame)
+    private static bool TryReadTurnMetricsFloor(string runDir, TerminalPublicationClock? clock, out bool hasMetrics, out long lastPlayed, out bool hasMinFrame, out long minFrame)
     {
         hasMetrics = false; lastPlayed = 0; hasMinFrame = false; minFrame = 0;
         if (string.IsNullOrEmpty(runDir)) return true;
         string p = Path.Combine(runDir, "turn_metrics.jsonl");
         if (!File.Exists(p)) return true;
-        List<JsonObject> rows = ReadEvents(p);
+        List<JsonObject> rows = ReadEvents(p, exactDecimals: clock != null);
         foreach (JsonObject row in rows)
         {
+            clock?.Observe(row);
             bool played = !row.TryGetPropertyValue("Played", out JsonNode? pn) || (ScenarioJson.IsBool(pn, out bool pb) && pb);
             if (played && ScenarioJson.IsExactInt(row["Turn"], out long tv) && (!hasMetrics || tv > lastPlayed)) { hasMetrics = true; lastPlayed = tv; }
             if (ScenarioJson.IsExactInt(row["OpeningFrame"], out long ofv) && ofv > 0 && (!hasMinFrame || ofv > minFrame)) { hasMinFrame = true; minFrame = ofv; }
@@ -229,7 +235,8 @@ public static partial class AuditPort
     }
 
     internal static bool VerifyTerminalExtras(JsonObject m, JsonObject witness,
-        IReadOnlyList<long> orderInts, JsonArray scores, long refStart, long rTurn, string runDir = "", long fpv = 0)
+        IReadOnlyList<long> orderInts, JsonArray scores, long refStart, long rTurn, string runDir = "", long fpv = 0,
+        JsonObject? reference = null, JsonObject? official = null)
     {
         if (witness.TryGetPropertyValue("SandboxFrame", out JsonNode? sfNode) &&
             (!ScenarioJson.IsExactInt(sfNode, out long wsf) || wsf < 0))
@@ -261,33 +268,33 @@ public static partial class AuditPort
             string.IsNullOrWhiteSpace(ScenarioJson.GetStrOrNull(fsb, "TriggeredConditionType"))))
             return false;
         bool strictV14 = fpv >= 14;
-        if (strictV14)
-        {
-            JsonObject? refDoc = null;
-            if (!string.IsNullOrEmpty(runDir))
-            {
-                string refPath = Path.Combine(runDir, "scenario_reference.json");
-                if (File.Exists(refPath)) refDoc = ScenarioJson.ReadStrictObject(refPath, exactDecimals: true);
-            }
-            if (!VerifyStrictBuildAndSignal(m, refDoc, witness, fpv)) return false;
-        }
         if (strictV14 && !witness.ContainsKey("InitialEndSignal")) return false;
         if (witness.TryGetPropertyValue("InitialEndSignal", out JsonNode? iesNode))
         {
-            TryReadTurnMetricsFloor(runDir, out bool hasMetrics, out long lastPlayed, out bool hasMinFrame, out long minFrame);
+            if (strictV14 && reference == null && !string.IsNullOrEmpty(runDir))
+            {
+                string refPath = Path.Combine(runDir, "scenario_reference.json");
+                if (File.Exists(refPath)) reference = ScenarioJson.ReadStrictObject(refPath, exactDecimals: true);
+            }
+            var clock = fpv == 14 && reference != null && official != null ? new TerminalPublicationClock(m, reference) : null;
+            TryReadTurnMetricsFloor(runDir, clock, out bool hasMetrics, out long lastPlayed, out bool hasMinFrame, out long minFrame);
             if (strictV14 && !hasMetrics) return false;
             long minTurn = hasMetrics ? lastPlayed : refStart;
             long frameFloor = hasMinFrame ? minFrame : 0L;
             if (iesNode is not JsonObject ies ||
                 !ScenarioJson.IsExactInt(ies["Turn"], out long it) || it < minTurn || it > rTurn ||
-                !ScenarioJson.IsExactInt(ies["SandboxFrame"], out long isf) || isf < frameFloor ||
+                !ScenarioJson.IsExactInt(ies["SandboxFrame"], out long isf) || isf < 0 ||
                 (it == rTurn && ScenarioJson.IsExactInt(witness["SandboxFrame"], out long fFrame) && isf > fFrame))
                 return false;
-            if (ies.TryGetPropertyValue("EndGameStatus", out JsonNode? iesStatus) &&
-                ScenarioJson.GetStrOrNull(ies, "EndGameStatus") != "EndGame")
-                return false;
-            if (ies.TryGetPropertyValue("CurrentSandboxState", out JsonNode? iesState) &&
-                ScenarioJson.GetStrOrNull(ies, "CurrentSandboxState") != "SandboxState_GameOver")
+            if (!VerifyStrictBuildAndSignal(m, reference, witness, fpv, clock, official, out bool split)) return false;
+            if (split)
+            {
+                if (!hasMinFrame || !ScenarioJson.IsExactInt(witness["SandboxFrame"], out long published) ||
+                    published != minFrame) return false;
+            }
+            else if (isf < frameFloor ||
+                (ies.ContainsKey("EndGameStatus") && ScenarioJson.GetStrOrNull(ies, "EndGameStatus") != "EndGame") ||
+                (ies.ContainsKey("CurrentSandboxState") && ScenarioJson.GetStrOrNull(ies, "CurrentSandboxState") != "SandboxState_GameOver"))
                 return false;
         }
         if (strictV14 && !m.ContainsKey("FinalStandings")) return false;

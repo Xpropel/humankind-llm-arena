@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HumankindArena.Audit;
 using System.Text.Json.Nodes;
 
 internal sealed partial class PlayerCampaign
@@ -24,7 +25,7 @@ internal sealed partial class PlayerCampaign
         return (frame,hashes);
     }
 
-    private int Finish(int observed,int followingFrame)
+    private int Finish(int observed,int followingFrame,TerminalPublicationClock? publication)
     {
         int groups=Directory.EnumerateDirectories(PathFor("scenario/turns",true)).Count();
         var outcome=manifest.GetProperty("GameResult");
@@ -58,6 +59,12 @@ internal sealed partial class PlayerCampaign
              order.Order().SequenceEqual(Enumerable.Range(0,size)) && scores.Length==size && ranks.Length==size &&
              final.Length==size && Number(official,"FirstPlaceEmpireIndex")==order[0],
              "Missing or inconsistent official native result.");
+        // Older standalone results may predate signal capture. The live terminal
+        // publication writes its frame to Following and must include the signal.
+        bool synchronized=publication!=null && time==followingFrame;
+        if (synchronized)
+            Need(Text(original,"CurrentSandboxState")=="SandboxState_GameOver",
+                "The published scoreboard is not bound to GameOver.");
         if (original.TryGetProperty("InitialEndSignal", out var ies))
         {
             Need(ies.ValueKind==JsonValueKind.Object, "InitialEndSignal must be an object.");
@@ -65,11 +72,23 @@ internal sealed partial class PlayerCampaign
             int isf=Number(ies,"SandboxFrame");
             Need(it>=start && it<=observed && isf>=0 && (it!=observed || isf<=time),
                  "InitialEndSignal Turn/SandboxFrame contradicts final board.");
-            if (ies.TryGetProperty("EndGameStatus", out var iesSt))
-                Need(iesSt.ValueKind==JsonValueKind.String && iesSt.GetString()=="EndGame", "InitialEndSignal.EndGameStatus must be EndGame.");
-            if (ies.TryGetProperty("CurrentSandboxState", out var iesSb))
-                Need(iesSb.ValueKind==JsonValueKind.String && iesSb.GetString()=="SandboxState_GameOver", "InitialEndSignal.CurrentSandboxState must be SandboxState_GameOver.");
+            if (publication!=null && isf<followingFrame)
+            {
+                Need(synchronized && publication.Matches(JsonObject.Create(original)!,JsonObject.Create(official)!),
+                     "The earlier end signal does not match the played window and final standings.");
+            }
+            else
+            {
+                if (synchronized)
+                    Need(it==observed && ies.TryGetProperty("EndGameStatus",out _) &&
+                         ies.TryGetProperty("CurrentSandboxState",out _), "Incomplete terminal witness.");
+                if (ies.TryGetProperty("EndGameStatus", out var iesSt))
+                    Need(iesSt.ValueKind==JsonValueKind.String && iesSt.GetString()=="EndGame", "InitialEndSignal.EndGameStatus must be EndGame.");
+                if (ies.TryGetProperty("CurrentSandboxState", out var iesSb))
+                    Need(iesSb.ValueKind==JsonValueKind.String && iesSb.GetString()=="SandboxState_GameOver", "InitialEndSignal.CurrentSandboxState must be SandboxState_GameOver.");
+            }
         }
+        else Need(!synchronized, "Missing first signal at terminal publication.");
         Need(!string.IsNullOrWhiteSpace(official.GetProperty("DefinitionName").GetString()) &&
              !string.IsNullOrWhiteSpace(official.GetProperty("TriggeredConditionType").GetString()),
              "Missing DefinitionName or TriggeredConditionType.");

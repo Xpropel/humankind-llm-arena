@@ -127,6 +127,43 @@ public static partial class EnginePanelInspector
         return $"{owner}:{identity}{u.State}@({u.Column},{u.Row}){V065FollowupRenderFacts.FormatBattleUnitDetailTag(u)}";
     }
 
+    // Deployment pins are a separate projection. Never synthesize a marker,
+    // expose a missing cell or derive an attack target from the own report.
+    private static string DeploymentMarkerHint(BattleCompleteState b,EmpireCompleteHumanView view)
+    {
+        if (b.BattleState!="Deployment" || b.NativeBattleIndex.HasValue ||
+            view?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,WorldSeed:null,Turn:>0,SandboxFrame:>=0,
+                SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m || m.CapturedAtUtc==default ||
+            m.EmpireIndex<0 || m.EmpireIndex>=m.NumberOfMajorEmpires ||
+            string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+            view.UnavailableSections is not {Count:0} || view.Map?.HexTilesIncluded!=true ||
+            view.Military?.ActiveBattles is not {} list || b.ViewerBattleSlot is not int slot ||
+            slot<0 || slot>=list.Count || !ReferenceEquals(list[slot],b) ||
+            !ReferenceEquals(TacticalRules.Find(view,b.BattleGuid),b) ||
+            !DeploymentEndChecks.OwnParticipant(b,m.EmpireIndex) || !BattleCellVisibility.Current(b,m.EmpireIndex) ||
+            !TacticalRules.IsOurPhase(b,m.EmpireIndex) || b.ViewerTurn.AutoDeploy!=false ||
+            b.Report.Warnings is not {Count:0} || b.Report.ExternalSupports?.Any(x=>x==null)==true ||
+            b.Report.Units is not {Count:>0} rows ||
+            b.BattleUnits is not {} pins || rows.Any(r=>r==null || !r.IsVisibleToViewer || r.EmpireIndex!=m.EmpireIndex))
+            return "";
+        var own=rows.Where(r=>!r.IsDead && !r.IsUndeployed && r.BattleUnitState=="Deployed").ToArray();
+        if (own.Length<=pins.Count)return "";
+        foreach(var u in own)
+            if (u.UnitGuid==0 || !TacticalRules.CanSelect(b,u,m.EmpireIndex,"inspect") ||
+                u.TileIndex>=(long)m.WorldWidth*m.WorldHeight || u.Column!=u.TileIndex%m.WorldWidth ||
+                u.Row!=u.TileIndex/m.WorldWidth || !ReferenceEquals(TacticalRules.UnitAt(b,u.TileIndex),u) ||
+                rows.Count(r=>r.UnitGuid==u.UnitGuid || r.BattleUnitGuid==u.BattleUnitGuid)!=1)return "";
+        var seen=new HashSet<ulong>();
+        foreach(var p in pins)
+            if (p==null || p.IsDead || !p.IsVisibleToViewer || p.EmpireIndex!=m.EmpireIndex ||
+                p.OwnBattleUnitGuid is not ulong id || !seen.Add(id) ||
+                !own.Any(u=>u.BattleUnitGuid==id && p.State==u.BattleUnitState && p.TileIndex==u.TileIndex &&
+                    p.Column==u.Column && p.Row==u.Row))return "";
+        string note=$" | Map markers may omit your units. See battle:{b.BattleGuid}:roster.";
+        // Keep the original report first in the budget, including its separator.
+        return FormatBattleReportPromptSuffix(b,m.EmpireIndex).Length+note.Length<=342 ? note : "";
+    }
+
     /// <summary>One compact battle telemetry line for the [L2.1] prompt supplement (Round/coords/visible units).</summary>
     public static string FormatBattleTelemetryLine(BattleCompleteState b, EmpireCompleteHumanView view) =>
         FormatBattleTelemetryLine(b, view, highCapacity: false);
@@ -141,7 +178,7 @@ public static partial class EnginePanelInspector
         if (string.IsNullOrEmpty(unitsTag))
             unitsTag = FormatConfirmationMainArmiesTag(b, view, highCapacity);
         string confirmTag = FormatOwnConfirmation(b,view);
-        return $"`battleId=\"{b.BattleGuid}\"`{FormatBattleCoordTag(b, view)} | State=`{b.BattleState}`, Attacker={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.AttackerEmpireIndex)} vs Defender={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.DefenderEmpireIndex)}, {FormatBattleRoundTag(b)}{confirmTag}{unitsTag}";
+        return $"`battleId=\"{b.BattleGuid}\"`{FormatBattleCoordTag(b, view)} | State=`{b.BattleState}`, Attacker={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.AttackerEmpireIndex)} vs Defender={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.DefenderEmpireIndex)}, {FormatBattleRoundTag(b)}{confirmTag}{unitsTag}{DeploymentMarkerHint(b,view)}";
     }
 
     public static string FormatBattleReportPromptSuffix(BattleCompleteState b, int viewerEmpireIndex) =>

@@ -204,13 +204,20 @@ public sealed partial class BridgeApiClient : IDisposable
         return state;
     }
 
-    public async Task<GameOverviewDto> GetOverviewAsync(bool fresh, CancellationToken ct)
+    public Task<GameOverviewDto> GetOverviewAsync(bool fresh, CancellationToken ct) => ReadOverviewAsync(fresh,ct,false);
+
+    // The initial controller read must detect missing fields even before BindLiveMatch.
+    internal Task<GameOverviewDto> ReadControllerOverviewAsync(CancellationToken ct) => ReadOverviewAsync(true,ct,true);
+
+    private async Task<GameOverviewDto> ReadOverviewAsync(bool fresh, CancellationToken ct, bool controllerRead)
     {
         string path = $"/api/v1/game/overview?fresh={fresh.ToString().ToLowerInvariant()}";
         string raw = await ReadSnapshotJsonAsync(path, fresh, ct);
         var overview = JsonSerializer.Deserialize<GameOverviewDto>(raw, ReadOpts)
             ?? throw new InvalidDataException("Missing game overview.");
-        if (_loadId!=null && overview.IsInGame && overview.MajorEmpires?.Any(e=>e?.IsAlive!=true)==true)
+        if (controllerRead && overview.IsInGame && overview.MajorEmpires is {Count:>0})
+            LifeObservation.RequireExplicit(raw,"MajorEmpires",overview.NumberOfMajorEmpires);
+        else if (_loadId!=null && overview.IsInGame && overview.MajorEmpires?.Any(e=>e?.IsAlive!=true)==true)
             LifeObservation.RequireExplicit(raw,"MajorEmpires");
         if (_gameId != null && overview.IsInGame && (_gameId != overview.GameId || (_loadId != null && overview.LoadId != _loadId)))
             throw new InvalidDataException("The running game changed during the match.");

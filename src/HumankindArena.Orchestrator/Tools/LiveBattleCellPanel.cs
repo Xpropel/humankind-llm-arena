@@ -79,10 +79,12 @@ internal static class LiveBattleCellPanel
             selected.ViewerTurn.IsTurnFinished==true ? "(reason=unit_finished)":null;
     }
 
-    // Attack highlights and targets require a combat round. A deployment cursor can
-    // still be available to this player on the same unit without an attack query.
+    // Combat lists require a combat round. The same actor can still have a
+    // placement cursor during deployment. Do not issue a preview for a list.
     private static ToolProcessOutcome? DeploymentOnly(EmpireCompleteHumanView v,int seat,int turn,string[] parts)
     {
+        bool moves=parts[4].Equals("moves",StringComparison.OrdinalIgnoreCase);
+        if (v?.Meta==null || moves && v.Meta.BridgeVersion!="0.6.20")return null;
         if (!parts[0].Equals("battle",StringComparison.OrdinalIgnoreCase) ||
             !parts[2].Equals("unit",StringComparison.OrdinalIgnoreCase) ||
             !ulong.TryParse(parts[1],NumberStyles.None,CultureInfo.InvariantCulture,out ulong id) ||
@@ -91,9 +93,16 @@ internal static class LiveBattleCellPanel
             v.Meta.SandboxFrame<0 || v.Meta.SeatObservationSequence is not >0 || v.Meta.CapturedAtUtc==default ||
             v.UnavailableSections is not {Count:0} || TacticalRules.Find(v,id) is not {BattleState:"Deployment"} b ||
             !BattleCellVisibility.Current(b,seat) || !TacticalRules.IsOurPhase(b,seat) || b.ViewerTurn.AutoDeploy!=false ||
+            moves && !BattleCellGuidance.BoundDeployment(v,b) ||
             TacticalRules.Select(v,id,actor,-1,"inspect") is not {} q || !TacticalRules.LiveCell(v,b,q.From) ||
             TacticalRules.UnitAt(b,q.From) is not {BattleUnitState:"Deployed"} own || own.UnitGuid==0 ||
             own.BattleUnitGuid!=actor || own.Column!=q.From%v.Meta.WorldWidth || own.Row!=q.From/v.Meta.WorldWidth)return null;
+        if (moves)
+        {
+            if (b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)!=1)return null;
+            return new(false,$"ERROR [BattleCellUnavailable] Deployment: use battle:{id}:unit:{actor} for placement. "+
+                "No preview requested. No order sent.",new(),v,"BattleCellUnavailable","military");
+        }
         return new(false,$"ERROR [BattleCellUnavailable] Battle {id} is in Deployment. (reason=deployment_only) "+
             $"Use battle:{id}:unit:{actor} for this unit's placement options. "+
             "Attack highlights and targets require an eligible unit in your combat round. No preview requested. No order sent.",
@@ -132,7 +141,8 @@ internal static class LiveBattleCellPanel
         if(inspect!=null && BattleCellGuidance.RoundAcknowledgement(view,seat,turn,parts) is {} ack)return ack;
         bool around=parts[^1].Equals("around",StringComparison.OrdinalIgnoreCase);
         if (parts.Length==5 && inspect!=null && (around && highlights!=null ||
-            parts[4].Equals("targets",StringComparison.OrdinalIgnoreCase)) &&
+            parts[4].Equals("targets",StringComparison.OrdinalIgnoreCase) ||
+            parts[4].Equals("moves",StringComparison.OrdinalIgnoreCase) && (page==null || page.Trim()=="1")) &&
             DeploymentOnly(view,seat,turn,parts) is {} deployment)return deployment;
         if (around)
         {
