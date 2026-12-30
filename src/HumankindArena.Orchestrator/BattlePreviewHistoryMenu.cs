@@ -115,6 +115,7 @@ internal sealed partial class BattlePreviewIssues
             !group.Bound(run,turn,round,sequence,preview,calls,messages,first,clock.At-2)))return null;
 
         var notes=new List<string>();
+        var requested=new List<string>();
         var actors=new HashSet<ulong>();
         var m=v.Meta;
         for(int i=0;i<calls.Count;i++)
@@ -134,6 +135,9 @@ internal sealed partial class BattlePreviewIssues
             string tag=x.AlsoAt is int earlier
                 ? FormattableString.Invariant($" (same IDs also unconfirmed in R{earlier} with a different requested horizon)") : "";
             notes.Add(actor.ToString(CultureInfo.InvariantCulture)+tag);
+            if(x.AlsoAt==null && (i==calls.Count-1?body.AsSpan(0,clock.At-2):body.AsSpan())
+                .EndsWith(PreviewRequestLine(actor,horizon),StringComparison.Ordinal))
+                requested.Add(FormattableString.Invariant($"{actor}={horizon}"));
         }
         if(notes.Count!=pending.Length ||
             Properties(menu,"view_panel",out _) is not {} panels || panels["tab"] is not JsonObject tab ||
@@ -149,6 +153,16 @@ internal sealed partial class BattlePreviewIssues
         if(!JsonNode.DeepEquals(expected["properties"],props))return null;
         string hint=FormattableString.Invariant($" Past preview T{turn} R{round-1} F{m.SandboxFrame}. No approach confirmed for own army IDs ")+
             string.Join(", ",notes)+". Check visible stops with military range:<armyId>:1. A map_route result alone cannot confirm an attack approach.";
+        // Only name the two requested limits when both signed results explicitly
+        // echo them. Never borrow the horizon from a map_route in the same batch.
+        if(requested.Count==2 && !mixed)
+        {
+            string paired=FormattableString.Invariant($" Past preview input T{turn} R{round-1} F{m.SandboxFrame}. No approach confirmed for own army IDs ")+
+                string.Join(", ",notes)+". Requested maxTurns by army "+string.Join(", ",requested)+
+                ". Both direct previews skipped (NotAdjacent). No blocker confirmed. "+
+                "Military range:<armyId>:1 shows visible stops only. A map_route alone cannot confirm an attack.";
+            if(paired.Length<=300)hint=paired;
+        }
         if(mixed)
         {
             if(actors.Count!=1)return null;

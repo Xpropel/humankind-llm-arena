@@ -3,6 +3,7 @@ using System.Text.Json;
 using HumankindArena.Orchestrator.Tools;
 using System.Security.Cryptography;
 using System.Text;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 using HumankindArena.PlayerScope;
 
@@ -41,6 +42,37 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
         }
     }
 
+    // A terrain-only reply has no applied options. Echo the choice only if
+    // the typed request and the original five fields agree for a visible army.
+    private static string EndpointRequest(EmpireCompleteHumanView v,RoutePreviewRequestDto query,
+        RoutePreviewResponseDto reply,string args,string shown)
+    {
+        int tile=query.TargetTileIndex;
+        if(query.Options?.AcceptHostileAtDestination is not bool choice ||
+            query.Options.MaxTurns is not int horizon || !RouteDisclosure.CurrentCell(v,tile) ||
+            FieldIdentity.Army(v,query.ArmyGuid) is not {} actor ||
+            FieldIdentity.VisibleForeignArmy(v,tile) is not {} other || other.IsInvisible==true ||
+            FieldIdentity.Visible(v,tile)?.VisibleArmyGuid!=other.ArmyGuid ||
+            v.Military.VisibleForeignArmies.Count(f=>f?.TileIndex==tile)!=1 ||
+            v.Military.VisibleForeignArmies.Count(f=>f?.ArmyGuid==other.ArmyGuid)!=1 ||
+            v.Military.OwnArmies.Any(a=>a==null || a.TileIndex==tile || a.ArmyGuid==other.ArmyGuid) ||
+            shown!=LiveMapDatabase.FormatRoutePreview(v,actor,other.Column,other.Row,reply))return shown;
+        // Selected has already rejected duplicate keys and mismatched selectors.
+        using var doc=JsonDocument.Parse(args);
+        var raw=doc.RootElement;
+        if(raw.EnumerateObject().Count()!=5 ||
+            !raw.TryGetProperty("armyId",out var id) || id.ValueKind!=JsonValueKind.String ||
+            !raw.TryGetProperty("x",out var x) || x.ValueKind!=JsonValueKind.Number ||
+            !raw.TryGetProperty("y",out var y) || y.ValueKind!=JsonValueKind.Number ||
+            !raw.TryGetProperty("maxTurns",out var n) || n.ValueKind!=JsonValueKind.Number ||
+            n.GetRawText()!=horizon.ToString(CultureInfo.InvariantCulture) ||
+            !raw.TryGetProperty("acceptHostileAtDestination",out var flag) ||
+            flag.ValueKind!=(choice?JsonValueKind.True:JsonValueKind.False))return shown;
+        string selected=choice?"true":"false";
+        return shown+FormattableString.Invariant($"\nRequest only. Own armyId={actor.ArmyGuid}, maxTurns={horizon}, acceptHostileAtDestination={selected}.")+
+            FormattableString.Invariant($" No applied options reported. Military range:{actor.ArmyGuid}:{horizon} checks visible stops only. It cannot establish passage or attack permission.");
+    }
+
     // A terrain-only reply does not disclose a path or a failure cause.
     // Offer the matching read-only range query for this exact viewer only.
     // The suggestion does not create a RouteReading or submit any command.
@@ -53,7 +85,7 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
             string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
             v.UnavailableSections is not {Count:0} || string.IsNullOrWhiteSpace(args) ||
             query?.ExpectedTurn!=m.Turn || query.LoadId!=m.LoadId || query.Options?.MaxTurns is not int horizon ||
-            horizon<=0 || query.ArmyGuid==0 || RouteDisclosure.EndpointOptions(query.Options) ||
+            horizon<=0 || query.ArmyGuid==0 ||
             query.ExpectedOriginTileIndex==query.TargetTileIndex || reply is not {TerrainOnly:true,Succeeded:false} ||
             !PlayerViewBoundary.Matches(m.EmpireIndex,query,reply) || !RouteDisclosure.Bound(query,reply) ||
             !Selected(args,query,m.WorldWidth,m.WorldHeight) || !RouteDisclosure.CurrentCell(v,query.ExpectedOriginTileIndex) ||
@@ -62,8 +94,9 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
             v.Map.ExploredHexTiles.Single(h=>h.TileIndex==own.Origin).VisibleArmyGuid!=query.ArmyGuid ||
             v.Map.ExploredHexTiles.Where(h=>h.TileIndex==query.TargetTileIndex).Take(2).ToArray() is not [var spot] ||
             spot.Column!=query.TargetTileIndex%m.WorldWidth || spot.Row!=query.TargetTileIndex/m.WorldWidth ||
-            string.IsNullOrEmpty(shown) || !shown.Contains("No order sent.",StringComparison.Ordinal) ||
-            shown.Contains("range:",StringComparison.Ordinal))return shown;
+            string.IsNullOrEmpty(shown) || !shown.Contains("No order sent.",StringComparison.Ordinal))return shown;
+        if(RouteDisclosure.EndpointOptions(query.Options))return EndpointRequest(v,query,reply,args,shown);
+        if(shown.Contains("range:",StringComparison.Ordinal))return shown;
         string target=$"({spot.Column},{spot.Row})";
         bool history=spot.VisibilityState=="ExploredFogged" && FormationButtonChecks.Identifier(spot.TerrainType) &&
             shown.StartsWith($"Route withheld outside live sight. Your explored map shows {spot.TerrainType} at {target}. ",

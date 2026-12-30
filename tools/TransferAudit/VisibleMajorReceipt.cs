@@ -64,13 +64,35 @@ internal sealed partial class Trial
         return suffix.Length<=340?suffix:null;
     }
 
+    // The full body has already been checked. Only a single exact, independently mirrored
+    // counter is eligible here. It describes the player, not the result of the attack.
+    static string[] MajorFieldLines(ActionWitness w,J tool)
+    {
+        var lines=w.Body.Split('\n');
+        if(lines.Length==5)return lines;
+        const string prefix="- **Updated this turn** Fame=";
+        if(lines.Length!=7 || lines[1]!="" || !lines[0].StartsWith(prefix,StringComparison.Ordinal) ||
+           !UniqueKeys(tool) || tool.S("StateDiffSummary")!=lines[0] || tool.S("ToolName")!="attack" ||
+           tool.I("EmpireIndex")!=w.Seat || tool.I("Turn")!=w.T || tool.I("Round")!=w.Round ||
+           w.Phase!=1 || !DraftCancellationClock(tool,w.Before,w.After))return [];
+        foreach(var v in new[]{w.Before,w.After}){
+            var m=v.P("Meta");var exact=m.P("OwnFameExact");
+            if(!UniqueKeys(m) || m.S("BridgeVersion")!="0.6.20" || m.I("Turn")!=w.T ||
+               m.I("EmpireIndex")!=w.Seat || !m.B("IsAlive") || m.I("OwnFame")<0 ||
+               exact.D() is not decimal score || score!=m.I("OwnFame") || prefix+Number(score)!=lines[0] ||
+               !Regex.IsMatch(exact.GetRawText(),@"\A(?:0|[1-9][0-9]{0,9})(?:\.0{1,28})?\z",
+                   RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(150)))return [];
+        }
+        return lines[2..];
+    }
+
     static bool MajorFieldReceipt(ActionWitness w,J tool,FieldStart d,J b)
     {
         var proof=tool.P("Delivery");string text=w.Body;
         if(w.Delivery!=null || !UniqueKeys(proof) || VerifiedBody(proof,text)!=text || proof.P("OrderText").Known() ||
            proof.P("MovementAlert").Known() || text.Length>4000 || text.IndexOfAny(['\r','\0','\u2028','\u2029'])>=0 ||
            text.Contains(w.Primary.S("EngagementReceipt"),StringComparison.OrdinalIgnoreCase) ||
-           text.Split('\n') is not [var head,var alert,var hard,var detail,MajorNotice] ||
+           MajorFieldLines(w,tool) is not [var head,var alert,var hard,var detail,MajorNotice] ||
            w.After.P("Meta").List("MandatoryTurnBlockers").ToArray() is not [var blocker] ||
            blocker.S("Category")!="ActiveBattle" || blocker.P("ReferenceId").Value()!=d.Battle ||
            w.After.P("Diplomacy").List("MajorRelations").Where(x=>x.I("OtherEmpireIndex")==d.Peer).Take(2).ToArray()

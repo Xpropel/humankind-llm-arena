@@ -146,6 +146,7 @@ public static partial class ArchitectureUnitTests
         RunSpectatorBattle17Tests(Run);
         RunEmpireControl17Tests(Run);
         RunDispatchWindow17Tests(Run);
+        RunR288RouteDispatchTests(Run);
         RunOrderObservation17Tests(Run);
         RunNativeJourneyTests(Run);
         RunResearchScenarioTests(Run);

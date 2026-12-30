@@ -197,8 +197,9 @@ internal sealed partial class Trial
                     CheckPublishedPath(tool,body,state);
                     CheckPreviewLabels(tool,body,state,
                         name=="battle_preview" && tool.S("ErrorCode")=="BattlePreviewUnavailable" && state==null && echo &&
-                        chosen && oneToOne && !pending && i+1<known.Length && messages.Length==1 && messages[0].S("content")==body
-                        ?ArmyAdviceReceiver(c,known[i+1],stream,next,issued,tool,body):0);
+                        chosen && oneToOne && !pending && i+1<known.Length && messages.Length==1
+                        ?ArmyAdviceReceiver(c,known[i+1],stream,next,issued,tool,body,doc.List("messages").LastOrDefault(),
+                            m.P("RedactedConfig").I("PlayerRoundsPerTurn")):0);
                     CheckAbilityLookup(tool,body,state);
                     CheckModeHint(tool,body,state);
                     CheckTenetQuery(tool,body,state);

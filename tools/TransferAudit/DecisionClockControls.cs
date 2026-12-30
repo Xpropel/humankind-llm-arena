@@ -102,6 +102,37 @@ internal sealed partial class Trial
         Expect("superseded","ClockConflict",Build(baseline,seen,[Page(13,observation+1,6)]));
         Expect("earlier-input","ClockConflict",Build(baseline,seen,mode:"early-input"));
         Expect("earlier-return","ClockConflict",Build(baseline,seen,mode:"early-output"));
+        // Remove only a tool endpoint's clocks, keeping the provider, marker and opening bound.
+        // No current result can precede the selection, and no earlier result can follow it.
+        Trial Legacy(bool current,object? delivery,bool opening=true,int frame=12)
+        {
+            var call=edit(Call(r:current?1:2),n=>n["DecisionView"]!["Frame"]=frame);
+            var trial=Build(call,opening?Page(f:frame):null,prior:current?null:Call(1));
+            trial.tools[0]=edit(trial.tools[0],n=>n["Delivery"]=JsonSerializer.SerializeToNode(delivery));
+            return trial;
+        }
+        Expect("old-prior-return","ClockConflict",Legacy(false,new{Schema=1,InputFrame=12,ReturnedFrame=13}));
+        Expect("old-prior-input","ClockConflict",Legacy(false,new{Schema=1,InputFrame=13}));
+        Expect("old-current-input","ClockConflict",Legacy(true,new{Schema=1,InputFrame=11,ReturnedFrame=12}));
+        Expect("old-current-return","ClockConflict",Legacy(true,new{Schema=1,ReturnedFrame=11}));
+        Expect("old-forward-prior","SameRead",Legacy(false,new{Schema=1,InputFrame=11,ReturnedFrame=12}),"Opening");
+        Expect("old-forward-current","SameRead",Legacy(true,new{Schema=1,InputFrame=12,ReturnedFrame=13}),"Opening");
+        Expect("old-zero-is-earlier","ClockConflict",Legacy(true,new{Schema=1,InputFrame=0}));
+        Expect("old-zero-prior","SameRead",Legacy(false,new{Schema=1,ReturnedFrame=0}),"Opening");
+        Expect("old-zero-equal","SameRead",Legacy(true,new{Schema=1,InputFrame=0,ReturnedFrame=0},frame:0),"Opening");
+        Expect("old-bounds-no-proof","NoFrame",Legacy(true,new{Schema=1,InputFrame=12},opening:false));
+        Expect("old-partial-time","ClockConflict",Legacy(true,new{Schema=1,InputFrame=12,InputCapturedAtUtc=At(12)}));
+        Expect("old-partial-observation","ClockConflict",Legacy(false,new{Schema=1,ReturnedFrame=12,ReturnedObservation=observation}));
+        foreach(bool current in new[]{false,true}){
+            string which=current?"current":"prior";
+            Expect("old-no-delivery-"+which,"SameRead",Legacy(current,null),"Opening");
+            Expect("old-no-frame-"+which,"SameRead",Legacy(current,new{Schema=1}),"Opening");
+            Expect("old-null-frame-"+which,"SameRead",Legacy(current,new{Schema=1,InputFrame=(int?)null,ReturnedFrame=(int?)null}),"Opening");
+            foreach(var (name,value) in new (string,object)[]{("sentinel",-1),("negative",-2),("text","12"),
+                ("fraction",12.5m),("overflow",2147483648L),("flag",false)})
+                Expect("old-invalid-"+which+"-"+name,"ClockConflict",Legacy(current,
+                    current?(object)new{Schema=1,InputFrame=value}:new{Schema=1,ReturnedFrame=value}));
+        }
         foreach(string k in new[]{"no-wire","no-provider","failed-passage","pending","other-seat","reused-id"})
             Expect(k,"UnverifiedRequest",Build(baseline,seen,mode:k));
 

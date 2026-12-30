@@ -18,6 +18,7 @@ public static partial class ArchitectureUnitTests
     private static void RunNegotiationTests(Action<string,Action> Run)
     {
         RunSurrenderDecision286Tests(Run);
+        RunDiplomacyDecision288Tests(Run);
         Run("A direct zero score, unavailable score and linked vassal war describe different observations",()=>
         {
             var v=NegotiationView();

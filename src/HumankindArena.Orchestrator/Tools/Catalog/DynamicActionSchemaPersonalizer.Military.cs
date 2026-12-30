@@ -186,6 +186,16 @@ internal static partial class DynamicActionSchemaPersonalizer
             .ToList();
         var continuing = ArmyReadinessOptions.Continuing(view);
         bool anyContinueRoutes = continuing is { Length: > 0 };
+        // A destination can outlive its GoTo. Remove the live example only if every
+        // own flag is explicit and off. Keep the syntax and the per-army warning.
+        bool allOff = anyCancelMove && continuing is { Length: 0 } &&
+            view.Meta is {BridgeVersion:"0.6.20", IsAlive:true, WorldSeed:null, EmpireGuid:>0,
+                Turn:>0, SandboxFrame:>=0, SeatObservationSequence:>0} seat &&
+            seat.EmpireIndex<seat.NumberOfMajorEmpires && seat.CapturedAtUtc!=default &&
+            !string.IsNullOrWhiteSpace(seat.GameId) && !string.IsNullOrWhiteSpace(seat.LoadId) &&
+            view.UnavailableSections is {Count:0} && ownArmies.Count==view.Military.OwnArmyCount &&
+            ownArmies.Count==view.Military.OwnArmiesTotalCount &&
+            ownArmies.All(a=>a.OwnCondition is {HasGoToAction:false,CanFurtherGoToAction:false});
         if (props["armyIds"] is JsonObject ids)
         {
             // One CSV value represents the complete group on this request.
@@ -227,7 +237,7 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (anyUpgrade) liveOps.Add("upgrade");
         if (anyRansack) liveOps.Add("ransack");
         if (anyDisband) liveOps.Add("disband");
-        if (anyCancelMove) liveOps.Add("cancel_move");
+        if (anyCancelMove && !allOff) liveOps.Add("cancel_move");
         if (anyCancelAnnex) liveOps.Add("cancel_annexation");
         if (anyUnlocked) liveOps.Add("cut_forest");
         if (awakeEligible.Count > 0) liveOps.Add("awake_state");
@@ -252,8 +262,8 @@ internal static partial class DynamicActionSchemaPersonalizer
             ApplyLiveExamples(opProp, liveOps);
             if (anyCancelMove && ownArmies.Any(a => EnginePanelInspector.ListedRouteNote(view,a).Length > 0))
                 opProp["description"] = StripLiveMarker(opProp["description"]!.GetValue<string>()) + LiveMarker +
-                    " examples for this seat " + string.Join("|", liveOps) +
-                    ". A listed target alone does not prove an active route. Check military per army. HasGoToAction=False blocks cancel_move.";
+                    (liveOps.Count==0 ? "" : " examples for this seat " + string.Join("|", liveOps) + ".") +
+                    " A listed target alone does not prove an active route. Check military per army. HasGoToAction=False blocks cancel_move.";
         }
 
         if (props["awakeState"] is JsonObject awakeProp)

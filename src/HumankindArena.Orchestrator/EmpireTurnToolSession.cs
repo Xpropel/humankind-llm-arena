@@ -21,9 +21,7 @@ public sealed partial class EmpireTurnToolSession
         "map_atlas", "map_city", "map_hex", "map_pins", "map_route",
         "army_cursor_preview", "battle_preview", "inspect_definition"
     };
-
     private static readonly IReadOnlyDictionary<string, ITurnToolHandler> HandlersByTool = BuildHandlerRegistry();
-
     private readonly int _turn;
     private readonly int _empireIndex;
     private readonly ArenaMatchConfig _config;
@@ -144,12 +142,11 @@ public sealed partial class EmpireTurnToolSession
         if(!isWakeUpSubPhase && subPhaseIndex==1 && _spentRounds==0)
             userPrompt+=_recorder.PreviousMoves.Opening(currentView,_empireIndex,_turn);
         int receiptOffset=userPrompt.Length;
-        using var queueNote=isWakeUpSubPhase ?
-            _recorder.SameTurnQueues.For(currentView,_empireIndex,_turn,subPhaseIndex):null;
+        using var queueNote=isWakeUpSubPhase ? _recorder.SameTurnQueues.For(currentView,_empireIndex,_turn,subPhaseIndex):null;
         if(queueNote!=null)userPrompt+="\n"+queueNote.Line+"\n";
         var receipts=new WakeToolReceipts(_recorder.SignedLevels,_recorder.PendingRoundExits,_empireIndex,_turn);
-        userPrompt=receipts.Append(userPrompt,currentView,
-            normalOpening:!isWakeUpSubPhase && subPhaseIndex==1 && _spentRounds==0);
+        userPrompt=receipts.Append(userPrompt,currentView,normalOpening:!isWakeUpSubPhase && subPhaseIndex==1 && _spentRounds==0);
+        var notebookClock=new MatchTelemetryRecorder.DecisionPoint.NotebookClock(ordinaryOpening);
         var messages = new List<LlmChatMessage>
         {
             new() { Role = "system", Content = sysPrompt },
@@ -231,7 +228,8 @@ public sealed partial class EmpireTurnToolSession
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
             var peace=FinishOpening(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);
             var selection = (Queues: EditableQueueToolHandler.DecisionQueues.Capture(currentView), Terms: SurrenderDecision.Capture(currentView,_empireIndex,_turn));
-            var point=MatchTelemetryRecorder.DecisionPoint.Capture(_ctx,initialView,currentView,subPhaseIndex,isWakeUpSubPhase);
+            ReviewArmyRoutes(currentView);
+            var point=notebookClock.Capture(_ctx,initialView,currentView,subPhaseIndex,isWakeUpSubPhase,messages,maxRounds);
             string phaseTag = isWakeUpSubPhase ? $" WakeUp(SubPhase#{subPhaseIndex})" : string.Empty;
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);
             Console.WriteLine($"  [LLM T{_turn} E{_empireIndex} ({currentView.EraAndCulture.CurrentFactionName}){phaseTag} Round#{round}/{maxRounds}] Calling {profile.Model} (dynamicTools={palette.ActiveToolNames.Count}, excluded={palette.ExcludedToolsWithReason.Count}, reasoning={profile.ReasoningEffort}, {budgetTag})...");
@@ -321,6 +319,8 @@ public sealed partial class EmpireTurnToolSession
             {
                 var committed = RecordNonTerminalResultCore(tc, outcome, elapsedMs, round, subPhaseIndex, isWakeUpSubPhase, maxRounds, audit.CallSequence, sessionResult, toolFeedbackById, panelErrors, ref anyActionFailedInThisRound, toolInput, inputError);
                 selection.Terms.Observe(tc,outcome);
+                notebookClock.Observe(_ctx,audit,callRes,committed,toolInput,outcome);
+                ObserveArmyCancellation(tc,committed,toolInput,outcome,audit,callRes);
                 moveTrail?.Observe(audit,committed);
                 if (!isWakeUpSubPhase && tc.Name=="city_buyout") ObserveDistrict(audit,committed,toolInput,outcome,toolFeedbackById);
                 if(cueEligible && round+1<maxRounds && tc.Name is ("city_buyout" or "attack" or "auto_explore") && inputError==null &&

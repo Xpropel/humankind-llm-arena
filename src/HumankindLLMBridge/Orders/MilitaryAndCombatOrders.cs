@@ -99,12 +99,12 @@ namespace HumankindLLMBridge
                 case "cancel_army_movement":
                 {
                     ulong armyGuid = RequireUlong(p, "armyGuid");
-                    var source=FindOwnArmy(empireIndex,armyGuid);
-                    if (source==null)return Fail(actionId,actionType,"Select an owned army.");
-                    int origin=source.TileIndex;
+                    var check=ReviewArmyRoutes(empireIndex,currentTurn,new[]{armyGuid},null,out bool busy);
+                    if(check==null)return NoPost(actionId,actionType,
+                        busy ? "SnapshotBusy" : "SelectionUnconfirmed");
                     return PostAndWaitOrder(empireIndex,actionId,actionType,
                         new OrderCancelArmyMovement(new SimulationEntityGUID(armyGuid)),
-                        stillCurrent:()=>CurrentMilitaryActor(empireIndex,armyGuid,origin));
+                        stillCurrent:check);
                 }
 
                 case "cancel_army_action":

@@ -138,6 +138,7 @@ internal sealed partial class Trial
         var q=new PendingFight(48,1,1,13,"50",2,token,"51");
         var b=new OwnFight(48,1,16,"99","50",2,token,"Confirmation",true,"51");
         var c=b with{Frame=19};
+        FirstDefenderControls(check,left,q,data[2].view,data[2].row);
         LateApproachControls(check,left,right,q,b,c,data[2].view,data[2].row.List("Seats").Single().P("Simulation"));
         static J Submitted(ApproachLeg x)=>Make(new{Turn=48,EmpireIndex=1,SubPhaseIndex=1,x.Round,
             ActionId=x.Action,ReceiptId=x.Receipt,Outcome="Applied"});

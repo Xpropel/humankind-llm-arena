@@ -21,6 +21,7 @@ public static partial class ArchitectureUnitTests
     private static void RunLedgerWriterTests(Action<string,Action> run)
     {
         RunDecisionPoint286Tests(run);
+        RunNotebookDecision288Tests(run);
         const int blocked=unchecked((int)0x80070020);
         var utf=new UTF8Encoding(false,true);
         string line="{\"n\":1,\"city\":\"城\"}"+Environment.NewLine;

@@ -8,9 +8,12 @@ public sealed partial class SimulationOrderToolHandler
     private static string? ClosedSiegeEvidence(int me,GameActionCommandDto cmd,string op,BattleCompleteState old,GameActionResultDto ticket,
         EmpireCompleteHumanView before,EmpireCompleteHumanView after,bool allowNextTurnBoundary=false)
     {
+        // Same numeric format as OccupationReading.Captured. Besieged (1) and Captured (2) can coexist.
         static bool HasBesiegedFlag(string? flags) =>
             !string.IsNullOrWhiteSpace(flags) &&
-            flags.Split(',', StringSplitOptions.TrimEntries).Contains("Besieged", StringComparer.OrdinalIgnoreCase);
+            (int.TryParse(flags.Trim(),NumberStyles.Integer,CultureInfo.InvariantCulture,out int raw)
+                ? raw>=0 && (raw & 1)!=0
+                : flags.Split(',', StringSplitOptions.TrimEntries).Contains("Besieged", StringComparer.OrdinalIgnoreCase));
         if (old.BattleState!="Siege" || op is not ("surrender" or "abandon" or "assault") ||
             !ticket.Succeeded || IsTimeoutResult(ticket) ||
             before.Military?.ActiveSieges == null ||

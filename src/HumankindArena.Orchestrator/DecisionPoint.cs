@@ -17,7 +17,7 @@ public sealed partial class MatchTelemetryRecorder
     private readonly object decisionIssuer=new();
 
     // One local candidate per request. Never retain a DTO, a prompt or a per-seat "last" clock.
-    internal sealed class DecisionPoint
+    internal sealed partial class DecisionPoint
     {
         private readonly object issuer;
         private readonly DecisionViewStamp point;
@@ -49,10 +49,14 @@ public sealed partial class MatchTelemetryRecorder
         // Only the session's validated selection page. PlayerViewBoundary.Check already checked the
         // opening and every Bridge refresh. Do not reread or walk the map to record a clock.
         internal static DecisionPoint? Capture(ToolSessionContext ctx,EmpireCompleteHumanView opening,
-            EmpireCompleteHumanView v,int phase,bool wake)
+            EmpireCompleteHumanView v,int phase,bool wake)=>CaptureCore(ctx,opening,v,phase,wake,null);
+
+        private static DecisionPoint? CaptureCore(ToolSessionContext ctx,EmpireCompleteHumanView opening,
+            EmpireCompleteHumanView v,int phase,bool wake,EndProof? proof)
         {
-            if(ctx is not {InputClosed:false,LastRefreshFailed:false,NeedsFreshViewBeforeNextMutation:false,
+            if(ctx is not {InputClosed:false,LastRefreshFailed:false,
                     InFlight:null,CurrentRoundIndex:>0,Recorder:{} recorder} || phase<=0 ||
+                ctx.NeedsFreshViewBeforeNextMutation!=(proof!=null) ||
                 v?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,EmpireGuid:>0,WorldSeed:null,
                     Turn:>0,EmpireIndex:>=0,SandboxFrame:>=0,WorldWidth:>0,WorldHeight:>0} m ||
                 m.EmpireIndex!=ctx.EmpireIndex || m.Turn!=ctx.Turn || m.EmpireIndex>=m.NumberOfMajorEmpires ||
@@ -71,12 +75,13 @@ public sealed partial class MatchTelemetryRecorder
                 v.DiagnosticsWarnings?.Contains("Missing explored tile metadata. Map is incomplete.")!=false ||
                 v.Settlements==null || v.Technology==null || v.Economy==null || v.Religion==null ||
                 v.WondersAndProjects==null)return null;
-            var candidate=new DecisionPoint(recorder,m,obs,ctx.CurrentRoundIndex,phase,wake);
+            var candidate=new DecisionPoint(recorder,m,obs,ctx.CurrentRoundIndex,phase,wake){afterNote=proof};
             return candidate.Bound(recorder)?candidate:null;
         }
 
         internal DecisionViewStamp? Finish(MatchTelemetryRecorder recorder,LlmCallAuditRecord r,LlmStreamCallResult result)
         {
+            if(afterNote!=null && Interlocked.Exchange(ref usedNote,1)!=0)return null;
             if(!Bound(recorder) || r.Turn!=point.Turn || r.EmpireIndex!=point.Seat || r.Round!=round ||
                 r.SubPhase!=phase || r.SubPhaseIndex!=phase || r.PhaseKind!=kind || r.CallSequence<=0 ||
                 r.TimestampUtc.Offset!=TimeSpan.Zero || point.CapturedAtUtc>r.TimestampUtc ||
@@ -86,6 +91,15 @@ public sealed partial class MatchTelemetryRecorder
                 !EmpireTurnToolSession.HasCompleteCallEnvelope(result) ||
                 result.ToolCalls.Count==0 && (r.FinishReason!="stop" || string.IsNullOrWhiteSpace(result.Content)))
                 return null;
+            if(afterNote!=null)
+            {
+                try {if(!ConfirmEnd(r,result,afterNote))return null;}
+                catch(Exception ex) when(ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    System.Diagnostics.Trace.TraceWarning("[DecisionPoint] End request could not be matched to the notebook receipt.");
+                    return null;
+                }
+            }
             return point;
         }
     }

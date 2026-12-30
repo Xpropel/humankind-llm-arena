@@ -59,6 +59,9 @@ internal sealed partial class BattlePreviewIssues
             Pair(view,call,request,out string id,out string current) && id==roster && current==contact;
     }
 
+    private static string PreviewRequestLine(ulong actor,int turns)=>
+        FormattableString.Invariant($"\nRequest only. Own armyId={actor}, requested maxTurns={turns}.");
+
     // The two inputs identify a request, never an applied horizon or a path.
     // Do not distinguish withheld paths by RequestStatus or ApproachFailureMessage.
     internal static string RequestIdentity(RequestStamp? issued,Mark? bound,ToolSessionContext ctx,
@@ -81,7 +84,7 @@ internal sealed partial class BattlePreviewIssues
             string advice=BattleApproachFeedback.Unconfirmed(request,preview);
             if(error!=code || advice.Length==0 ||
                body!=detail+advice+InspectionAndMetaToolHandler.FormatSplitPreviewBlocks(request,preview))return body;
-            return body+FormattableString.Invariant($"\nRequest only. Own armyId={request.ArmyGuid}, requested maxTurns={turns}.");
+            return body+PreviewRequestLine(request.ArmyGuid,turns);
         }
         catch(Exception ex) when(ex is not (OperationCanceledException or OutOfMemoryException))
         {

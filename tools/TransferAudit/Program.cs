@@ -254,10 +254,13 @@ internal sealed partial class Trial
         Store("target-evidence.json",TargetEvidence());
         Store("annex-toggle.json",AnnexReport());
         Store("diplomatic-detail.json",new{DiagnosticOnly=true,Rows=diplomaticDetailRows});
-        Store("agreement-reduction-envelopes.json",new{DiagnosticOnly=true,FeedbackCredit=0,Rows=ReductionNotices()});
+        var agreementNotices=ReductionNotices();
+        Store("agreement-reduction-envelopes.json",new{DiagnosticOnly=true,FeedbackCredit=0,Rows=agreementNotices});
+        var claimNotices=MoneyNotices();
         Store("money-demand-envelopes.json",new{DiagnosticOnly=true,FeedbackCredit=0,TargetCredit=0,
             Scope="Only the selected IDs, their published links and validity are in the signed ticket. No amount, payment, acceptance, independent grievance mapping or tactical result is established by the suffix.",
-            Rows=MoneyNotices()});
+            Rows=claimNotices});
+        Store("diplomatic-notice-bindings.json",DiplomaticNoticeBindings(agreementNotices,claimNotices));
         Store("tactical-gaps.json",new{DiagnosticOnly=true,Rows=tacticalGapNotes});
         var delayedMoves=DeferredMoves();
         Store("deferred-moves.json",delayedMoves);

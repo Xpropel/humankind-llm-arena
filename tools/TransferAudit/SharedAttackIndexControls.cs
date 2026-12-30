@@ -178,7 +178,17 @@ internal sealed partial class Trial
             tool=Change(tool,"pending",n=>n["PendingVerification"]=true);
             tool=Change(tool,"tool-failure",n=>n["Succeeded"]=false);
             tool=Change(tool,"error",n=>n["ErrorCode"]=false);
-            var trial=new Trial(new TransitControl(label=="reused-order"?[order,order]:[order],label=="reused-tool"?[tool,tool]:[tool]),"G","L");
+            var left=MilitaryFixtureCall(41,2,10,8,[tool]);
+            var right=MilitaryFixtureCall(46,2,10,9);
+            right=Change(right,"wrong-phase",n=>n["SubPhaseIndex"]=2);
+            right=Change(right,"wrong-viewer",n=>n["EmpireIndex"]=3);
+            right=Change(right,"wrong-turn",n=>n["Turn"]=11);
+            right=Change(right,"failed",n=>n["Succeeded"]=false);
+            right=Change(right,"bad-round",n=>n["Round"]=10);
+            left=Change(left,"passage-source-cap",n=>n["OutputCapExceeded"]=true);
+            right=Change(right,"passage-reader-cap",n=>n["OutputCapExceeded"]=true);
+            var trial=new Trial(new TransitControl(label=="reused-order"?[order,order]:[order],label=="reused-tool"?[tool,tool]:[tool]),
+                [left,right],[],"G","L");
             var pre=FlagJson(new{Sha256=Digest("first"),SandboxFrame=33});
             var post=FlagJson(new{Sha256=Digest("last"),SandboxFrame=36});
             trial.directByView[pre.S("Sha256")]=a;trial.directByView[post.S("Sha256")]=b;
@@ -193,15 +203,6 @@ internal sealed partial class Trial
             if(label=="duplicate-feedback")Gate("FeedbackFacts","attack_unit.Message");
             if(label=="no-amount")rows.RemoveAll(r=>r.Key=="attack_unit.Amount");
             if(label=="no-death")rows.RemoveAll(r=>r.Key=="attack_unit.NoDamageClaim");
-            J Call(int seq,int round)=>FlagJson(new{CallSequence=seq,EmpireIndex=2,Turn=10,Round=round,CallIndexWithinTurn=round,
-                Succeeded=true,ParseSucceeded=true,HttpStatusCode=200,WireMatches=true,StreamRequested=false,SseChunkCount=0,
-                RequestedModel="synthetic",ServedModel="synthetic",SubPhaseIndex=1,PhaseKind="Interactive"});
-            var left=Call(41,8);var right=Call(46,9);
-            right=Change(right,"wrong-phase",n=>n["SubPhaseIndex"]=2);
-            right=Change(right,"wrong-viewer",n=>n["EmpireIndex"]=3);
-            right=Change(right,"wrong-turn",n=>n["Turn"]=11);
-            right=Change(right,"failed",n=>n["Succeeded"]=false);
-            right=Change(right,"bad-round",n=>n["Round"]=10);
             var function=FlagJson(new{id="A",type="function",function=new{name="battle_command",arguments=w.Args.GetRawText()}});
             function=Change(function,"bad-function",n=>n["function"]!["name"]="map_route");
             function=Change(function,"echo-arguments",n=>n["function"]!["arguments"]="{}");
@@ -214,11 +215,12 @@ internal sealed partial class Trial
             string[] digests=[ToolDigest("A","battle_command",label=="bad-digest"?"{}":w.Args.GetRawText())];
             if(label!="no-next" && OneToOne([tool],digests) && Binds(tool,10,2,8,digests,["battle_command"]) &&
                 ExactOwnEcho(tool,message,function,body))
-                trial.JoinReader(tool,left,right,label=="gap"?[left,Call(43,9),right]:[left,right],[tool],envelope);
+                trial.JoinReader(tool,left,right,label=="gap"?[left,MilitaryFixtureCall(43,2,10,9),right]:[left,right],[tool],envelope);
             trial.RememberAttempt(order,tool,1,0,1,w.Body,w.Delivery);
             if(label=="duplicated-attempt")trial.RememberAttempt(order,tool,1,0,1,w.Body,w.Delivery);
             if(label!="reader-unverified")trial.transitProviders.Add(46);
             if(label!="sender-unverified")trial.transitProviders.Add(41);
+            trial.AddMilitaryFixturePassage(left,label!="passage-source");
             var checks=FlagJson(trial.checks).GetRawText();var evidence=rows.ToArray();
             var legacy=trial.DirectResult(w,pre,post,evidence);
             J Note()=>trial.tacticalGapNotes.Count==0?FlagJson(new{Diagnostic=new{}}):FlagJson(trial.tacticalGapNotes.Single());
@@ -226,6 +228,9 @@ internal sealed partial class Trial
             trial.tacticalGapNotes.Clear();
             var proposed=trial.DirectResult(w,pre,post,evidence,order,tool);
             bool delayed=baseline==Note().GetRawText();
+            if(label.StartsWith("passage-",StringComparison.Ordinal))
+                check(trial.pendingOwnIndices.Count==1 && trial.transitProviders.Count==2,"OwnIndex.Queued."+label);
+            trial.AddMilitaryFixturePassage(right,label!="passage-reader");
             trial.CompleteOwnIndices();trial.CompleteOwnIndices();
             var value=Note();
             var report=value.At("Diagnostic.OwnEventIndex");
@@ -239,6 +244,7 @@ internal sealed partial class Trial
             var stripped=FlagEdit(value,n=>n["Diagnostic"]!.AsObject().Remove("OwnEventIndex"));
             check(delayed && stripped.GetRawText()==baseline && FlagJson(legacy).GetRawText()==FlagJson(proposed).GetRawText() &&
                 proposed.State!="Match" && checks==FlagJson(trial.checks).GetRawText(),"OwnIndex.Unchanged."+label);
+            if(label=="nine-2")SharedAttackInboxControls(check,w,order,tool,a,b);
         }
         Case("impact",true);Case("lethal",false,true);Case("zero-prefix",true);
         foreach(int x in new[]{0,1,2,5,6})Case("nine-"+x,true,false,x);
@@ -257,6 +263,7 @@ internal sealed partial class Trial
             "no-verification","pending","tool-failure","reused-order","reused-tool","no-pair","duplicate-feedback",
             "no-amount","wrong-phase","wrong-turn","wrong-viewer","failed","bad-round","no-echo","no-next","gap",
             "bad-function","echo-arguments","external-tail","signed-suffix","interrupted","bad-digest","error","unrelated-dup","wrong-column",
-            "duplicated-attempt","reader-unverified","sender-unverified","last-batch"})Case(k);
+            "duplicated-attempt","reader-unverified","sender-unverified","last-batch",
+            "passage-source","passage-reader","passage-source-cap","passage-reader-cap"})Case(k);
     }
 }

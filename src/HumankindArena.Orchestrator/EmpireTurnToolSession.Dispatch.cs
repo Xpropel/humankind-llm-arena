@@ -152,6 +152,9 @@ public sealed partial class EmpireTurnToolSession
             return immediateReject!;
 
         if (decisionQueues.CheckBuyout(tc.Id, spec!, args, view) is { } stale) return stale;
+        if (handler is SimulationOrderToolHandler && spec!.Name=="army_upkeep" &&
+            view.Meta.EmpireIndex==_empireIndex && view.Meta.Turn==_turn &&
+            _reviewedRoutes?.Check(tc,args,view) is {} routeStop) return routeStop;
         if (handler is EditableQueueToolHandler editor)
             return await editor.ExecuteSelectionAsync(_ctx, tc, spec!, args, view, decisionQueues, ct);
         if (handler is SimulationOrderToolHandler orders && spec!.Name is ("surrender_terms" or "diplomacy"))

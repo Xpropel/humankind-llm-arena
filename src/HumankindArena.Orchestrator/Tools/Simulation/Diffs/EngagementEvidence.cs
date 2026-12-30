@@ -98,7 +98,7 @@ public sealed partial class SimulationOrderToolHandler
                         }
                     }
                 }
-                return FormatReinforcementPendingFeedback(wait.Item2, after, id, actor);
+                return FormatReinforcementPendingFeedback(cmd,ticket,after,next,army,actor);
             }
             if (wasAllyCandidate)
             {
@@ -635,25 +635,55 @@ public sealed partial class SimulationOrderToolHandler
          n.Fields.GetValueOrDefault("OtherEmpireIndex")!=expectedDef ||
          n.Fields.GetValueOrDefault("IsSiege")!=expectedSiege);
 
-    // SR-23r2 (E24): Read PositionCheck strictly from the post-order snapshot (`after`) —
-    // never backfill a later preview's refusal onto an earlier frame.
+    // OrderResponse and PostOrderResponse both come from the submitted ticket.
+    // The independent direct-entry and position checks describe the army's
+    // current hex. Neither one verifies a route, a loan or battle membership.
     private static (OrderOutcomeKind Outcome, string Feedback) FormatReinforcementPendingFeedback(
-        string baseMessage, EmpireCompleteHumanView after, ulong battleId, ulong armyId)
+        GameActionCommandDto cmd,GameActionResultDto ticket,EmpireCompleteHumanView after,
+        BattleCompleteState battle,ArmyCompleteState? own,ulong armyId)
     {
-        var row = after.Military?.ActiveBattles?.FirstOrDefault(b => b != null && b.BattleGuid == battleId)?
-            .Reinforcements?.FirstOrDefault(r => r != null && r.OwnCandidate && r.ArmyGuid == armyId &&
-                r.EmpireIndex == after.Meta.EmpireIndex);
-        string posState;
-        if (row?.PositionJoinAllowed == true)
-            posState = $"Allowed@F{row.PositionJoinCheckFrame?.ToString(CultureInfo.InvariantCulture) ?? "?"}";
-        else if (row?.PositionJoinAllowed == false && BattleReinforcementDtoExtensions.PublicJoinRefusal(row.PositionJoinFailure))
-            posState = $"Blocked:{row.PositionJoinFailure.Names[0]}@F{row.PositionJoinCheckFrame?.ToString(CultureInfo.InvariantCulture) ?? "?"}";
-        else
-            posState = "Unknown";
-        string afterFrame = after.Meta.SandboxFrame >= 0 ? $"F{after.Meta.SandboxFrame}" : "F?";
-        string extra = $" Three checks are distinct: OrderCheck=Valid/Valid@{afterFrame} (ValidateOrderJoinBattle may bypass position failure flags), " +
-            $"PositionCheck={posState} (inspect battle:{battleId}:join:{armyId}:<x>,<y> if unknown), Joined=PendingOrUnverified " +
-            "(no participation or third-party loan verified). Do not automatically retry without new state evidence.";
-        return (OrderOutcomeKind.PendingOrUnverified, baseMessage + extra);
+        // The next-turn rejection summary has 180 characters including its
+        // scope and the pending wrapper. Keep all snapshot detail on line two.
+        const string pending="Join unconfirmed. Do not resubmit. ";
+        if(string.IsNullOrWhiteSpace(cmd.ActionId) || cmd.ActionId!=ticket.ActionId || cmd.ActionType!=ticket.ActionType ||
+           ticket.PostOrderResponseValue is not (null or 1) || HasEngineFailureFlags(ticket) || !string.IsNullOrEmpty(ticket.FailureCode))
+            return (OrderOutcomeKind.PendingOrUnverified,pending+"Check the military panel.");
+
+        string ticketText=ticket.PostOrderResponseValue!=1?"Ticket status unconfirmed.":
+            cmd.ActionType=="goto_and_join_battle"?"Move reinforcement order accepted (Valid/Valid).":
+            "Direct reinforcement order accepted (Valid/Valid).";
+        string order="Unknown",position="Unknown";
+        var m=after.Meta;
+        int frame=m.SandboxFrame,me=m.EmpireIndex,width=m.WorldWidth;
+        if(IdentifiedObservation(after) && m.IsAlive && m.Turn>0 && width>0 && me>=0 &&
+           !battle.IsFinished && battle.ViewerTurn is {} turn && turn.EmpireIndex==me && turn.BattleState==battle.BattleState &&
+           (turn.OwnContenderVerified==true && TacticalGuard.Participant(battle,me) ||
+            TacticalGuard.AllyReinforcementCandidate(battle,me)) &&
+           own!=null && own.OwnerEmpireIndex==me && own.TileIndex>=0 && own.TileIndex<(long)width*m.WorldHeight &&
+           own.Column==own.TileIndex%width && own.Row==own.TileIndex/width &&
+           battle.Reinforcements?.Where(r=>r?.ArmyGuid==armyId).Take(2).ToArray() is [var row] &&
+           row.OwnCandidate && row.IsVisibleToViewer && row.EmpireIndex==me && row.TileIndex==own.TileIndex &&
+           after.Map?.HexTilesIncluded==true && after.Map.ExploredHexTiles?.Where(h=>h!=null &&
+               (h.TileIndex==own.TileIndex || h.Column==own.Column && h.Row==own.Row)).Take(2).ToArray() is [var cell] &&
+           cell.TileIndex==own.TileIndex && cell.Column==own.Column && cell.Row==own.Row &&
+           cell.VisibilityState=="LiveVisible" && (cell.VisibleArmyGuid==0 || cell.VisibleArmyGuid==armyId))
+        {
+            if(row.OrderCheckFrame==frame && row.CanJoinHere is bool direct && row.CanJoin==direct &&
+               row.DirectJoinFailure==null)
+                order=$"{direct}@F{frame}";
+            if(row.PositionJoinCheckFrame==frame)
+            {
+                if(row.PositionJoinAllowed==true && row.PositionJoinFailure==null)
+                    position=$"Allowed@F{frame}";
+                else if(row.PositionJoinAllowed==false && BattleReinforcementDtoExtensions.PublicJoinRefusal(row.PositionJoinFailure) &&
+                        ulong.TryParse(row.PositionJoinFailure.MaskHex.AsSpan(2),NumberStyles.AllowHexSpecifier,
+                            CultureInfo.InvariantCulture,out var bits) &&
+                        (bits & BattleReinforcementDtoExtensions.FailureFlagOccupiedPosition)==0)
+                    position=$"Blocked:{row.PositionJoinFailure.Names[0]}@F{frame}";
+            }
+        }
+        return (OrderOutcomeKind.PendingOrUnverified,pending+ticketText+
+            $"\nThree checks are distinct: OrderCheck={order}, PositionCheck={position}, Joined=PendingOrUnverified. "+
+            "The first two check direct entry at your army's current hex. No participation or third-party loan verified. Refresh the military panel.");
     }
 }

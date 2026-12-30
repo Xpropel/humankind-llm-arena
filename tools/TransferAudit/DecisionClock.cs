@@ -97,7 +97,14 @@ internal sealed partial class Trial
             bool current=row.I("ProviderCallSequence")==seq;
             bool Compatible(string side)
             {
-                if(!d.P(side+"Observation").Known() && !d.P(side+"CapturedAtUtc").Known())return true;
+                if(!d.P(side+"Observation").Known() && !d.P(side+"CapturedAtUtc").Known()){
+                    // Legacy frames can rule out a clock but cannot establish the same read.
+                    // Delivery uses nullable Int32. Zero is valid; I()'s -1 fallback is not a wire value.
+                    var value=d.P(side+"Frame");
+                    if(!value.Known())return true;
+                    return value.ValueKind==K.Number && value.TryGetInt32(out int f) && f>=0 &&
+                        (current?clock.Frame<=f:f<=clock.Frame);
+                }
                 return d.I("Schema")==1 && DecisionUtc(d,side+"CapturedAtUtc")!=null &&
                     CivicPanelClock(d,side) is {} endpoint &&
                     (current?DecisionOrdered(clock,endpoint):DecisionOrdered(endpoint,clock));

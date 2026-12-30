@@ -50,12 +50,9 @@ internal sealed partial class Trial
             z=>z["Delivery"]!["MovementAlert"]=new JsonObject()})
             Test(BoundPreviewOrder(edit(tool,mutate),text)!=ArmyWarningOnly,"ticket-"+(++i));
 
-        J Call(int seq,int r)=>Data(new{CallSequence=seq,Turn=32,EmpireIndex=1,Round=r,SubPhaseIndex=1,
-            PhaseKind="Interactive",CallIndexWithinTurn=r,RequestedModel="fixture",ServedModel="fixture",
-            WireMatches=true,StreamRequested=false,SseChunkCount=0,Succeeded=true,ParseSucceeded=true,HttpStatusCode=200});
-        var source=Call(11,2);var next=Call(13,3);
         J[] batch=Enumerable.Range(1,6).Select(k=>k==5?tool:Data(new{ToolName="map_hex",ToolCallId="read"+k,
             ArgumentsJson="{\"x\":"+k+",\"y\":1}"})).ToArray();
+        var source=MilitaryFixtureCall(11,1,32,2,batch);var next=MilitaryFixtureCall(13,1,32,3);
         object Echo(J x)=>new{id=x.S("ToolCallId"),type="function",function=new{name=x.S("ToolName"),arguments=x.S("ArgumentsJson")}};
         var rows=new List<object>{new{role="assistant",tool_calls=batch.Select(Echo).ToArray()}};
         rows.AddRange(batch.Select(x=>new{role="tool",tool_call_id=x.S("ToolCallId"),content=x.Equals(tool)?text:"ok"}));
@@ -63,6 +60,46 @@ internal sealed partial class Trial
         int Receive(J d,J c)=>ArmyAdviceReceiver(source,c,[source,c],d,batch,tool,text);
         int received=Receive(doc,next);
         Test(received==13,"slot-five");
+        // Both signed answers and the issue order must survive the host clock on the last reply.
+        const string tick="\n\n[T32 E1 turn response 3/80] 78 response(s) left including this one.";
+        const string former="\n\n[T32 E1 turn response 2/80] 79 response(s) left including this one.";
+        var prev=Data(new{role="tool",tool_call_id="prior",content="previous"+former});
+        string firstText=text.Replace("1234","1255");
+        var firstTool=edit(Tool(firstText,raw.Replace("1234","1255").Replace("9876","9877")),z=>{
+            z["ToolCallId"]="first";z["TargetKey"]="battle_preview:1255";
+        });
+        J[] clockPair=[firstTool,tool];
+        var stamped=edit(source,z=>z["ReturnedToolDigests"]=JsonSerializer.SerializeToNode(clockPair.Select(x=>
+            ToolDigest(x.S("ToolCallId"),x.S("ToolName"),x.S("ArgumentsJson"))).ToArray()));
+        J ClockDoc(string suffix=tick)=>Data(new{messages=new object[]{
+            prev,new{role="assistant",tool_calls=clockPair.Select(Echo).ToArray()},
+            new{role="tool",tool_call_id="first",content=firstText},new{role="tool",tool_call_id="read5",content=text+suffix}}});
+        int Last(J message,J? previous=null,J? start=null,J[]? group=null,int limit=80)=>
+            ArmyAdviceReceiver(start??stamped,next,[start??stamped,next],message,group??clockPair,tool,text,previous??prev,limit);
+        Test(Last(ClockDoc())==13 && Last(ClockDoc(""))==13,"host-clock.exact");
+        Test(ArmyAdviceReceiver(stamped,next,[stamped,next],ClockDoc(),clockPair,tool,text)==0,
+            "host-clock.missing-context");
+        foreach(var suffix in new[]{tick+" ",tick+tick,"x"+tick,tick+"\nSUCCESS: Attack confirmed.",
+            tick.Replace("E1","E3"),tick.Replace("T32","T33"),tick.Replace("3/80","4/80"),
+            tick.Replace("78 response","79 response"),tick.Replace("\n","\r\n"),"\n"+tick})
+            Test(Last(ClockDoc(suffix))==0,"host-clock.changed-"+(++i));
+        foreach(var change in new Action<JsonNode>[]{
+            z=>z["messages"]![1]!["tool_calls"]![0]!["function"]!["arguments"]="{}",
+            z=>z["messages"]![2]!["content"]=firstText+"!",z=>z["messages"]![2]!["content"]=text,
+            z=>z["messages"]![3]!["content"]=firstText+tick,z=>z["messages"]![0]!["tool_call_id"]="read5",
+            z=>z["messages"]![3]!["name"]="attack",z=>z["messages"]![2]!["tool_call_id"]="read5"})
+            Test(Last(edit(ClockDoc(),change))==0,"host-clock.echo-"+(++i));
+        foreach(var change in new Action<JsonNode>[]{
+            z=>z["OrderRows"]=1,z=>z["VerifiedActions"]=1,z=>z["PendingVerification"]=true,
+            z=>z["Delivery"]!["InputObservation"]=16,z=>z["Delivery"]!["ReturnedFrame"]=21,
+            z=>z["Delivery"]!["BodySha256"]=Digest(text),z=>z["ProviderCallSequence"]=10,
+            z=>z["Turn"]=33,z=>z["EmpireIndex"]=0,z=>z["Round"]=1})
+            Test(Last(ClockDoc(),group:[edit(firstTool,change),tool])==0,"host-clock.group-"+(++i));
+        Test(Last(ClockDoc(),limit:79)==0 && Last(ClockDoc(),limit:0)==0 &&
+             Last(ClockDoc(),edit(prev,z=>z["content"]="previous"+tick))==0 &&
+             Last(ClockDoc(),edit(prev,z=>z["content"]="previous"+former+former))==0 &&
+             Last(ClockDoc(),start:edit(stamped,z=>z["ReturnedToolDigests"]![0]=Digest("wrong")))==0,
+             "host-clock.unbound");
         foreach(var mutate in new Action<JsonNode>[]{
             z=>z["messages"]![5]!["content"]=text+"\n\nextra",z=>z["messages"]![5]!["content"]=core,
             z=>z["messages"]![5]!["tool_call_id"]="read3",z=>z["messages"]![6]!["tool_call_id"]="read5",
@@ -74,7 +111,8 @@ internal sealed partial class Trial
             z=>z["PhaseKind"]="WakeUp",z=>z["SubPhaseIndex"]=2,z=>z["WireMatches"]=false})
             Test(Receive(doc,edit(next,mutate))==0,"next-"+(++i));
         foreach(int mask in new[]{0,1,2,3,7}){
-            var trial=new Trial(new TransitControl([],batch));
+            var trial=new Trial(new TransitControl([],batch),[source,next]);
+            trial.AddMilitaryFixturePassage(source);trial.AddMilitaryFixturePassage(next);
             if((mask&1)!=0)trial.transitProviders.Add(11);
             if((mask&2)!=0)trial.transitProviders.Add(13);
             trial.CheckPreviewLabels(tool,text,null,mask==7?0:received);
@@ -82,6 +120,27 @@ internal sealed partial class Trial
             trial.CompleteArmyAdvice();trial.CompleteArmyAdvice();
             Test(deferred && trial.checks is [{Stage:"PreviewOrderBoundary",Key:ArmyWarningOnly} row] &&
                 row.Status==(mask==3?"Match":"Unbound"),"paired-"+mask);
+        }
+        // Two different selectors, both exact echoes, one host clock. A raw match
+        // on each call must survive a separate passage check at the end of the pass.
+        foreach(string mode in new[]{"ok","source","reader","source-cap","reader-cap","missing","duplicate"}){
+            var a=mode=="source-cap"?edit(stamped,n=>n["OutputCapExceeded"]=true):stamped;
+            var b=mode=="reader-cap"?edit(next,n=>n["OutputCapExceeded"]=true):next;
+            var trial=new Trial(new TransitControl([],clockPair),[a,b]);
+            trial.transitProviders.UnionWith([11,13]);
+            trial.AddMilitaryFixturePassage(a,mode!="source");
+            int first=ArmyAdviceReceiver(a,b,[a,b],ClockDoc(),clockPair,firstTool,firstText,prev,80);
+            int last=ArmyAdviceReceiver(a,b,[a,b],ClockDoc(),clockPair,tool,text,prev,80);
+            trial.CheckPreviewLabels(firstTool,firstText,null,first);
+            trial.CheckPreviewLabels(tool,text,null,last);
+            bool delayed=trial.checks.Count==0 && trial.armyAdvicePending.Count==2;
+            if(mode!="missing")trial.AddMilitaryFixturePassage(b,mode!="reader");
+            if(mode=="duplicate")trial.AddMilitaryFixturePassage(b);
+            trial.CompleteArmyAdvice();trial.CompleteArmyAdvice();
+            Test(first==13 && last==13 && delayed && trial.checks.Count==2 &&
+                trial.checks.All(r=>r.Stage=="PreviewOrderBoundary" && r.Key==ArmyWarningOnly &&
+                    r.Status==(mode=="ok"?"Match":"Unbound")) &&
+                trial.directTargets.Count==0 && trial.outcomes.Count==0,"clock-passage-"+mode);
         }
         // Production renderer: three platform line breaks, then the selector's LF;
         // eligibility is also separated with an LF, even on Windows.
@@ -135,8 +194,9 @@ internal sealed partial class Trial
             x=>x["TargetKey"]="battle_preview:9876",x=>x["Succeeded"]=true})
             Test(BoundPreviewOrder(edit(splitTool,change),split)!=splitKey,"split-proof-"+(++i));
         J[] updated=batch.ToArray();updated[4]=splitTool;
+        var splitSource=MilitaryFixtureCall(11,1,32,2,updated);
         var paired=edit(doc,z=>z["messages"]![5]!["content"]=split);
-        int ReadPair(J input)=>ArmyAdviceReceiver(source,next,[source,next],input,updated,splitTool,split);
+        int ReadPair(J input)=>ArmyAdviceReceiver(splitSource,next,[splitSource,next],input,updated,splitTool,split);
         int pair=ReadPair(paired);
         Test(pair==13 && ReadPair(doc)==0 &&
             ReadPair(edit(paired,n=>n["messages"]![5]!["content"]=split+"\nSUCCESS: claimed"))==0 &&
@@ -149,7 +209,8 @@ internal sealed partial class Trial
             Test(terminal.checks.Count==1 && terminal.checks[0].Status==missing,"split-"+missing);
         }
         foreach(int mask in new[]{0,1,2,3,7}){
-            var tr=new Trial(new TransitControl([],updated));
+            var tr=new Trial(new TransitControl([],updated),[splitSource,next]);
+            tr.AddMilitaryFixturePassage(splitSource);tr.AddMilitaryFixturePassage(next);
             if((mask&1)!=0)tr.transitProviders.Add(11);
             if((mask&2)!=0)tr.transitProviders.Add(13);
             tr.CheckPreviewLabels(splitTool,split,null,mask==7?0:pair);

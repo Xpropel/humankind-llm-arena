@@ -7,6 +7,8 @@ using Amplitude.Mercury.Simulation;
 using HarmonyLib;
 using HumankindArena.Contracts;
 using HumankindArena.PlayerScope;
+using AISnapshots = Amplitude.Mercury.Interop.AI.Snapshots;
+using AIEmpire = Amplitude.Mercury.Interop.AI.Entities.MajorEmpire;
 using UISnapshots = Amplitude.Mercury.Interop.Snapshots;
 
 namespace HumankindLLMBridge
@@ -150,29 +152,93 @@ namespace HumankindLLMBridge
             return PostAndWaitOrder(viewer,id,type,order,stillCurrent:Current);
         }
 
-        private static bool SameRoutes(int viewer,ulong[] requested,int[] origins)
+        // GoToAction belongs to the synchronized army projection, not ArmyInfo.
+        // Copy only the requested own formations. Never retain an AI object after
+        // the read. CityRead uses TryEnter(0) during the main-thread review.
+        private static RouteDispatchSelection ReadArmyRoutes(int viewer,int turn,ulong[] requested,
+            int[] origins,out bool busy)
+        {
+            RouteDispatchSelection result=null;
+            var selected=new HashSet<ulong>(requested);
+            bool valid=CityRead.Locked(()=>{
+                var game=AISnapshots.Game;
+                var world=AISnapshots.World;
+                if(game?.MajorEmpires==null || game.Turn!=turn || world?.Tiles==null)return false;
+                int frame=game.SandboxFrame;
+                AIEmpire owner=null;
+                foreach(var empire in game.MajorEmpires)
+                {
+                    if(empire==null || empire.EmpireIndex!=viewer)continue;
+                    if(owner!=null)return false;
+                    owner=empire;
+                }
+                if(owner?.Armies==null || !owner.IsAlive)return false;
+                var rows=new List<(int Seat,ulong Id,int At,int Goal,ulong[] Units)>();
+                foreach(var army in owner.Armies)
+                {
+                    if(army==null || !selected.Contains((ulong)army.SimulationEntityGUID))continue;
+                    if(army.EmpireIndex!=viewer || army.Units==null || (object)army.GoToAction==null)return false;
+                    var members=new ulong[army.Units.Length];
+                    for(int i=0;i<members.Length;i++)
+                    {
+                        var unit=army.Units[i];
+                        if((object)unit==null)return false;
+                        members[i]=(ulong)unit.SimulationEntityGUID;
+                    }
+                    rows.Add((viewer,(ulong)army.SimulationEntityGUID,army.TileIndex,
+                        army.GoToAction.DestinationTileIndex,members));
+                }
+                result=RouteDispatchSelection.Capture(viewer,turn,(ulong)owner.SimulationEntityGUID,
+                    frame,world.Tiles.Length,requested,origins,rows);
+                return result!=null && ReferenceEquals(game,AISnapshots.Game) && game.SandboxFrame==frame &&
+                    game.Turn==turn && ReferenceEquals(world,AISnapshots.World);
+            },out busy);
+            return valid ? result : null;
+        }
+
+        private static Func<bool> ReviewArmyRoutes(int viewer,int turn,ulong[] ids,int[] origins,out bool busy)
+        {
+            var initial=ReadArmyRoutes(viewer,turn,ids,origins,out busy);
+            if(initial==null)return null;
+            // A busy frame rechecks the original selection; it must not rebase it.
+            return ()=>SameRoutes(viewer,turn,ids,origins,initial);
+        }
+
+        private static bool SameRoutes(int viewer,int turn,ulong[] requested,int[] origins,RouteDispatchSelection initial)
         {
             // MandatoryFurtherableArmies.RefreshData uses these two live player fields.
             // Do not resume a new army that appeared after the player's selection.
             bool hasL1=MilitaryL1Pools.TryGetArmyInfoPool(out var l1Pool,out int l1Cap);
             int frame0=hasL1 ? l1Pool.Frame : -1;
             var data=hasL1 ? null : UISnapshots.GameSnapshot?.PresentationData;
-            if(!hasL1 && (data?.ArmyInfo.Data==null || data.ArmyInfo.Length>data.ArmyInfo.Data.Length))return false;
+            if(!hasL1 && (data?.ArmyInfo.Data==null || data.CurrentTurn!=turn ||
+                data.ArmyInfo.Length<0 || data.ArmyInfo.Length>data.ArmyInfo.Data.Length))return false;
+            var buffer=hasL1 ? null : data.ArmyInfo.Data;
             int len=hasL1 ? l1Cap : data.ArmyInfo.Length;
             var seen=new HashSet<ulong>();
             for(int i=0;i<len;i++)
             {
                 var row=hasL1 ? l1Pool[i] : data.ArmyInfo[i];
-                if(row.PoolAllocationIndex!=i || row.EmpireIndex!=viewer || row.SimulationEntityGUID==0 ||
-                    !row.HasGoToAction || !row.CanFurtherGoToAction)continue;
+                if(row.PoolAllocationIndex!=i || row.EmpireIndex!=viewer)continue;
                 ulong next=row.SimulationEntityGUID;
-                int at=Array.IndexOf(requested,next);
-                if(at<0 || row.TileIndex!=origins[at] || !seen.Add(next) ||
-                    !CurrentMilitaryActor(viewer,next,row.TileIndex))return false;
+                if(!initial.Observe(seen,next,row.TileIndex,row.NumberOfUnits,
+                    row.HasGoToAction,row.CanFurtherGoToAction))return false;
+                if(seen.Contains(next) &&
+                    (!CompleteHumanStateExtractor.TryOwnCollection(viewer,next,row.TileIndex,false,out var live) ||
+                     !initial.HasRoster(next,row.TileIndex,live.Keys)))return false;
             }
-            if(hasL1 && l1Pool.Frame!=frame0)return false;
+            if(!initial.Complete(seen))return false;
+            var current=ReadArmyRoutes(viewer,turn,requested,origins,out bool busy);
+            if(current==null)return CheckUnavailable(busy);
+            if(hasL1)
+            {
+                if(l1Pool.Frame!=frame0 || !MilitaryL1Pools.TryGetArmyInfoPool(out var end,out int count) ||
+                    !ReferenceEquals(l1Pool,end) || count!=len || end.Frame!=frame0)return false;
+            }
+            else if(!ReferenceEquals(data,UISnapshots.GameSnapshot?.PresentationData) || data.CurrentTurn!=turn ||
+                !ReferenceEquals(buffer,data.ArmyInfo.Data) || data.ArmyInfo.Length!=len)return false;
             // The engine checks ActionController.NeedFurtheringForEmpire during validation.
-            return seen.Count==requested.Length;
+            return initial.Matches(current);
         }
 
         private static GameActionResultDto ContinueArmyRoutes(int viewer,int turn,string id,string type,
@@ -187,8 +253,9 @@ namespace HumankindLLMBridge
                 if(!int.TryParse(tiles[i],System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture,out origins[i]) || origins[i]<0)
                     throw new PlayerInputError("Supply one current tile per selected army.");
-            return PostAndWaitOrder(viewer,id,type,new OrderFurtherActions(),stillCurrent:()=>
-                SameRoutes(viewer,ids,origins));
+            var check=ReviewArmyRoutes(viewer,turn,ids,origins,out bool busy);
+            if(check==null)return NoPost(id,type,busy ? "SnapshotBusy" : "SelectionUnconfirmed");
+            return PostAndWaitOrder(viewer,id,type,new OrderFurtherActions(),stillCurrent:check);
         }
     }
 }

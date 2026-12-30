@@ -149,6 +149,51 @@ public static partial class ArchitectureUnitTests
         }
         static string ForeignRender(EmpireCompleteHumanView v,RoutePreviewResponseDto r)=>
             LiveMapDatabase.FormatRoutePreview(v,v.Military.OwnArmies[0],2,0,r);
+        foreach(bool accept in new[]{true,false})
+        Run("R288 terrain-only foreign destination binds the explicit request "+accept,()=>{
+            var (v,r)=ForeignRoute();
+            r.Succeeded=false;r.TerrainOnly=true;r.TotalSteps=0;r.TurnsRequired=null;r.StepTileIndices=[];r.Steps=[];
+            r.EffectiveOptions=null;r.RequestStatus=null;r.PathResultStatus=null;r.AStarResultStatus=null;
+            r.Message="private diagnostic sentinel";
+            var q=new RoutePreviewRequestDto{ArmyGuid=2707,ExpectedOriginTileIndex=0,TargetTileIndex=2,ExpectedTurn=93,
+                LoadId="load",Options=new(){MaxTurns=3,AcceptHostileAtDestination=accept}};
+            string choice=accept?"true":"false";
+            string args="""{"armyId":"2707","x":2,"y":0,"maxTurns":3,"acceptHostileAtDestination":"""+choice+"}";
+            string body=ForeignRender(v,r);
+            string Show(string? raw=null)=>RouteReading.RangeHint(v,q,r,raw??args,body);
+            string shown=Show();
+            Assert(shown.StartsWith(body) && !shown.Contains("choose acceptHostileAtDestination=true") &&
+                !shown.Contains("sentinel") && shown.Contains("No order sent.") &&
+                shown.EndsWith("Request only. Own armyId=2707, maxTurns=3, acceptHostileAtDestination="+choice+
+                    ". No applied options reported. Military range:2707:3 checks visible stops only. It cannot establish passage or attack permission.") &&
+                RouteReading.Capture(v,q,r,args) is {State:"NoDisclosedPath",Steps.Length:0} &&
+                ToolDeliveryProof.Capture(shown,2,93,v,v)?.HasFullBody(shown)==true,
+                "An explicit choice was repeated as advice or credited as applied.");
+            string[] other=[args.Replace("2707","2708"),args.Replace(":3,",":2,"),args.Replace(choice,accept?"false":"true"),
+                args.Replace(choice,"\""+choice+"\""),args.Replace("\"maxTurns\":3","\"maxTurns\":3,\"maxTurns\":3"),
+                args.Replace("\"maxTurns\":3","\"maxTurns\":3,\"xtra\":0"),args.Replace("\"x\":2","\"x\":3")];
+            Assert(other.All(raw=>Show(raw)==body),"A different request inherited an endpoint choice.");
+            q.Options!.AcceptHostileAtDestination=null;Assert(Show()==body,"Omitted flag");q.Options.AcceptHostileAtDestination=accept;
+            r.LoadId="other";Assert(Show()==body,"Other load");r.LoadId="load";
+            r.EffectiveOptions=q.Options;Assert(Show()==body,"Inconsistent hidden path");r.EffectiveOptions=null;
+            r.OriginTileIndex=1;Assert(Show()==body,"Wrong origin");r.OriginTileIndex=0;
+            var foe=v.Military.VisibleForeignArmies[0];
+            foe.IsInvisible=true;Assert(Show()==body,"Hidden endpoint");foe.IsInvisible=false;
+            v.Map.ExploredHexTiles[2].VisibleArmyGuid=0;Assert(Show()==body,"No visible marker");
+            v.Map.ExploredHexTiles[2].VisibleArmyGuid=9007;
+            v.Map.ExploredHexTiles[2].VisibilityState="ExploredFogged";Assert(Show()==body,"Fogged endpoint");
+            v.Map.ExploredHexTiles[2].VisibilityState="LiveVisible";
+            v.Military.VisibleForeignArmies.Add(foe);Assert(Show()==body,"Duplicate endpoint");
+        });
+        Run("R288 A-star success alone cannot override the player route status",()=>{
+            var (v,r)=ForeignRoute();
+            r.Succeeded=false;r.PathResultStatus="Trespassing";r.StepTileIndices=[];r.Steps=[];r.TotalSteps=0;r.TurnsRequired=null;
+            string shown=ForeignRender(v,r);
+            Assert(shown.Contains("Player path status Trespassing.") && shown.Contains("A* result Success. Search only.") &&
+                shown.Contains("No complete route confirmed. No order sent.") && !shown.Contains("REACHABLE"),
+                "Search success was conflated with movement authority.");
+            r.AStarResultStatus="Fail";Assert(!ForeignRender(v,r).Contains("Search only."),"Unrelated status");
+        });
         Run("R281 foreign destination is an input fact, not a stop or an engagement",()=>{
             var (v,r)=ForeignRoute();
             const string args="""{"armyId":"2707","x":2,"y":0,"maxTurns":2,"acceptHostileAtDestination":true}""";

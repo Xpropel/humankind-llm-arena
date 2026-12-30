@@ -150,5 +150,6 @@ internal sealed partial class Trial
         Output("verified",true);
         foreach(string bad in new[]{"source","receiver","no-following","ambiguous","wrong-post","wrong-viewer","wrong-frame",
             "alert","target","false-level","re-signed"})Output(bad,false);
+        DiplomaticNoticeBindingControls(check);
     }
 }

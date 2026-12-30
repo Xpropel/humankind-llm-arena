@@ -7,6 +7,8 @@ public static partial class ArchitectureUnitTests
     private static void RunManualBattleWindow19Tests(Action<string,Action> Run)
     {
         RunBattleResultPlayback19Tests(Run);
+        RunBattleReinforcement288(Run);
+        RunBattleSiegeFlags288(Run);
         static EmpireCompleteHumanView Participant(int me,string phase)
         {
             var v=TacticalView(me);

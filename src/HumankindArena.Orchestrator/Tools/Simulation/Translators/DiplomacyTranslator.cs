@@ -108,11 +108,24 @@ public sealed partial class SimulationOrderToolHandler
             var row=view.Diplomacy.MajorRelations.FirstOrDefault(x=>x.OtherEmpireIndex==otherIdx);
             string offer=BilateralOrderRules.Reply(view.Meta.EmpireIndex,row,resolved.Action);
             if (string.IsNullOrEmpty(offer))return ("ERROR [ProposalUnavailable]: Recheck the proposal and current signer in your embassy.",null);
+            // Only these explicit aliases name a treaty type. The canonical
+            // SignTreaty and generic AcceptTreaty can answer any eligible offer.
+            if (resolved.Action=="SignTreaty" && ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20) &&
+                NamedTreaty(rawAct) is {} kind && row?.PendingTreatyPropositions is [{ } treaty] &&
+                treaty.TreatyType!=kind)
+                return ("ERROR [TreatyTypeMismatch] No order sent. The named treaty type does not match this offer. "+
+                    "Check view_panel(tab=\"diplomacy\") before deciding again.",null);
             p["review"]=offer;
         }
         p["action"] = resolved.Action;
         return (null, "diplomatic_action");
     }
+
+    private static string? NamedTreaty(string action) =>
+        action.Equals("AcceptAlliance",StringComparison.OrdinalIgnoreCase)?"Alliance":
+        action.Equals("AcceptPeace",StringComparison.OrdinalIgnoreCase) ||
+        action.Equals("AcceptPeaceDeal",StringComparison.OrdinalIgnoreCase) ||
+        action.Equals("SignPeace",StringComparison.OrdinalIgnoreCase)?"EndWar":null;
 
     private static (string? Error, string? BridgeAction) TranslateGiftEdit(
         Dictionary<string,string> args,EmpireCompleteHumanView view,int peer,string op,Dictionary<string,string> p)

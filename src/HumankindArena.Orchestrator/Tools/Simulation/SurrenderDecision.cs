@@ -6,7 +6,7 @@ namespace HumankindArena.Orchestrator.Tools;
 
 // One instance per model response. Store only value copies of the viewer's
 // decision page. The execution page and the Bridge still check every order.
-internal sealed class SurrenderDecision
+internal sealed partial class SurrenderDecision
 {
     private sealed record Identity(string Game,string Load,string Version,int Turn,int Seat,ulong Empire,
         int Players,int Width,int Height,bool Wrap);
@@ -41,6 +41,7 @@ internal sealed class SurrenderDecision
         if(!current || Stamp.Read(view) is not {} stamp || stamp.Scope.Seat!=seat || stamp.Scope.Turn!=turn ||
             view.Diplomacy?.MajorRelations is not {} rows)return;
         atRequest=stamp;
+        CaptureReplies(view,stamp);
         foreach(var r in rows)
             if(r is {IsAtWar:true} && Read(view,r.OtherEmpireIndex) is {} pair)pairs[r.OtherEmpireIndex]=pair;
     }
@@ -123,6 +124,7 @@ internal sealed class SurrenderDecision
     // not changed. A successful no-order read does not consume a selection.
     internal void Observe(LlmToolCall call,ToolProcessOutcome result)
     {
+        ObserveReply(call,result);
         if(!current || call.Name is not ("surrender_terms" or "diplomacy") ||
             result.Succeeded && result.AuditedActions is {Count:0})return;
         if(TurnToolCatalog.TryParseArguments(call.Name,call.ArgumentsJson,out var args) &&
@@ -131,6 +133,7 @@ internal sealed class SurrenderDecision
 
     internal ToolProcessOutcome? Check(GameActionCommandDto cmd,EmpireCompleteHumanView view)
     {
+        if(cmd.ActionType=="diplomatic_action")return CheckReply(cmd,view);
         if(cmd.ActionType!="configure_surrender_terms" ||
             !current && !ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20))return null;
         ToolProcessOutcome Stop()=>new(false,"ERROR [SurrenderReviewChanged] No order sent. "+

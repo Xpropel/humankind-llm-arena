@@ -56,7 +56,53 @@ internal sealed partial class Trial
 
     // Both requests have already passed Request(), including their byte digests.
     // Require one adjacent response block in the same order as the original tools.
-    static int ArmyAdviceReceiver(J c,J receiver,J[] stream,J next,J[] issued,J tool,string body)
+    // Only the last result can carry a clock. Authenticate the unchanged signed body
+    // first and verify both consecutive ticks against the recorded interactive limit.
+    // This checks delivery of a withheld preview. It cannot establish a move or a path.
+    static bool ClockedArmyNotice(J source,J prior,int limit,J[] issued,J[] rows,string body)
+    {
+        int turn=source.I("Turn"),seat=source.I("EmpireIndex"),round=source.I("Round");
+        if(round<2 || limit is <6 or >100 || round>limit-4 || source.I("CallIndexWithinTurn")!=round ||
+           issued.Length is <1 or >16 || rows.Length<=issued.Length || !UniqueKeys(prior) ||
+           prior.S("role")!="tool" || string.IsNullOrWhiteSpace(prior.S("tool_call_id")) ||
+           !UniqueKeys(source) || issued.Any(x=>x.S("ToolCallId")==prior.S("tool_call_id")) ||
+           BoundPreviewOrder(issued[^1],body)!=ArmyWarningOnly)return false;
+        string Clock(int r)=>FormattableString.Invariant(
+            $"\n\n[T{turn} E{seat} turn response {r}/{limit}] {limit-r+1} response(s) left including this one.");
+        string old=prior.S("content");int offset=old.Length-Clock(round).Length;
+        if(offset<=0 || old.IndexOf("\n\n[T",StringComparison.Ordinal)!=offset ||
+           !old.EndsWith(Clock(round),StringComparison.Ordinal) || rows[^1].S("content")!=body+Clock(round+1))
+            return false;
+
+        var last=issued[^1].P("Delivery");
+        if(CivicPanelClock(last,"Input") is not {} stamp)return false;
+        int start=rows.Length-issued.Length;
+        var digests=source.List("ReturnedToolDigests").Select(x=>x.Value()).ToArray();
+        if(start<2 || digests.Length!=issued.Length || !UniqueKeys(rows[start-1]) ||
+           !UniqueKeys(rows[start-2]) || !SameData(prior,rows[start-2]))return false;
+        for(int j=0;j<issued.Length;j++){
+            var t=issued[j];var d=t.P("Delivery");var reply=rows[start+j];
+            string name=t.S("ToolName"),id=t.S("ToolCallId");
+            string signed=j==issued.Length-1?body:reply.S("content");
+            if(!UniqueKeys(t) || !UniqueKeys(reply) || string.IsNullOrWhiteSpace(id) ||
+               name is not ("battle_preview" or "map_route" or "view_panel") ||
+               t.I("Turn")!=turn || t.I("EmpireIndex")!=seat || t.I("Round")!=round ||
+               t.I("ProviderCallSequence")!=source.I("CallSequence") || t.I("OrderRows")!=0 ||
+               t.I("VerifiedActions")!=0 || !FieldFalse(t,"PendingVerification") || !FieldFalse(t,"IsEndTurnGate") ||
+               t.P("ReceiptId").Known() || t.P("Observation").Known() ||
+               !ToolDigest(id,name,t.S("ArgumentsJson")).Same(digests[j]) ||
+               d.I("Schema")!=1 || CivicPanelClock(d,"Input")!=stamp || CivicPanelClock(d,"Returned")!=stamp ||
+               signed.Length==0 || VerifiedBody(d,signed)!=signed ||
+               rows.Count(x=>x.S("role")=="tool" && x.S("tool_call_id")==id)!=1 ||
+               rows.Where(x=>x.S("role")=="assistant").SelectMany(x=>x.List("tool_calls")).Count(x=>x.S("id")==id)!=1 ||
+               (name=="battle_preview" ? BoundPreviewOrder(t,signed)!=ArmyWarningOnly :
+                   !t.B("Succeeded") || t.S("ErrorCode")!=""))return false;
+        }
+        return true;
+    }
+
+    static int ArmyAdviceReceiver(J c,J receiver,J[] stream,J next,J[] issued,J tool,string body,
+        J prior=default,int limit=0)
     {
         if(!Valid(c) || !Valid(receiver) || c.S("PhaseKind")!="Interactive" || receiver.S("PhaseKind")!="Interactive" ||
            c.S("ServedModel")!=receiver.S("ServedModel") || c.I("CallIndexWithinTurn")<1 ||
@@ -67,9 +113,11 @@ internal sealed partial class Trial
         var rows=next.List("messages").ToArray();
         int i=Array.FindIndex(issued,x=>x.Equals(tool));
         int k=Array.FindIndex(rows,x=>x.S("role")=="tool" && x.S("tool_call_id")==id);
-        if(i<0 || k<=i || rows[k].S("content")!=body || k-i+issued.Length>rows.Length ||
+        if(i<0 || k<=i || k-i+issued.Length>rows.Length ||
            rows[k-i-1].S("role")!="assistant")return 0;
         if(tool.S("ToolName")=="battle_preview" && (c.I("SubPhaseIndex")!=1 || k-i+issued.Length!=rows.Length))return 0;
+        if(rows[k].S("content")!=body && (i!=issued.Length-1 || k!=rows.Length-1 ||
+           !ClockedArmyNotice(c,prior,limit,issued,rows,body)))return 0;
         var echo=rows[k-i-1].List("tool_calls").ToArray();
         if(echo.Length!=issued.Length)return 0;
         for(int j=0;j<issued.Length;j++){
@@ -85,7 +133,7 @@ internal sealed partial class Trial
     void CompleteArmyAdvice()
     {
         foreach(var (t,e,r,f,source,next,kind) in armyAdvicePending){
-            bool exact=next>source && transitProviders.Contains(source) && transitProviders.Contains(next);
+            bool exact=next>source && MilitaryPassage(source) && MilitaryPassage(next);
             CheckValue("PreviewOrderBoundary",t,e,r,f,kind,"bounded",exact?"bounded":"",exact?null:"Unbound");
         }
         armyAdvicePending.Clear();

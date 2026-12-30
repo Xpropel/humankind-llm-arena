@@ -79,7 +79,8 @@ public static partial class LiveMapDatabase
         sb.AppendLine($"Player path status {answer.PathResultStatus}."+
             (answer.EffectiveOptions?.MaxTurns is int horizon ? $" Search horizon {horizon} turn(s)." : ""));
         if (answer.AStarResultStatus!=answer.PathResultStatus && FormationButtonChecks.Identifier(answer.AStarResultStatus))
-            sb.AppendLine($"A* result {answer.AStarResultStatus}.");
+            sb.AppendLine($"A* result {answer.AStarResultStatus}."+
+                (answer.AStarResultStatus=="Success" && !answer.Succeeded ? " Search only. The player path status still applies." : ""));
         if (!answer.Succeeded || answer.PathResultStatus!="Success")
         {
             sb.Append("No complete route confirmed. No order sent.");
@@ -202,8 +203,7 @@ public static partial class LiveMapDatabase
         if (foreign!=null)
             destNotes.Add($"Destination ({x},{y}) is occupied by visible E{foreign.OwnerEmpireIndex} armyId={foreign.ArmyGuid}"+
                 Relation(foreign.OwnerEmpireIndex)+
-                "; if attacking that target, omitting acceptHostileAtDestination uses the game cursor default. "+
-                "For a route allowing a foreign army at the endpoint, including an ally, choose acceptHostileAtDestination=true. "+
+                ". Omission uses the game cursor. acceptHostileAtDestination=true allows a foreign army at the search endpoint, including an ally. "+
                 "This option does not prove a path or permit combat");
         var own=Unique(view.Military?.OwnArmies,a=>Located(a) && a.OwnerEmpireIndex==viewer && a.ArmyGuid!=army.ArmyGuid);
         if (own!=null)destNotes.Add(OwnRouteMarkerGap(view,tile) ??
@@ -281,7 +281,7 @@ public static partial class LiveMapDatabase
             access.ViewerEmpireIndex==viewer && access.PartnerEmpireIndex==owner)
         {
             string accessNote = !access.CanCrossTerritory
-                ? " (diplomatic border state only; own IsTrespassing/CanTrespass flags and EmpireDetectionBits apply for Expansionist trespass — check range:<armyId>:1)"
+                ? " (diplomatic border state only; own IsTrespassing/CanTrespass flags and EmpireDetectionBits apply for Expansionist trespass). This flag alone establishes neither passage nor a blocker"
                 : string.Empty;
             destNotes.Add($"Destination territory E{owner} ViewerAccess.CanCrossTerritory={access.CanCrossTerritory}{accessNote}");
             if (!string.IsNullOrWhiteSpace(destHex.DistrictName))

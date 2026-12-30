@@ -143,13 +143,13 @@ internal sealed partial class Trial
             [Next().List("messages").Last()],text),"generic-gate-unchanged");
 
         Trial Flow(bool delivered=true,bool duplicate=false,bool marker=true,J? observed=null,J? action=null,
-            SimulationWitness? sample=null,string body=text)
+            SimulationWitness? sample=null,string body=text,ActionWitness? variant=null,string? suffixOverride=null)
         {
             var t=observed??Tool(body);var row=action??order;var end=sample??b;
-            var seen=w with{Body=body,Delivery=delivered?null:"LastBatch"};
+            var seen=(variant??w) with{Body=body,Delivery=delivered?null:"LastBatch"};
             var tr=new Trial(new JoinFixture(duplicate?[row,row]:[row]));
             if(delivered){
-                var next=Next(body);
+                var next=Next(body,suffixOverride??tail);
                 tr.JoinReader(t,issued,received,[issued,received],[t],next);
                 if(marker && Detect(next,posted:t,body:body) is {} link)tr.majorFieldEchoes[t]=link;
             }
@@ -165,6 +165,55 @@ internal sealed partial class Trial
             tr.RecordOutcome(row,t,0,0,seen.Delivery,body,assessed);
             return tr;
         }
+        // A public counter can precede a complete attack acknowledgement. It is not a combat reward.
+        const string score="- **Updated this turn** Fame=2160";
+        const string leading=score+"\n\n", combined=leading+text;
+        J Fame(J page)=>edit(page,n=>{
+            n["Meta"]!["OwnFameExact"]=2160.0m;
+            n["Meta"]!["OwnFame"]=2160;
+        });
+        var both=w with{Before=Fame(preView),After=Fame(postView),Body=combined};
+        J NoticeTool(string value,string first=score)=>edit(Tool(value),n=>n["StateDiffSummary"]=first);
+        var counterTool=NoticeTool(combined);
+        bool CounterBody(ActionWitness witness,J item)=>MajorFieldReceipt(witness,item,d,active);
+        Check(CounterBody(both,counterTool),"counter.signed");
+        var bound=Flow(body:combined,observed:counterTool,variant:both);
+        Check(bound.majorEvents.Single() is {Receiver:25,OwnerPair:true} &&
+            bound.outcomes.Single() is {State:"Match",Returned:"Match",Receipt:"FullBody"} &&
+            bound.directTargets.Single().Evidence.Evidence=="VisibleMajorFieldPairToConfirmation","counter.full-path");
+        Check(!CounterBody(w with{Body=combined},counterTool) &&
+            !CounterBody(both,Tool(combined)) && !CounterBody(both,NoticeTool(combined,score+" ")),"counter.unbound");
+        Check(!CounterBody(both,NoticeTool(text)) &&
+            !CounterBody(both,edit(counterTool,n=>n["Delivery"]!["BodyChars"]=text.Length)) &&
+            !CounterBody(both,edit(counterTool,n=>n["Delivery"]!["BodySha256"]=Digest(text))),"counter.suffix-only");
+        int badCounter=0;
+        foreach(var body in new[]{leading+combined,score+"\n"+text,leading+"\n"+text,
+            combined.Replace("2160","2161"),combined.Replace("2160","02160"),combined.Replace("2160","2160.0"),
+            combined.Replace("Fame=","Fame=+"),combined.Replace("2160","2160, Money=10"),
+            combined.Replace("Fame=","Fame gained="),combined.Replace("2160","2160\u200b"),
+            combined.Replace("7642","7643"),leading+text.Replace("OwnVisible=1","OwnVisible=2"),
+            leading+text.Replace("HP=100","HP=20"),combined+"\nVictory",leading+text.Replace("\n"+race,"")}){
+            var forged=NoticeTool(body,body.Split('\n')[0]);
+            Check(!CounterBody(both with{Body=body},forged),"counter.changed-"+(++badCounter));
+        }
+        foreach(var change in new Action<JsonNode>[]{
+            n=>n["Meta"]!["OwnFameExact"]=2161,n=>n["Meta"]!["OwnFame"]=2159,
+            n=>n["Meta"]!["OwnFameExact"]=null,n=>n["Meta"]!["OwnFameExact"]="2160",
+            n=>n["Meta"]!["OwnFame"]=null,n=>n["Meta"]!["OwnFameExact"]=2160.1m}){
+            Check(!CounterBody(both with{Before=edit(both.Before,change)},counterTool) &&
+                  !CounterBody(both with{After=edit(both.After,change)},counterTool),"counter.mirror-"+(++badCounter));
+        }
+        foreach(var miss in new[]{Flow(body:combined,observed:counterTool,variant:both,delivered:false),
+            Flow(body:combined,observed:counterTool,variant:both,marker:false),
+            Flow(body:combined,observed:NoticeTool(combined,score+"!"),variant:both)}){
+            Check(miss.directTargets.Single().Evidence.State=="Match" && miss.outcomes.Single().Returned!="Match" &&
+                  miss.majorEvents.Single().Receiver==null,"counter.separate-"+(++badCounter));
+        }
+        Check(Detect(Next(text,"\n"+score+tail),posted:tool,body:text)==null,"counter.signed-boundary");
+        var changedBattle=Flow(body:combined,observed:counterTool,variant:both,suffixOverride:tail.Replace("7642","7643"));
+        Check(changedBattle.majorEvents.Single().Receiver==null &&
+              changedBattle.outcomes.Single().Returned!="Match" && changedBattle.directTargets.Single().Evidence.State=="Match",
+              "counter.wrong-battle");
         var result=Flow();
         Check(result.outcomes.Single() is {State:"Match",Returned:"Match",Receipt:"FullBody"} &&
             result.directTargets.Single().Evidence is {State:"Match",Evidence:"VisibleMajorFieldPairToConfirmation",

@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 
@@ -125,5 +126,89 @@ namespace HumankindLLMBridge
                 return done ? Result.Finished : Result.NotSent;
             }
         }
+    }
+
+    // Immutable values for the two destination-less army orders. This is
+    // local to one dispatch window. No snapshot reference crosses the lock.
+    internal sealed class RouteDispatchSelection
+    {
+        internal sealed class Army
+        {
+            internal readonly int Origin, Destination;
+            private readonly HashSet<ulong> units;
+            internal int Count => units.Count;
+
+            internal Army(int origin, int destination, ulong[] members)
+            {
+                Origin=origin;
+                Destination=destination;
+                units=new HashSet<ulong>(members);
+            }
+
+            internal bool Matches(Army other) => other!=null && Origin==other.Origin &&
+                Destination==other.Destination && units.SetEquals(other.units);
+            internal bool HasRoster(ICollection<ulong> live) => live!=null && live.Count==Count && units.SetEquals(live);
+        }
+
+        private readonly Dictionary<ulong,Army> armies=new Dictionary<ulong,Army>();
+        private readonly int seat, turn, frame, tiles;
+        private readonly ulong empire;
+        private readonly bool group;
+
+        private RouteDispatchSelection(int viewer,int when,ulong owner,int stamp,int size,bool resume)
+        {
+            seat=viewer; turn=when; empire=owner; frame=stamp; tiles=size; group=resume;
+        }
+
+        // A cancellation selects one army, even if a different army can continue.
+        // Continuation selects the entire eligible group and supplies each origin.
+        internal static RouteDispatchSelection Capture(int viewer,int when,ulong owner,int stamp,int size,
+            ulong[] requested,int[] origins,
+            IEnumerable<(int Seat,ulong Id,int At,int Goal,ulong[] Units)> rows)
+        {
+            if(viewer<0 || when<0 || owner==0 || stamp<0 || size<=0 || rows==null ||
+                requested==null || requested.Length==0 ||
+                (origins==null ? requested.Length!=1 : origins.Length!=requested.Length))return null;
+            var result=new RouteDispatchSelection(viewer,when,owner,stamp,size,origins!=null);
+            var indices=new Dictionary<ulong,int>();
+            for(int i=0;i<requested.Length;i++)
+            {
+                if(requested[i]==0 || indices.ContainsKey(requested[i]))return null;
+                indices.Add(requested[i],i);
+            }
+            var units=new HashSet<ulong>();
+            foreach(var row in rows)
+            {
+                if(row.Seat!=viewer || !indices.TryGetValue(row.Id,out int i) || result.armies.ContainsKey(row.Id) ||
+                    row.At<0 || row.At>=size || row.Goal<0 || row.Goal>=size || row.Units==null || row.Units.Length==0 ||
+                    (origins!=null && origins[i]!=row.At))return null;
+                foreach(ulong member in row.Units)
+                    if(member==0 || !units.Add(member))return null;
+                result.armies.Add(row.Id,new Army(row.At,row.Goal,row.Units));
+            }
+            return result.armies.Count==requested.Length ? result : null;
+        }
+
+        internal bool Matches(RouteDispatchSelection other)
+        {
+            if(other==null || other.seat!=seat || other.empire!=empire || other.turn!=turn ||
+                other.frame<frame || other.tiles!=tiles || other.group!=group || other.armies.Count!=armies.Count)return false;
+            foreach(var row in armies)
+                if(!other.armies.TryGetValue(row.Key,out var now) || !row.Value.Matches(now))return false;
+            return true;
+        }
+
+        // One pass over allocated player rows, with a new set on every attempt.
+        // Cancellation requires an active route, not the ability to continue it.
+        internal bool Observe(HashSet<ulong> seen,ulong id,int origin,int count,bool active,bool further)
+        {
+            if(!armies.TryGetValue(id,out var army))return !group || !active || !further;
+            return active && (!group || further) && origin==army.Origin && count==army.Count && seen.Add(id);
+        }
+
+        internal bool Complete(HashSet<ulong> seen) => seen.Count==armies.Count && seen.SetEquals(armies.Keys);
+
+        internal bool HasRoster(ulong id,int origin,ICollection<ulong> live) =>
+            armies.TryGetValue(id,out var army) && army.Origin==origin && army.HasRoster(live);
     }
 }

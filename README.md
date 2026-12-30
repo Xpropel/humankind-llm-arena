@@ -31,10 +31,10 @@ python -B tools/verify_source.py --history
 
 ## 版本
 
-协议版本由 [Directory.Build.props](Directory.Build.props) 定义。工程迭代使用独立的 Git 标签。[R287](docs/Baselines.md#r287-的增量) 补充了自动探索和手动行军切换时的反馈。开启探索后，军队仍可能保留已有目的地。手动下令后，军队也可能停在原格等待续行。新版分开报告开关、位置和路线，并核对回执与两次玩家观察。R287 已通过离线验证，最近的实机样本来自 R284。
+协议版本由 [Directory.Build.props](Directory.Build.props) 定义。工程迭代使用独立的 Git 标签。[R288](docs/Baselines.md#r288-的增量) 在取消和续行的投递前再次核对军队与目的地，区分移动范围、寻路和接敌预览，并在答复外交提案前复查条款。R288 已完成离线验证。最近的自然对战样本来自 R287 的第 72 至 73 回合，范围与限制见[实机验证记录](docs/Baselines.md#r287-后续实机验证)。
 
 ```powershell
-git diff --stat sr37-r286 sr37-r287
+git diff --stat sr37-r287 sr37-r288
 ```
 
 需要本地运行库的构建请先读 [项目保护规则](AGENTS.md)。不要把本仓库直接检出到游戏安装目录或在跑的比赛目录中。

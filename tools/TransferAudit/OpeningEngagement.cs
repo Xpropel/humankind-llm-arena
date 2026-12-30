@@ -23,7 +23,9 @@ internal sealed partial class Trial
             string ticket=row.S("OwnEngagementReceipt"),actor=row.P("AttackerMainArmyGuid").Value();
             bool valid=PositiveId(actor) && CurrentOwnContender(row,e,actor) &&
                 active.Count(b=>b.S("OwnEngagementReceipt")==ticket)==1;
-            sightings.Add(new(t,e,frame,row.P("BattleGuid").Value(),actor,row.I("DefenderEmpireIndex"),ticket,row.S("BattleState"),valid,row.P("DefenderMainArmyGuid").Value()));
+            var sight=new OwnFight(t,e,frame,row.P("BattleGuid").Value(),actor,row.I("DefenderEmpireIndex"),ticket,row.S("BattleState"),valid,row.P("DefenderMainArmyGuid").Value());
+            sightings.Add(sight);
+            NoteFirstDefender(view,row,sight);
         }
     }
 
@@ -58,7 +60,8 @@ internal sealed partial class Trial
                 ReturnedQueueAlertFrame=notice?.Frame,ReturnedQueueAlertRound=notice?.Round,QueueAlertSha256=notice?.Digest,
                 PanelBetweenReceiptsFrame=between?.Frame,PanelBetweenReceiptsRound=between?.Round,PanelBetweenReceiptsSha256=between?.Digest,
                 PriorReceiptFrame=between==null?(int?)null:hit.Where(z=>z.Frame<between.Frame).Max(z=>z.Frame),
-                LaterReceiptFrame=between==null?(int?)null:hit.Where(z=>z.Frame>between.Frame).Min(z=>z.Frame)});
+                LaterReceiptFrame=between==null?(int?)null:hit.Where(z=>z.Frame>between.Frame).Min(z=>z.Frame),
+                FirstVisibleDefender=FirstVisibleDefender(q,first,hit)});
         }
     }
 

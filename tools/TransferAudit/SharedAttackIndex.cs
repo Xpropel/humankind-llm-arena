@@ -21,6 +21,9 @@ internal sealed partial class Trial
         public bool SignedPrimaryLine=>true;
         public bool IndependentDefender=>false;
         public bool DirectCredit=>false;
+        // A sender can be checked after the recipient. Keep this dependency off the report.
+        [System.Text.Json.Serialization.JsonIgnore]
+        internal int? InboxProvider {get;init;}
     }
     static bool ExactOwnEcho(J tool,J message,J call,string body)=>
         message.S("role")=="tool" && message.S("tool_call_id")==tool.S("ToolCallId") &&
@@ -28,10 +31,18 @@ internal sealed partial class Trial
         body!="" && message.S("content")==body && VerifiedBody(tool.P("Delivery"),body)==body;
 
     readonly List<(int Slot,SharedAttackIndex Index,object Expanded)> pendingOwnIndices=[];
+
+    // CompareProvider returns the raw reply match before later calls have been
+    // checked. At the end of CompareMessages also require the full passage for
+    // each individual call, including a sender processed in another seat.
+    bool MilitaryPassage(int sequence) => sequence>0 && transitProviders.Contains(sequence) &&
+        calls.Where(c=>c.I("CallSequence")==sequence).Take(2).ToArray() is [var call] && SignPassage(call);
+
     void CompleteOwnIndices()
     {
         foreach(var (slot,item,expanded) in pendingOwnIndices)
-            if(transitProviders.Contains(item.Issued) && transitProviders.Contains(item.Received))
+            if(MilitaryPassage(item.Issued) && MilitaryPassage(item.Received) &&
+               (item.InboxProvider is not int sender || MilitaryPassage(sender)))
                 tacticalGapNotes[slot]=expanded;
         pendingOwnIndices.Clear();
     }
@@ -40,7 +51,11 @@ internal sealed partial class Trial
     // WithOwnStrike has already checked both AsOf revisions, the live actor masks, the
     // selection and the combat event ticket. No lookups by target, owner or nearby frame.
     SharedAttackIndex? DeliveredOwnIndex(ActionWitness w,J order,J tool,Check[] rows,TargetAssessment ev,
-        TacticalGap gap,SimulationWitness? a,SimulationWitness? b)
+        TacticalGap gap,SimulationWitness? a,SimulationWitness? b)=>
+        ReadDeliveredOwnIndex(w,order,tool,rows,ev,gap,a,b,DecodeVerifiedView);
+
+    SharedAttackIndex? ReadDeliveredOwnIndex(ActionWitness w,J order,J tool,Check[] rows,TargetAssessment ev,
+        TacticalGap gap,SimulationWitness? a,SimulationWitness? b,Func<string,int,int,int,string,bool,J> read)
     {
         if(ev.State!="Unavailable" || ev.Evidence!="NoSameClockContactOwner" ||
             gap is not {Category:"OwnerOutsideMajorSeats",ScopedPair:true,OwnCommandPair:true,
@@ -155,7 +170,14 @@ internal sealed partial class Trial
         string line=$"Battle {battle} recorded your attack_unit in round {round}. "+
             $"The selected contact's native damage ratio for this attack was {h.Hit.ToString("G29",System.Globalization.CultureInfo.InvariantCulture)}. "+
             h.Text()+$" Check battle:{battle}:roster for current actions.";
-        if(w.Primary.S("VerificationMessage")!=line || w.Body!="SUCCESS: "+line)return null;
-        return new(signed.Call,next,rows.Any(MissingHealth)){VisibleArenaTilesAtBothEnds=arena?true:null};
+        if(w.Primary.S("VerificationMessage")!=line)return null;
+        string reply="SUCCESS: "+line;
+        int? sender=null;
+        if(w.Body!=reply){
+            if(!arena || BoundAttackInbox(w,tool,ev,reply,read) is not int source)return null;
+            sender=source;
+        }
+        return new(signed.Call,next,rows.Any(MissingHealth)){
+            VisibleArenaTilesAtBothEnds=arena?true:null,InboxProvider=sender};
     }
 }

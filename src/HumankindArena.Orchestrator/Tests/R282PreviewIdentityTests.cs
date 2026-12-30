@@ -210,19 +210,36 @@ public static partial class ArchitectureUnitTests
             Confirm(reverse?500UL:501UL,12);
             Assert(Note(history)=="","Second target was not cleared by its own later success.");
         });
+        foreach(var (left,right) in new[]{(3,3),(2,2),(1,3)})
         foreach(bool swapped in new[]{false,true})
-        run("R282 two actors in one parallel read, reverse request slots "+swapped,()=>{
-            var v=live(34,swapped?1:2);int e=v.Meta.EmpireIndex;
+        foreach(bool withReads in left==2?new[]{false,true}:new[]{false})
+        run("R288 two actors "+left+" and "+right+" reverse slots "+swapped+" with earlier reads "+withReads,()=>{
+            var v=live(withReads?111:34,swapped?1:2);int e=v.Meta.EmpireIndex;
             var h=new BattlePreviewIssues();
-            var pair=new[]{Issue(v,33,3,"actor-left"),Issue(v,77,3,"actor-right")};
+            var pair=new[]{Issue(v,33,left,"actor-left"),Issue(v,77,right,"actor-right")};
             if(swapped)Array.Reverse(pair);
-            var calls=pair.Select(s=>s.Call).ToList();
+            // Earlier range and path reads have separate horizons and clocks.
+            var calls=new List<LlmToolCall>();
+            if(withReads){
+                foreach(var id in new[]{"33","77"})
+                    calls.Add(new(){Name="view_panel",Id="range-"+id,ArgumentsJson=JsonSerializer.Serialize(
+                        new{tab="military",targetId="range:"+id+":1"})});
+                foreach(var id in new[]{"33","77"})
+                    calls.Add(new(){Name="map_route",Id="map-"+id,ArgumentsJson=JsonSerializer.Serialize(
+                        new{armyId=id,x=1,y=0,maxTurns=3,acceptHostileAtDestination=true})});
+            }
+            int prefix=calls.Count;
+            calls.AddRange(pair.Select(s=>s.Call));
             List<LlmChatMessage> rows=[new(){Role="system",Content="S"},new(){Role="user",Content="U"},
                 new(){Role="assistant",ReasoningContent="",ToolCalls=EmpireTurnToolSession.SanitizeToolCallsForHistory(calls)}];
+            foreach(var c in calls.Take(prefix)){
+                rows.Add(new(){Role="tool",ToolCallId=c.Id,Name=c.Name,Content=c.Name=="view_panel"
+                    ? "Army and battle controls F111. Range result F114.":"Search horizon 3 turn(s). No order sent."});
+            }
             for(int i=0;i<pair.Length;i++){
                 var s=pair[i];
                 string wire=EmpireTurnToolSession.FramePlayerPanel(s.Call,v,s.Result.Feedback);
-                Assert(h.Record(s.Ticket,v,s.Result,wire,i+1) && !pair[1-i].Ticket.Delivery!.HasFullBody(wire),
+                Assert(h.Record(s.Ticket,v,s.Result,wire,prefix+i+1) && !pair[1-i].Ticket.Delivery!.HasFullBody(wire),
                     "Equal legacy bodies were accepted in the wrong signed slot.");
                 rows.Add(new(){Role="tool",ToolCallId=s.Call.Id,Name=s.Call.Name,Content=wire});
             }
@@ -232,27 +249,41 @@ public static partial class ArchitectureUnitTests
             var next=h.NextMenu(palette,v,rows,e,v.Meta.Turn,5,80);
             string actors=swapped?"77, 33":"33, 77";
             Assert(next!=null && description(next).Contains("own army IDs "+actors+".") &&
-                !description(next).Contains("500") && rows[3].HostClock==null &&
-                rows[4].HostClock?.At==pair[1].Result.Feedback.Length+2,"Menu or last-slot clock drift.");
+                !description(next).Contains("500") && rows[3+prefix].HostClock==null &&
+                rows[4+prefix].HostClock?.At==pair[1].Result.Feedback.Length+2,"Menu or last-slot clock drift.");
             var xs=new LlmEndpointProfile{ProviderName="XS",Model="deepseek-v4.1-flash-1214",ReasoningEffort="max",
                 MaxOutputTokens=393216,RequireServedModelMatch=true,Stream=false,ParallelToolCalls=true};
             using var payload=JsonDocument.Parse(OpenAiStreamingClient.BuildChatCompletionsPayloadJson(
                 xs,rows,false,next!.OpenAiTools,"auto",true));
             var m=payload.RootElement.GetProperty("messages");
             var echo=m[2].GetProperty("tool_calls");
-            Assert(m.GetArrayLength()==5 && echo.GetArrayLength()==2,"Wire rows not conserved.");
+            Assert(m.GetArrayLength()==5+prefix && echo.GetArrayLength()==2+prefix,"Wire rows not conserved.");
+            var sentMenu=payload.RootElement.GetProperty("tools")[1].GetProperty("function").GetProperty("parameters")
+                .GetProperty("properties").GetProperty("maxTurns").GetProperty("description").GetString()!;
+            var hint=sentMenu[description(palette).Length..];
+            string horizons=swapped?$"77={right}, 33={left}":$"33={left}, 77={right}";
+            Assert(sentMenu==description(next) && hint.Length<=300 && hint.Contains("Requested maxTurns by army "+horizons+".") &&
+                (!withReads || hint.Contains("Past preview input T"+v.Meta.Turn+" R4 F111.") &&
+                    !hint.Contains("F114") && !hint.Contains("Search horizon") && !hint.Contains("check military")) &&
+                hint.Contains("NotAdjacent") && hint.Contains("No blocker confirmed") &&
+                hint.Contains("range:<armyId>:1") && hint.Contains("map_route") &&
+                !hint.Contains("targetArmyId") && !hint.Contains("500") && !description(palette).Contains("Past preview"),
+                "Paired preview guidance lost the requested horizons or leaked a hidden target.");
             for(int i=0;i<pair.Length;i++){
-                var s=pair[i];var f=echo[i].GetProperty("function");var tool=m[3+i];
+                var s=pair[i];var f=echo[prefix+i].GetProperty("function");var tool=m[3+prefix+i];
                 string sent=tool.GetProperty("content").GetString()!;
-                Assert(echo[i].GetProperty("index").GetInt32()==i && echo[i].GetProperty("id").GetString()==s.Call.Id &&
+                Assert(echo[prefix+i].GetProperty("index").GetInt32()==prefix+i && echo[prefix+i].GetProperty("id").GetString()==s.Call.Id &&
                     f.GetProperty("name").GetString()==s.Call.Name && f.GetProperty("arguments").GetString()==s.Call.ArgumentsJson &&
                     tool.GetProperty("role").GetString()=="tool" && tool.GetProperty("tool_call_id").GetString()==s.Call.Id &&
                     sent==s.Result.Feedback+(i==1?clock:"") && s.Ticket.Delivery!.HasFullBody(sent),
                     "Next request lost the signed identity or exchanged actor slots.");
             }
-            rows[3].Content=pair[1].Result.Feedback;rows[4].Content=pair[0].Result.Feedback+clock;
+            string saved=rows[3+prefix].Content!;
+            rows[3+prefix].Content=saved.Replace("requested maxTurns=", "requested maxTurns=0",StringComparison.Ordinal);
+            Assert(h.NextMenu(palette,v,rows,e,v.Meta.Turn,5,80)==null,"Altered request horizon preserved the menu.");
+            rows[3+prefix].Content=pair[1].Result.Feedback;rows[4+prefix].Content=pair[0].Result.Feedback+clock;
             Assert(h.NextMenu(palette,v,rows,e,v.Meta.Turn,5,80)==null,"A swapped body preserved eligibility.");
-            rows[3].Content=old;rows[4].Content=old+clock;
+            rows[3+prefix].Content=old;rows[4+prefix].Content=old+clock;
             Assert(h.NextMenu(palette,v,rows,e,v.Meta.Turn,5,80)==null,"Removing the identity preserved the menu.");
         });
 

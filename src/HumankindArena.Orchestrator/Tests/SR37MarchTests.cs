@@ -11,6 +11,8 @@ public static partial class ArchitectureUnitTests
     {
         RunOngoingMove277Tests(run);
         RunManualMove287(run);
+        RunR288MilitaryRouteExamples(run);
+        RunR288MilitaryRouteReview(run);
         RunPartialMove285(run);
         RunContinuationFlags283(run);
         RunMoveWire280(run);
