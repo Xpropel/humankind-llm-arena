@@ -14,6 +14,16 @@ internal sealed record SplitEdgeRead(string Game,string Load,int Seat,int Turn,i
     internal static SplitEdgeRead? Capture(ToolSessionContext ctx,EmpireCompleteHumanView v,string id,GameActionCommandDto command) =>
         ctx.NeedsFreshViewBeforeNextMutation ? null : Read(ctx,v,id,command);
 
+    // Replay the two already collected pages only. The original failure handler
+    // must have supplied this exact, nonempty, independently reconstructed note.
+    internal static SplitEdgeRead? VerifiedReceipt(ToolSessionContext ctx,EmpireCompleteHumanView input,string id,
+        GameActionCommandDto cmd,GameActionResultDto ticket,EmpireCompleteHumanView after,string body)
+    {
+        if(!ctx.NeedsFreshViewBeforeNextMutation || Read(ctx,input,id,cmd) is not {} first)return null;
+        string hint=first.Hint(ctx,input,id,cmd,ticket,after);
+        return hint.Length>0 && body=="ERROR [Invalid] "+ticket.Message+hint ? first : null;
+    }
+
     private static SplitEdgeRead? Read(ToolSessionContext ctx,EmpireCompleteHumanView? v,string id,GameActionCommandDto command)
     {
         if(command is not {ActionType:"split_army",Parameters:{Count:3} p} || string.IsNullOrWhiteSpace(id) ||

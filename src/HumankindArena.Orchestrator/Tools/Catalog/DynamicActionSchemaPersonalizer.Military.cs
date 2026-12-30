@@ -463,6 +463,8 @@ internal static partial class DynamicActionSchemaPersonalizer
                 " Resume previews only when a fresh :roster shows ContenderRound and ActingSide=own.");
         string? confirmAiNote = extraParts.Count > 0 ? string.Concat(extraParts) : null;
         ApplyCombatEnrichment(props, actionProp, live, enforceManual, confirmAiNote);
+        if (live.Values.Any(ops => ops.Contains(TacticalRules.Deploy)) && props["battleUnitId"] is JsonObject unit)
+            unit["description"] = "Required for unit orders. deploy_reserve needs this ID without x/y.";
     }
 
     private static string BuildBattleApproachSelectorExample(BattleCompleteState battle, EmpireCompleteHumanView view, int me)

@@ -170,6 +170,7 @@ public static partial class ArchitectureUnitTests
         RunPureSociety17Tests(Run);
         RunPureCity17Tests(Run);
         RunExplicitQueue17Tests(Run);
+        RunPlacementBattle297Tests(Run);
         RunPureMap17Tests(Run);
         RunPureRunner17Tests(Run);
         RunHandoffSelection17Tests(Run);

@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunSettlementBattle296Tests(Run);
         RunCampRouteSelection296Tests(Run);
         RunCampStride296Tests(Run);
+        RunArmyOrderBrief297Tests(Run);
         static GameActionCommandDto? Choose(EmpireCompleteHumanView v,string action,params string[] kv)
         {
             var args=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);

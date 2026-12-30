@@ -7,6 +7,7 @@ internal sealed partial class Trial
     static void FaithClockControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit)
     {
         RetainedFaithControls(check);
+        FaithObservationWindowControls(check,edit);
         int seq=0;void Test(bool ok)=>check(ok,"121.faith.clock."+(++seq));
         J Data(object o)=>JsonSerializer.SerializeToElement(o);
         string Time(int second)=>"2026-12-01T00:00:0"+second+"Z";

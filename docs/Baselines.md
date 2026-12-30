@@ -20,6 +20,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r294` | Spectator clocks, tactical and diplomatic receipts, settlement feedback and queue diagnostics. | 3,782 |
 | `sr37-r295` | Player opening timing, settlement and trade feedback, tactical menus and receipt checks. | 3,798 |
 | `sr37-r296` | Settlement progress, deployment guidance, city placement details and research diagnostics. | 3,815 |
+| `sr37-r297` | Reserve selection, short military reminders, battle overlap at placement and faith diagnostics. | 3,822 |
 
 ### SHA-256 of the original packages
 
@@ -41,6 +42,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R294 | `5D44BCA89AB4D90DF6EA4D18DA7D0051D557FD5F5329C61B3AACF4407C237BB9` |
 | R295 | `1222499FF63E7F0BFAF4F27AA0074A6EF1EBFCA2C32339650561211A7F3E5E7C` |
 | R296 | `C094F5BBFECD0ADB21339E39467C5AE5E8D77D26FCFAF290A4D28F41A3D8B9EB` |
+| R297 | `38205F6BB34DFEF3E03CBAFD808CA15C17C1A0E9A5FFFF62029381631A1CD70A` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -311,6 +313,24 @@ Offline checks with prior captures confirmed two distinct movement reports, a la
 A short reminder can still show an unrelated alert ahead of the order or truncate the final instruction. Inspect the complete signed reply when reviewing a pending order or a split refusal.
 
 The counts overlap. The archive digest describes the private source before filtering. Git identifies the published files separately. `FormalResearchGate=false`.
+
+## R297 changes
+
+The reserve tool names the battle unit identifier when deployment is offered. A queue position cannot select a unit. The translator keeps the existing ownership and deployment checks. A refusal before dispatch has no engine ticket.
+
+For a single verified split refusal or an outpost order with unconfirmed settlement, the short reminder can preserve the order and the observed movement within the line limit. The full receipt retains its original text and result. A rejected city placement can identify overlap with a visible battle at the selected tile. The reason for the rejection remains unknown.
+
+The player manuals clarify map sharing. The offline faith report groups closely spaced discrepancies and preserves the original observations, comparison results and score.
+
+### R297 verification
+
+- The private build passed 7,303 managed checks, 212 native checks and 22,196 transfer checks. The public spectator passed 46 tests.
+- All 411 matrix entries matched. Strict fallback review covered 4,526 sites. Six fog comparisons and eight archive replays passed.
+- Five offline release checks passed. The sealed archive matched 3,822 file digests.
+
+A separate replay passed 26 checks including a split refusal, two movement observations and a rejected city placement. Two historical faith differences occurred in one observation window. They remain discrepancies. The historical comparison also retains unresolved queue and feedback differences. Existing final tool replies without a later model request cannot establish delivery.
+
+The counts overlap. The archive digest describes the private source before filtering. Git identifies the published files separately. These checks do not establish a live win or a project completion percentage. `FormalResearchGate=false`.
 
 ## Import policy
 

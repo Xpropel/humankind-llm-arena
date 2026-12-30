@@ -17,6 +17,7 @@ public static partial class ArchitectureUnitTests
                     IsUndeployed=true,BattleUnitState="Reserve",ViewerTurn=new()});
             return v;
         }
+        RunReserveArguments297Tests(run, Page);
         static ReserveQueue Queue(EmpireCompleteHumanView v)=>v.Military.ActiveBattles.Single().ViewerTurn.OwnReserves[0];
         static Dictionary<string,string> Select(EmpireCompleteHumanView v,string op,int pos=0,ulong actor=103)
         {

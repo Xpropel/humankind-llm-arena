@@ -306,8 +306,8 @@ public sealed partial class EditableQueueToolHandler
                     string detail = FormatTechPrerequisiteDiagnostics(current,tech.DefinitionName,to);
                     if (!string.IsNullOrEmpty(detail)) feedback.Add(detail);
                 }
-                if (pending)
-                    current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct);
+                if (pending) current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct);
+                else if (SimulationOrderToolHandler.PlacementBattleNotice(current,plan,cmd,result) is {} clue) feedback.Add(clue);
                 EmitView(pending ? "post_pending" : "post_reject", cmd, current, pending ? "submitted_unverified" : "rejected");
                 string response=$"{cmd.ActionType} returned {result.OrderResponse}.{flags} {result.Message}{validationDiag} {result.VerificationMessage}";
                 if (cmd.ActionType=="move_technology" && cmd.Parameters.TryGetValue(QueueIdentity.Field,out var binding) &&

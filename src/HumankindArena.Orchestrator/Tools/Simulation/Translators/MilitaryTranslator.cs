@@ -310,7 +310,9 @@ public sealed partial class SimulationOrderToolHandler
                     {
                         if (!ulong.TryParse(args.GetValueOrDefault("battleUnitId"), NumberStyles.None,
                             CultureInfo.InvariantCulture, out unit) || unit == 0)
-                            return ("ERROR [MissingBattleUnitId]: Copy a battleUnitId from this battle panel.", null);
+                            return (bAct == TacticalRules.Deploy
+                                ? "ERROR [MissingBattleUnitId]: For deploy_reserve, copy your reserve battleUnitId from this battle's roster. Omit x/y."
+                                : "ERROR [MissingBattleUnitId]: Copy a battleUnitId from this battle panel.", null);
                     }
                     else if (args.ContainsKey("battleUnitId"))
                         return ("ERROR [UnexpectedBattleUnit]: Ending a phase takes no unit.", null);

@@ -132,6 +132,7 @@ internal sealed partial class Trial
         StoreRosters(v,t,e,frame,hash);
         NoteEngagements(v,t,e,frame);
         CompareSample(v,t,e,frame,hash);
+        RememberFaithWindow(v,hash,t,e,frame);
         RememberTransitClock(v,hash);
         RememberWonderPoint(v,hash,t,e,frame);
         return v;
@@ -250,6 +251,7 @@ internal sealed partial class Trial
             Scope="Own player district IDs and definitions, independent faith by tile. Later values are context only. No delivery, causation or score inferred.",
             Rows=faithRowChanges});
         Store("faith-clock.json",new{Scope="Independent city property, listed districts and settlement total. Later samples are for context only. Legacy conflicts retained.",Rows=faithClocks});
+        Store("faith-observation-windows.json",FaithWindowReport());
         Store("upgrade-faith-delivery.json",UpgradeFaithReport());
         Store("faith-adjacent-panels.json",AdjacentFaithPanels(Request,DecodeVerifiedView));
         Store("shared-participation.json",participations);

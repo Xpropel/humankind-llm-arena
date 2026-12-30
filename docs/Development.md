@@ -101,6 +101,18 @@ Verify each declared sample in an observer window. A null summary indicates an o
 
 Compare research by technology identity before comparing the amounts in two queue slots. Record the observation sequence alongside the frame. Review `science-order-windows.json` and `retired-research-panels.json` separately from the original checks. Both reports are diagnostic only.
 
+### Verify a reserve choice
+
+Use the battle and participant in the current player view. Select a listed `battleUnitId` and retain the deployment permissions and order of the offered reserves. A missing identifier, an out-of-scope unit and a rejected engine order have different evidence. Verify the same unit in the later deployment view before reporting placement. Preserve a stricter independent audit as a separate result.
+
+### Check a city placement near a battle
+
+Compare the exact selected tile and city in the player's observation at submission. Require a single rejected placement, a matching ticket and an unambiguous visible overlap. A neighboring tile, the city center alone or tactical visibility alone cannot establish overlap at the requested location. Keep the engine's rejection reason unknown unless it is independently available.
+
+### Interpret faith observation windows
+
+Read `faith-observation-windows.json` alongside the original comparisons. Check the city identity, observation order, district totals and city totals at each sample. A later agreement can help localize a difference in time. Keep each original mismatch and assign no score credit to the window.
+
 ## Verify a reply
 
 A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.

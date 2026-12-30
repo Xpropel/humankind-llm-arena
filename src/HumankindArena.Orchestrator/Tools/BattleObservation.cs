@@ -28,7 +28,7 @@ internal static class BattleObservation
                 if (TacticalRules.CanSelect(b,actor,seat,TacticalRules.Reorder))
                     note+=$"Use reorder_reserve with position 1 through {q.Units.Count} to change the order. ";
                 if (TacticalRules.CanSelect(b,actor,seat,TacticalRules.Deploy))
-                    note+="The game currently permits deploy_reserve without coordinates. ";
+                    note+="For deploy_reserve, use this battleUnitId and omit x/y. ";
                 else note+="No reserve entry verified now. ";
                 return note+"A reserve has no active movement cursor.";
             }

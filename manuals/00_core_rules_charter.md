@@ -29,10 +29,10 @@
 ## [L1.3] Coordinates, Fog-of-War & 5 Live Map Lenses (`map_*`)
 - **Coordinates**: Absolute `(x, y)` (`x: 0..Width-1` with East↔West wrap when `WorldWrap=true`; `y: 0..Height-1` South..North) and 6 neighbors (`E, NE, NW, W, SW, SE`).
 - **3 Visibility Tiers**:
-  1. **`UNEXPLORED` (White Cloud)**: Omitted from your map database; touching 1 border hex reveals territory color state in `map_atlas` (`Unclaimed_Neutral`, `PreClaimed_SettlingOutpost`, `Claimed_Outpost`, `City_Core_Or_Jurisdiction`, `City_Attached_Territory`, `Contested_Occupied_Or_Annexing`, `Independent_People_Territory`). Nearby glowing Curiosities (`[FOG_PIN]`) appear in `map_pins`.
-  2. **`ExploredFogged` (Grey Fog)** retains known terrain and revealed resources. Current foreign units, roads, construction changes and precise route costs may be unavailable. A visible marker is not proof of current visibility for its surroundings.
-  3. **`LiveVisible`**: Real-time visibility of foreign armies and tile activity.
-- **5 Map Sub-Tools** cover `map_atlas` (territories and ownership), `map_city` (settlement footprints and visible construction sites), `map_hex` (single-tile base yields and neighbors), `map_pins` (revealed markers) and `map_route` (paths in live sight). Fog leaves terrain memory only. No placement totals or yield rankings.
+  1. **`UNEXPLORED` (White Cloud)** cells are absent from your full map data. An explored border hex can reveal a territory’s color in `map_atlas` (`Unclaimed_Neutral`, `PreClaimed_SettlingOutpost`, `Claimed_Outpost`, `City_Core_Or_Jurisdiction`, `City_Attached_Territory`, `Contested_Occupied_Or_Annexing`, `Independent_People_Territory`). A `[FOG_PIN]` alone cannot prove live sight.
+  2. **`ExploredFogged` (Grey Fog)** can retain known terrain, borders and revealed resources. `StealthDetected` counts explored cells with detection coverage, which can overlap live sight. Detection alone cannot confirm sight.
+  3. **`LiveVisible`** marks current sight. Check your own visible contacts. A missing army marker does not prove a tile is empty.
+- **5 Map Sub-Tools** cover `map_atlas` (territories and ownership), `map_city` (settlement footprints and visible districts), `map_hex` (base yields and neighbors), `map_pins` (markers) and `map_route` (paths in live sight). Sharing maps does not guarantee live sight. No placement totals or yield rankings.
 - **Movement, Embarkation & Deep Water** (details in `Ch.03`):
   - Crossing a `River` without roads, embarking/disembarking between Land and Water without a Harbor, crossing Fortifications, or fighting a battle consumes all remaining turn MP.
   - **Collecting a Curiosity**: collecting a Curiosity costs ONLY the normal hex entry movement cost and does not zero remaining MP. `!CLIFF` edges cannot be crossed directly.
