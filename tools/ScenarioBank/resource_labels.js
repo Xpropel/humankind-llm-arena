@@ -1,0 +1,2 @@
+// UI translations only. The identity of a good comes from the active resource ledger.
+const rname={Horses:"马",Copper:"铜",Iron:"铁",Saltpetre:"硝石",Coal:"煤",Oil:"石油",Aluminium:"铝",Uranium:"铀",Salt:"盐",Sage:"鼠尾草",Coffee:"咖啡",Tea:"茶",Saffron:"藏红花",Dye:"染料",Ebony:"乌木",Marble:"大理石",Obsidian:"黑曜石",Silk:"丝绸",Incense:"香",Porcelain:"瓷器",Pearls:"珍珠",Gold:"黄金",Gemstone:"宝石",Ambergris:"龙涎香",Papyrus:"纸莎草",Lead:"铅",Mercury:"汞",Silver:"白银",Weapons:"武器",Pharmaceuticals:"药品","Salted Beef":"咸牛肉",Paper:"纸"};

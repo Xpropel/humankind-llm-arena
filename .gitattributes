@@ -1,0 +1,5 @@
+# Keep sealed source line endings stable regardless of a developer's Git defaults.
+* -text
+*.sh text eol=lf
+*.py text eol=lf
+*.sln -text

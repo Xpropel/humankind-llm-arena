@@ -1,0 +1,274 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using HumankindArena.Contracts;
+
+namespace HumankindArena.Orchestrator;
+
+internal sealed record ActionViewBatchMeta(
+    string BatchId,
+    int ItemIndex,
+    int BatchTotal,
+    string NativeOrder,
+    string Disposition,
+    string[]? AutoQueuedPrerequisites = null);
+
+public sealed partial class MatchTelemetryRecorder
+{
+    private readonly record struct ActionViewRef(int Turn, int Seat, int SandboxFrame, long? ObsSeq, string Sha256, int Bytes, string RelativePath);
+
+    private long _actionViewSeq;
+    private readonly Dictionary<(int Seat, string Sha256), string> _actionViewPathsByHash = new();
+    private readonly Dictionary<string, string> _occupiedActionViewPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string ActionId, string Stage), ActionViewRef> _actionViewRefsByActionStage = new();
+
+    private static bool IsHex64(string? s) => s != null && s.Length == 64 && s.All(Uri.IsHexDigit);
+
+    private static bool HasRequiredActionViewIndexKeys(JsonElement el) =>
+        el.ValueKind == JsonValueKind.Object &&
+        el.TryGetProperty("Seq", out var seq) && seq.ValueKind == JsonValueKind.Number && seq.TryGetInt64(out _) &&
+        el.TryGetProperty("Turn", out var turn) && turn.ValueKind == JsonValueKind.Number && turn.TryGetInt32(out _) &&
+        el.TryGetProperty("Seat", out var seat) && seat.ValueKind == JsonValueKind.Number && seat.TryGetInt32(out _) &&
+        el.TryGetProperty("SandboxFrame", out var frame) && frame.ValueKind == JsonValueKind.Number && frame.TryGetInt32(out _) &&
+        el.TryGetProperty("Stage", out var stage) && stage.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(stage.GetString()) &&
+        el.TryGetProperty("Bytes", out var bytes) && bytes.ValueKind == JsonValueKind.Number && bytes.TryGetInt32(out int byteVal) && byteVal > 0 &&
+        el.TryGetProperty("Sha256", out var sha) && sha.ValueKind == JsonValueKind.String && IsHex64(sha.GetString()) &&
+        el.TryGetProperty("RelativePath", out var rel) && rel.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(rel.GetString()) &&
+        el.TryGetProperty("Deduplicated", out var dedup) && dedup.ValueKind is JsonValueKind.True or JsonValueKind.False;
+
+    // F01/G06: Restore and verify every indexed action view (keys, contiguous seq 1..N,
+    // canonical path/dedup chain, file bytes/SHA-256, Meta match, and zero orphan files).
+    private void RestoreActionViewIndex()
+    {
+        string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
+        string viewsDir = Path.Combine(RunDirectory, "action_views");
+        if (!File.Exists(indexPath))
+        {
+            if (Directory.Exists(viewsDir) && Directory.EnumerateFiles(viewsDir, "*.json").Any())
+                throw new InvalidDataException("Missing action_view_index.jsonl with existing action_views files. Resume aborted.");
+            return;
+        }
+        string rootFull = Path.GetFullPath(RunDirectory);
+        string rootPrefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
+        long rowCount = 0;
+        foreach (string line in File.ReadLines(indexPath))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            rowCount++;
+            ActionViewIndexLine? row;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                if (!HasRequiredActionViewIndexKeys(doc.RootElement))
+                    throw new InvalidDataException($"Missing or invalid required keys at action_view_index.jsonl row {rowCount}. Resume aborted.");
+                row = doc.RootElement.Deserialize<ActionViewIndexLine>(ReadJson);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException($"Malformed JSON at action_view_index.jsonl row {rowCount}: {ex.Message}", ex);
+            }
+            if (row == null || row.Seq != rowCount || row.Bytes <= 0 || !IsHex64(row.Sha256) ||
+                row.Turn < 0 || row.Seat < 0 || row.SandboxFrame < 0 ||
+                string.IsNullOrWhiteSpace(row.Stage) || SanitizeActionViewStage(row.Stage) != row.Stage)
+                throw new InvalidDataException($"Corrupt action_view_index.jsonl row {rowCount}. Resume aborted.");
+            string normRel = row.RelativePath.Replace('\\', '/');
+            string fullPath = Path.GetFullPath(Path.Combine(rootFull, normRel.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
+                throw new InvalidDataException($"Invalid or missing action view path at index row {rowCount}: '{row.RelativePath}'.");
+            byte[] raw = File.ReadAllBytes(fullPath);
+            string actualSha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
+            string expectedSha = row.Sha256.ToLowerInvariant();
+            if (raw.Length != row.Bytes || !string.Equals(actualSha, expectedSha, StringComparison.Ordinal))
+                throw new InvalidDataException($"Action view integrity mismatch at index row {rowCount}: '{normRel}'.");
+            EmpireCompleteHumanView? av;
+            try { av = JsonSerializer.Deserialize<EmpireCompleteHumanView>(raw, ReadJson); }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException($"Malformed action view JSON at index row {rowCount}: '{normRel}'.", ex);
+            }
+            if (av?.Meta == null || av.Meta.EmpireIndex != row.Seat || av.Meta.Turn != row.Turn || av.Meta.SandboxFrame != row.SandboxFrame ||
+                (!string.IsNullOrEmpty(_manifest.GameId) && !string.IsNullOrEmpty(av.Meta.GameId) && av.Meta.GameId != _manifest.GameId) ||
+                (!string.IsNullOrEmpty(_manifest.LastLoadId) && !string.IsNullOrEmpty(av.Meta.LoadId) && av.Meta.LoadId != _manifest.LastLoadId))
+                throw new InvalidDataException($"Action view Meta mismatch at index row {rowCount}: '{normRel}'.");
+            if (row.Deduplicated)
+            {
+                if (!_actionViewPathsByHash.TryGetValue((row.Seat, expectedSha), out string? priorRel) ||
+                    !string.Equals(priorRel, normRel, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Invalid deduplicated action view reference at index row {rowCount}: '{normRel}'.");
+            }
+            else
+            {
+                string expectedCanon = $"action_views/T{row.Turn:D4}_E{row.Seat}_seq{row.Seq:D4}_{row.Stage}.json";
+                if (!string.Equals(normRel, expectedCanon, StringComparison.Ordinal))
+                    throw new InvalidDataException($"Non-canonical action view path at index row {rowCount}: '{normRel}' != '{expectedCanon}'.");
+                if (_occupiedActionViewPaths.TryGetValue(normRel, out string? priorSha) &&
+                    !string.Equals(priorSha, expectedSha, StringComparison.Ordinal))
+                    throw new InvalidDataException($"Conflicting hashes recorded for action view path '{normRel}'.");
+                _occupiedActionViewPaths[normRel] = expectedSha;
+                if (!_actionViewPathsByHash.ContainsKey((row.Seat, expectedSha)))
+                    _actionViewPathsByHash[(row.Seat, expectedSha)] = normRel;
+            }
+            if (!string.IsNullOrEmpty(row.ActionId))
+                _actionViewRefsByActionStage[(row.ActionId, row.Stage)] = new ActionViewRef(
+                    row.Turn, row.Seat, row.SandboxFrame, av.Meta.ObservationSequence ?? av.Meta.SeatObservationSequence, expectedSha, row.Bytes, normRel);
+        }
+        if (Directory.Exists(viewsDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(viewsDir, "*.json"))
+            {
+                string rel = "action_views/" + Path.GetFileName(file);
+                if (!_occupiedActionViewPaths.ContainsKey(rel))
+                    throw new InvalidDataException($"Unindexed action view file detected: '{rel}'. Resume aborted.");
+            }
+        }
+        _actionViewSeq = rowCount;
+    }
+
+    /// <summary>
+    /// Persists content-hash-deduplicated single-seat FoW-safe snapshots under
+    /// <c>&lt;RunDir&gt;/action_views/T{turn:D4}_E{seat}_seq{seq:D4}_{stage}.json</c>
+    /// and appends an index row to <c>action_view_index.jsonl</c> (UTF-8 no-BOM).
+    /// </summary>
+    internal void RecordActionView(
+        int turn,
+        int seat,
+        string toolName,
+        string actionType,
+        string stage,
+        EmpireCompleteHumanView? view,
+        string actionId = "",
+        ActionViewBatchMeta? batchMeta = null)
+    {
+        if (view == null || view.Meta == null)
+            return;
+        if (view.Meta.EmpireIndex != seat)
+        {
+            Console.Error.WriteLine(
+                $"[MatchTelemetryRecorder] Refused action_view write: view seat {view.Meta.EmpireIndex} != expected seat {seat}.");
+            return;
+        }
+
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(view, PlayerArchiveJson.Write);
+        string sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+        string safeStage = SanitizeActionViewStage(stage);
+        string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
+        string viewsDir = Path.Combine(RunDirectory, "action_views");
+
+        lock (_fileLock)
+        {
+            long seq = ++_actionViewSeq;
+            bool deduplicated;
+            string relPath;
+            if (_actionViewPathsByHash.TryGetValue((seat, sha), out string? existing))
+            {
+                deduplicated = true;
+                relPath = existing;
+            }
+            else
+            {
+                deduplicated = false;
+                Directory.CreateDirectory(viewsDir);
+                string fileName;
+                string fullPath;
+                while (true)
+                {
+                    fileName = $"T{turn:D4}_E{seat}_seq{seq:D4}_{safeStage}.json";
+                    relPath = "action_views/" + fileName;
+                    fullPath = Path.Combine(viewsDir, fileName);
+                    if (!_occupiedActionViewPaths.ContainsKey(relPath) && !File.Exists(fullPath))
+                        break;
+                    seq = ++_actionViewSeq;
+                }
+                WriteUtf8BytesAtomic(fullPath, payload, overwrite: false);
+                _actionViewPathsByHash[(seat, sha)] = relPath;
+                _occupiedActionViewPaths[relPath] = sha;
+            }
+
+            var indexRow = new ActionViewIndexLine
+            {
+                Seq = seq,
+                TimestampUtc = DateTimeOffset.UtcNow,
+                Turn = turn,
+                Seat = seat,
+                SandboxFrame = view.Meta.SandboxFrame,
+                Stage = safeStage,
+                ToolName = toolName ?? string.Empty,
+                ActionType = actionType ?? string.Empty,
+                ActionId = actionId ?? string.Empty,
+                Sha256 = sha,
+                Bytes = payload.Length,
+                RelativePath = relPath,
+                Deduplicated = deduplicated,
+                BatchId = batchMeta?.BatchId,
+                ItemIndex = batchMeta?.ItemIndex,
+                BatchTotal = batchMeta?.BatchTotal,
+                NativeOrder = batchMeta?.NativeOrder,
+                Disposition = batchMeta?.Disposition,
+                AutoQueuedPrerequisites = batchMeta?.AutoQueuedPrerequisites
+            };
+            AppendJsonLineLocked(indexPath, indexRow);
+            if (!string.IsNullOrEmpty(actionId))
+                _actionViewRefsByActionStage[(actionId, safeStage)] = new ActionViewRef(
+                    turn, seat, view.Meta.SandboxFrame, view.Meta.ObservationSequence ?? view.Meta.SeatObservationSequence, sha, payload.Length, relPath);
+        }
+    }
+
+    private static string SanitizeActionViewStage(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return "event";
+        var sb = new StringBuilder(raw.Length);
+        foreach (char c in raw)
+        {
+            char lc = char.ToLowerInvariant(c);
+            if ((lc >= 'a' && lc <= 'z') || (lc >= '0' && lc <= '9') || lc == '_')
+                sb.Append(lc);
+            else
+                sb.Append('_');
+        }
+        return sb.Length == 0 ? "event" : sb.ToString();
+    }
+
+    private static void WriteUtf8BytesAtomic(string path, byte[] bytes, bool overwrite = true)
+    {
+        string temp = Path.Combine(Path.GetDirectoryName(path)!, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            ManifestFile.Publish(temp, path, OperatingSystem.IsWindows(),
+                () => File.Move(temp, path, overwrite: overwrite), Thread.Sleep);
+        }
+        catch
+        {
+            try { File.Delete(temp); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"[MatchTelemetryRecorder] Action-view temp cleanup failed for '{temp}': {e.GetType().Name}: {e.Message}");
+            }
+            throw;
+        }
+    }
+}
+
+public sealed class ActionViewIndexLine
+{
+    public long Seq { get; set; }
+    public DateTimeOffset TimestampUtc { get; set; }
+    public int Turn { get; set; }
+    public int Seat { get; set; }
+    public int SandboxFrame { get; set; }
+    public string Stage { get; set; } = string.Empty;
+    public string ToolName { get; set; } = string.Empty;
+    public string ActionType { get; set; } = string.Empty;
+    public string ActionId { get; set; } = string.Empty;
+    public string Sha256 { get; set; } = string.Empty;
+    public int Bytes { get; set; }
+    public string RelativePath { get; set; } = string.Empty;
+    public bool Deduplicated { get; set; }
+    public string? BatchId { get; set; }
+    public int? ItemIndex { get; set; }
+    public int? BatchTotal { get; set; }
+    public string? NativeOrder { get; set; }
+    public string? Disposition { get; set; }
+    public string[]? AutoQueuedPrerequisites { get; set; }
+}

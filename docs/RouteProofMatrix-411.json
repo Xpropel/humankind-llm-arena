@@ -1,0 +1,273 @@
+{
+  "sourceFile": "R42-route-matrix.csv",
+  "sourceSha256": "ae4fb331f2fab02874c93411e890d503662847a6e0893edf949e373c45cf7e0c",
+  "totalRoutes": 411,
+  "orderCount": 313,
+  "requestCount": 98,
+  "unclassifiedCount": 0,
+  "nonEditorUiOnlyOrderCount": 38,
+  "nonEditorUiOnlyOrderUnwiredStrategicActionCount": 0,
+  "countsByClassification": {
+    "ArenaPolicyExcluded": 1,
+    "BridgeDirect": 221,
+    "EditorOnly": 67,
+    "FoWUnsafeUnwired": 1,
+    "GodOrDebugCheat": 23,
+    "IndirectOrWrapper": 1,
+    "NoUiInternalOrAi": 79,
+    "PresentationAck": 11,
+    "SessionOrHostOnly": 2,
+    "UnwiredClientUtility": 5
+  },
+  "countsByTypeAndClassification": {
+    "Order": {
+      "ArenaPolicyExcluded": 1,
+      "BridgeDirect": 148,
+      "EditorOnly": 67,
+      "GodOrDebugCheat": 23,
+      "IndirectOrWrapper": 1,
+      "NoUiInternalOrAi": 60,
+      "PresentationAck": 11,
+      "SessionOrHostOnly": 2
+    },
+    "Request": {
+      "BridgeDirect": 73,
+      "FoWUnsafeUnwired": 1,
+      "NoUiInternalOrAi": 19,
+      "UnwiredClientUtility": 5
+    }
+  },
+  "notes": [
+    "All 411 rows reconciled 1:1 with R42-route-matrix.csv and docs/NativeRoutes-v0.6.17.csv.",
+    "All 221 BridgeDirect rows (148 Orders + 73 Requests, including all 7 wired MR03 Request* handlers) carry category-accurate per-route SeatGuard, OwnershipGuard, FowGuard, NativeValidation, and ReceiptVerifier grounded in repository source (all 7 MR03 requests wired as BridgeDirect).",
+    "All 38/38 non-editor UI-only Orders accounted for per MR03_05_ENGINEERING_BLUEPRINTS.md §2.4: 5 ZeroRenderBattleAckShim (132,134,135,138,153; plus BridgeDirect 137 locked strictly to ResultAcknowledge(17)), 1 SkippedUse138 (152; host-only 154 never shim-emitted), 3 VerifiedNoOp (182,92,12), 1 ExcludedPreferExplicitOrder (179 -> OrderDiplomaticAction), 2 UnflaggedCheatBlocked GodOrDebugCheat (26 OrderCompleteConstructionAt BuyOutType=0/cost=0, 251 OrderForceDistrictAffinity DistrictPainterCursor), and 26 remaining (1 ManualBattleExcluded 140, 6 LifecycleOrHostOrSettings, 19 GodOrDebugCheat).",
+    "RequestTerritoryStealthDetection reclassified to FoWUnsafeUnwired (stealth_detection.il.txt:107-154); raw StealthTerritoryDetectionDetailsRequest leaks DetectionPerMajorEmpireIndex and HostileDetectionEmpireIndex unless bridge-scoped (MAJOR_ROUND_02_04_IL_DOSSIER.md).",
+    "OrderEnqueueTechnology/OrderRemoveTechnologyAt/OrderRemoveTechnologyByName/OrderMoveTechnologyInQueue verified via src/HumankindArena.Orchestrator/Tools/Queues/QueueEvidence.cs:147-207; OrderAcknowledgeBombardmentAftermath mapped to bridge:ack_bombardment (StateDiffVerifier.cs:34).",
+    "5 standalone agent orders (OrderDisruptDistrict, OrderExploitDistrict, OrderManipulateCity, OrderStealTrade, OrderWatchCity) remain tracked for dedicated diff verifiers and fail closed as PendingOrUnverified."
+  ],
+  "bridgeDirectCount": 221,
+  "bridgeDirectDistinctFowGuards": 221,
+  "mr03WiredRequests": [
+    "RequestAllTechnologies",
+    "RequestConstructibleEffectEvaluation",
+    "RequestDiplomaticAbility",
+    "RequestNarrativeEventLocalizedStringParameters",
+    "RequestSimulationEventEffectsEvaluation",
+    "RequestStatusInfosEffectsPreview",
+    "RequestUnlockEmpireBonusEffectEvaluation"
+  ],
+  "mr04UiOnlyOrderDispositions": {
+    "OrderAcknowledgeNarratorSentence": {
+      "orderId": 223,
+      "classification": "PresentationAck",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    },
+    "OrderAcknowledgeTransactions": {
+      "orderId": 182,
+      "classification": "PresentationAck",
+      "mr04Disposition": "VerifiedNoOp"
+    },
+    "OrderAddNextNomadicUnit": {
+      "orderId": 229,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderAddUnitToArmy": {
+      "orderId": 230,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderAddUnitToSquadron": {
+      "orderId": 231,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderBattleDeploymentAcknowledge": {
+      "orderId": 135,
+      "classification": "PresentationAck",
+      "mr04Disposition": "ZeroRenderBattleAckShim"
+    },
+    "OrderBattleEndUnstack": {
+      "orderId": 132,
+      "classification": "PresentationAck",
+      "mr04Disposition": "ZeroRenderBattleAckShim"
+    },
+    "OrderBattleInstantResolve": {
+      "orderId": 140,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "ManualBattleExcluded"
+    },
+    "OrderBattleRoundAcknowledge": {
+      "orderId": 138,
+      "classification": "PresentationAck",
+      "mr04Disposition": "ZeroRenderBattleAckShim"
+    },
+    "OrderBattleUnitActionAcknowledge": {
+      "orderId": 152,
+      "classification": "PresentationAck",
+      "mr04Disposition": "SkippedUse138"
+    },
+    "OrderBattleUnitActionClientAcknowledge": {
+      "orderId": 153,
+      "classification": "PresentationAck",
+      "mr04Disposition": "ZeroRenderBattleAckShim"
+    },
+    "OrderBattleUnitSetHealth": {
+      "orderId": 151,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderBattleUnstackAcknowledge": {
+      "orderId": 134,
+      "classification": "PresentationAck",
+      "mr04Disposition": "ZeroRenderBattleAckShim"
+    },
+    "OrderChangeCameraSequenceState": {
+      "orderId": 2,
+      "classification": "PresentationAck",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    },
+    "OrderChangeGameOption": {
+      "orderId": 224,
+      "classification": "SessionOrHostOnly",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    },
+    "OrderChangeGodPublicOrder": {
+      "orderId": 54,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderChangeMovementRatio": {
+      "orderId": 232,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderChangeNotificationFlags": {
+      "orderId": 92,
+      "classification": "PresentationAck",
+      "mr04Disposition": "VerifiedNoOp"
+    },
+    "OrderChangeUnitsXP": {
+      "orderId": 228,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderCompleteAvailableConstruction": {
+      "orderId": 227,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderCompleteConstructionAt": {
+      "orderId": 26,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "UnflaggedCheatBlocked"
+    },
+    "OrderCompleteEmpireWideConstruction": {
+      "orderId": 250,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderContinueGameAfterEndGame": {
+      "orderId": 218,
+      "classification": "SessionOrHostOnly",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    },
+    "OrderDeclareAnyWar": {
+      "orderId": 179,
+      "classification": "IndirectOrWrapper",
+      "mr04Disposition": "ExcludedPreferExplicitOrder"
+    },
+    "OrderEmpireLockedByMandatories": {
+      "orderId": 12,
+      "classification": "PresentationAck",
+      "mr04Disposition": "VerifiedNoOp"
+    },
+    "OrderEmpireResign": {
+      "orderId": 1,
+      "classification": "ArenaPolicyExcluded",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    },
+    "OrderForceDistrictAffinity": {
+      "orderId": 251,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "UnflaggedCheatBlocked"
+    },
+    "OrderForceGainEraStarScore": {
+      "orderId": 90,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderForceMinorLifeTime": {
+      "orderId": 254,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderForcePatronageStock": {
+      "orderId": 253,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderGainInfluence": {
+      "orderId": 248,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderGainMoney": {
+      "orderId": 85,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderGiveGodResource": {
+      "orderId": 86,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderGiveVisionAtPosition": {
+      "orderId": 237,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderModifyIdeologicalAxis": {
+      "orderId": 246,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderSpawnArmy": {
+      "orderId": 55,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderSpawnSquadron": {
+      "orderId": 172,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "GodOrDebugCheat"
+    },
+    "OrderTutorialMinorArmyFreeze": {
+      "orderId": 219,
+      "classification": "GodOrDebugCheat",
+      "mr04Disposition": "LifecycleOrHostOrSettings"
+    }
+  },
+  "mr04UiOnlyOrderDispositionCounts": {
+    "ExcludedPreferExplicitOrder": 1,
+    "GodOrDebugCheat": 19,
+    "LifecycleOrHostOrSettings": 6,
+    "ManualBattleExcluded": 1,
+    "SkippedUse138": 1,
+    "UnflaggedCheatBlocked": 2,
+    "VerifiedNoOp": 3,
+    "ZeroRenderBattleAckShim": 5
+  },
+  "mr04BattleAckCrossRefs": {
+    "OrderBattleResultAcknowledge": {
+      "orderId": 137,
+      "classification": "BridgeDirect",
+      "mr04Disposition": "ZeroRenderBattleAckShimState17Only"
+    },
+    "OrderBattleUnitActionServerAcknowledge": {
+      "orderId": 154,
+      "classification": "NoUiInternalOrAi",
+      "mr04Disposition": "NeverShimEmittedHostOnly"
+    }
+  }
+}

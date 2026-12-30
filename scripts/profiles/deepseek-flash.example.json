@@ -1,0 +1,32 @@
+{
+  "RunName": "arena_flash_scenario",
+  "RunsOutputDirectory": ".\\runs",
+  "BridgeBaseUrl": "http://127.0.0.1:18765",
+  "RenderMode": "ZeroRender",
+  "ExposeMatchMaxTurnsToLlm": false,
+  "PlayerRoundsPerTurn": 55,
+  "MaxParallelLlmCalls": 4,
+  "MaxSameTurnWakeUpWaves": 4,
+  "MaxSubPhasesPerTurn": 4,
+  "MaxTacticalWakeUpWaves": 20,
+  "TacticalWakeUpRounds": 12,
+  "SoftGateDegradeAfterRound": 34,
+  "AutoSaveEveryNTurns": 0,
+  "FullHexSnapshotEveryNTurns": 1,
+  "TurnAdvanceTimeoutSeconds": 180,
+  "BattleInactivityTimeoutSeconds": 420,
+  "MaxBattleWaitSeconds": 2400,
+  "EnableTacticalBattles": true,
+  "RequireModelDecisions": true,
+  "DefaultModelProfile": {
+    "ProviderName": "DeepSeek",
+    "BaseUrl": "https://api.deepseek.com",
+    "Model": "deepseek-flash",
+    "ReasoningEffort": "max",
+    "MaxOutputTokens": 393216,
+    "Stream": false,
+    "ParallelToolCalls": false,
+    "RequestTimeoutSeconds": 720,
+    "MaxRetries": 1
+  }
+}

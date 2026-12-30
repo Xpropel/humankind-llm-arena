@@ -1,0 +1,566 @@
+using System.Globalization;
+using HumankindArena.CliHost;
+using HumankindArena.Contracts;
+
+namespace HumankindArena.Orchestrator.Tools;
+
+public sealed partial class SimulationOrderToolHandler
+{
+    // The set lives only within one execution. It cannot prove a battle or identify a hidden defender.
+    internal readonly record struct DisputedEngagement(string? Game,string? Load,int Turn,int Seat,int InputFrame,
+        string? ActionId,string? Type,ulong Actor,ulong Target,int Tile,ulong Battle);
+
+    private static (OrderOutcomeKind Outcome,string Feedback)? EngagementEvidence(int me,GameActionCommandDto cmd,
+        GameActionResultDto ticket,EmpireCompleteHumanView before,EmpireCompleteHumanView after) =>
+        EngagementOnRead(me,cmd,ticket,before,after,null);
+
+    private static (OrderOutcomeKind Outcome,string Feedback)? EngagementOnRead(int me,GameActionCommandDto cmd,
+        GameActionResultDto ticket,EmpireCompleteHumanView before,EmpireCompleteHumanView after,
+        HashSet<DisputedEngagement>? disputes)
+    {
+        bool reinforcement=cmd.ActionType is "reinforce_battle" or "join_battle" or "goto_and_join_battle";
+        if ((!reinforcement && cmd.ActionType is not ("attack_target" or "create_battle" or "goto_and_create_battle")) || !PlayerViewBoundary.SupportsLiveOrders(before.Meta.BridgeVersion))
+            return null;
+        var args=cmd.Parameters;
+        if (!ticket.Succeeded && !IsTimeoutResult(ticket))
+            return (OrderOutcomeKind.Failed,"The engagement order was rejected. Refresh your own roster and the visible target.");
+        var wait=(OrderOutcomeKind.PendingOrUnverified,
+            "No matching engagement has been verified. Refresh the military panel before retrying. Loss of sight alone cannot establish a casualty.");
+        string native=cmd.ActionType switch
+        {
+            "goto_and_create_battle"=>"OrderGoToAndCreateBattle",
+            "goto_and_join_battle"=>"OrderGoToAndJoinBattle",
+            "reinforce_battle" or "join_battle"=>"OrderJoinBattle",
+            _=>"OrderCreateBattle"
+        };
+        if (ticket.OrderType!=native || !ticket.Succeeded || IsTimeoutResult(ticket) ||
+            (!string.IsNullOrEmpty(ticket.ActionId) && cmd.ActionId!=ticket.ActionId))return wait;
+        if (!HasConsistentValidDispatch(ticket))
+            return (OrderOutcomeKind.PendingOrUnverified,
+                "[EvidenceAnomaly:ResponseMismatch] "+wait.Item2);
+        if (before.Meta.SandboxFrame>=after.Meta.SandboxFrame || after.UnavailableSections.Count!=0 ||
+            before.Meta.GameId!=after.Meta.GameId || before.Meta.LoadId!=after.Meta.LoadId || before.Meta.Turn!=after.Meta.Turn ||
+            !ulong.TryParse(args.GetValueOrDefault(reinforcement?"armyGuid":"attackerArmyGuid"),out var actor) ||
+            FieldOperationRules.Army(before,actor) is not { } source) return wait;
+        var army=FieldOperationRules.Army(after,actor);
+        bool Member(BattleCompleteState b) => b.ViewerTurn?.EmpireIndex==me &&
+            (b.AttackerEmpireIndex==me && b.AttackerMainArmyGuid==actor ||
+             b.DefenderEmpireIndex==me && b.DefenderMainArmyGuid==actor ||
+             b.Report?.Units.Any(u=>u.EmpireIndex==me && u.ArmyGuid==actor)==true ||
+             b.ViewerBattleSlot>=0 && army?.ViewerBattleSlot==b.ViewerBattleSlot && army.OwnCondition?.IsLockedByBattle==true);
+        if (reinforcement)
+        {
+            if (!ulong.TryParse(args.GetValueOrDefault("battleGuid"),out var id) ||
+                TacticalRules.Find(before,id) is not {} old || old.ViewerTurn?.EmpireIndex!=me ||
+                TacticalRules.Find(after,id) is not {} next ||
+                old.Report?.Units.Any(u=>u.ArmyGuid==actor && u.EmpireIndex==me)==true ||
+                source.ViewerBattleSlot>=0 && source.ViewerBattleSlot==old.ViewerBattleSlot) return wait;
+            bool wasAllyCandidate = TacticalGuard.AllyReinforcementCandidate(old, me);
+            if (!Member(next))
+            {
+                // Live HUMANKIND third-party battle reinforcement: OrderJoinBattle loans the army to a contender
+                // (recorded in Economy.MercenaryInfos with BattleThirdPartyReinforcement=true) until battle end.
+                if (army == null &&
+                    after.Military?.OwnArmies?.Any(a => a != null && a.ArmyGuid == actor) == false &&
+                    before.Economy?.MercenaryInfos != null && after.Economy?.MercenaryInfos != null &&
+                    !before.Economy.MercenaryInfos.Any(m => m != null && m.ArmyGuid == actor &&
+                        m.BattleThirdPartyReinforcement == true && m.LenderEmpireIndex == me))
+                {
+                    var allAfterForActor = after.Economy.MercenaryInfos
+                        .Where(m => m != null && m.ArmyGuid == actor).Take(2).ToArray();
+                    if (allAfterForActor.Length == 1 && allAfterForActor[0] is { } loan &&
+                        loan.BattleThirdPartyReinforcement == true &&
+                        loan.LenderEmpireIndex == me && loan.RenterEmpireIndex >= 0 && loan.RenterEmpireIndex != me &&
+                        (!loan.TurnWhenRentingStarted.HasValue || loan.TurnWhenRentingStarted.Value == after.Meta.Turn))
+                    {
+                        bool sidesUnchanged = old.AttackerEmpireIndex == next.AttackerEmpireIndex &&
+                            old.DefenderEmpireIndex == next.DefenderEmpireIndex;
+                        bool renterMatchesSide = loan.RenterEmpireIndex == next.AttackerEmpireIndex ||
+                            loan.RenterEmpireIndex == next.DefenderEmpireIndex ||
+                            next.Report?.Units?.Any(u => u != null && u.EmpireIndex == loan.RenterEmpireIndex) == true;
+                        bool fowCandidateVerified = next.AttackerEmpireIndex < 0 && next.DefenderEmpireIndex < 0 &&
+                            after.Military.VisibleForeignArmies != null &&
+                            after.Military.ActiveBattles != null &&
+                            after.Military.VisibleForeignArmies
+                                .Where(f => f != null && f.ArmyGuid == actor)
+                                .Take(2).ToArray() is [var foreignArmy] &&
+                            foreignArmy.OwnerEmpireIndex == loan.RenterEmpireIndex &&
+                            foreignArmy.IsMercenary == true &&
+                            foreignArmy.ViewerBattleSlot >= 0 &&
+                            next.ViewerBattleSlot == foreignArmy.ViewerBattleSlot &&
+                            after.Military.ActiveBattles.Count(b => b != null && !b.IsFinished &&
+                                b.ViewerBattleSlot == foreignArmy.ViewerBattleSlot) == 1;
+                        if ((sidesUnchanged && renterMatchesSide) || fowCandidateVerified)
+                        {
+                            return (OrderOutcomeKind.Applied,
+                                $"Own army {actor} joined battle {id} as a 3rd-party battle reinforcement (temporarily loaned from E{me} to E{loan.RenterEmpireIndex}; returned after battle). " +
+                                EnginePanelInspector.FormatBattleCommandRoutingHint(next, after));
+                        }
+                    }
+                }
+                return FormatReinforcementPendingFeedback(wait.Item2, after, id, actor);
+            }
+            if (wasAllyCandidate)
+            {
+                if (next.ViewerTurn?.OwnContenderVerified!=true ||
+                    next.ViewerTurn.OwnGroupRole!=old.ViewerTurn.OwnGroupRole) return wait;
+            }
+            else if (old.AttackerEmpireIndex!=next.AttackerEmpireIndex ||
+                     old.DefenderEmpireIndex!=next.DefenderEmpireIndex) return wait;
+            return (OrderOutcomeKind.Applied,$"Own army {actor} joined battle {id}. "+
+                EnginePanelInspector.FormatBattleCommandRoutingHint(next,after)+JoinedReserveAtEdge(cmd,ticket,me,before,after)+
+                JoinedDuringDeployment(cmd,ticket,me,before,after));
+        }
+        if (!ulong.TryParse(args.GetValueOrDefault("targetGuid"),out ulong target) || target==0) return wait;
+        int tile=int.TryParse(args.GetValueOrDefault("tileIndex")??args.GetValueOrDefault("targetTileIndex"),out int cell)?cell:-1;
+        if (ticket.SubmittedTargetTile is int actual)
+        {
+            if (tile>=0 && tile!=actual)return wait;
+            tile=actual;
+        }
+        var foe=before.Military.VisibleForeignArmies.FirstOrDefault(f=>f.ArmyGuid==target && f.OwnerEmpireIndex!=me);
+        if (foe!=null)
+        {
+            if (ticket.SubmittedTargetTile is not int submittedTile || submittedTile!=foe.TileIndex ||
+                ticket.SubmittedTargetKind!="Army") return wait;
+            if (tile>=0 && foe.TileIndex!=tile) return wait;
+            tile=foe.TileIndex;
+            if (FieldOperationRules.Visible(before,tile)?.VisibleArmyGuid!=target) return wait;
+        }
+        var observed=after.Military.ActiveBattles.Where(b=>b.BattleGuid!=0 && b.AttackerEmpireIndex==me &&
+            !before.Military.ActiveBattles.Any(o=>o.BattleGuid==b.BattleGuid) && Member(b));
+        DisputedEngagement Key(BattleCompleteState b)=>new(before.Meta.GameId,before.Meta.LoadId,
+            before.Meta.Turn,me,before.Meta.SandboxFrame,cmd.ActionId,cmd.ActionType,actor,target,tile,b.BattleGuid);
+        bool Target(BattleCompleteState b)
+        {
+            if (foe!=null)
+            {
+                if (b.IsFinished || b.IsAmbush!=false)return false;
+                // A later loss of sight cannot turn a contradictory leader into a site-only match.
+                if (disputes!=null && before.Meta.NumberOfMajorEmpires>0 &&
+                    foe.OwnerEmpireIndex>=before.Meta.NumberOfMajorEmpires &&
+                    (b.AttackerMainArmyGuid!=0 && b.AttackerMainArmyGuid!=actor ||
+                     b.DefenderMainArmyGuid!=0 && b.DefenderMainArmyGuid!=target ||
+                     b.DefenderEmpireIndex>=0 && b.DefenderEmpireIndex!=foe.OwnerEmpireIndex))
+                    disputes.Add(Key(b));
+                bool redactedNonMajorDefender = b.DefenderEmpireIndex == -1 &&
+                    before.Meta.NumberOfMajorEmpires > 0 &&
+                    foe.OwnerEmpireIndex >= before.Meta.NumberOfMajorEmpires;
+                if (b.DefenderEmpireIndex!=foe.OwnerEmpireIndex && !redactedNonMajorDefender)return false;
+                if (b.DefenderMainArmyGuid!=0)return b.DefenderMainArmyGuid==target;
+                if (redactedNonMajorDefender)
+                {
+                    // BattlefieldVisibility redacts unknown non-major/wildlife indices (e.g. 72 -> -1),
+                    // clearing OwnEngagementReceipt and DefenderMainArmyGuid. Confirm strictly from
+                    // the accepted order, own attacker identity, unique new battle, and site alignment.
+                    bool wrongSite = b.BattleTileIndex >= 0 && b.BattleTileIndex != tile &&
+                        b.BattleTileIndex != source.TileIndex && b.Report?.DefenderTileIndex != tile;
+                    bool tileAligned = !wrongSite && tile >= 0 &&
+                        (b.BattleTileIndex == tile || b.Report?.DefenderTileIndex == tile ||
+                         (ticket.SubmittedTargetTile == tile &&
+                          (b.BattleTileIndex == source.TileIndex ||
+                           (army != null && b.Report?.AttackerTileIndex == army.TileIndex) ||
+                           b.ViewerTurn?.OwnContenderVerified == true)));
+                    bool uniqueNewForActor = after.Military.ActiveBattles.Count(x =>
+                        x != null && !x.IsFinished && x.AttackerEmpireIndex == me && x.AttackerMainArmyGuid == actor &&
+                        !before.Military.ActiveBattles.Any(o => o != null && o.BattleGuid == x.BattleGuid)) == 1;
+                    return b.AttackerMainArmyGuid==actor && !string.IsNullOrEmpty(before.Meta.LoadId) &&
+                        ticket.Succeeded && !IsTimeoutResult(ticket) && HasConsistentValidDispatch(ticket) &&
+                        ticket.OrderType is "OrderCreateBattle" or "OrderGoToAndCreateBattle" &&
+                        tileAligned && uniqueNewForActor;
+                }
+                // A field attack can immediately remove the opposing army from
+                // strategic sight. Require the exact accepted, same-load pair and a
+                // single new participant battle without rehydrating that identifier.
+                var token=ticket.EngagementReceipt;
+                return b.AttackerMainArmyGuid==actor && !string.IsNullOrEmpty(before.Meta.LoadId) &&
+                    ticket.Succeeded && !IsTimeoutResult(ticket) && HasConsistentValidDispatch(ticket) &&
+                    ticket.OrderType is "OrderCreateBattle" or "OrderGoToAndCreateBattle" &&
+                    Guid.TryParseExact(token,"N",out var parsed) && parsed!=Guid.Empty &&
+                    b.OwnEngagementReceipt==token &&
+                    !before.Military.ActiveBattles.Any(x=>x.OwnEngagementReceipt==token) &&
+                    after.Military.ActiveBattles.Count(x=>x.OwnEngagementReceipt==token)==1;
+            }
+            if (ticket.SubmittedTargetKind is not ("District" or "MainBorough") ||
+                FieldOperationRules.Visible(before,tile) is not { } h || string.IsNullOrEmpty(h.DistrictName)) return false;
+            if (ticket.SubmittedVisibleSettlement is not ulong city || city==0)
+            {
+                // An outer borough can be fully visible while the center is under fog.
+                // Correlate the accepted district, own army and both public endpoints.
+                // Neither the city ID nor its location is needed, even for verification.
+                if (ticket.SubmittedTargetTile!=tile || !HasConsistentValidDispatch(ticket) ||
+                    b.BattleState!="Siege" || b.IsFinished || b.IsAmbush!=false ||
+                    b.AttackerMainArmyGuid!=actor || b.ViewerTurn?.OwnContenderVerified!=true ||
+                    b.Report?.Available!=true || b.Report.DefenderTileIndex!=tile ||
+                    b.Report.SimulationBattleState!="Siege" || b.Report.AttackerTileIndex!=army?.TileIndex ||
+                    b.DefenderEmpireIndex<0 || b.DefenderEmpireIndex==me ||
+                    FieldOperationRules.Visible(after,tile) is not {} current || current.TerritoryIndex!=h.TerritoryIndex ||
+                    current.DistrictName!=h.DistrictName) return false;
+                bool HeldByDefender(EmpireCompleteHumanView v)=>v.Map.ExploredTerritories.Count(t=>
+                    t.TerritoryIndex==h.TerritoryIndex && t.OwnerEmpireIndex==b.DefenderEmpireIndex)==1;
+                return HeldByDefender(before) && HeldByDefender(after) &&
+                    after.Military.ActiveSieges.Count(s=>s.BattleGuid==b.BattleGuid && s.SiegeGuid!=0 &&
+                        s.ViewerRole=="Besieger" && !s.SiegeDataStale && s.BesiegerArmyGuid==actor &&
+                        s.BesiegerEmpireIndex==me && s.DefenderEmpireIndex==b.DefenderEmpireIndex)==1;
+            }
+            if (before.Map.ExploredTerritories.Count(t=>t.TerritoryIndex==h.TerritoryIndex &&
+                t.SettlementGuid==city && t.OwnerEmpireIndex==b.DefenderEmpireIndex)!=1)return false;
+            return after.Military.ActiveSieges.Any(s=>s.BattleGuid==b.BattleGuid && s.SettlementGuid==city &&
+                (s.BesiegerEmpireIndex==me || s.MainBesiegerEmpireIndex==me) && s.DefenderEmpireIndex==b.DefenderEmpireIndex);
+        }
+        var matches=observed.Where(Target).Take(2).ToArray();
+        // In the non-major fallback, site alignment cannot override a conflicting contact.
+        // Use current public contacts solely to veto a conflict after counting all candidates.
+        var battles=after.Military.ActiveBattles;
+        if (foe!=null && matches is [var masked] && masked.DefenderEmpireIndex==-1 &&
+            masked.DefenderMainArmyGuid==0 && before.Meta.NumberOfMajorEmpires>0 &&
+            foe.OwnerEmpireIndex>=before.Meta.NumberOfMajorEmpires &&
+            (disputes?.Contains(Key(masked))==true ||
+             masked.ViewerBattleSlot is int slot && slot>=0 && slot<battles.Count &&
+            ReferenceEquals(battles[slot],masked) && after.Military.VisibleForeignArmies?.Any(contact=>
+                contact is {ArmyGuid:>0,OwnerEmpireIndex:>=0,ViewerBattleSlot:int linked} &&
+                contact.OwnerEmpireIndex!=me && contact.IsInvisible!=true && linked>=0 && linked<battles.Count &&
+                FieldIdentity.Visible(after,contact.TileIndex) is {} hex &&
+                hex.Column==contact.Column && hex.Row==contact.Row &&
+                (contact.ArmyGuid!=target
+                    ? linked==slot && contact.TileIndex==tile
+                    : linked!=slot && battles[linked] is {IsFinished:false} other &&
+                      other.ViewerBattleSlot==linked && other.BattleGuid!=masked.BattleGuid &&
+                      // An independently projected public pin can contradict this slot.
+                      // Keep its identity withheld and use it only to decline attribution.
+                      (other.BattleGuid>0 ? other.ViewerTurn?.EmpireIndex==me :
+                          PublicBattleMarker.IsCurrent(after,other))))==true))
+        {
+            disputes?.Add(Key(masked));
+            return wait;
+        }
+        if (matches.Length==1)
+        {
+            var b=matches[0];
+            // Count before checking the lead. An attending army can be locked or
+            // listed in the report without being the army that opened this fight.
+            if (foe!=null && b.AttackerMainArmyGuid!=actor)return wait;
+            string type=foe!=null?"Engagement":"Siege";
+            return (OrderOutcomeKind.Applied,$"{type} verified for army {actor} in battleId={b.BattleGuid} ({b.BattleState}). "+
+                EnginePanelInspector.FormatBattleCommandRoutingHint(b,after));
+        }
+        if (matches.Length==0 && foe!=null && !IsTimeoutResult(ticket) &&
+            ParticipantAftermath.DirectResult(before,after,ticket,foe.OwnerEmpireIndex) is { } receipt &&
+            !ClosedArmyResultContradicts(me,tile,target,foe.OwnerEmpireIndex,ticket,receipt,before,after))
+            return (OrderOutcomeKind.Applied,$"Engagement for own army {actor} closed before refresh. "+receipt.Summary);
+        if (matches.Length==0 && foe==null && !IsTimeoutResult(ticket) &&
+            ClosedDistrictResult(me,tile,ticket,before,after) is { } districtReceipt)
+            return (OrderOutcomeKind.Applied,$"{(districtReceipt.Siege?"Siege engagement":"Engagement")} for own army {actor} closed before refresh. "+districtReceipt.Summary);
+        if (matches.Length==0 && foe==null &&
+            CurrentSiegeWithFog(me,cmd,ticket,before,after,actor,target,tile) is {} siegeNotice)
+            return siegeNotice;
+        bool validQueuedTarget = foe != null ||
+            (ticket.SubmittedTargetKind is "District" or "MainBorough" && tile >= 0 &&
+             FieldOperationRules.Visible(before, tile) is { } visHex && !string.IsNullOrEmpty(visHex.DistrictName));
+        if (validQueuedTarget && ticket.Succeeded && army != null && army.GoToDestinationTileIndex == tile &&
+            source.GoToDestinationTileIndex != tile && ticket.OrderType?.Contains("GoToAndCreateBattle", StringComparison.Ordinal) == true)
+            return PendingApproach(actor,target,tile,me,ticket,before,after,source,army) is {} message
+                ? (OrderOutcomeKind.Applied,message) : wait;
+        string move=army!=null && army.Units.Count>0
+            ? " Current army MP "+EnginePanelInspector.FormatArmyMpDisplay(army.Units.Min(u=>u.MovementRatio),army.MovementSpeed)+".":"";
+        return (OrderOutcomeKind.PendingOrUnverified,"No matching active battle or own result was found."+move+
+            " A direct adjacent engagement can be legal at zero MP. No cause or casualty inferred. Refresh the military and notifications panels before retrying.");
+    }
+
+    private static ParticipantAftermath? ClosedDistrictResult(int me,int tile,GameActionResultDto ticket,
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after)
+    {
+        if (tile<0 || ticket.SubmittedTargetKind is not ("District" or "MainBorough") ||
+            ticket.SubmittedTargetTile!=tile || !HasConsistentValidDispatch(ticket) ||
+            ticket.OrderType is not ("OrderCreateBattle" or "OrderGoToAndCreateBattle"))
+            return null;
+        if (before.Meta==null || after.Meta==null || before.Meta.EmpireIndex!=me || after.Meta.EmpireIndex!=me ||
+            string.IsNullOrEmpty(before.Meta.GameId) || before.Meta.GameId!=after.Meta.GameId ||
+            string.IsNullOrEmpty(before.Meta.LoadId) || before.Meta.LoadId!=after.Meta.LoadId ||
+            before.Meta.Turn!=after.Meta.Turn || before.Meta.SandboxFrame>=after.Meta.SandboxFrame)
+            return null;
+        int w=before.Meta.WorldWidth, h=before.Meta.WorldHeight;
+        if (w<=0 || h<=0 || tile>=(long)w*h ||
+            (after.Meta.WorldWidth>0 && after.Meta.WorldWidth!=w) ||
+            (after.Meta.WorldHeight>0 && after.Meta.WorldHeight!=h))
+            return null;
+        if (before.Military?.ActiveBattles==null || after.Military?.ActiveBattles==null ||
+            before.EventsAndNotifications?.RecentNotifications==null ||
+            after.EventsAndNotifications?.RecentNotifications==null ||
+            before.Map?.ExploredTerritories==null)
+            return null;
+        if (FieldOperationRules.Visible(before,tile) is not { } visHex || string.IsNullOrEmpty(visHex.DistrictName))
+            return null;
+        ulong? visibleCity=ticket.SubmittedVisibleSettlement is ulong c && c!=0 ? c : null;
+        var terrMatches=before.Map.ExploredTerritories.Where(t=>t!=null && t.TerritoryIndex==visHex.TerritoryIndex &&
+            t.OwnerEmpireIndex>=0 && t.OwnerEmpireIndex!=me &&
+            (!visibleCity.HasValue || t.SettlementGuid==visibleCity.Value)).Take(2).ToArray();
+        if (terrMatches.Length!=1 || terrMatches[0].OwnerEmpireIndex is not int defender) return null;
+        var prevNotes=before.EventsAndNotifications.RecentNotifications;
+        var afterNotes=after.EventsAndNotifications.RecentNotifications;
+        bool SeenBefore(ParticipantAftermath r) =>
+            before.Military.ActiveBattles.Any(b=>b!=null && b.BattleGuid==r.Id) ||
+            prevNotes.Any(n=>n!=null && (n.NotificationId==r.Notification ||
+                (n.Fields!=null && n.Fields.TryGetValue("BattleGUID",out var raw) &&
+                 ulong.TryParse(raw,NumberStyles.None,CultureInfo.InvariantCulture,out var oldId) && oldId==r.Id)));
+        var candidates=ParticipantAftermath.Recent(after).Where(r=>
+            !r.IsThirdParty && r.FirstSeen==after.Meta.Turn && r.IsNewThisTurn &&
+            r.Attacker==me && r.Defender==defender && !SeenBefore(r)).Take(2).ToArray();
+        if (candidates.Length!=1) return null;
+        var row=candidates[0];
+        if (after.Military.ActiveSieges?.Any(s=>s!=null && s.BattleGuid==row.Id)==true) return null;
+        if (!string.IsNullOrEmpty(ticket.EngagementReceipt) &&
+            after.Military.ActiveBattles.Any(b=>b!=null && b.OwnEngagementReceipt==ticket.EngagementReceipt)) return null;
+        if (after.Military.ReportAcknowledgements?.Any(p=>p!=null && p.ResultBattleGuid==row.Id &&
+                (p.Viewer!=me || p.Turn!=after.Meta.Turn || p.OwnParticipationVerified!=true || p.Action!=BattlePin.Action))==true)
+            return null;
+        var rawNote=afterNotes.FirstOrDefault(n=>n!=null && n.NotificationId==row.Notification);
+        if (rawNote?.Fields==null || rawNote.Fields.GetValueOrDefault("WasAmbush")!="False") return null;
+        string expectedSite=$"({tile%w},{tile/w}#{tile})";
+        if (rawNote.Fields.TryGetValue("BattlePosition",out var rawDistPos) &&
+            !string.IsNullOrEmpty(rawDistPos) && rawDistPos!=expectedSite) return null;
+        if (rawNote.Fields.TryGetValue("TileIndex",out var rawDistTile) &&
+            int.TryParse(rawDistTile,NumberStyles.None,CultureInfo.InvariantCulture,out int distTileVal) &&
+            distTileVal!=tile) return null;
+        if (!string.IsNullOrEmpty(ticket.EngagementReceipt) &&
+            (!Guid.TryParseExact(ticket.EngagementReceipt,"N",out var parsedReceipt) || parsedReceipt==Guid.Empty ||
+             rawNote.EngagementReceipt!=ticket.EngagementReceipt ||
+             prevNotes.Any(n=>n?.EngagementReceipt==ticket.EngagementReceipt) ||
+             afterNotes.Count(n=>n?.EngagementReceipt==ticket.EngagementReceipt)!=1))
+            return null;
+        bool IsFreshNotice(TurnNotificationDto n) =>
+            n!=null && n.NotificationId>=0 && n.FirstSeenTurn==after.Meta.Turn && n.IsNewThisTurn &&
+            (n.ObservedAtTurn??n.Turn)==after.Meta.Turn &&
+            (n.ViewerEmpireIndex==null || n.ViewerEmpireIndex==me) &&
+            n.Fields!=null &&
+            !prevNotes.Any(p=>p!=null && p.NotificationId==n.NotificationId) &&
+            afterNotes.Count(x=>x!=null && x.NotificationId==n.NotificationId)==1;
+        string expectedPos=$"({tile%w},{tile/w}#{tile})";
+        string expectedSiege=row.Siege?"True":"False";
+        string expectedDef=defender.ToString(CultureInfo.InvariantCulture);
+        string meText=me.ToString(CultureInfo.InvariantCulture);
+        string tileText=tile.ToString(CultureInfo.InvariantCulture);
+        int? linkedVerdictId=row.VerdictNotice ?? rawNote.ParticipantVerdictNotificationId;
+        if (linkedVerdictId is int verdictId)
+        {
+            if (row.Result is not ("Victory" or "Defeat")) return null;
+            string expectedCat=row.Result=="Victory"?"BattleWon":"BattleLost";
+            var verdictNote=afterNotes.FirstOrDefault(n=>IsFreshNotice(n) && n.NotificationId==verdictId);
+            if (verdictNote?.Fields==null ||
+                verdictNote.Category!=expectedCat || verdictNote.DataType!=expectedCat+"NotificationData" ||
+                verdictNote.Fields.GetValueOrDefault("OtherEmpireIndex")!=expectedDef ||
+                verdictNote.Fields.GetValueOrDefault("BattlePosition")!=expectedPos ||
+                verdictNote.Fields.GetValueOrDefault("IsSiege")!=expectedSiege ||
+                verdictNote.Fields.GetValueOrDefault("IsAmbush")!="False")
+                return null;
+        }
+        if (visibleCity is ulong guardCity)
+        {
+            string guardCityText=guardCity.ToString(CultureInfo.InvariantCulture);
+            if (afterNotes.Any(n=>
+                    IsFreshNotice(n) && n.Fields!=null &&
+                    n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
+                    n.Fields.GetValueOrDefault("CityGUID")==guardCityText &&
+                    n.Fields.GetValueOrDefault("NewEmpireIndex")==meText &&
+                    n.Fields.GetValueOrDefault("TileIndex")!=tileText))
+                return null;
+        }
+        if (row.Result is "Victory" or "Defeat" && !linkedVerdictId.HasValue)
+        {
+            string checkCat=row.Result=="Victory"?"BattleWon":"BattleLost";
+            if (afterNotes.Any(n=>IsFreshSameSiteConflict(n,checkCat,expectedPos,expectedDef,expectedSiege,IsFreshNotice)))
+                return null;
+            var unlinkedVerdicts=afterNotes.Where(n=>
+                IsFreshNotice(n) && n.Fields!=null &&
+                n.Category==checkCat && n.DataType==checkCat+"NotificationData" &&
+                n.Fields.GetValueOrDefault("OtherEmpireIndex")==expectedDef &&
+                n.Fields.GetValueOrDefault("IsAmbush")=="False").ToArray();
+            if (unlinkedVerdicts.Length>0 &&
+                (unlinkedVerdicts.Any(n=>
+                    n.Fields!.GetValueOrDefault("BattlePosition")!=expectedPos ||
+                    n.Fields!.GetValueOrDefault("IsSiege")!=expectedSiege) ||
+                 unlinkedVerdicts.Count(n=>
+                    n.Fields!.GetValueOrDefault("BattlePosition")==expectedPos &&
+                    n.Fields!.GetValueOrDefault("IsSiege")==expectedSiege)!=1))
+                return null;
+        }
+        bool hasSiteBanner=false;
+        if (row.Result is "Victory" or "Defeat")
+        {
+            string bannerCategory=row.Result=="Victory"?"BattleWon":"BattleLost";
+            var banners=afterNotes.Where(n=>
+                IsFreshNotice(n) && n.Fields!=null &&
+                n.Category==bannerCategory && n.DataType==bannerCategory+"NotificationData" &&
+                (!linkedVerdictId.HasValue || n.NotificationId==linkedVerdictId.Value) &&
+                n.Fields.GetValueOrDefault("OtherEmpireIndex")==expectedDef &&
+                n.Fields.GetValueOrDefault("BattlePosition")==expectedPos &&
+                n.Fields.GetValueOrDefault("IsSiege")==expectedSiege &&
+                n.Fields.GetValueOrDefault("IsAmbush")=="False").Take(2).ToArray();
+            hasSiteBanner=banners.Length==1;
+        }
+        bool hasCityCapture=false;
+        if (!hasSiteBanner && row.Result=="Victory" && visibleCity is ulong capCity &&
+            before.Settlements!=null && after.Settlements!=null &&
+            !before.Settlements.Any(s=>s!=null && s.SettlementGuid==capCity) &&
+            after.Settlements.Count(s=>s!=null && s.SettlementGuid==capCity && (s.TileIndex<0 || s.TileIndex==tile))==1)
+        {
+            string capCityText=capCity.ToString(CultureInfo.InvariantCulture);
+            var captures=afterNotes.Where(n=>
+                IsFreshNotice(n) && n.Fields!=null &&
+                n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
+                n.Fields.GetValueOrDefault("CityGUID")==capCityText &&
+                n.Fields.GetValueOrDefault("NewEmpireIndex")==meText &&
+                n.Fields.GetValueOrDefault("TileIndex")==tileText).Take(2).ToArray();
+            hasCityCapture=captures.Length==1;
+        }
+        bool hasReceiptMatch=false;
+        if (!hasSiteBanner && !hasCityCapture && !string.IsNullOrEmpty(ticket.EngagementReceipt))
+        {
+            var directMatch=ParticipantAftermath.DirectResult(before,after,ticket,defender);
+            if (directMatch!=null && directMatch.Id==row.Id &&
+                (ticket.SubmittedTargetKind!="MainBorough" || row.Siege) &&
+                (ticket.SubmittedTargetKind!="District" || !row.Siege))
+            {
+                bool hasContradictoryBanner=false;
+                if (row.Result is "Victory" or "Defeat")
+                {
+                    string expectedCat=row.Result=="Victory"?"BattleWon":"BattleLost";
+                    if (afterNotes.Any(n=>IsFreshSameSiteConflict(n,expectedCat,expectedPos,expectedDef,expectedSiege,IsFreshNotice)))
+                        hasContradictoryBanner=true;
+                    var freshVerdicts=afterNotes.Where(n=>
+                        IsFreshNotice(n) && n.Fields!=null &&
+                        n.Category==expectedCat && n.DataType==expectedCat+"NotificationData" &&
+                        n.Fields.GetValueOrDefault("OtherEmpireIndex")==expectedDef &&
+                        n.Fields.GetValueOrDefault("IsAmbush")=="False").ToArray();
+                    if (freshVerdicts.Length>0)
+                    {
+                        bool anyConflict=freshVerdicts.Any(n=>
+                            n.Fields!.GetValueOrDefault("BattlePosition")!=expectedPos ||
+                            n.Fields!.GetValueOrDefault("IsSiege")!=expectedSiege);
+                        bool uniqueAtSite=freshVerdicts.Count(n=>
+                            n.Fields!.GetValueOrDefault("BattlePosition")==expectedPos &&
+                            n.Fields!.GetValueOrDefault("IsSiege")==expectedSiege)==1;
+                        if (anyConflict || !uniqueAtSite)
+                            hasContradictoryBanner=true;
+                    }
+                    if (!hasContradictoryBanner && row.Result=="Victory" && row.Siege &&
+                        afterNotes.Any(n=>
+                            IsFreshNotice(n) && n.Fields!=null &&
+                            n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
+                            n.Fields.GetValueOrDefault("NewEmpireIndex")==meText &&
+                            n.Fields.GetValueOrDefault("TileIndex")!=tileText) &&
+                        !afterNotes.Any(n=>
+                            IsFreshNotice(n) && n.Fields!=null &&
+                            n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
+                            n.Fields.GetValueOrDefault("NewEmpireIndex")==meText &&
+                            n.Fields.GetValueOrDefault("TileIndex")==tileText))
+                        hasContradictoryBanner=true;
+                }
+                hasReceiptMatch=!hasContradictoryBanner;
+            }
+        }
+        return (hasSiteBanner || hasCityCapture || hasReceiptMatch) ? row : null;
+    }
+
+    private static bool ClosedArmyResultContradicts(
+        int me,int tile,ulong targetArmy,int defender,GameActionResultDto ticket,
+        ParticipantAftermath receipt,EmpireCompleteHumanView before,EmpireCompleteHumanView after)
+    {
+        if (after.Military?.ActiveBattles?.Any(b=>b!=null &&
+            (!string.IsNullOrEmpty(ticket.EngagementReceipt) && b.OwnEngagementReceipt==ticket.EngagementReceipt))==true)
+            return true;
+        var prevNotes=before.EventsAndNotifications?.RecentNotifications;
+        var afterNotes=after.EventsAndNotifications?.RecentNotifications;
+        if (prevNotes==null || afterNotes==null)return true;
+        var rawNote=afterNotes.FirstOrDefault(n=>n!=null && n.NotificationId==receipt.Notification);
+        if (rawNote?.Fields==null)return true;
+        if (rawNote.Fields.TryGetValue("WasAmbush",out var ambush) && ambush!="False")return true;
+        foreach (string defKey in new[]{"DefenderMainArmyGUID","DefenderArmyGUID","DefenderGUID"})
+        {
+            if (rawNote.Fields.TryGetValue(defKey,out var rawDef) &&
+                ulong.TryParse(rawDef,NumberStyles.None,CultureInfo.InvariantCulture,out ulong defId) &&
+                defId!=0 && defId!=targetArmy)
+                return true;
+        }
+        int w=before.Meta.WorldWidth, h=before.Meta.WorldHeight;
+        string? expectedPos=(tile>=0 && w>0 && h>0 && tile<(long)w*h) ? $"({tile%w},{tile/w}#{tile})" : null;
+        if (expectedPos!=null && rawNote.Fields.TryGetValue("BattlePosition",out var rawPos) &&
+            !string.IsNullOrEmpty(rawPos) && rawPos!=expectedPos)
+            return true;
+        if (tile>=0 && rawNote.Fields.TryGetValue("TileIndex",out var rawTile) &&
+            int.TryParse(rawTile,NumberStyles.None,CultureInfo.InvariantCulture,out int noteTile) && noteTile!=tile)
+            return true;
+        bool IsFreshNotice(TurnNotificationDto n) =>
+            n!=null && n.NotificationId>=0 && n.FirstSeenTurn==after.Meta.Turn && n.IsNewThisTurn &&
+            (n.ObservedAtTurn??n.Turn)==after.Meta.Turn &&
+            (n.ViewerEmpireIndex==null || n.ViewerEmpireIndex==me) &&
+            n.Fields!=null &&
+            !prevNotes.Any(p=>p!=null && p.NotificationId==n.NotificationId) &&
+            afterNotes.Count(x=>x!=null && x.NotificationId==n.NotificationId)==1;
+        string? expectedCat=receipt.Result=="Victory"?"BattleWon":receipt.Result=="Defeat"?"BattleLost":null;
+        string expectedDef=defender.ToString(CultureInfo.InvariantCulture);
+        if (receipt.VerdictNotice is int verdictId)
+        {
+            var verdict=afterNotes.FirstOrDefault(n=>IsFreshNotice(n) && n.NotificationId==verdictId);
+            if (verdict?.Fields==null || verdict.Fields.GetValueOrDefault("IsSiege")!="False" ||
+                verdict.Fields.GetValueOrDefault("IsAmbush")!="False" ||
+                verdict.Fields.GetValueOrDefault("OtherEmpireIndex")!=expectedDef)
+                return true;
+            if (expectedPos!=null && verdict.Fields.GetValueOrDefault("BattlePosition")!=expectedPos)
+                return true;
+        }
+        else if (expectedCat!=null && expectedPos!=null)
+        {
+            if (afterNotes.Any(n=>IsFreshSameSiteConflict(n,expectedCat,expectedPos,expectedDef,"False",IsFreshNotice)))
+                return true;
+            var matching=afterNotes.Where(n=>IsFreshNotice(n) && n.Fields!=null &&
+                n.Category==expectedCat && n.DataType==expectedCat+"NotificationData" &&
+                n.Fields.GetValueOrDefault("OtherEmpireIndex")==expectedDef &&
+                n.Fields.GetValueOrDefault("IsAmbush")=="False").ToArray();
+            if (matching.Length>0)
+            {
+                bool hasExactSite=matching.Any(n=>n.Fields!.GetValueOrDefault("BattlePosition")==expectedPos &&
+                    n.Fields!.GetValueOrDefault("IsSiege")=="False");
+                if (!hasExactSite)return true;
+            }
+        }
+        return false;
+    }
+
+    // Consistency check only: OrderExecutorCore writes OrderResponse and PostOrderResponse from the
+    // same engine verdict, so agreement guards tampering/drift rather than two independent proofs.
+    private static bool HasConsistentValidDispatch(GameActionResultDto ticket) =>
+        ticket.OrderResponse=="Valid" && ticket.PostOrderResponse=="Valid";
+
+    private static bool IsFreshSameSiteConflict(
+        TurnNotificationDto n,string expectedCat,string expectedPos,string expectedDef,string expectedSiege,
+        Func<TurnNotificationDto,bool> isFreshNotice) =>
+        isFreshNotice(n) && n.Fields!=null &&
+        n.Category==expectedCat && n.DataType==expectedCat+"NotificationData" &&
+        n.Fields.GetValueOrDefault("BattlePosition")==expectedPos &&
+        (n.Fields.GetValueOrDefault("IsAmbush")!="False" ||
+         n.Fields.GetValueOrDefault("OtherEmpireIndex")!=expectedDef ||
+         n.Fields.GetValueOrDefault("IsSiege")!=expectedSiege);
+
+    // SR-23r2 (E24): Read PositionCheck strictly from the post-order snapshot (`after`) —
+    // never backfill a later preview's refusal onto an earlier frame.
+    private static (OrderOutcomeKind Outcome, string Feedback) FormatReinforcementPendingFeedback(
+        string baseMessage, EmpireCompleteHumanView after, ulong battleId, ulong armyId)
+    {
+        var row = after.Military?.ActiveBattles?.FirstOrDefault(b => b != null && b.BattleGuid == battleId)?
+            .Reinforcements?.FirstOrDefault(r => r != null && r.OwnCandidate && r.ArmyGuid == armyId &&
+                r.EmpireIndex == after.Meta.EmpireIndex);
+        string posState;
+        if (row?.PositionJoinAllowed == true)
+            posState = $"Allowed@F{row.PositionJoinCheckFrame?.ToString(CultureInfo.InvariantCulture) ?? "?"}";
+        else if (row?.PositionJoinAllowed == false && BattleReinforcementDtoExtensions.PublicJoinRefusal(row.PositionJoinFailure))
+            posState = $"Blocked:{row.PositionJoinFailure.Names[0]}@F{row.PositionJoinCheckFrame?.ToString(CultureInfo.InvariantCulture) ?? "?"}";
+        else
+            posState = "Unknown";
+        string afterFrame = after.Meta.SandboxFrame >= 0 ? $"F{after.Meta.SandboxFrame}" : "F?";
+        string extra = $" Three checks are distinct: OrderCheck=Valid/Valid@{afterFrame} (ValidateOrderJoinBattle may bypass position failure flags), " +
+            $"PositionCheck={posState} (inspect battle:{battleId}:join:{armyId}:<x>,<y> if unknown), Joined=PendingOrUnverified " +
+            "(no participation or third-party loan verified). Do not automatically retry without new state evidence.";
+        return (OrderOutcomeKind.PendingOrUnverified, baseMessage + extra);
+    }
+}

@@ -1,0 +1,115 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>HumankindLLMBridge</AssemblyName>
+    <RootNamespace>HumankindLLMBridge</RootNamespace>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../PlayerScope/BridgeGuard/**/*.cs" Link="BridgeGuard/%(RecursiveDir)%(Filename)%(Extension)" />
+    <ProjectReference Include="..\HumankindArena.Contracts\HumankindArena.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(HumankindManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.Mercury.Firstpass">
+      <HintPath>$(HumankindManagedDir)\Amplitude.Mercury.Firstpass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.Mercury.Data">
+      <HintPath>$(HumankindManagedDir)\Amplitude.Mercury.Data.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.Mercury.Terrain">
+      <HintPath>$(HumankindManagedDir)\Amplitude.Mercury.Terrain.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.Mercury.AI.Brain">
+      <HintPath>$(HumankindManagedDir)\Amplitude.Mercury.AI.Brain.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.AI">
+      <HintPath>$(HumankindManagedDir)\Amplitude.AI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.Framework">
+      <HintPath>$(HumankindManagedDir)\Amplitude.Framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude">
+      <HintPath>$(HumankindManagedDir)\Amplitude.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(HumankindManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sirenix.Serialization">
+      <HintPath>$(HumankindManagedDir)\Sirenix.Serialization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(HumankindManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Amplitude.UI">
+      <HintPath>$(HumankindManagedDir)\Amplitude.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="StageBridge" AfterTargets="Build">
+    <PropertyGroup>
+      <BepInExPluginsDir Condition="'$(BepInExPluginsDir)' == '' and '$(Configuration)' == 'Release'">$(BridgeStageRoot)</BepInExPluginsDir>
+      <BepInExPluginsDir Condition="'$(BepInExPluginsDir)' == ''">$(BridgeStageRoot)_$(Configuration)</BepInExPluginsDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(BepInExPluginsDir)" />
+    <ItemGroup>
+      <_Component Include="$(TargetDir)HumankindArena.Contracts.dll;$(TargetDir)HumankindLLMBridge.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_Component)" DestinationFolder="$(BepInExPluginsDir)" />
+    <GetFileHash Files="@(_Component)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_StageHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(BepInExPluginsDir)\SHA256SUMS.txt"
+        Lines="@(_StageHash->'%(FileHash)  %(Filename)%(Extension)')" Encoding="ASCII" Overwrite="true" />
+  </Target>
+</Project>

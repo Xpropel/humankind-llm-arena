@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <HumankindGameDir Condition="'$(HumankindGameDir)' == '' and '$(HUMANKIND_INSTALL_DIR)' != ''">$(HUMANKIND_INSTALL_DIR)</HumankindGameDir>
+    <HumankindGameDir Condition="'$(HumankindGameDir)' == '' and '$(HUMANKIND_GAME_DIR)' != ''">$(HUMANKIND_GAME_DIR)</HumankindGameDir>
+    <HumankindGameDir Condition="'$(HumankindGameDir)' == ''">$(MSBuildThisFileDirectory).local\HUMANKIND</HumankindGameDir>
+    <HumankindManagedDir>$(HumankindGameDir)\Humankind_Data\Managed</HumankindManagedDir>
+    <BepInExCoreDir>$(HumankindGameDir)\BepInEx\core</BepInExCoreDir>
+    <!-- A normal build must not replace a live game component. -->
+    <ArenaReleaseVersion>0.6.20</ArenaReleaseVersion>
+    <BridgeStageRoot>$(MSBuildThisFileDirectory)deploy_stage_v$(ArenaReleaseVersion)</BridgeStageRoot>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <!-- Verify identical Release binaries after moving a tested checkout. -->
+    <PathMap Condition="'$(Configuration)' == 'Release' and '$(PathMap)' == ''">$(MSBuildThisFileDirectory)=/_/HumankindLLMArena/</PathMap>
+  </PropertyGroup>
+  <Target Name="ArenaGenerateProtocolVersion" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)ArenaRelease.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
+        Lines="internal static class ArenaRelease { internal const string Current = &quot;$(ArenaReleaseVersion)&quot;%3B }" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)ArenaRelease.g.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,80 @@
+// Requires the operator's calibrated T351+ war branch, not a generated fixture.
+"use strict";
+const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs");
+(async()=>{
+    const target=new URL(process.argv[2]||"http://127.0.0.1:18780/"),dir=process.argv[3];
+    if(target.protocol!=="file:"&&!["localhost","127.0.0.1","[::1]"].includes(target.hostname))throw Error("Local replay required");
+    if(dir)fs.mkdirSync(dir,{recursive:true});
+    const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
+        channel:process.env.CHROME_BIN?undefined:"chrome",args:["--disable-background-networking"]});
+    const errors=[];
+    try{
+        const p=await browser.newPage({viewport:{width:1360,height:970}});
+        p.setDefaultTimeout(16000);
+        p.on("pageerror",e=>errors.push(e.message));
+        p.on("request",r=>{
+            const u=new URL(r.url());
+            if(u.protocol.startsWith("http")&&(u.origin!==target.origin||r.method()!=="GET"))errors.push("unexpected request");
+        });
+        const el=s=>p.locator(s),shot=async name=>{if(dir)await p.screenshot({path:dir+"/"+name+".png"});};
+        const ready=async(n,s)=>p.waitForFunction(([n,s])=>document.querySelector("#notice").hidden&&
+            document.querySelector("#stage").getAttribute("aria-busy")==="false"&&
+            document.querySelector("[data-scope][aria-pressed=true]")?.dataset.scope===s&&
+            (!n||+document.querySelector("#turn").textContent===n),[n,s]);
+        const graph=async()=>{
+            await el("#trends").click();
+            await el("#curveValues>div").first().waitFor();
+        };
+        const done=async()=>{
+            await p.waitForFunction(()=>["curveValues","turnEvent","eventType","eventPreview","curveHint"].every(id=>
+                document.getElementById(id).textContent===""));
+        };
+        await p.goto(target.href);
+        await el("#source option").first().waitFor({state:"attached"});
+        const branch=await el("#source option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("战争分支"))?.value);
+        assert(branch);
+        if(branch!==await el("#source").inputValue())await el("#source").selectOption(branch);
+        await el("#trends").waitFor();await ready(null,"god");await graph();
+        await el("#eventType").selectOption("talks");
+        const j=await el("#turnEvent option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("T356"))?.value);
+        assert(j);await el("#turnEvent").selectOption(j);
+        assert.match(await el("#eventPreview").innerText(),/E3 投降草案 0 → 1/);
+        await el("#newerEvent").click();assert.equal(await el("#seekTurn").inputValue(),"357");
+        await el("#olderEvent").click();assert.equal(await el("#seekTurn").inputValue(),"356");
+        await el("[data-metric=drafts]").click();await shot("talks");
+        await el("#seekSubmit").click();await ready(356,"god");await done();
+        await el("[data-pane=combat]").click();
+        const panel=()=>el("#panel").innerText();
+        assert.match(await panel(),/草案 · 未送达/);
+        assert.equal(await el(".meeting").filter({hasText:"未送达"}).count(),1);
+        assert.match(await panel(),/宗主 → 附庸/);
+        for(const i of [3,1,0,2]){
+            const scope="e"+i;
+            await el("[data-scope="+scope+"]").click();await ready(356,scope);
+            assert.equal((await panel()).includes("草案 · 未送达"),i===3);
+            if(i===1)assert.match(await panel(),/宗主 → 附庸/);
+            if(i===2)assert.match(await panel(),/附庸 → 宗主/);
+            if(i===3){
+                await el(".meeting").first().scrollIntoViewIfNeeded();
+                await shot("draft");
+            }
+            await graph();
+            assert.equal(await el("#curveValues>div").count(),1);
+            for(const type of await el("#eventType option").evaluateAll(list=>list.map(q=>q.value))){
+                await el("#eventType").selectOption(type);
+                const names=await el("#turnEvent").textContent();
+                for(let j=0;j<4;j++)if(i!==j)assert(!names.includes("E"+j+" "));
+                if(type==="talks")assert.equal(names.includes("T356　E3 投降草案"),i===3);
+            }
+            if(i===3){
+                await p.setViewportSize({width:375,height:805});
+                await el("#eventType").selectOption("talks");await shot("mobile");
+                assert(await el("#seekPanel").evaluate(s=>s.scrollWidth<=s.clientWidth+2));
+                await p.setViewportSize({width:1360,height:970});
+            }
+            await p.keyboard.press("Escape");await done();
+        }
+        assert.deepEqual(errors,[]);
+        console.log("War branch T356, T357 event navigation, only E3 private draft, directional vassal status, four scoped graphs and mobile cleared.");
+    }finally{await browser.close();}
+})().catch(e=>{console.error((e.stack||e.message).slice(0,460));process.exitCode=1;});

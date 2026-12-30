@@ -1,0 +1,191 @@
+using System.Text.Json.Nodes;
+using HumankindArena.CliHost;
+using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
+
+namespace HumankindArena.Orchestrator.Tools;
+
+// Advice from one seat snapshot only. This does not grant order or wake-up permission.
+internal static class DiplomacyAgreementOptions
+{
+    private static readonly string[] Proposals = ["ProposeInformationAgreement", "ProposeCulturalAgreement",
+        "ProposeEconomicalAgreement", "ProposeMilitaryAgreement"];
+    private static readonly string[] Replies = ["SignAgreement", "IgnoreAgreement", "CounterAgreement", "InsultAgreement"];
+
+    private static bool Scoped(EmpireCompleteHumanView v, MajorDiplomaticRelationDto r)
+    {
+        var m = v.Meta;
+        int peer = r.OtherEmpireIndex;
+        return DiplomaticTargets.Current(v) && m.WorldSeed == null && m.SandboxFrame > 0 && m.Turn > 0 &&
+            m.SeatObservationSequence > 0 && m.CapturedAtUtc != default && v.UnavailableSections is {Count:0} &&
+            PlayerViewBoundary.LeaderboardScope(m) && DiplomaticTargets.CanSuggest(v,peer) &&
+            (r.ViewerAccess == null || DiplomaticViewerRules.ReadViewerAccess(m,r) != null) &&
+            (r.Conflict == null || DiplomaticViewerRules.ConflictVisible(m,r));
+    }
+
+    private static bool Active(TurnMetaAndVictoryState m, MajorDiplomaticRelationDto r)
+    {
+        var p = r.PendingAgreementProposition;
+        return p?.Category is "Information" or "Cultural" or "Economical" or "Military" &&
+            p.TurnProposed >= 0 && p.TurnProposed <= m.Turn &&
+            (p.Status == "Countered" || p.Status == "Proposed" && p.InitiatorEmpireIndex != p.SignerEmpireIndex) &&
+            DiplomaticViewerRules.IsBilateralProposal(m.EmpireIndex,r.OtherEmpireIndex,p.InitiatorEmpireIndex,p.SignerEmpireIndex);
+    }
+
+    private static IEnumerable<string> Options(EmpireCompleteHumanView v, MajorDiplomaticRelationDto r)
+    {
+        var p = r.PendingAgreementProposition;
+        bool incoming = Active(v.Meta,r) && p.SignerEmpireIndex == v.Meta.EmpireIndex;
+        if (!incoming && p != null && p.Status is not ("None" or "Refused")) yield break;
+        if (r.Conflict?.Agreement is {Status:"Proposed" or "Countered"} c &&
+            (!incoming || p == null || p.Category != c.Category || p.Status != c.Status || p.TurnProposed != c.TurnProposed ||
+             p.InitiatorEmpireIndex != c.InitiatorEmpireIndex || p.SignerEmpireIndex != c.SignerEmpireIndex)) yield break;
+        foreach (string name in incoming ? Replies : Proposals)
+        {
+            var rows = r.AvailableActions.Where(a => string.Equals(a?.Action?.Trim(),name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            if (rows.Length != 1 || rows[0].Action != name || rows[0].FailureFlags is not ("None" or "") ||
+                !ActionAvailabilityEvaluator.IsHumanActionableDiplomaticOption(v,r,rows[0])) continue;
+            if (rows[0].InfluenceCostExact is not decimal cost || cost < 0 ||
+                cost > 0 && !(v.Economy?.InfluenceStockExact >= cost)) continue;
+            if (name == "SignAgreement" && p?.Status == "Countered" &&
+                !(v.Economy?.MoneyStockExact >= EmbassyBinding.SigningTransfer(v.Meta,r,name))) continue;
+            yield return name;
+        }
+    }
+
+    internal static string Describe(EmpireCompleteHumanView v, ISet<string> names, bool replyOnly)
+    {
+        string pooled = "Actions are dynamically derived from the native diplomacy state, with cheats excluded. Names are pooled across contacts. Check the action on that contact in the diplomacy overview.";
+        if (replyOnly) return pooled + " Only current required replies apply.";
+        if (ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20))
+        {
+            pooled = "Names are pooled across contacts. Skip names absent from this menu. Check the action on that contact in the diplomacy overview.";
+            if (names.Any(Proposals.Contains))
+                pooled += " For a pending agreement, check replies or wait before making another proposal.";
+        }
+        if (v.Diplomacy?.MajorRelations == null) return pooled;
+        var groups = new List<string>();
+        foreach (var r in v.Diplomacy.MajorRelations.Where(r => r?.AvailableActions != null && Scoped(v,r)).OrderBy(r => r.OtherEmpireIndex))
+        {
+            string options = string.Join("/",Options(v,r).Where(names.Contains));
+            if (options.Length > 0) groups.Add($"empireId={r.OtherEmpireIndex} {options}");
+        }
+        string map = string.Join(". ",groups);
+        return map.Length is > 0 and <= 480
+            ? $"{pooled} T{v.Meta.Turn} F{v.Meta.SandboxFrame} agreement options. {map}. Refresh if an offer changes."
+            : pooled;
+    }
+
+    // A single typed, published agreement is the only mandatory input here.
+    // Retain the normal menu on incomplete or conflicting evidence. The
+    // existing execution-time checks still decide whether a reply is legal.
+    internal static void SingleReply(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView v,
+        IReadOnlyList<MandatoryDecisionItem> pending)
+    {
+        const string tool="diplomacy";
+        if (pending is not [{Category:"DiplomaticProposal",DiplomaticPeer:int peer,IsHardEngineLock:true,
+                IsAdvisoryOnly:false} item] || !ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20) ||
+            v.Meta is not {IsAlive:true,EmpireIndex:>=0} m || m.EmpireIndex>=m.NumberOfMajorEmpires ||
+            m.CapturedAtUtc.Offset!=TimeSpan.Zero || v.Diplomacy is not {MajorRelations.Count:>0,PendingGifts.Count:0,Demands.Count:0} dip ||
+            dip.MajorRelations.Where(x=>x?.OtherEmpireIndex==peer).Take(2).ToArray() is not [var r] ||
+            !Scoped(v,r) || !Active(m,r) || r.AvailableActions==null || r.AvailableActions.Any(x=>x==null) ||
+            r.PendingAgreementProposition is not {TurnProposed:>0,TurnRefused:null} p || p.SignerEmpireIndex!=m.EmpireIndex ||
+            item.ReferenceId!=$"{peer}:Agreement:{p.Status}" || r.Conflict?.Agreement is not {} other ||
+            p.Category!=other.Category || p.Status!=other.Status || p.TurnProposed!=other.TurnProposed ||
+            p.InitiatorEmpireIndex!=other.InitiatorEmpireIndex || p.SignerEmpireIndex!=other.SignerEmpireIndex ||
+            p.TurnRefused!=other.TurnRefused || p.Bribe!=other.Bribe || p.BribeExact!=other.BribeExact ||
+            p.Bribe.HasValue!=p.BribeExact.HasValue || p.BribeExact<0 || !BalanceReading.Consistent(p.Bribe,p.BribeExact) ||
+            p.Status=="Countered" && !EmbassyBinding.SigningTransfer(m,r,"SignAgreement").HasValue ||
+            menu.OpenAiTools.Count!=menu.ActiveToolNames.Count || menu.ActiveToolNames.Count(x=>x==tool)!=1 ||
+            !TurnToolCatalog.TryGetSpec(tool,out var spec)) return;
+
+        int i=menu.ActiveToolNames.IndexOf(tool);
+        if (menu.OpenAiTools[i] is not JsonObject original || original.DeepClone() is not JsonObject copy ||
+            copy["type"]?.ToString()!="function" || copy["function"] is not JsonObject fn || fn["name"]?.ToString()!=tool ||
+            fn["parameters"] is not JsonObject args || args["type"]?.ToString()!="object" ||
+            args["required"] is not JsonArray required || !required.Select(x=>x?.ToString()).SequenceEqual(["empireId","action"]) ||
+            args["properties"] is not JsonObject fields || fields.Count!=6 || fields["empireId"] is not JsonObject who ||
+            fields["action"] is not JsonObject what || who["type"]?.ToString()!="integer" || what["type"]?.ToString()!="string" ||
+            who["enum"] is not JsonArray ids || what["enum"] is not JsonArray names ||
+            ids.Count(id=>id is JsonValue x && x.TryGetValue<int>(out int n) && n==peer)!=1) return;
+        string[] gifts=["currency","amount","giftEntityId","include"];
+        if (gifts.Any(k=>fields[k] is not JsonObject)) return;
+
+        string target=peer.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var choices=Options(v,r).ToArray();
+        // Do not trim away a possible reply because an optional quote is missing.
+        if (choices.Length==0 || !choices.ToHashSet(StringComparer.Ordinal).SetEquals(
+            Replies.Where(a=>PlayerReplyScope.Allows(spec,new(){{"empireId",target},{"action",a}},v))) ||
+            choices.Any(a=>names.Count(n=>n is JsonValue value && value.TryGetValue<string>(out var label) && label==a)!=1)) return;
+
+        fn["description"]=$"T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame}. Answer the current agreement with E{peer}. "+
+            "Send only empireId and action. The game supplies any counter price. Recheck changed terms.";
+        who["enum"]=new JsonArray(peer);
+        who["description"]="Contact awaiting your agreement reply.";
+        what["enum"]=System.Text.Json.JsonSerializer.SerializeToNode(choices);
+        what["description"]="Only current required replies apply.";
+        foreach(string key in gifts)fields.Remove(key);
+        menu.OpenAiTools[i]=copy;
+    }
+
+    // A menu describes the request snapshot. A read in the same batch may refresh it.
+    internal static string TermsSnapshot(EmpireCompleteHumanView v,string pairs,bool replies,bool editor)
+    {
+        if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20)) return pairs;
+        var m=v.Meta;
+        bool timed=m.EmpireIndex>=0 && m.EmpireIndex<m.NumberOfMajorEmpires && m.Turn>0 && m.SandboxFrame>0 &&
+            m.SeatObservationSequence>0 && m.CapturedAtUtc!=default && m.IsAlive && m.WorldSeed==null &&
+            !string.IsNullOrWhiteSpace(m.GameId) && !string.IsNullOrWhiteSpace(m.LoadId) &&
+            v.Diplomacy?.GrievanceViewerEmpireIndex==m.EmpireIndex && v.UnavailableSections is {Count:0};
+        string stamp=timed?$"T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame} ":"";
+        string note=replies ? " Required replies only." : editor ?
+            " A new draft requires submit=false and no edits. Read it before submitting." : "";
+        return stamp+pairs+". Only these pairs apply. Availability can change during the batch."+note;
+    }
+
+    // Called solely on the handler's rejection path before the bridge dispatch.
+    internal static string RecheckWar(ToolSessionContext ctx, GameActionCommandDto cmd, EmpireCompleteHumanView v,
+        string code, string error)
+    {
+        if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20)) return error;
+        bool opening=code=="InvalidTerms" && cmd.ActionType=="configure_surrender_terms" &&
+            SurrenderSelection.Parse(cmd.Parameters) is { Op:"propose", Submit:false, Edits:false };
+        bool truce=code=="DiplomacyUnavailable" && cmd.ActionType=="diplomatic_action" &&
+            cmd.Parameters.GetValueOrDefault("action")=="ProposeEndWarTreaty";
+        if (!opening && !truce) return error;
+        if (ctx.EmpireIndex!=v.Meta.EmpireIndex || ctx.Turn!=v.Meta.Turn)
+            return $"ERROR [{code}] No order sent. Refresh your current diplomacy panel.";
+        if (!error.Contains("WrongForceOtherToSurrenderState",StringComparison.Ordinal)) return error;
+        string result=error+" No order sent.";
+        return result.Contains("view_panel(",StringComparison.Ordinal) ? result :
+            result+" Recheck view_panel(tab=\"diplomacy\"). Wait until this action is available for that contact.";
+    }
+
+    // The validator is also used on a fresh view after a failed dispatch.
+    // Only the original handler's local rejection can attest that no order was sent.
+    internal static string Preflight(ToolSessionContext ctx, GameActionCommandDto cmd, EmpireCompleteHumanView v, string error)
+    {
+        if (cmd.ActionType != "diplomatic_action" || !Proposals.Contains(cmd.Parameters.GetValueOrDefault("action")) ||
+            !DiplomaticTargets.Current(v)) return error;
+        if (ctx.EmpireIndex != v.Meta.EmpireIndex || ctx.Turn != v.Meta.Turn)
+            return "ERROR [DiplomacyUnavailable] No order sent. Refresh your current diplomacy panel.";
+        return error + " No order sent.";
+    }
+
+    internal static string? Blocked(EmpireCompleteHumanView v, MajorDiplomaticRelationDto r, string action, string cooldown)
+    {
+        var m = v.Meta;
+        if (!Proposals.Contains(action) || !DiplomaticTargets.Current(v)) return null;
+        if (!Scoped(v,r)) return $" Only 1 pending bilateral agreement proposal per empire pair is allowed.{cooldown} Refresh your diplomacy panel before choosing an action.";
+        int peer = r.OtherEmpireIndex;
+        string note = $" Checked T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame}. Refresh `view_panel(tab=\"diplomacy\", targetId=\"{peer}\")` before choosing.";
+        if (!Active(m,r)) return note;
+        var p = r.PendingAgreementProposition;
+        if (p.SignerEmpireIndex != m.EmpireIndex)
+            return note + $" **OUTBOUND AGREEMENT PROPOSAL to Empire #{peer}**. Awaiting their answer.{cooldown}";
+        string replies = string.Join(" or ",Options(v,r).Select(name => $"`diplomacy(empireId={peer}, action=\"{name}\")`"));
+        if (replies.Length == 0) return note + " No reply confirmed available.";
+        return note + $" **INCOMING AGREEMENT PROPOSAL from Empire #{peer}**. `{p.Category}` [`{p.Status}`] awaits YOUR response." +
+            $" Only 1 pending bilateral agreement proposal per empire pair is allowed.{cooldown} Current options include {replies}.";
+    }
+}

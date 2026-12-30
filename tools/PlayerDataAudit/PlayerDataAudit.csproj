@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../ScenarioBank/Src/ContinuationRules.cs" Link="Audit/ContinuationRules.cs" />
+    <AssemblyMetadata Include="SimulationAssembly" Value="$(HumankindManagedDir)\Amplitude.Mercury.Firstpass.dll" />
+    <!-- Use the compiler in the build SDK only in this offline tool. -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <Reference Include="Unity.Cecil">
+      <HintPath>$(HumankindManagedDir)\Unity.Cecil.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

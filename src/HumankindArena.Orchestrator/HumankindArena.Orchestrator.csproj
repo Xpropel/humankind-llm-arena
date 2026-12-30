@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>HumankindArena.Orchestrator</AssemblyName>
+    <RootNamespace>HumankindArena.Orchestrator</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../HumankindLLMBridge/ForeignArmyDesensitizer.cs" Link="PlayerScope/ForeignArmyDesensitizer.cs" />
+    <Compile Include="../HumankindLLMBridge/Extractors/GrievanceIdentity.cs" Link="Tests/GrievanceIdentity.cs" />
+    <Compile Include="../HumankindLLMBridge/Extractors/PlayerObservation.cs" Link="Tests/PlayerObservation.cs" />
+    <Compile Include="../HumankindLLMBridge/ManualWaitLabels.cs" Link="Tests/ManualWaitLabels.cs" />
+    <Compile Include="../HumankindLLMBridge/Orders/DispatchWindow.cs" Link="Tests/DispatchWindow.cs" />
+    <Compile Include="../HumankindLLMBridge/NativeFlags.cs" Link="PlayerScope/NativeFlags.cs" />
+    <Compile Include="../PlayerScope/BridgeGuard/ArmyCursorWire.cs" Link="PlayerScope/ArmyCursorWire.cs" />
+    <Compile Include="../PlayerScope/BridgeGuard/SettlementCursorBinding.cs" Link="PlayerScope/SettlementCursorBinding.cs" />
+    <Compile Include="../PlayerScope/BridgeGuard/StrictInput.cs" Link="PlayerScope/StrictInput.cs" />
+    <ProjectReference Include="..\HumankindArena.Contracts\HumankindArena.Contracts.csproj" />
+    <ProjectReference Include="..\HumankindArena.CliHost\HumankindArena.CliHost.csproj" />
+  </ItemGroup>
+</Project>

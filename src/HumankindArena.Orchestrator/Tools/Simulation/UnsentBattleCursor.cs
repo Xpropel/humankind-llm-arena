@@ -1,0 +1,61 @@
+using HumankindArena.CliHost;
+using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
+
+namespace HumankindArena.Orchestrator.Tools;
+
+public sealed partial class SimulationOrderToolHandler
+{
+    // ExecuteTacticalOrder returned a checked, filtered cursor failure
+    // before its order constructor. Do not apply this to generic refusals.
+    internal static string UnsentBattleCursor(GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView view,int seat,int turn)
+    {
+        const string reason="OutOfRoundMovement";
+        if(cmd?.ActionType!="battle_tactical" || string.IsNullOrWhiteSpace(cmd.ActionId) ||
+           ticket?.ActionId!=cmd.ActionId || ticket.ActionType!=cmd.ActionType || ticket.OutcomeKind!=OrderOutcomeKind.Failed ||
+           ticket.Succeeded || ticket.IsTimeout || ticket.OrderType!="" || ticket.OrderResponse!="BattleCursorUnavailable" ||
+           ticket.PostOrderResponse!=null || ticket.PostOrderResponseValue!=null || ticket.FailureCode!=null ||
+           ticket.ValidationStatus!=null || ticket.VerificationMessage!=null || ticket.PathResultStatus!=null ||
+           ticket.ObservedBattleMove!=null || ticket.ObservedEndRound!=null || ticket.ObservedEndDeployment!=null ||
+           ticket.ObservedTargetDeath!=null || ticket.ObservedTargetImpact!=null || ticket.ObservedWallBreach!=null ||
+           ticket.EngagementReceipt!=null || ticket.SubmittedTargetKind!=null || ticket.SubmittedTargetTile!=null ||
+           ticket.SubmittedVisibleSettlement!=null || ticket.ObservedAirReport!=null || ticket.ObservedBuyout!=null ||
+           ticket.ObservedDisband!=null || ticket.ObservedLicenseChange!=null || ticket.ObservedPingAcknowledgement!=null ||
+           ticket.Message!=reason || ticket.EngineFailureFlags is not [reason] ||
+           ticket.ValidationReadings is not [{Source:"RequestBattleUnitActionAt.ActionFailureFlags",
+               Accepted:null,OwnUnitId:null,ProviderEmpireIndex:null,Conditions:null,CampPrice:null,
+               Masks:[{EnumType:"BattleAttackFailureFlags",MaskHex:"0x100000",Names:[reason]} mask]}] ||
+           !BattleRestrictionFlags.Match(mask))return "";
+
+        // All labels below describe the submitted view. Never use a later
+        // unit, another participant or a nearby cell to fill a missing fact.
+        if(view?.Meta is not {IsAlive:true,WorldSeed:null,SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m ||
+           !IdentifiedObservation(view) || m.EmpireIndex!=seat || seat<0 || m.Turn!=turn || turn<1 ||
+           m.CapturedAtUtc==default || ticket.ValidationFrame!=m.SandboxFrame ||
+           !ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20) ||
+           view.UnavailableSections is not {Count:0} || view.Map?.HexTilesIncluded!=true ||
+           view.Map.ExploredHexTiles==null || view.Map.ExploredHexTiles.Any(x=>x==null) ||
+           (long)m.WorldHeight*m.WorldWidth>int.MaxValue || cmd.Parameters is not {Count:9} args ||
+           args.GetValueOrDefault("operation")!=TacticalRules.MoveAttack ||
+           !ulong.TryParse(args.GetValueOrDefault("battleGuid"),out var id) || id==0 ||
+           TacticalRules.Find(view,id) is not {BattleState:"ContenderRound",IsFinished:false} b ||
+           !BattleCellVisibility.Current(b,seat) || !TacticalRules.IsOurPhase(b,seat) ||
+           b.ViewerTurn.VisibleArenaTiles==null || b.ViewerTurn.BattleSightOnly==null ||
+           b.Report?.Units==null || b.Report.Units.Any(u=>u==null) || b.BattleUnits==null || b.BattleUnits.Any(u=>u==null) ||
+           TacticalRules.Resolve(view,args) is not {Phase:"ContenderRound",Unit:>0,From:>=0,To:>=0,
+               Round:>=0,PenultimateTileIndex:null} q ||
+           q.BattleGuid!=id || q.Viewer!=seat || q.To==q.From || !q.Target.StartsWith("visible:",StringComparison.Ordinal) ||
+           !TacticalRules.VisibleAttackTarget(view,q) || TacticalRules.UnitAt(b,q.From) is not {} own ||
+           own.BattleUnitGuid!=q.Unit || own.UnitGuid==0 || own.ArmyGuid==0 || own.BattleUnitState!="Deployed" ||
+           own.Column!=q.From%m.WorldWidth || own.Row!=q.From/m.WorldWidth ||
+           !TacticalRules.CanSelect(b,own,seat,TacticalRules.MoveAttack) ||
+           !Single(q.To) || !Single(q.From) ||
+           b.BattleUnits.Count(x=>x.IsVisibleToViewer && !x.IsDead && x.TileIndex==q.To)!=1)return "";
+        bool Single(int tile)=>
+            b.ViewerTurn.VisibleArenaTiles.Count(k=>k==tile)==1 && !b.ViewerTurn.BattleSightOnly.Contains(tile) &&
+            view.Map.ExploredHexTiles.Where(x=>x.TileIndex==tile).Take(2).ToArray() is [{ VisibilityState:"LiveVisible" } h] &&
+            h.Column==tile%m.WorldWidth && h.Row==tile/m.WorldWidth;
+        return FormattableString.Invariant($" No order sent. The F{m.SandboxFrame} cursor check stopped before order creation. Battle {id} round {q.Round}, unit {q.Unit} lacked movement for this attack to ({q.To%m.WorldWidth},{q.To/m.WorldWidth}). Check battle:{id}:roster for current options.");
+    }
+}

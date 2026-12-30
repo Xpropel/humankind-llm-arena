@@ -1,0 +1,177 @@
+using System.Globalization;
+using System.Text;
+using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
+
+namespace HumankindArena.Orchestrator.Tools;
+
+// Reuse the same player cursor as a single-cell inspection. Both axes of this
+// menu are restricted to the current participant report. It never scans fog,
+// ranks moves or accesses another player's session.
+internal static class LiveBattleChoices
+{
+    internal const int Size = BattleScopeGuard.MaxBattleCellBatchSize;
+
+    // Start this page's independent, read-only cursors together. SnapshotSyncHook
+    // can publish one immutable capture to simultaneous fresh readers. Each cursor
+    // still binds its own seat, target and path at dispatch and after the read.
+    // No page, request or result is retained across calls.
+    internal static async Task<BattleCellResult?[]> InspectPageAsync(BattleCellRequest[] page,
+        Func<BattleCellRequest,CancellationToken,Task<BattleCellResult?>> inspect,CancellationToken ct,
+        Func<IReadOnlyList<BattleCellRequest>,CancellationToken,Task<BattleCellResult?[]?>>? inspectBatch=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (page.Length>Size)throw new ArgumentOutOfRangeException(nameof(page));
+        if (page.Length==0)return Array.Empty<BattleCellResult?>();
+        if (inspectBatch!=null && page.Length>1)
+        {
+            var batch=await inspectBatch(page,ct);
+            ct.ThrowIfCancellationRequested();
+            var verified=new BattleCellResult?[page.Length];
+            if (batch==null || batch.Length!=page.Length)return verified;
+            for (int i=0;i<page.Length;i++)
+            {
+                var item=batch[i];
+                verified[i]=item!=null && TacticalRules.Same(page[i],item.Selection) ? item : null;
+            }
+            return verified;
+        }
+        var answers=await Task.WhenAll(page.Select(async q=>
+        {
+            ct.ThrowIfCancellationRequested();
+            return await inspect(q,ct);
+        }));
+        ct.ThrowIfCancellationRequested();
+        return answers;
+    }
+
+    internal static string Value(float? value)=>value?.ToString("R",CultureInfo.InvariantCulture)??"unknown";
+
+    // The same validated cursor already contains the primary pair's path
+    // and retaliation. Render it in this row without fetching a second cursor.
+    internal static void AppendPair(StringBuilder text,BattleCellRequest q,BattleCellResult a,int width)
+    {
+        string Cell(int pos)=>$"({pos%width},{pos/width})";
+        if (a.Path.Count>0)text.Append(" | path ").AppendJoin(" → ",a.Path.Select(Cell));
+        if (a.OutOfSight==false)text.Append(" | OutOfSight=false (ranged preview, no melee approach needed)");
+        if (a.PenultimateTileIndex is int via && !q.PenultimateTileIndex.HasValue)
+            text.Append(" | engine approach ").Append(Cell(via));
+        if (a.Forecast is not {} f)
+        {
+            text.Append(" | no pair estimate");
+            return;
+        }
+        text.Append(" | engine damage ").Append(Value(f.DamageMin)).Append('–').Append(Value(f.DamageMax));
+        if (!f.TargetIsFortification)
+        {
+            text.Append(" | retaliation ");
+            if (f.ResponseMin.HasValue)text.Append(Value(f.ResponseMin)).Append('–').Append(Value(f.ResponseMax));
+            else text.Append("unknown");
+        }
+        if (f.OwnStrength.HasValue || f.ContactStrength.HasValue)
+            text.Append(" | strength own ").Append(Value(f.OwnStrength))
+                .Append(f.TargetIsFortification?" / wall ":" / visible ").Append(Value(f.ContactStrength));
+    }
+
+    internal static async Task<ToolProcessOutcome> ReadAsync(EmpireCompleteHumanView v,int seat,int turn,
+        string[] parts,string? page,Func<BattleCellRequest,CancellationToken,Task<BattleCellResult?>>? inspect,CancellationToken ct,
+        Func<IReadOnlyList<BattleCellRequest>,CancellationToken,Task<BattleCellResult?[]?>>? inspectBatch=null)
+    {
+        string phaseContext = LiveBattleCellPanel.ObservedBattlePhaseContext(v, seat, turn, parts);
+        string ContextReason()=>BattleCellGuidance.OutsideInput(v,seat,turn,parts)
+            ? "(reason=wrong_phase)" : "(reason=selection_unconfirmed)";
+        ToolProcessOutcome Bad(string code="BattleCellUnavailable")=>new(false,
+            $"ERROR [{code}] Select a visible opposing cell or one deployed unit in your current battle round." +
+            (code == "BattleCellUnavailable" ? phaseContext + " " + ContextReason() + " Do not repeat this same query on this same frame;" : "") + " No order sent.",
+            new(),v,code,"military");
+        if (parts.Length!=5 || !parts[0].Equals("battle",StringComparison.OrdinalIgnoreCase) || inspect==null ||
+            !ulong.TryParse(parts[1],NumberStyles.None,CultureInfo.InvariantCulture,out ulong id) || id==0 ||
+            seat<0 || v.Meta.EmpireIndex!=seat || v.Meta.Turn!=turn)return Bad();
+        if (TacticalRules.Find(v,id) is not {} b)
+            return BattleCellGuidance.MissingTargets(v,seat,turn,id,parts) ?? Bad();
+        if (b.BattleState=="ContenderRoundAcknowledge")
+            return BattleCellGuidance.RoundTransition(v,seat,turn,id,parts) ?? Bad();
+        if (b.BattleState!="ContenderRound" ||
+            !TacticalRules.IsOurPhase(b,seat) || b.Report?.Available!=true || b.Report.RoundCount!=b.CurrentRound ||
+            b.Report.Units==null || v.Meta.WorldWidth<=0 || v.Meta.WorldHeight<=0)return Bad();
+        bool byUnit=parts[2].Equals("unit",StringComparison.OrdinalIgnoreCase) &&
+            parts[4].Equals("targets",StringComparison.OrdinalIgnoreCase);
+        var visible=TacticalRules.VisibleOpponents(v,b).Select(u=>u.TileIndex)
+            .Concat(b.ViewerTurn.VisibleFortifications.Where(w=>w.EmpireIndex!=seat && w.HealthRatio>0 && w.Visible(v,b))
+                .Select(w=>w.TileIndex)).Distinct().Order().ToArray();
+        var actors=b.Report.Units.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Attack) ||
+            TacticalRules.CanSelect(b,u,seat,TacticalRules.Breach))
+            .Select(u=>u.BattleUnitGuid).Distinct().Order().ToArray();
+        int width=v.Meta.WorldWidth;
+        if(byUnit)
+        {
+            if(!ulong.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var who) || who==0)return Bad();
+            if(!actors.Contains(who)){
+                // A completed unit can be idle during the owner's active round.
+                // A failed unit selector alone cannot prove that the phase changed.
+                var same=b.Report.Units.Where(x=>x!=null && x.BattleUnitGuid==who).Take(2).ToArray();
+                if(same is [var u] && u.EmpireIndex==seat && u.IsVisibleToViewer && !u.IsDead && !u.IsUndeployed &&
+                    u.ViewerTurn?.IsTurnFinished==true && b.ViewerTurn?.OwnContenderVerified==true &&
+                    b.BattleState==b.Report.SimulationBattleState && v.UnavailableSections is {Count:0} &&
+                    v.Meta.SandboxFrame>=0 && !string.IsNullOrWhiteSpace(v.Meta.LoadId) && !string.IsNullOrWhiteSpace(v.Meta.GameId) &&
+                    BattleObservation.Describe(v,id,who,-1) is {} note)
+                    return new(false,"ERROR [BattleCellUnavailable] "+note+
+                        " (reason=unit_finished) Do not repeat this same query on this same frame. No order sent.",
+                        new(),v,"BattleCellUnavailable","military");
+                return BattleCellGuidance.NoTargetMenu(v,seat,turn,id,who) ?? Bad();
+            }
+            actors=[who];
+        }
+        else
+        {
+            if(!parts[2].Equals("attacks",StringComparison.OrdinalIgnoreCase) ||
+                !int.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out int x) || x>=width ||
+                !int.TryParse(parts[4],NumberStyles.None,CultureInfo.InvariantCulture,out int y) || y>=v.Meta.WorldHeight ||
+                (long)y*width+x>int.MaxValue)return Bad();
+            if(!visible.Contains(y*width+x))
+                return BattleCellGuidance.Denied(v,id,null,y*width+x,contactOnly:true) ?? Bad();
+            visible=[y*width+x];
+        }
+        if(!int.TryParse(page?.Trim()??"1",NumberStyles.None,CultureInfo.InvariantCulture,out int index) || index<1)
+            return Bad("InvalidPage");
+        var options=(from who in actors from tile in visible
+                     let q=TacticalRules.Select(v,id,who,tile,"inspect")
+                     where q!=null && TacticalRules.VisibleAttackTarget(v,q)
+                     select q).ToArray();
+        int pages=Math.Max(1,(options.Length+Size-1)/Size);
+        if(index>pages)return new(false,$"ERROR [InvalidPage] Current cursor pages 1–{pages}. No preview requested. No order sent.",
+            new(),v,"InvalidPage","military");
+        var text=new StringBuilder($"Battle {id} | own unit → visible cell | cursor page {index}/{pages}\n");
+        int known=0;
+        var selected=options.Skip((index-1)*Size).Take(Size).ToArray();
+        var answers=await InspectPageAsync(selected,inspect,ct,inspectBatch);
+        foreach(var (q,a) in selected.Zip(answers))
+        {
+            text.Append($"{q.Unit} → ({q.To%width},{q.To/width}) ");
+            if (a!=null && TacticalRules.AttackAction(a.Action) && TacticalRules.SafeAnswer(v,q,a))
+            {
+                text.Append(a.Action);
+                if(a.Ranged)text.Append(" ranged");
+                AppendPair(text,q,a,width);
+                text.AppendLine();
+                known++;
+            }
+            else if(BattleRestrictionDetail.Explain(v,q,a) is {Length:>0} reason)
+            {
+                text.AppendLine(reason);
+                known++;
+            }
+            else text.AppendLine("unconfirmed");
+        }
+        string quality=HumankindArena.CliHost.EnginePanelInspector.BattleContactQuality(v,b);
+        if (quality.Length!=0)text.AppendLine(quality);
+        if (options.Length==0)text.AppendLine("No known actor and contact pair available for inspection. "+
+            "An empty preview list does not show whether enemy units remain deployed. Refresh the current roster when control changes.");
+        if (known==0 && options.Length!=0)
+            return new(false,$"ERROR [BattleCellUnavailable] frame=F{v.Meta.SandboxFrame} No cursor result confirmed. (reason=no_usable_cursor) Do not repeat this same query on this same frame; refresh battle:"+id+
+                ":roster before selecting again. No order sent.",new(),v,"BattleCellUnavailable","military");
+        if(index<pages)text.AppendLine($"More with page={index+1}.");
+        text.Append("Read only. For strength breakdowns use battle:"+id+":unit:<id>:<x>:<y>. Refresh after any change.");
+        return new(true,text.ToString(),new(),v,TargetKey:"military");
+    }
+}

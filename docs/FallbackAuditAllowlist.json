@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "MR06-FallbackAuditAllowlist-v1",
+  "entries": [
+    {
+      "ruleId": "ALW-NATIVE-SENTINEL",
+      "file": "src/HumankindArena.Contracts/BattleAckShimPlanner.cs",
+      "symbol": "BattleAckShimPlanner.PlanEndUnstack",
+      "reason": "IL-verified OrderBattleEndUnstack (132) all-empires broadcast sentinel EmpireIndex = -1.",
+      "owner": "Alpha",
+      "ticket": "MR-06",
+      "expiresOrPermanent": "permanent"
+    },
+    {
+      "ruleId": "ALW-NATIVE-SENTINEL",
+      "file": "src/HumankindArena.Contracts/BattleAckShimPlanner.cs",
+      "symbol": "BattleAckShimPlanner.PlanClientOrderAcks",
+      "reason": "IL-verified OrderBattleUnitActionClientAck (153) client-network ack sentinel EmpireIndex = -1.",
+      "owner": "Alpha",
+      "ticket": "MR-06",
+      "expiresOrPermanent": "permanent"
+    },
+    {
+      "ruleId": "ALW-HASH-LENGTH-SENTINEL",
+      "file": "src/PlayerScope/BridgeGuard/PlayerEventIdentity.cs",
+      "symbol": "PlayerEventIdentity.Offer",
+      "reason": "Canonical hash framing uses -1 to distinguish null string from empty string length 0.",
+      "owner": "Alpha",
+      "ticket": "MR-06",
+      "expiresOrPermanent": "permanent"
+    },
+    {
+      "ruleId": "ALW-NATIVE-SENTINEL-CMP",
+      "file": "src/HumankindLLMBridge/Orders/BattleQueryViewer.cs",
+      "symbol": "BattleQueryViewer.ForRequest",
+      "reason": "Compares against native RequestBattleUnitActionAt.PenultimateTileIndex -1 wire sentinel.",
+      "owner": "Alpha",
+      "ticket": "MR-06",
+      "expiresOrPermanent": "permanent"
+    }
+  ]
+}

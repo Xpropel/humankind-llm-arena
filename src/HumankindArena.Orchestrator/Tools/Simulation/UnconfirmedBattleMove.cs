@@ -1,0 +1,47 @@
+using HumankindArena.Contracts;
+using HumankindArena.CliHost;
+
+namespace HumankindArena.Orchestrator.Tools;
+
+public sealed partial class SimulationOrderToolHandler
+{
+    private static string BattleCommandRejection(string code,GameActionCommandDto command,
+        GameActionResultDto ticket,EmpireCompleteHumanView input,ToolSessionContext context) =>
+        code switch
+        {
+            "BridgeRejected" => UnconfirmedBattleMove(command,ticket,input),
+            "BattleCursorUnavailable" => UnsentBattleCursor(command,ticket,input,context.EmpireIndex,context.Turn),
+            _ => ""
+        };
+
+    // This rejection precedes posting, even if an order was built. Report only
+    // what is known about the submitted seat selection. Never diagnose a
+    // hidden obstruction or claim that an engine path has been checked.
+    internal static string UnconfirmedBattleMove(GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView view)
+    {
+        const string message="Battle selection unavailable. Refresh your military panel and verify the phase, acting side, battle unit and visible cell.";
+        if(cmd.ActionType!="battle_tactical" || string.IsNullOrWhiteSpace(cmd.ActionId) || ticket.ActionId!=cmd.ActionId ||
+            ticket.ActionType!=cmd.ActionType || ticket.Succeeded || IsTimeoutResult(ticket) || ticket.Message!=message ||
+            ticket.OutcomeKind!=OrderOutcomeKind.Failed || ticket.ObservedBattleMove!=null || ticket.ObservedTargetImpact!=null ||
+            ticket.ObservedTargetDeath!=null || ticket.ObservedWallBreach!=null || ticket.ObservedEndRound!=null ||
+            ticket.ObservedEndDeployment!=null || !string.IsNullOrEmpty(ticket.PathResultStatus) ||
+            ticket.OrderResponse!="BridgeRejected" || !string.IsNullOrEmpty(ticket.OrderType) || ticket.PostOrderResponse!=null ||
+            ticket.PostOrderResponseValue!=null || !string.IsNullOrEmpty(ticket.FailureCode) || ticket.EngineFailureFlags is {Count:>0} ||
+            ticket.ValidationReadings is {Count:>0} || ticket.ValidationFrame!=null || !string.IsNullOrEmpty(ticket.ValidationStatus) ||
+            view?.Meta is not {EmpireIndex:>=0,Turn:>0,SeatObservationSequence:>0,SandboxFrame:>=0,WorldSeed:null,
+                WorldWidth:>0,WorldHeight:>0,IsAlive:true} m || !IdentifiedObservation(view) ||
+            view.UnavailableSections is not {Count:0} || !ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20) ||
+            cmd.Parameters?.GetValueOrDefault("operation")!=TacticalRules.Move ||
+            TacticalRules.Resolve(view,cmd.Parameters) is not {Phase:"ContenderRound",Unit:>0,From:>=0,To:>=0,
+                Round:>=0,Target:"open",PenultimateTileIndex:null} q || q.Viewer!=m.EmpireIndex || q.From==q.To ||
+            q.To>=(long)m.WorldWidth*m.WorldHeight || q.From>=(long)m.WorldWidth*m.WorldHeight)return "";
+        string cell=$"{q.To%m.WorldWidth},{q.To/m.WorldWidth}";
+        string selector=$"battle:{q.BattleGuid}:unit:{q.Unit}";
+        return $" No native move was posted. Selected at F{m.SandboxFrame}, battle {q.BattleGuid} round {q.Round}, "+
+            $"unit {q.Unit} ({q.From%m.WorldWidth},{q.From/m.WorldWidth}) to ({cell}). The cause is unconfirmed. "+
+            "A movement range lists candidates only. Do not repeat this order from the list. "+
+            $"Inspect {selector}:{q.To%m.WorldWidth}:{q.To/m.WorldWidth} for this exact cell. "+
+            $"If no move is offered, inspect a different cell or another unit via battle:{q.BattleGuid}:roster. No automatic retry.";
+    }
+}

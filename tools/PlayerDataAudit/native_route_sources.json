@@ -1,0 +1,2538 @@
+{
+  "BaselineBuild": "v0.6.20-R18",
+  "BaselineSha256": "ebfbd55dc73a6f0b1f2faf8d332f6052f9276afe91227c8fee408835d4b10181",
+  "Denominators": {
+    "Order": 313,
+    "Request": 98
+  },
+  "Schema": 1,
+  "Types": {
+    "EditorOrderActivateCivic": [
+      "ead7367a177d5445266f789930fe492f8c5b36de47048de23447051f7ed479ae",
+      false,
+      []
+    ],
+    "EditorOrderAddOrRemoveAtmospherePollution": [
+      "62f0bd465c28bad77bad5579b185ef139a5e245d988deab8e8fc7a733fadb8b5",
+      false,
+      []
+    ],
+    "EditorOrderAddOrRemoveLeveragePointStock": [
+      "1f6353793d48b8f8b008c36567b1c901a0587ccf036d5b264bf9a721d5a3b66d",
+      false,
+      []
+    ],
+    "EditorOrderAddOrRemovePopulation": [
+      "e8fb45294e2419d0187a9e8b3b7690270cf37dab6be65beb03f2a39ecf0677e1",
+      false,
+      []
+    ],
+    "EditorOrderAddUnitToArmy": [
+      "2a3508e7c96cea2e83ca132842c50e2be691a6fa38a52b789ad8280c7ac336b5",
+      false,
+      []
+    ],
+    "EditorOrderAddUnitToSquadron": [
+      "1d5b18b9899de42127c322542a32788b488cb8db9954bf15ed4332f20cead673",
+      false,
+      []
+    ],
+    "EditorOrderClearTechnologyQueue": [
+      "153dd0be1d3ef1c53a6c134591797e61dcabd43258c010bc1056b030158e13f3",
+      false,
+      []
+    ],
+    "EditorOrderCompleteAllTechnology": [
+      "6b730083756be92d1bcb3eb8bd54bb689858f95723cf37536d061a53afb4b998",
+      false,
+      []
+    ],
+    "EditorOrderCompleteTechnology": [
+      "a70dae61e0ed390b761d6670adf0bbf05d10db35026e74ce0277253c6dd7e693",
+      false,
+      []
+    ],
+    "EditorOrderCreateAnimalGroupAt": [
+      "e142ff5f8ea92d4b7d5cf9b9cb55e99e3863393f8bb8389fe362b1eea627aff0",
+      false,
+      []
+    ],
+    "EditorOrderCreateArmyAt": [
+      "05d5a451efbb7ba42eadae91d4abbb6fb8cd0652289e32fa64de2ee5e36eec7c",
+      false,
+      []
+    ],
+    "EditorOrderCreateArtificialWonderAt": [
+      "daa936631fb40c8706489978ac9b0628ea473bd373ff4e2b74119b730e8ebe5a",
+      false,
+      []
+    ],
+    "EditorOrderCreateCampAt": [
+      "4e863ea4cd3a704f4fbdd16e5e4769ab75a9245d866f18bcb9987e4c8cbd452e",
+      false,
+      []
+    ],
+    "EditorOrderCreateCityAt": [
+      "7b14a4af32cf189b9aa84852f09db0835c59db5ed71f1c2f0a2b4998df2f7635",
+      false,
+      []
+    ],
+    "EditorOrderCreateCuriosityAt": [
+      "08f484082f5eb1fe013f19a4c5499bd61ff16269eb6525bd5aacf25473276c9f",
+      false,
+      []
+    ],
+    "EditorOrderCreateExtensionDistrictAt": [
+      "744e70a32e707a8bdf225a0c0991f6d5fdd7d3a87cf433d89ac4e18eb656008e",
+      false,
+      []
+    ],
+    "EditorOrderCreateMinorEmpireAt": [
+      "87740710ffe7c495a0af3a2b33d71988c2d7649be1923e6f048a93b998684c4d",
+      false,
+      []
+    ],
+    "EditorOrderCreateSquadronAt": [
+      "acebf82607425300705400819bd4f351fe94b86890f1b1ac8ed56890d331f2c4",
+      false,
+      []
+    ],
+    "EditorOrderDestroyArmy": [
+      "07b89df2dbeb1d20b7286c70c6e39ec7fae062283320f759913f7e5d9f745c2c",
+      false,
+      []
+    ],
+    "EditorOrderDestroySettlement": [
+      "2beb32931a655e24ae238e86780106711eb301e98d55b5db4720f52118e87959",
+      false,
+      []
+    ],
+    "EditorOrderDestroySquadron": [
+      "732d81f67f5dc0a3ca4905d560e61ae9884e63bdbfcf231a351b334479dec27d",
+      false,
+      []
+    ],
+    "EditorOrderDetachTerritoryFromCity": [
+      "6287b7603e61efcac499b8990adb0e6ecd497d58f21e542fb12225259c4aa86d",
+      false,
+      []
+    ],
+    "EditorOrderEnqueueConstructible": [
+      "ba2f5f88a5211ccf6ffea633a8d074c5e14ffc163a5e616ec0aa59bf3a29bf96",
+      false,
+      []
+    ],
+    "EditorOrderEnqueueTechnology": [
+      "8c2a24d7d7446e555fb6b24036ac31e03d7f95bab2249730b802f7ae1aee4a92",
+      false,
+      []
+    ],
+    "EditorOrderEvolveCampToCity": [
+      "4d585ae18de352f8cc0f59dfe11456198785af77b54de33fd76f5cbb05cc2cb1",
+      false,
+      []
+    ],
+    "EditorOrderForceAlliance": [
+      "234a72d5eaaa338e49198620779ed92ad846e10939a66abb09ffc872cd599e73",
+      false,
+      []
+    ],
+    "EditorOrderForceGainMoral": [
+      "64f156bfcef262f431ef287a353287d5c1b3b1862121249454415f382d06d5b1",
+      false,
+      []
+    ],
+    "EditorOrderForcePeace": [
+      "52235b6eb456971e739be4cc786b6eedb8f147dae2d7100f81e836806ef1ea26",
+      false,
+      []
+    ],
+    "EditorOrderForceVassalToLiege": [
+      "ce010fe1aac2c6ae0c5df4fab0a6f8501d3fa05acaaab95a8a92efe433cc8138",
+      false,
+      []
+    ],
+    "EditorOrderForceWar": [
+      "fc909db95fd82bd3804146a44ca7659dd985e226f3f5f10c54ef6f47bf0e6654",
+      false,
+      []
+    ],
+    "EditorOrderMeetEverybody": [
+      "b2848d16b52c08bfa14a1719389e8bbbb9f59e8ad9c7ca7db2b70163cd0cd3ba",
+      false,
+      []
+    ],
+    "EditorOrderMergeSettlementIntoCity": [
+      "f2e281caa23a91949ab92323844ce435996d26ca79096923c29159b9f23ff825",
+      false,
+      []
+    ],
+    "EditorOrderPathCuriosityAdd": [
+      "c77d91575b8f57ce620f25e46795914496914e88a424bf08732f3930b3d4caf3",
+      false,
+      []
+    ],
+    "EditorOrderPathCuriosityAddPath": [
+      "8e6018f4ceaab56a1201cfca7912f2e3f50590ece6bcc021547ff068b0a6a05b",
+      false,
+      []
+    ],
+    "EditorOrderPathCuriosityRemove": [
+      "5973df9555ae53b1e430735e355486cd6faa3de2bfa705b74b28c87c04f2edf3",
+      false,
+      []
+    ],
+    "EditorOrderPathCuriosityRemovePath": [
+      "f895a5d4c2b0f60f69f0b084f7c58802b686f815d729fa36bff0a8e317cb971a",
+      false,
+      []
+    ],
+    "EditorOrderRecomputeTradePath": [
+      "1d2557581686ed6ebacdf1748096c69a65837c18a7e50aadc99d16fd5838977d",
+      false,
+      []
+    ],
+    "EditorOrderRemoveAnimalGroup": [
+      "464db2e20550bc2aa705152185b53091ef21000c6cf2d5fd137e22b1f3727d33",
+      false,
+      []
+    ],
+    "EditorOrderRemoveCollectibleAt": [
+      "4af9e57f08c4a4bd4d31b5339aae0826ebde7d1222261751bf3c5fcdce5c2c1c",
+      false,
+      []
+    ],
+    "EditorOrderRemoveConstructionAt": [
+      "23654eeb3331c4386b63365a3b62d3a409c084893910c655b25bfff1dbaabdd6",
+      false,
+      []
+    ],
+    "EditorOrderRemoveDistrictAt": [
+      "640573f8396fc4c02570810fba1acb06985d1d6c1e2b25dc34ad17a52cbf63e2",
+      false,
+      []
+    ],
+    "EditorOrderRemoveMinorEmpire": [
+      "49f0e2713ab0cf034454e5a9109cd3da73f42ea0bbcc014a4422a3be850c61fa",
+      false,
+      []
+    ],
+    "EditorOrderRemoveSettlementImprovement": [
+      "a212223b0aee2e25a2685424f3bfcdde31b4d13f0a287fb120e6d4fafe1df5bd",
+      false,
+      []
+    ],
+    "EditorOrderRemoveUnitFromArmy": [
+      "10b97326012a01b08ff5ab4ff357d5851544a4b0d58d1ba0feb29445032f5dc4",
+      false,
+      []
+    ],
+    "EditorOrderRemoveUnitFromSquadron": [
+      "b89ab71ea8946dc8912fd06e86c75de7be6f4d68f118b361a4bc990db8e35a33",
+      false,
+      []
+    ],
+    "EditorOrderRenameArmy": [
+      "56a88e506e16ff3f4bc4c72edbcd229c063490dc8408c902d1ba5c0c6cf8159d",
+      false,
+      []
+    ],
+    "EditorOrderRenameSettlement": [
+      "953aa23e4fed8dccdfc78f058c632f95f0bc8b04ea908c6b288ecd9938795817",
+      false,
+      []
+    ],
+    "EditorOrderRenameSquadron": [
+      "6efd426dca4e954a47ddada4e3f1891acece517e3826ac73cddf1f6da2105ffe",
+      false,
+      []
+    ],
+    "EditorOrderResetCultureAffinityCooldown": [
+      "dd70d5cb2d7435a247fa8bff833425889ede4c9b587c58ed0dcc9ff442da6b0f",
+      false,
+      []
+    ],
+    "EditorOrderResetMerchantAffinityGauge": [
+      "200d6b9b1cd0488985745d0b585e3f162370e28388a411ead169dc75db839e32",
+      false,
+      []
+    ],
+    "EditorOrderResetRaiseReservistCooldown": [
+      "bf508073d1a1144ff01f2ae018da5cf2565b3e8ec88036706a32fac2bf1c02bb",
+      false,
+      []
+    ],
+    "EditorOrderResetStealPopulationCooldown": [
+      "3d22226c05fafcb22bed2d7cb7934b5a5f2dc781c13653ef178567d16b999c6d",
+      false,
+      []
+    ],
+    "EditorOrderSelectFirstValidFaction": [
+      "6c58295a6ebbf2d18c3a1657cb600dda9f686051caa5c948c2b71d35f386f930",
+      false,
+      []
+    ],
+    "EditorOrderSetArmyMission": [
+      "6ca2df8edc98d04c4bbb17659b7b25fc867d26f49ff8343fd5a356d6b3fb648b",
+      false,
+      []
+    ],
+    "EditorOrderSetArmyMovementRatio": [
+      "8c30d49bb9d502c9ac07fa20dc8f2fba88bc4cdd233be92c8583a9201c92997a",
+      false,
+      []
+    ],
+    "EditorOrderSetArmyStealthValue": [
+      "c6cbf8d0f81a511545bf547ae4e0ad346c66ce6b8c93cd114f746fc4b8ece625",
+      false,
+      []
+    ],
+    "EditorOrderSetCapital": [
+      "dd98af9b6b9dcbb8514dc3cc06cdafdec4808b13edcddb87528d4195075063e3",
+      false,
+      []
+    ],
+    "EditorOrderSetExploration": [
+      "0b28fe0ae3ce1d08ae6d9146b1b476f29a4bb9dd62bfb501644f38b9639a6bde",
+      false,
+      []
+    ],
+    "EditorOrderSetGodCityCap": [
+      "4ccf1681e4fd8634f80973c9494cded828a0a41540d0c50d3ef51e934da3a4de",
+      false,
+      []
+    ],
+    "EditorOrderSetInfiniteMovement": [
+      "94fb7bfefa12992d9d4f7e134fddb32fd9e0150f049bc6f804219a5e56eaeb98",
+      false,
+      []
+    ],
+    "EditorOrderSetInfluenceStock": [
+      "20ca54513cb522937a5b59e6b8e59cab081eb5c0508aeb3eab6cd939c7a35003",
+      false,
+      []
+    ],
+    "EditorOrderSetMoneyStock": [
+      "804c3c55c573afe4befbde22bfedb018d72920bfe647c0d163db55039eea92ae",
+      false,
+      []
+    ],
+    "EditorOrderSetResourceDepositAccess": [
+      "f585a0be57d2771db5d7e61d14fe38fda9f5d31c41936776b75a279997ca6408",
+      false,
+      []
+    ],
+    "EditorOrderSetSettlementImprovement": [
+      "150552fdca8831d83eb691390d6e8043716b30c13760b5a29ed20885447f98fe",
+      false,
+      []
+    ],
+    "EditorOrderSetSquadronStealthValue": [
+      "f8f3d72addd3084fdfcfb1133d149168fdeb0e9a4c1d98d97406252ab0cc6e6c",
+      false,
+      []
+    ],
+    "EditorOrderSetWarScore": [
+      "48e5e50f3ee521a804de868f6b827b519f61071a7688d96af2cf55226713974a",
+      false,
+      []
+    ],
+    "EditorOrderUnlockCivic": [
+      "ef67ae4808c69f675a8b71a1b3dc6a3cd0fbd225bcc5467126e1ce743f3fbc68",
+      false,
+      []
+    ],
+    "OrderAcknowledgeBombardmentAftermath": [
+      "3186c65810efedbe67ee06f6835b73b4e38f7b644993dce4501238461929e964",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.AcknowledgePlayerReport"
+      ]
+    ],
+    "OrderAcknowledgeNarratorSentence": [
+      "a3dbb50d0a0b289ac3f9c666ea8693843c601eb770cdd7f4a522728cbb25b56d",
+      false,
+      []
+    ],
+    "OrderAcknowledgePing": [
+      "68fc92e1f51f46425771bbc31aa7ee0d1b967b663af82763481db7ad0376b0af",
+      true,
+      [
+        "HumankindLLMBridge.MapPingSelection.Resolve"
+      ]
+    ],
+    "OrderAcknowledgeTransactions": [
+      "d0f085ea4c2b9d1f2d5ca91daf4cb5c0e5c5cd858637e7d4626f3ea1790810d8",
+      false,
+      []
+    ],
+    "OrderActivateCivic": [
+      "fb793bb6349071c956af480a82b19f5f7e87051623a6d2da3d4bcb936023918d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderAddNextNomadicUnit": [
+      "644d18bd6107327947376614304dec07b676abceb9997d7b97e0fe285c3b6bc0",
+      false,
+      []
+    ],
+    "OrderAddUnitToArmy": [
+      "8dc98313328422dbaba25979dc149b0bb4816f534321921e8d8300f8faa7aef5",
+      false,
+      []
+    ],
+    "OrderAddUnitToSquadron": [
+      "ce29a4f90e44ca7127d865c3ccc3157e29229af87419529bced0f10c7b4ba88b",
+      false,
+      []
+    ],
+    "OrderAdviseConstructible": [
+      "d35beb55e6c7fbe5452a81630fcd2edf224a18c0b9f0605c6d18212b8040eef9",
+      false,
+      []
+    ],
+    "OrderAirStrikeResultAcknowledge": [
+      "ed4c24ce9a433e07d661e0fc41b75d526c99fe1a6f2dff736893a1e7032f4b48",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.AcknowledgePlayerReport"
+      ]
+    ],
+    "OrderAirStrikeStartAcknowledge": [
+      "8f86a37895e53d128053e5f7bacf675eae80a578a04582d52fb5b7d653d4101e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.AcknowledgePlayerReport"
+      ]
+    ],
+    "OrderArmyConvertToCity": [
+      "fba800822b3d6b80126358f68c05bf5f08d6c57cb6ac57284575bfe537adcdc7",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderArmySettle": [
+      "4f4b9027658196f8d23171f9e21a5e7a0c587efc2412a30d98490ff636afec19",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderArtilleryStrike": [
+      "20eebe0cc974912834b8a2d5b8aca6f470f56e4b4b4ae857b4f0ed6a4e4969a7",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderArtilleryStrikeResultAcknowledge": [
+      "4d43035915ffe4d290a35959bf83381e25c0f4ae80512c4b268578bd45d7ef37",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.AcknowledgePlayerReport"
+      ]
+    ],
+    "OrderArtilleryStrikeStartAcknowledge": [
+      "466428d03734cccc81726b245195b843c6fd528e66b62761f652d6eb04d4e3b6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.AcknowledgePlayerReport"
+      ]
+    ],
+    "OrderAskAdviseConstructible": [
+      "2509c006da914cc01d1572e3d01cd8bf9df93c154476f91da9b1a1ba61008d4f",
+      false,
+      []
+    ],
+    "OrderAttachTerritoryToCity": [
+      "e61ffa34e84061fbb7ba086fb99ae5625120da731fb6f869b5015ce7a2c1f9ef",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderBattleAbandonSiege": [
+      "649fc393d7065d17c6b8660f267cecb9999b1beaedfa261541d06dc44aa9f139",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleAttack": [
+      "4daf2405ce2e4bd3b6fa37217925c104f62f95f8c26d0845f2fc5e54408c6729",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleBrainAddReinforcement": [
+      "37619b0a5a3402d499ba69ad502b1a21e8484388ccc42f74be71797a6ef49ba5",
+      false,
+      []
+    ],
+    "OrderBattleBrainAddSupport": [
+      "93a128983256a4050e1d92eec3f794e6c42aeb3cd3c5da925c8d3c2cb273402b",
+      false,
+      []
+    ],
+    "OrderBattleChangeReserveUnitOrder": [
+      "bec756b2f6d71897dfdfc46d3dfaed2f4726293ace4b0efa693a740c3cdeb89b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleConfirmation": [
+      "0a365234bbd6a0ccf3a6d6e8590d763aa736d46b02cc265e53221a7223473fda",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.CanFinishInput",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleContinueSiege": [
+      "3f0cd5eda24a46a968533214747ceb0b154c8184fc625f1cf00c23a52f66dbda",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleDeploymentAcknowledge": [
+      "8131a8cf06b1786adbb89ee5714f5d129bbbbb274a785805f69248080042740f",
+      false,
+      []
+    ],
+    "OrderBattleEndDeployment": [
+      "df42fe55f36e202a96610c1b775ddfb009e64b9585ed408de17bbe3bfb5aa0ff",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.CanFinishInput"
+      ]
+    ],
+    "OrderBattleEndRound": [
+      "8d4f5b5840179ad470e5a822a241b78a0aa0afacf52f44a44700cac599dd1d21",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.CanFinishInput"
+      ]
+    ],
+    "OrderBattleEndUnitRound": [
+      "fbb7d2f6572c7003c5507e2be8b41fda2c9637d500b94938bce151b2db0ae403",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleEndUnstack": [
+      "f936b61183eb91f15dfa8a69823947975da473d2cfbbcd7008c926afccb4148c",
+      false,
+      []
+    ],
+    "OrderBattleForceNextState": [
+      "140211d99f65e19ce137093127139b53d8fd0161f9168011b0e1264e61e329ed",
+      false,
+      []
+    ],
+    "OrderBattleInstantResolve": [
+      "27273486a46a8c0beae7e1f56c134f1d55ad4b15a2048617969b9fc5f2fa7967",
+      false,
+      []
+    ],
+    "OrderBattleLaunchCityAssault": [
+      "2e6735de4c13c15963e4b85cd57be909a536187ec42fee5c12db2e0804778bdf",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass329_1.<ExecutePlayerBattleOrder>b__4"
+      ]
+    ],
+    "OrderBattleMove": [
+      "4413d1d74caf4abb46a696ff1a2c25398b42004affb6d08d3979292cb5f12fca",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleMoveAndAttack": [
+      "b8c6c66d6f663847fc0056891607b493f2fb92a7c1e4d7b1747ab3dda7932e37",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleMoveSwap": [
+      "6618494a6966cd0b4a5889451744107ebe8ab6f4b3d200fd0285a3ea19180a2f",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleResultAcknowledge": [
+      "fb2b1d96794101ae35ed3f3e7644f04db20b61707e47944a239de9ff930a4ad6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleRetreat": [
+      "292f141ba204f11da91807def1943c37be30a8d77bae87d91209ed2d025bfc5e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.Retreat"
+      ]
+    ],
+    "OrderBattleRoundAcknowledge": [
+      "c617586fe29592f0dfd663085909b62191657587010d91ecb805af4133887bcd",
+      false,
+      []
+    ],
+    "OrderBattleSetAutoDeploy": [
+      "a221569d54227e8f4664c1252a7c4acce8ed00d2219ea562ecb7e278e3f7c72d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleSetForcedAIControl": [
+      "1ac04101f60321e55a018c9a553a77c7b97532c5e80ea5053353b7ae010d3352",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleSetInstantResolve": [
+      "538217ee1996641f3dbf08ccd6c6e66938cd6dfffaaca8e868484b588c32960b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.ReadButtons"
+      ]
+    ],
+    "OrderBattleStopWaitingForThirdPartyReinforcement": [
+      "8556d3bf4f80a950a4f22d388561d6911bfe5bcec5df01469e08d2cf4bc4aff3",
+      false,
+      []
+    ],
+    "OrderBattleSurrender": [
+      "b1653f443629d9f96f6d0c13bfd11d83566941e2dbf4fb114b9a626e7fa16c5c",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecutePlayerBattleOrder",
+        "HumankindLLMBridge.OwnBattleEligibility.Surrender"
+      ]
+    ],
+    "OrderBattleSwapDeployingUnit": [
+      "a6013521c5c72afb027ae5113c2a1bfa043e9425660586b176b8d0eae82efd43",
+      false,
+      []
+    ],
+    "OrderBattleUnitActionAcknowledge": [
+      "5c726e6ab2a23386c898376dc233970d04beee764fe0d1af3868445ff5d38172",
+      false,
+      []
+    ],
+    "OrderBattleUnitActionClientAcknowledge": [
+      "dc42d3c42e63bded067e0f743de7fe8ab1f1313ff1f2bc9939281c98571cc255",
+      false,
+      []
+    ],
+    "OrderBattleUnitActionServerAcknowledge": [
+      "3dc12e9500ee6a7bfbf1423bfca68e5dd3c075c1f1a238960a00235834549562",
+      false,
+      []
+    ],
+    "OrderBattleUnitConfirmDeployment": [
+      "cc62bcc521be6597c6dc749b89dd505625b7aa3f0c7e7211ed6a19a5b95d12de",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteTacticalOrder"
+      ]
+    ],
+    "OrderBattleUnitSetHealth": [
+      "8ec4ad56dbccd35e01e768018832e80cc2582248e0302efe3a4aae12c64e9160",
+      false,
+      []
+    ],
+    "OrderBattleUnstackAcknowledge": [
+      "6b7b314267a3702074407666d3452d20e6ae7f132a7d801ac8bb051766cd9192",
+      false,
+      []
+    ],
+    "OrderBoostCulturalEconomicGain": [
+      "7786038e745f4686b6dc3e2547dfcae8e79df7859c070f75d2651478173ebf4f",
+      false,
+      []
+    ],
+    "OrderBuyAllTradeResourceAccesses": [
+      "113bba47dbe0b00c79c685305f633885bef58db9352179a94ce3df1f4ef666e3",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostReviewedTrade"
+      ]
+    ],
+    "OrderBuyNeighbourTerritoryWithMoney": [
+      "c5af6beed62004543914c329d5e31cedc904e7620aea5ecb87988bce8d7f841a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderBuyoutAvailableConstruction": [
+      "2bf54e3bf844ec28489886e7f0f07e4bf3983152063acf056622fa8476d18abb",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.BuyAvailableConstruction",
+        "HumankindLLMBridge.SandboxLegalityAccess.<ReadDepositPurchaseDetails>g__Validate|97_0"
+      ]
+    ],
+    "OrderBuyoutAvailableConstructionWithPopulation": [
+      "5e8526e5b38aa2e5e7f51004d59267e4b3e0e85d435331ca3915e7e2586e77fb",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.BuyAvailableConstruction",
+        "HumankindLLMBridge.SandboxLegalityAccess.ReadDepositPurchaseDetails"
+      ]
+    ],
+    "OrderBuyoutConstructionAt": [
+      "865c4983233e943be12a49f44ede28d7c6dbaa3899863cfbb23329191b39c279",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderBuyoutConstructionByGuid": [
+      "cb535db00b678e0c039c1a3a5443645141369f26fe193dc8d10b79dde7a97e63",
+      false,
+      []
+    ],
+    "OrderBuyoutConstructionWithPopulationAt": [
+      "1db309fe38b76eb791b5ded81ea25cf99987c35896d6f342478539430582406a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderBuyoutConstructionWithPopulationByGuid": [
+      "66d8876f8be82b6fefcffb173280d642a46d36e777c528eb9fc248288abfad93",
+      false,
+      []
+    ],
+    "OrderCancelAction": [
+      "8cd2a958f351cf668ee80a7c623f2e2e4d626ecc581252734f5e4f8feab47ef5",
+      false,
+      []
+    ],
+    "OrderCancelArmyAction": [
+      "2432c702f4c2f74318a58271cf092c5ae94715be097a9ff0a7f91b4104288f05",
+      false,
+      []
+    ],
+    "OrderCancelArmyMovement": [
+      "9d560ae1a8cfab09b243a776183a4d1698ebb26c9ef745d7644e089a32e69524",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderCancelCampConstruction": [
+      "935d7d4c2b377c53927a12096d8b1483ed379b976441d386e5fc3e31712b8d40",
+      false,
+      []
+    ],
+    "OrderCancelChangeFaction": [
+      "e7cef4f2afe37b41d2582169ee78b42b73d47b4026b8bd96c079067aea147d8a",
+      true,
+      [
+        "HumankindLLMBridge.CultureReadings.Read",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderCancelCivic": [
+      "44aa0c7e222d273e376474fe8120788c4f820cba7d368027d4dbd155a17db759",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderCancelEmpireAction": [
+      "1009383a660f0975cd3faaeef0168767584304cd9f340852352c5a3f83eab994",
+      false,
+      []
+    ],
+    "OrderCancelEmpireWideConstruction": [
+      "2037605476af23a0098ea6584dc30d79b39093417c1dc54223ad413bc77a2ac3",
+      false,
+      []
+    ],
+    "OrderChangeArchetypes": [
+      "3a15ce8402cf5f6ce03bb64cdb807c5e24c826830d64e5da9a65e33e8999eace",
+      false,
+      []
+    ],
+    "OrderChangeBiases": [
+      "7540a625d40efe18e7020b6673d56d2b59df1e8873d5a034d7b1860a0b4fd653",
+      false,
+      []
+    ],
+    "OrderChangeCameraSequenceState": [
+      "7528d83647c0fd727492c5381b9028ae61c751c8597955072c74b0d65d7f94f3",
+      false,
+      []
+    ],
+    "OrderChangeCapital": [
+      "6932c904a2c228b7e4cbccb66a74fbef2f797a204e5f3cc08c402de838c74621",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderChangeDumpBreakOnNetworkDesynchronization": [
+      "fdfc0ae5a48bcd5919aa7262ef70855dee99a18bde65934678779bb9e935e4ba",
+      false,
+      []
+    ],
+    "OrderChangeEntityAwakeState": [
+      "8b005561f7eb3737048ad1c7fb3f760d23e2ea7a075d2e45e7a10f5214582771",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SetArmyAwakeState"
+      ]
+    ],
+    "OrderChangeFaction": [
+      "dbd6ed14f152e99e29d39d185f2b0a155153e3d809d00769529076097a22c4d3",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderChangeGameOption": [
+      "6c206151bf4db2058bafb10898e70a2aa2c1b911b6cb9d7c70308e9382517cb5",
+      false,
+      []
+    ],
+    "OrderChangeGodPublicOrder": [
+      "91952b9adc0aff8f3474f366ff130411af1c70793c3dac3af002eaf8cec3681f",
+      false,
+      []
+    ],
+    "OrderChangeMovementRatio": [
+      "4ee8442fd07ed52436c58d774c600f6f11177bdc06d5ebd77d81277ba2d61a2e",
+      false,
+      []
+    ],
+    "OrderChangeNotificationFlags": [
+      "ab423e515655b57a7ae27eb1a6d13d52f8b02cd1dbedee7a8a3483b2267b3459",
+      false,
+      []
+    ],
+    "OrderChangeNotificationStatus": [
+      "d7440e7d18685a2d62b833c45aab8a9e8fa7105a81bb7bdfc3217d95f7050ec8",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.DismissBattlePin"
+      ]
+    ],
+    "OrderChangePatronageAmount": [
+      "31270ca3d0f06133ea78b6ee489d7a9bbbb8a52e799f4f9f674c1cbce2192cd0",
+      false,
+      []
+    ],
+    "OrderChangeReligion": [
+      "e2f2f273ddfadffbf964b6abe800322c05421d44debf9f70506c6285dd776a93",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderChangeReligionAffinity": [
+      "724c7155c421e4d0a0a28ffa6d2fa32965a63b839ac90d7b3acade963d65b26c",
+      false,
+      []
+    ],
+    "OrderChangeRevolutionState": [
+      "212c8b2ab24b5e61e977e52fe92b51f78a9ff7c2bd205877cdd31d15fb08d5d1",
+      false,
+      []
+    ],
+    "OrderChangeSurrenderDemandState": [
+      "f4316e33b4bf28fde1ca93de7f449acbcb2fe587db8cb5bfe45302714c5cb347",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteConfigureSurrenderTerms"
+      ]
+    ],
+    "OrderChangeSurrenderMoneyState": [
+      "c5dc551f3631e7bfdb3c9c099c4505ff2cf821b7e9b3c086cefe02dec9f9ab25",
+      false,
+      []
+    ],
+    "OrderChangeSurrenderSubmissionState": [
+      "de4ce13529ee9a2b63cc50917fa5a82ad314d14f6926e819a33a85fc872ea00c",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteConfigureSurrenderTerms"
+      ]
+    ],
+    "OrderChangeSurrenderTerritoryState": [
+      "192c838181331da915214bbca7442556a6141e0ff415f33ead0be74bad910b2a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteConfigureSurrenderTerms"
+      ]
+    ],
+    "OrderChangeUnitSpawnPosition": [
+      "2a1b3a4eb7496b2647d8dbd8c3a5ab7779cd464a8ce9225b988e43b50eecc397",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchChangeUnitSpawnPosition"
+      ]
+    ],
+    "OrderChangeUnitsXP": [
+      "ab889eb0c992be12092b9830fd5d46993acef0de9c9e4ecfb22937c5d38c9406",
+      false,
+      []
+    ],
+    "OrderChangeWorkplacePopulation": [
+      "869eea171726ecfeab43c05f4bcb61098b55f4ed3fd7665bf79e10687bde74f2",
+      false,
+      []
+    ],
+    "OrderChooseNextTenet": [
+      "5e49f6c72661ea88adcffbce2f09209a9669fcb39053787230b8273ee032ad78",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderClaimArtificialWonder": [
+      "a4206c140736008e0394c68109205708897f7bca4153c7a1211b3234c3ab50a3",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderClearBoughtResourceAccesses": [
+      "98820e57832bd9fd2476015c04a568ddc46fa692e1111b443be5af1e0fe5fdef",
+      false,
+      []
+    ],
+    "OrderClearIdeologicalAxesDebug": [
+      "a38fd8f76d03fad3013c8684da53c730cf0c799d8110bd7a010b864cffe6846d",
+      false,
+      []
+    ],
+    "OrderClearTechnologyQueue": [
+      "86364a893237cfb2b935e92715f67bb0a6e4715291fd224ae923f3bdf102783f",
+      false,
+      []
+    ],
+    "OrderCompleteAvailableConstruction": [
+      "ebae03b053c5f22bc3db97cfcb1ca12a39e618bcd79a80962744dd640b4cf4bf",
+      false,
+      []
+    ],
+    "OrderCompleteConstructionAt": [
+      "a032a8f89c7800319bdac1de7613648f9df5af82f880e6f094e6feba0cc52143",
+      false,
+      []
+    ],
+    "OrderCompleteEmpireWideConstruction": [
+      "8331e582ece64d0d0193011c32c3298cf2b8c08d310c610d6fdc62cd67de990b",
+      false,
+      []
+    ],
+    "OrderConfirmChangeFaction": [
+      "06cce57b452285f8d2305e431b0d1f4080b0363e796448609c6461718f6f3144",
+      true,
+      [
+        "HumankindLLMBridge.CultureReadings.Read",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderContinueGameAfterEndGame": [
+      "b35f8be7254cc5016cb4b9b014a4f403d2df13dfb65e1e75f9e2bbb92d624421",
+      false,
+      []
+    ],
+    "OrderContinueGotoAction": [
+      "485ec0c9cd15e5bd4ae9638070b9b0fedc8ba9155d5bfad6c102e1ea019b63ef",
+      false,
+      []
+    ],
+    "OrderCreateAirStrike": [
+      "177f90d638f32b5ac4fb2ce0e663f0d5084ad571d95df6d924bdb3031c44a3c1",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderCreateArmyAction": [
+      "624c7d131e2987a7bc9064674671e11385cdeb35c5d54b75964ebab676477a99",
+      false,
+      []
+    ],
+    "OrderCreateArmyDecoy": [
+      "113a66e3ba08c7a8296507e419350020a45ed44616cec9ebb05116c0fa72afc6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderCreateBattle": [
+      "a711d2141d41546c2322f5ef4d32593988c80bc1d2603c6d12fb53f7d25974c4",
+      true,
+      [
+        "HumankindLLMBridge.BattlePreviewOrders/<>c__DisplayClass12_0.<PreviewBattle>g__Project|4",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat",
+        "HumankindLLMBridge.OwnBattleEligibility.Direct"
+      ]
+    ],
+    "OrderCreateEmpireAction": [
+      "388caa8a6b68cde4b0334527ae608e5b2e9f89a31885a61034f2a654162451bb",
+      false,
+      []
+    ],
+    "OrderCreateFirstReligion": [
+      "8e784ac08d8a27fca204db72e881b802feb011404d87e01d52813b06612599a2",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderCreatePingAt": [
+      "738c39d6d862db7b14c2d6c68b304bff81d4d3f2118f4883f3a408028f709c92",
+      true,
+      [
+        "HumankindLLMBridge.MapPingSelection.Resolve"
+      ]
+    ],
+    "OrderCutForest": [
+      "142e0fc43098c0fc3cf09bf0a829161cf2b99ee5b21bb619958441023eaaf144",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderDamageUnits": [
+      "147ab6d9c4b982609a4e89ed6bb101bb1c28e07fa875f8b281dbc39272cd7012",
+      false,
+      []
+    ],
+    "OrderDeclareAnyWar": [
+      "99689901aac6a2ea5635dee6a06dfbb5e0f479daf61b61b9e961e8108e03ea3d",
+      false,
+      []
+    ],
+    "OrderDeclareWarAndCreateBattle": [
+      "8f69c34f6c733900ce610aa013a90e3f54c7645049112af62c6b3edb998fca14",
+      false,
+      []
+    ],
+    "OrderDeclareWarAndGoTo": [
+      "d8b6b679d667ea9cf89e264413efdb24a2974dcd8846be1aaedf61d25ddfe3f4",
+      false,
+      []
+    ],
+    "OrderDeclareWarGoToAndCreateBattle": [
+      "e7e84b34800b1eec02952ebddc4f49f18f5f7e9f5595cd89693372ef981fdd19",
+      false,
+      []
+    ],
+    "OrderDemilitarizeTerritory": [
+      "1b9173df12d1db5f2c8605e4419a2de4b576966cf87011527d9edc79a57ecfe0",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SendConsulateChoice"
+      ]
+    ],
+    "OrderDestroyPing": [
+      "32c35be9f8e99072083596de69f1c516fd13e0ec497817eab0358595eea24b76",
+      true,
+      [
+        "HumankindLLMBridge.MapPingSelection.Resolve"
+      ]
+    ],
+    "OrderDetachTerritoryFromCity": [
+      "5e0321c86ed5f89148f8e5f99f17e94a0ed1a32cf4d34f5636f7aeedee096810",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderDiplomaticAction": [
+      "f5a8ab15049a3199418a5801cbd4fc1b8cdbce9cf0973a80e6f96b18a81b2c47",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteConfigureGift",
+        "HumankindLLMBridge.OrderExecutor.SubmitPlayerGift",
+        "HumankindLLMBridge.OrderExecutor.SubmitPlayerGift",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchDiplomacyAndCongress",
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass355_0.<ExecuteConfigureSurrenderTerms>g__Talk|4"
+      ]
+    ],
+    "OrderDisbandArmy": [
+      "57e094b1b58f946a15d7d7bee51769deba955237abaa9adc860c5e77f81d351c",
+      false,
+      []
+    ],
+    "OrderDisbandSquadron": [
+      "aff9d2e0b0530c0abcb2117928adb33e25bb86447eba2b8473df5fb68e27aec6",
+      false,
+      []
+    ],
+    "OrderDisbandUnits": [
+      "dc3e2181921eee3228de5d7a30c2b5ced4d48c6cf6f1a765790aa645575d811e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.DisbandAirSelection",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderDiscardCulturalOsmosisEvent": [
+      "9ab1f14009e8d8f4f5478ebd1246f3b2220bc4de3f722c87a29d4bbfc4c62900",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents",
+        "HumankindLLMBridge.SandboxOrderDiagnostics.ReadPopupChecks"
+      ]
+    ],
+    "OrderDiscoverWorld": [
+      "4b69883bc4b12e28703ff760d54429a718ba3426910453c4f6d4d763d8a3b577",
+      false,
+      []
+    ],
+    "OrderDisorganizeArmy": [
+      "027f4e9b45e0dbbe7d47714ed42a1caa84b191cd8d9183b089a267a1e5053b1b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderDisruptDistrict": [
+      "6888853cbf593d9fdf55f35f6ff4e568945dd9687fb82528a1cf463db6886060",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderEmpireLockedByMandatories": [
+      "a3c88b031b0f5059e7f56f5d5a364a1202998fe0a54fc1aede893b0e3a207772",
+      false,
+      []
+    ],
+    "OrderEmpireReady": [
+      "88d6aeffb97d664bc03947555e21d6447cd6b555187902d748202145c62ca0f1",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMetaAndTurnControl"
+      ]
+    ],
+    "OrderEmpireResign": [
+      "547a4c5730713b455007e9f2c314c7a2b067e89ba963eb5a90534ab7a76d17c9",
+      false,
+      []
+    ],
+    "OrderEnableFogOfWar": [
+      "4ed4765f3bc34673f32bc033a1ec847f421aed56d822e625619a600b5df689e1",
+      false,
+      []
+    ],
+    "OrderEnactTreatyMinorEmpire": [
+      "44b4b62189222715608b8d5ad9256635348a1a9ce379e078c2661cf423d09113",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchDiplomacyAndCongress"
+      ]
+    ],
+    "OrderEnqueueConstructible": [
+      "79d23b40bc9e175f3c8643a2b8439d36eb13d74b3dd7a1d50b39a4c04b2fe303",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderEnqueueTechnology": [
+      "da16190be47d7f47653fb6f07ce7cac4b180afa2152b3b851a6dfe367711fec7",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderExecuteGrievanceAction": [
+      "025fca5a6f87ba60a9794aeea6faa809c41ad7cb6b547661bebe3c9a234c9ed9",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchDiplomacyAndCongress"
+      ]
+    ],
+    "OrderExecuteGrievanceActionBatch": [
+      "7a8aa2f11747b23a1b8461f88d9595661b4c0e8baadfbfc5e6ba824ca5294670",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostGrievanceBatch"
+      ]
+    ],
+    "OrderExploitDistrict": [
+      "2d766ce5032c2e7dc17ebf77271ba6a2c9e819671132273e40210fded37ed143",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderFlyTo": [
+      "73e0ed36b509064514604f0e327a0a4d5d8ae3561cd84bfd9a421badd074f716",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderFlyToAndMerge": [
+      "eeec37ef059e996390a80f829e0740377abc1f974411241189adc9bdcc1122ea",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderForceCaptureCity": [
+      "e381efc5e746bc9aca7080c2c7c97c728d14edb6ed8d95fca4ed721d982d35d5",
+      false,
+      []
+    ],
+    "OrderForceDistrictAffinity": [
+      "6a6070e95fd09d7a0268c722b7dd640329a76a1b6cc3e3169fc8077031b3b460",
+      false,
+      []
+    ],
+    "OrderForceEndGame": [
+      "06dc767a08fc78b65d584bb3e37538fcd296676bda6beae5202b48e935b8cb9d",
+      false,
+      []
+    ],
+    "OrderForceFinishTurn": [
+      "627ccee2b15a415431996709099cf571e5c12b9ceb1b4e4f1d02c69ced148030",
+      false,
+      []
+    ],
+    "OrderForceGainEraStarScore": [
+      "cf92bd8780049b34400a47c08cbcd05ae31ac9f92af7dbba4e3f5bf1cf4f6f46",
+      false,
+      []
+    ],
+    "OrderForceGainFame": [
+      "67dd2cba362cf51ebdfcf4320a4555e5711822909dfb6956ab56c0b70f148ade",
+      false,
+      []
+    ],
+    "OrderForceMinorLifeTime": [
+      "fe2feb93f26d293959a6302ed334c6611ed98cf246e4d9bbc5f89856262a465a",
+      false,
+      []
+    ],
+    "OrderForcePatronageStock": [
+      "90e1edac45b09bfd79ff23cc0e09f27469379c950c7a4310fe868e5db5418f06",
+      false,
+      []
+    ],
+    "OrderForceSettlementOwnerChange": [
+      "c9a7faaa3b81457b6f9ee873f9d07c4c666054d1e476745676fedee37e3c3642",
+      false,
+      []
+    ],
+    "OrderForceUnlockResourceTechnology": [
+      "d0ecf26b8df0a32f1552550044b3158a14d844d8266118d234be386ce9237a09",
+      false,
+      []
+    ],
+    "OrderFurtherActions": [
+      "32d7466e57be2e50f5753a5da383cb845134dbd0d0c53eeeb5ca0ff353686093",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ContinueArmyRoutes"
+      ]
+    ],
+    "OrderGainInfluence": [
+      "8a4959dd87efa3bf508c742ebe01bef65c5483217f24062dd910828cbcd6d3bf",
+      false,
+      []
+    ],
+    "OrderGainMoney": [
+      "7da718ad3b240f686f48cd2f89a591e05d5810a61cd43246e58302e107b503b5",
+      false,
+      []
+    ],
+    "OrderGainRevolutionPoints": [
+      "2fcec379bf1c0950cd98ccd80ef904ba907f21dd9c53254df533e774eeb6d406",
+      false,
+      []
+    ],
+    "OrderGiveCampToMinorFaction": [
+      "05008530cb404e0bce62083023bead712504b6148b5c19d38cf82162c0302244",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostMinorArmyOrder"
+      ]
+    ],
+    "OrderGiveGodResource": [
+      "ac5b3664f6da8dcc18cad82f4ce246be33ec8882253bc2822da2cca4e623aede",
+      false,
+      []
+    ],
+    "OrderGiveVisionAtPosition": [
+      "276a265ddb520cd00f3de1619a31ea2a894fa996127e43d2925141d422bc763b",
+      false,
+      []
+    ],
+    "OrderGoTo": [
+      "f96f005e804f9a224aa04145a893f79290e1d3b167c51f817be9cfd88e14f2b9",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderGoToAndCreateBattle": [
+      "ac3f7d155fa30b81a9fd6c19c520b645394aea5684d1e95293bf935ed07f0839",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderGoToAndCutForest": [
+      "8146b12dec719981732cd8812b8e70882a2958ab0212f1a50eb82b8fea7b52ba",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderGoToAndDisruptDistrict": [
+      "f4898cfcdc8bfed5281e47bccb4d1376553fcc97b44d9ae8f3dd3680c63ee85e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndExploitDistrict": [
+      "5f9077c207ea95d5db834b5ef8044ded295c437f752963da395010b513e2827c",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndJoinBattle": [
+      "9c88a65c500f2646aaae1660f432c8674b63580d2d9954a3afa1cb9fb6118f6e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderGoToAndManipulateCity": [
+      "b6b728682ba120d44b3d89b02ca9620a963c86ff06130d778b7062cc7bfb9f52",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndMerge": [
+      "f2543455f9fa2140d7fb4f048c5adc738dc0eb10a4b76d7b7c03b841a033e5df",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndRansack": [
+      "f5877dda4eed09bc494dc0d3486592d3622a0a27ad7008a3abbfc25ee6b03827",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndSettle": [
+      "21e87a4fc3486c67ede605e44cebd6185dd6ed1dbb3bb279f273e539df90a697",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostRememberedSettlement",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderGoToAndStealTerritory": [
+      "bcf8e66b533049eca12b842742af16930cde6abee03fa4e1e538d61294f4cbac",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndStealTrade": [
+      "d4ef34bd6e0025e483e9469458a262616ef41623a6634c87413e95ed7b98c75d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderGoToAndUseSettlerAbility": [
+      "4c172eeaa756ffac4dddbbeb27bef461e7ec2878bf1830b6f4b53a5d6e35b34a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderGoToAndWatchCity": [
+      "ef1909c3a17de8c050ecf81381b350b6258c917e64934023fd5cbe859c602478",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderHealUnits": [
+      "e7ebd2823017c2df037ef1278260c6e0c9499680d82a9cca78eda3ca1beb8cf0",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadArmyCare",
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadArmyCare",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderInstantChangeFaction": [
+      "c51cd3ba95510ff419c659406f59c1343a57c19baf985f129d518d781417ce9f",
+      false,
+      []
+    ],
+    "OrderInternationalAction": [
+      "7d06b315557b1b5297962e08f567b75cca4712d5059621b80bb050540afd710b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.DispatchCongress"
+      ]
+    ],
+    "OrderInvestResearch": [
+      "fd4063faa88e6325c4d49d2c8f042b35a165ee346a7224af96245f3b500a56bb",
+      false,
+      []
+    ],
+    "OrderJoinBattle": [
+      "6e7649266d511a2fb97d7b649dc6fa7ccf0b7d698156331d5e27fcd9c549b0bb",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat",
+        "HumankindLLMBridge.OwnBattleEligibility.Join"
+      ]
+    ],
+    "OrderLiberateSettlement": [
+      "fae55a908c6e0bba86b519213c114622a70e14a7429d9e37ade3631cbf766dd6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderMakeConsulatAgreementAction": [
+      "33804c85acd795824c853271b2a9cda9f327935b52ef2177021f1bb42ba5f435",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SendConsulateChoice"
+      ]
+    ],
+    "OrderMakeNarrativeEventChoice": [
+      "28cc962ad8b9dea04ecd3a112a508997d581b1fe97a5e3013f74033f3cdd34b7",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderManipulateCity": [
+      "5917108f5d07329925c4c06afe772226c80fee816afea14a0320c07d912cf9eb",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderMergeCityIntoCity": [
+      "b38d03c393aaaa20c186114231093d2aee1326bd5c1715204d61eace84043cbd",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderMinorBuildConstructible": [
+      "12c93401dc09bfb342e57dcc2a274e84a00c8fa35b0b3d6d4787ab046318d98e",
+      false,
+      []
+    ],
+    "OrderMissileStrike": [
+      "41f68c3f5c735fd333e151cb4297239a4429a12b53e93ebc11548e7be51d3bc4",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderModifyIdeologicalAxis": [
+      "1d385b5a2f93ff744b3565f88e79307ef4ee6d307df549caa5e38ae4c99e7b6f",
+      false,
+      []
+    ],
+    "OrderMoveConstructionInConstructionQueue": [
+      "ed614c6744003e4ddd9ba657d1ad86922cb23406a41c85d03eddb9ea8a747aff",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderMoveTechnologyInQueue": [
+      "646faca0702b5895e2eb1d1cb69a60b8f02c95b24c9b0bae0aed69d6e69bdf49",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderMoveWorkplacePopulation": [
+      "5e86a8889d154ea6b924551c3a888d1cb7b9ea563086909d60349a1d57bf43e5",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderNuclearStrike": [
+      "b745e30de19b52f741d4324c54f8ff3b2b02322f9cc3643205e8d6b4a969b680",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderParticipateToEmpireWideConstruction": [
+      "38e266bf6d72d8e70445c95f13452b43b142122ce0060c2754501f1623b6b2cf",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderPatronizeMinorEmpire": [
+      "cf85a6f77dcd430275da067ae7f16bc349862a93b4235b61336b8fbf9a669244",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchDiplomacyAndCongress"
+      ]
+    ],
+    "OrderPurchaseCulturalOsmosisEvent": [
+      "3905fcf3a6120133ae8e6a2883f3c22b46797e7fba117d4e0b639a28cef0738b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents",
+        "HumankindLLMBridge.SandboxOrderDiagnostics.ReadPopupChecks"
+      ]
+    ],
+    "OrderRaiseSettlementReservistArmy": [
+      "49dcdf44a2931bd30f4885b262e870870ab3d2a71516389c3935b4afe2bb21d8",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadCityAbilityOrder",
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility"
+      ]
+    ],
+    "OrderRansack": [
+      "076a0ea0e7a3bce7a658628326ee66c9ee797a4152a002440b54d2da8ee68c47",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderRemoveAllConstructions": [
+      "894ec295e66810fc13ff8290638d345ce43b27851ce1e2e1709a1fb78fbe9663",
+      false,
+      []
+    ],
+    "OrderRemoveConstructionAt": [
+      "84c277dc02a6067077f81634830735b802f024e96d73ca82db4f93652849642a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderRemoveConstructionByGuid": [
+      "0c4f4b4b7d4262ff9ade9a922f6d8f2ea0e38b223a2a29664f5bab662779d7d2",
+      false,
+      []
+    ],
+    "OrderRemoveConstructionsByName": [
+      "94c3f95aa67354f01732a324f3063eaa12c75502ef8efe2e5885e61d00e2d2f5",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderRemoveExplorationAt": [
+      "7eaab7d4a308378dea77d09a895b33fcab972e3b7bf8bf67f363ff431d25b96f",
+      false,
+      []
+    ],
+    "OrderRemoveSettlementImprovement": [
+      "88edd4a1f38e910159cfe580a3d3b61c48f5a859701531ce879cb0091066effd",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderRemoveTechnologyAt": [
+      "0c9568a7e80c21450440baff25c88535003b34cc3661a0a441510ebcbbcc7a26",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderRemoveTechnologyByName": [
+      "0fd964a139d7cb80d8355b17a1191dc07c9c90cff45b3a0eb4bb29dbb5903eb9",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderRenameSimulationEntity": [
+      "f46fd61d3d7a87d35cbaee1ddffa38c106a29559cf7e7ba1011abaa40705efbc",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderRentArmy": [
+      "c17ccb26c6d2afb35dff3e11904578f04c90faacbb6cbb5ad4562c0d38092c9b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostMinorArmyOrder"
+      ]
+    ],
+    "OrderResourceDepositInvestment": [
+      "0ffa73e108a4dfee091b9441d001cf0d02c2416f5e8b7afd714f4388ddfa5747",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InvestInDeposit"
+      ]
+    ],
+    "OrderResourceDepositInvestmentBuyout": [
+      "ced373ad960d8ce17046129695512f5193557ed71a9da10a6ab61e89846dc32f",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InvestInDeposit"
+      ]
+    ],
+    "OrderSacrificePopulation": [
+      "f8de886ee1a2d59f55c7e18b6ca72a0c1607a18287c0576f1164352ab918cd67",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSetAssignmentPolicyDefinition": [
+      "1c56c283e035967acbbea366a57632fdd1f583f80069b0285e30fb43aae4c5fa",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy",
+        "HumankindLLMBridge.SandboxLegalityAccess.ValidateOwnCityAction"
+      ]
+    ],
+    "OrderSetAssignmentPolicyExpert": [
+      "8ec7cc183e406e1b33d94231bd32e2ec636d0f358c7947530d9030d849a4a0d5",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSetControlledByHuman": [
+      "7a71a5c1fd7fa9358659e2c5bf84539ba8385563ee0db5d9357bb39d6143f793",
+      false,
+      []
+    ],
+    "OrderSetPatronageInvestmentLevels": [
+      "303553dd2208f878f224d8c21ec4f8f77fecaa846191ca72756f4705011b4440",
+      false,
+      []
+    ],
+    "OrderSetTradeResourceAccessCount": [
+      "88d0f6ba4c17100b2e3390279307b04df3fa7006d83353c8a9a23771534ce367",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PostReviewedTrade"
+      ]
+    ],
+    "OrderSettlementBanishPopulation": [
+      "58b6ce66ebe472c56f72033fde1f1b1b1b5498c72c1525e62dd8acc701572be2",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSettlementEvolveToCity": [
+      "55273f293f00688b8fb7860b0f2ba4dd10cd72610b3d3ddd3d49e8ab3bd1a8cc",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSettlementLaunchInquisition": [
+      "25d8fe704dd13b6798acc63cb5fcff62445cda37619dbb1608faa5b4f9f347f5",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSettlementStartProcession": [
+      "ed7335cb36b62657e6605b775d06b3f8eea2393185190a84d8e44d5290e7cfe0",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderSpawnArmy": [
+      "a570bac85fedd8f38cac4dc9c14c7afa137d0339e784bf33d4a23f45b8976827",
+      false,
+      []
+    ],
+    "OrderSpawnSquadron": [
+      "68e8284cc0fb3563ca0351d00d905aeb022d6091b7bd20202ec51210d1a0ea2d",
+      false,
+      []
+    ],
+    "OrderSplitAndFlyTo": [
+      "c50bdda3ecf8618b2b40d7e24371d651c58fe7cb87bd91a431e830dd6e8471ee",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderSplitAndGoTo": [
+      "7dec5d16991e3302c2cf8200989d91dbbb448165fde9600051695cc01d51f17b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitArmyCursor"
+      ]
+    ],
+    "OrderSplitArmy": [
+      "eae1cf02aa4f468bd313229dd622f354d41d6168f37e635669af922aabdef571",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderStartCivicVote": [
+      "e1de114227c8016d72ffcc2ee384b60e06fc5f949bb5117efde123279cf83dd4",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.DispatchCongress"
+      ]
+    ],
+    "OrderStartCrisisVote": [
+      "632c06ed970e460636370c8210c8983d6716f4f41453ee17053c20ee07c534fc",
+      false,
+      []
+    ],
+    "OrderStartEmpireWideConstruction": [
+      "c7959f9ca5b2b81f82f8707b2c3141aab96e2a424c5c45cdd400ddc028618a97",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchSettlementAndEconomy"
+      ]
+    ],
+    "OrderStartEndGameCameraSequence": [
+      "72e7a9620a5343cd57f9d86a0d30e204a2fec73d18f2bfdabb77eca42a531ffc",
+      false,
+      []
+    ],
+    "OrderStealPopulationWithFarmerAffinity": [
+      "5848b1aa153fe6c1a215e0a19d64a302902ee065e5b725f876ac0fbc85059e1a",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadCityAbilityOrder",
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility"
+      ]
+    ],
+    "OrderStealTrade": [
+      "8f44533a119caf45b3e41a9426c935282598b64f493fb7a9e2c15801449dc66a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderToggleArmyStealTerritoryAction": [
+      "f8d5a37b1db1853fd5ac26dde5ff37471f3b5ff5706d8f10c19b5ad9ad609048",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderToggleAutoExplore": [
+      "dcf5a377b7bf71924767c9bfe4d7d1533ef0319053a06dfb3b4f14064b888fa9",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderToggleIndustryModeAt": [
+      "15a906f184f32858358917542cb328537bad41c95fb5d8abe4f90c0c093855f4",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadCityAbilityOrder",
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility"
+      ]
+    ],
+    "OrderToggleScienceModeAt": [
+      "125121208c00d5cab41735a7c5e1b186cb1bec89bfd842818c27568342e3497b",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadCityAbilityOrder",
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility"
+      ]
+    ],
+    "OrderToggleUnitsPatrol": [
+      "80e107a820d3696e13783ad0f7f2f46caa5bb44df4dd2570efee05fa5d8b4a0b",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderTrackArmy": [
+      "39cdd931d9ad7ca7923ca4422b6875dace0bd2ff3dda5ebc923aaf69421e7eeb",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderTransferUnits": [
+      "a3601df7b19e776c7960467627a661d979f825198df11ef3fe296917b67110bc",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderTutorialMinorArmyFreeze": [
+      "c681d81a0ff6924f2ecde6c0f545ba49b715efbb7b77841e209ba275eb3bc025",
+      false,
+      []
+    ],
+    "OrderUnclaimArtificialWonder": [
+      "8a8848c2c8a9b872335ba0a45f812439b01e21c7f1506b39a6ef2657aa9a0207",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchProgressionAndEvents"
+      ]
+    ],
+    "OrderUnlockFirstReligion": [
+      "773d201c228b729486b7bbdc6d2f148499ca9712cd8a5b0a58b0256d75ef45f4",
+      false,
+      []
+    ],
+    "OrderUnlockIdeologicalAxes": [
+      "98ed8ba367faaf47fe7798586a0d2be3ec31d219a3eb9ecdef83aa815cd76e86",
+      false,
+      []
+    ],
+    "OrderUnlockIdeologicalCombintation": [
+      "988a692c915a9927a533cc1a6303ed5328f0f6d4e35e677f6f239e9b2cd75a39",
+      false,
+      []
+    ],
+    "OrderUpdateGiftFimsInfo": [
+      "5c77c943abb5764263c7c1e267937a79004dfeabf177e5fff781656e75e46c43",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitPlayerGift"
+      ]
+    ],
+    "OrderUpdateGiftInfo": [
+      "1d3afb55396b3ebf6680a1bf0f1c9f387ab24bdb7a620f72713b70c5f9c4ce94",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SubmitPlayerGift"
+      ]
+    ],
+    "OrderUpdateRelationAIFeedback": [
+      "d7d8628bf27ab48ffaddac5984c1a35aaff0d6e31eada81d1397baedff4e4c9c",
+      false,
+      []
+    ],
+    "OrderUpgradeUnits": [
+      "e554903d2461fe09c4bdc80aa14bb0acdcc37356d6e6d676fc733f690120c437",
+      true,
+      [
+        "HumankindLLMBridge.CompleteHumanStateExtractor.ReadArmyCare",
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderUseAirport": [
+      "cc9be5ba0d3f8dcae48a5d9232b06750ea5d3195c8ed7bbd7f0b559369e46b75",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderUseCulturalAffinity": [
+      "5abd453c1472340973699db5cae0ad48970c6de356349697d72eb46506939530",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.ExecuteAffinityAbility"
+      ]
+    ],
+    "OrderUseLeverageAction": [
+      "a3f96b65c9ec8a962a6dae37e004e4a9715080aeaafedfe6158897e6ea565ac6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.SendConsulateChoice"
+      ]
+    ],
+    "OrderUseSettlerAbility": [
+      "739266ee6f38822fa96d671d75878667ada7747ffa754521b0f49110dc02074c",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "OrderWaitForOrderReplication": [
+      "bc868061c98a39204cad6da62b293657b45e90abe060c89ca96dd2485d4526f2",
+      false,
+      []
+    ],
+    "OrderWatchCity": [
+      "b21082609462db1bdb131cab97774fb499c72c1b3f438e922382449982127e8f",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryDispatchMilitaryAndCombat"
+      ]
+    ],
+    "RequestAllTechnologies": [
+      "98a4935568c820e54e3d22d24e03ebd8e3e8f2722ad81ca8416fb5f58f8e3cbe",
+      false,
+      []
+    ],
+    "RequestAntiAirStrengthBreakdown": [
+      "2ad48e5c4eef56999266e10e06f6d92c8d01bdb4012cc197dad24d16ccd032a2",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectAntiAirPreview"
+      ]
+    ],
+    "RequestArmyAction": [
+      "aa2d474d7f3f1751d2684eb6f1f693300b5cca1bb0935089d116070d4926d99e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.DisbandAirSelection",
+        "HumankindLLMBridge.OrderExecutor.InspectFormation",
+        "HumankindLLMBridge.OrderExecutor.SetArmyAwakeState"
+      ]
+    ],
+    "RequestArmyActionAt": [
+      "6eb444b10e328984c1538a8892b959b5d38cd4645ad38960bad00fb8328cafdd",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass4_0.<ReadArmyCursor>b__2"
+      ]
+    ],
+    "RequestArmyUnitsAction": [
+      "c9890a99a79058a9c8a3cff7ed3925e71283d29bf6e140712b1d2c5131817d38",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectArmyUnitsAction"
+      ]
+    ],
+    "RequestAvailableCutForest": [
+      "51cd9304f1f63abcd0700be1c760666a0405dbc9985049e7ddef030c8c217d2d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectCutForestPreview"
+      ]
+    ],
+    "RequestBattleActionPreview": [
+      "6f6815f4fc21e5a6f24a644b3db1b2423392c6e0746901542df62558584b7eef",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryExecuteForecastRequest"
+      ]
+    ],
+    "RequestBattleArea": [
+      "6f255ac5125751c2276b84affa61a3e166ed04005529e913584fd9cf740ed861",
+      true,
+      [
+        "HumankindLLMBridge.BattlePreviewOrders.TryReadNativeBattleArea"
+      ]
+    ],
+    "RequestBattleAttackFailureFlags": [
+      "4a27bb44abdd45da4bf7978d15c9086a15574c6660ab21f7595b7f0289a71957",
+      false,
+      []
+    ],
+    "RequestBattleAttackInfo": [
+      "02d293365eeb8a301256bec81df5f49a79dd9520fa05e14ce2ac327afe2de01a",
+      false,
+      []
+    ],
+    "RequestBattleMoveAndAttackFailureFlags": [
+      "dd4e694e67cc1c796fc69799dfbe32c9ea1b6e99bcf209d0c349829bf19d2783",
+      false,
+      []
+    ],
+    "RequestBattlePreview": [
+      "98217d430635dbb489ac9df8d9ea6318f875603bba9647ea6637a783d79c42b2",
+      true,
+      [
+        "HumankindLLMBridge.BattlePreviewOrders.PreviewBattle"
+      ]
+    ],
+    "RequestBattleReload": [
+      "805edef3ce8a84eb2aefa4b68c6a2ee498988f4de403ce431d2c3ba642a403c6",
+      false,
+      []
+    ],
+    "RequestBattleUnitActionAt": [
+      "69bb53f58920bac266c4e729a5f1be53760a135cdb3c186314cd619f28c05930",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.EvaluateCell",
+        "HumankindLLMBridge.OrderExecutor.InspectBattleCellsBatch"
+      ]
+    ],
+    "RequestBattleUnitAvailableTargetsAround": [
+      "2919a738724d269afe37ba0e9b1c5bf1792389ca9855ffb05a4756fa378b6eef",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectBattleTargets"
+      ]
+    ],
+    "RequestBattleWorldPositionEvaluation": [
+      "18b98df7605080914a7087b312294aeabc3cc46dd4f8e2f6d9a5f9af1cfa0304",
+      false,
+      []
+    ],
+    "RequestBombardPreview": [
+      "5cbf9913267e11ffb0a2be432c855baa56aef74646481710ae43a749913fdf29",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PreviewStrike"
+      ]
+    ],
+    "RequestCanRetreatBattle": [
+      "8a9e8666ba9c9932f0b23130996ad561cfa1a72e6bc5cf93962ede6e31c18ba8",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectRetreatPreview"
+      ]
+    ],
+    "RequestChangeVisibilityStatus": [
+      "8e285ea4ae4f2352a00a6bec2e8662485003f9d0b49e8ecdbb670618ee5c5d04",
+      false,
+      []
+    ],
+    "RequestColorPaletteUpdate": [
+      "880f7ac7f5c727f513268b57b1e498dbc6830be232842270e3a1512748ca0073",
+      false,
+      []
+    ],
+    "RequestConstructibleDistrictPrerequisites": [
+      "44e11d65462eedf17000eefab7020d2ee659b4b5a9a4b12e4018ef199e3957c3",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectConstructiblePrereqs"
+      ]
+    ],
+    "RequestConstructibleEffectEvaluation": [
+      "61210350e50b4eb88bd455d971df33aea206878d5e2f2d46689d9287f1a9fdef",
+      false,
+      []
+    ],
+    "RequestConstructibleResourcePrerequisites": [
+      "ebcad2745b24d100786f247aa3dcb52e5497af2c059a7d07b47e153dbdfbfc37",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectConstructiblePrereqs"
+      ]
+    ],
+    "RequestConstructibleUnlockFailureFlags": [
+      "7bcdc5fb7db2a682901f8171e7258793f2d0e89787e308e3f20ae416d328c72e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectConstructibleUnlockFlags"
+      ]
+    ],
+    "RequestControlBannerSocietyTooltip": [
+      "a0d80eeb2e3ae7873a1b721837062891b15f1b5b6529c0bfc266182fc01bb95f",
+      false,
+      []
+    ],
+    "RequestCulturalOsmosisSaleItem": [
+      "17db40d311e120709c8fc5dfdddf657c7da0ddb9a0b12a42475bb436f3fd9973",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectCulturalOsmosis"
+      ]
+    ],
+    "RequestDiplomaticAbility": [
+      "794783ce1e598fef7f3c163628aaa22d8791e8edf5f3ec9cd3fd36e07d8009a9",
+      false,
+      []
+    ],
+    "RequestDiplomaticAbilityEffectEvaluation": [
+      "4a4c8bc475a9aff61dc5abfe420f10092f52c3cea84fc39aae2f043a090a61df",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDiplomaticAbilityEffect"
+      ]
+    ],
+    "RequestDiplomaticMoraleDetails": [
+      "19e5586997fa32f60056e1b2bf6b0ee9ad287f7336458d272ce5638e049b3281",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDiplomacyDetails",
+        "HumankindLLMBridge.OrderExecutor.InspectDiplomacyDetails"
+      ]
+    ],
+    "RequestDistrictFortificationBreakdownEvaluation": [
+      "51f784e339b51ed4dd404701c703be993a2758084960b6b7112f9a0a50f621a6",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectFortificationBreakdown"
+      ]
+    ],
+    "RequestDistrictPlacementBreakdown": [
+      "e022e91f367d1348327e89bb97b84e61a5a900879ce7fedefc6dfeda18b0e322",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.TryReadPlacementBreakdown"
+      ]
+    ],
+    "RequestDistrictPlacementEvaluation": [
+      "d0704ab7b8f76179edacb68c20321feb6b72618f5e0ffd32e0b992ed1a300357",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.PreviewDistrictPlacement"
+      ]
+    ],
+    "RequestDistrictPlacementFailures": [
+      "c21a1fc6348f6b31fe75e6c0a7cdf484ef1b9887cd3e34c48caa644e4c3e2c5f",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDistrictFailures"
+      ]
+    ],
+    "RequestDistrictPropertiesEvaluation": [
+      "06f8c2dfc9a1f64114ccbf2dba01fb9252275d7b6e6197803829fe4e65bf7415",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDistrictProperties",
+        "HumankindLLMBridge.OrderExecutor.TryReadPlacementBreakdown"
+      ]
+    ],
+    "RequestDump": [
+      "7513314e964da19645cd448a9d2e1e465d77bf3991205bce899f04a9317af1cc",
+      false,
+      []
+    ],
+    "RequestEmpireWideConstructionPlacement": [
+      "00c0a4a980b14db901a6d99524d8841c7f424d23a2304b263573a273a074d77a",
+      true,
+      [
+        "HumankindLLMBridge.WonderPlacementPreviewOrders.PreviewWonderPlacement"
+      ]
+    ],
+    "RequestExportScenario": [
+      "40f2744b8016b3f9d0df2cb7dc1febc7fa08c8d2d67294340f76355b7316e3b6",
+      false,
+      []
+    ],
+    "RequestFaithBreakdown": [
+      "c162c25206b44e71cbacdc77347161953d8179134c05c891b7460980d3e6cf14",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectFaithAndReligion"
+      ]
+    ],
+    "RequestForceNetworkDesynchronization": [
+      "bfd109cd1d04944829cb3947a6b4ab9485905075bce27ba0714a1d52e91c4d42",
+      false,
+      []
+    ],
+    "RequestInfiltrationActionsCandidates": [
+      "3c5efd50d3c0d76c9bd1da427263c209edf8baba5f35bb70ac8ef153c323fafe",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectInfiltrationCandidatesPreview"
+      ]
+    ],
+    "RequestInfiltrationEffects": [
+      "4bed5b7ff2acbdc73d3518ba7d60a63224faabfa5bf78ab70f66e15f0ef915c3",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectInfiltrationEffectsPreview",
+        "HumankindLLMBridge.OrderExecutor.InspectInfiltrationEffectsPreview"
+      ]
+    ],
+    "RequestInfluenceBreakdown": [
+      "f84210c4d027d5fe0abd0c7654e8a770d455918650b45c7cd3090067ed3a015b",
+      true,
+      [
+        "HumankindLLMBridge.SandboxTooltipEvaluators.ReadCityBreakdowns"
+      ]
+    ],
+    "RequestInstantBattleResult": [
+      "84d2276ff10e4962f0ded447443b394e499f151451538015a7439015dc5052cf",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectInstantBattlePreview"
+      ]
+    ],
+    "RequestInstantBattleResultPrediction": [
+      "b7784c66b9c3bf6ec4110e73a41e8c1d38f986110e70a7c060c27a1a0f38b068",
+      false,
+      []
+    ],
+    "RequestJoinBattleAvailability": [
+      "aa365ed13abbd0d647668b7ab0171989026008146cb02cf8d564fbbc5c090837",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectJoinBattlePreview"
+      ]
+    ],
+    "RequestLeechTargetsOnTerritory": [
+      "57a3fdb944a4c31c10767c359cdf0e40a08dda61de059646ccc10f9bf4890015",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectLeechTargetsPreview"
+      ]
+    ],
+    "RequestLiberateCityFailures": [
+      "eafa150fc42f4ecf03b5e1c7a6ed0ebfe945ad22e8cc4b31334e54e1a24d3f88",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectCityMergeAndLiberate"
+      ]
+    ],
+    "RequestLoadGameSaveDescriptor": [
+      "84b28e9ccad1929dd79aa07b8c970e9b31a641236f037f589e52b854a275a9ec",
+      false,
+      []
+    ],
+    "RequestLoadLastAutoSave": [
+      "9dbb470168274d5260c513255dd2e900c38cc752c98b626f1957986f139ffe8c",
+      false,
+      []
+    ],
+    "RequestManipulatedStatusEffects": [
+      "3464a261fb84c748ca11774d1f8b10b09e17bd90c477f9cfc92f6cdc23f2f86e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectManipulatedStatusPreview"
+      ]
+    ],
+    "RequestMergeCityCosts": [
+      "d89469fca4898c214115b73390352310ec4a7902c33bb21c0c0bd8bf7c0d18af",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectCityMergeAndLiberate"
+      ]
+    ],
+    "RequestMinorFactionOrientationTendency": [
+      "7f31c4b9400e1f4c106cb43d0099611ddebf1b402b2c66e2204a7914548a0dcc",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectMinorTendency"
+      ]
+    ],
+    "RequestMinorFactionRelationEvaluation": [
+      "188f63c9c2037e9564a67a80b1b6c908adb853554740c32bb1f00a63e608379e",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectSphereAndMinor"
+      ]
+    ],
+    "RequestMinorTreatyEffectEvaluation": [
+      "c82985aa9df86153ec501287de78114c0c2ef10125932f3a326028b6ee0c5453",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectMinorTreatyEffects"
+      ]
+    ],
+    "RequestNarrativeEventChoiceIdeologyEffects": [
+      "91e272edd3c8051cbeb04b2a008bfce0f54ae46ccd3799ff11d24ff83186bcb4",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectNarrativeEvent"
+      ]
+    ],
+    "RequestNarrativeEventDetails": [
+      "b0fd3034f47f56fa7a21ce749447df4a5f879ca4b5b1d2fba9509088c7ba0c92",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectNarrativeEvent"
+      ]
+    ],
+    "RequestNarrativeEventLocalizedStringParameters": [
+      "b7c7997295fb5e14a13eacc0acb93f7b7ef64cc53504fc438dd30b666ff7c961",
+      false,
+      []
+    ],
+    "RequestNationalProjectCostReduction": [
+      "06e47fd2c39516c4dad137052fad3d15e2bdafe59f862ea9d957c9b4c10b87c7",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectNationalProjectCost"
+      ]
+    ],
+    "RequestNetworkDesynchronizationReport": [
+      "39cc03ce46507ee16f7afd9496664653daf487b2d20354c3a566b3074e27fe1d",
+      false,
+      []
+    ],
+    "RequestNewWorld": [
+      "1ea0f79c63c5a0c31cbaa8137433744ef8359c0323e48c46d51c4f7f04b463c4",
+      false,
+      []
+    ],
+    "RequestOrderStatisticsReset": [
+      "4f1ba91db1758f14dce3aea2c0ea996dcc65e589be4a7fb8dc3a2c258afdd906",
+      false,
+      []
+    ],
+    "RequestPathfindAsync": [
+      "0d2426d4ad2645aae75129611b594b0c42907c0a2c776eb5db501359472f8394",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.QueryPlayerPath"
+      ]
+    ],
+    "RequestPollutionTerritoryBreakdown": [
+      "679af443fce409119243e9bb0270f434e2c698e54c97f25c692233c3143238d2",
+      true,
+      [
+        "HumankindLLMBridge.SandboxTooltipEvaluators.ReadCityBreakdowns"
+      ]
+    ],
+    "RequestPropertyBreakdownEvaluation": [
+      "c03df911341358ec0321501b31c20caf3cd2ccef627f622b8c0931f0cf431138",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectPropertyBreakdown"
+      ]
+    ],
+    "RequestRansackPreview": [
+      "875efd8f76f35abb0482abd140f5a3cdd927f5bad3017a3664f57f935d6397fe",
+      false,
+      []
+    ],
+    "RequestRansackTargetsOnTerritory": [
+      "de6b1eef3ab56d2d63b811096602a0cdbf21d581809f4e0f817dc4dbcd80dd08",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectRansackTargetsPreview"
+      ]
+    ],
+    "RequestRansackTradeNodePreview": [
+      "cdb717136b757f30103d749eaffae5e4dc8215fc601dd7a0a76c906c3e48fd48",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectRansackTradeNodePreview"
+      ]
+    ],
+    "RequestReachableTiles": [
+      "2b7baf021de18731bf811b60e208733b0f678ddb7b1c77b326023b18a925da6a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.GetMovementRange"
+      ]
+    ],
+    "RequestReligionDetails": [
+      "2c629c09e1a4a37405ed8db3dc9904ad57145f03aafffe3a945de0c3f9ceef9d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectFaithAndReligion"
+      ]
+    ],
+    "RequestResourceAccessBreakdown": [
+      "b7f947db3f445799773dd686872e0dd0d32fc03342debb807df1721bb3595cff",
+      true,
+      [
+        "HumankindLLMBridge.SandboxAccess.ResourceReceipt"
+      ]
+    ],
+    "RequestResourceDepositExtractionBreakdown": [
+      "8deacae7e13776d5079f3da44d426df6b622020495745c3e00633ab07b9e71ac",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDepositExtraction"
+      ]
+    ],
+    "RequestResourceEffectEvaluation": [
+      "0d17654924ee0500a9119a5d8b96ca8677a657db8858f57c9acdc514f1d43ec2",
+      false,
+      []
+    ],
+    "RequestSave": [
+      "5476de4b6db1829ce03e202793041645c765a9874b4d82c0fecfe7fc10fe1886",
+      false,
+      []
+    ],
+    "RequestSettlementImprovementGainsEvaluation": [
+      "3a442f4e1d8f904523d29a46821bcad5a610d65a33f885c468ac119c3b6f7bed",
+      true,
+      [
+        "HumankindLLMBridge.SandboxTooltipEvaluators.ExtractInfrastructureGainPreview"
+      ]
+    ],
+    "RequestSettlementOutputsPreview": [
+      "b9ea1bbae8ab8eb30c0bd2d06ca3c92d967c034677c0ae134101a53e99e0c01f",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectSettlementOutputs"
+      ]
+    ],
+    "RequestSettlementStartingPackageEffectsEvaluation": [
+      "e4ace2036bbd92d1f926cc21b113968b406f2fa5063562c08dedcbd5a6d56700",
+      false,
+      []
+    ],
+    "RequestSharedUnitsInfo": [
+      "4aaa019eef0dd2c3b53f36fd4cbbebc0b0f53de75bc97ca7083330b334836053",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectSharedUnitsDetails"
+      ]
+    ],
+    "RequestSimulationEventEffectsEvaluation": [
+      "fdbae4c4302f6428d215e56d7de6bc362528f87df26b01e2116d4eb964e16bd8",
+      false,
+      []
+    ],
+    "RequestSimulationEventEffectsMultipleEvaluations": [
+      "d1dc7c5fc4c961103a6e7a2053c5492054c667bb54d86ff9c886acd706cbb00c",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectCurrentLegacyTooltip"
+      ]
+    ],
+    "RequestSphereOfInfluenceWithOtherEmpire": [
+      "7c1b9e12a3609b7198f6041d5d7b48df3f73d866938ca4f7370f415bdc1e2b27",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectSphereAndMinor"
+      ]
+    ],
+    "RequestSquadronPatrolFailures": [
+      "df3e81d87610e0ccf1de2d770a2e3452996c0c9c65c242aff17add09929aa2de",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectSquadronPatrolPreview"
+      ]
+    ],
+    "RequestStatusInfosEffectsEvaluation": [
+      "eea89e14ac9402e7bdcb6b8a894e40f0e48673e752012dddebea2069beb5790d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass224_0.<InspectStatusEffects>b__2"
+      ]
+    ],
+    "RequestStatusInfosEffectsPreview": [
+      "cbb8d40f786918e4e7825e925f8d98ce97dcbf3b4c1afd4ad467033f8c0965d1",
+      false,
+      []
+    ],
+    "RequestStealTargetOnTerritory": [
+      "66eb3d98cc691ec8f641e411d039d1da7067edfcd4fb7780d0ea94a66a1e0d28",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectStealTargetPreview"
+      ]
+    ],
+    "RequestStealingTradeBreakdown": [
+      "367bcdc8d40917c60bd68be8333bd48319fbdb9a16c1c1be54863d0192952d1a",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectStealingTradePreview"
+      ]
+    ],
+    "RequestStealthRegenNet": [
+      "f9a318155f4f96f013b07638d7b211470c31aac797bceaac6937127902114b3d",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectStealthRegenPreview"
+      ]
+    ],
+    "RequestTerraformationPlacementEvaluation": [
+      "4a398699d0eb2f29d8d21fad6f40b2a860f3be30c7e6dcc1454912719e537d03",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectTerraformation"
+      ]
+    ],
+    "RequestTerritoryStealthDetection": [
+      "4ca46aa7bdc0f5125773722821d634f993f830ce92c050f06905288e3ba99140",
+      false,
+      []
+    ],
+    "RequestTradeRoadCount": [
+      "35c9aa254551c376daea3720ed8962522a8463de14446aff17504dbec68c72af",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectTradeRoads"
+      ]
+    ],
+    "RequestUnitPropertiesEvaluation": [
+      "23870411f86aebfd51035024f75e09c389dfb691c2ff6667f12ec417fedfb5a1",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectUnitProperties",
+        "HumankindLLMBridge.OrderExecutor.InspectUnitProperties"
+      ]
+    ],
+    "RequestUnlockEmpireBonusEffectEvaluation": [
+      "ede4345702a7a4040d5084217b812a569c3c3734a271f2cad02748abf18ef674",
+      false,
+      []
+    ],
+    "RequestUseAirportFailures": [
+      "02d3381a075435bae2b64953c87fece72b0366c44483e67db7a2646f082825ae",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectUseAirportPreview"
+      ]
+    ],
+    "RequestVeterancyEvaluation": [
+      "0a69dfdde7e0840d79f7d8374098f91b6230015e99bdd8ec382951f77c842ded",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass222_0.<InspectUnitVeterancy>b__3"
+      ]
+    ],
+    "RequestWarScoreBreakdown": [
+      "782b54d98db946f782e66d2f5e46a1806842285613cb2f3625d1270c09d669fd",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor.InspectDiplomacyDetails",
+        "HumankindLLMBridge.OrderExecutor.InspectDiplomacyDetails"
+      ]
+    ],
+    "RequestWorldPositionEvaluation": [
+      "97e942e0ec232ec2630f131d46d7b34d219666d655ebd8e61c53a3f7e43a190c",
+      false,
+      []
+    ],
+    "SelectEntityForDebuggerRequest": [
+      "acafbf1b1122108b07b224f40a8e4cd39a964b305abc7993aa045815ab109cdc",
+      false,
+      []
+    ],
+    "StealthDetectionAtRequest": [
+      "cd3023ece24ed8dd1e478cd97abe1024ec6e659fb7332c59a7cd47822daf60f8",
+      false,
+      []
+    ],
+    "StealthTerritoryDetectionDetailsRequest": [
+      "c4fc4436a2f6fcf545ee365603cd9bf38f610939f546463cb162485d8784b980",
+      true,
+      [
+        "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass97_0.<InspectTerritoryStealthPreview>b__0"
+      ]
+    ]
+  }
+}
