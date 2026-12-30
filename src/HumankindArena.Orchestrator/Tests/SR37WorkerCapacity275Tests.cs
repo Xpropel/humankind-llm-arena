@@ -84,8 +84,11 @@ public static partial class ArchitectureUnitTests
             var schema=spec["function"]!["parameters"]!.AsObject();
             DynamicActionSchemaPersonalizer.Enrich("city_workers",schema,v);
             var dest=schema["properties"]!["toJob"]!;
-            string desc=dest["description"]!.GetValue<string>();
+            string desc=schema["properties"]!["job"]!["description"]!.GetValue<string>();
+            string hint=dest["description"]!.GetValue<string>();
             Assert(dest["enum"]!.AsArray().Any(p=>p!.GetValue<string>()=="food") &&
+                   hint.EndsWith("See job for transfers and limits by city.",StringComparison.Ordinal) &&
+                   !hint.Contains("1025(") && !hint.Contains("1400(") &&
                 desc.Contains("1025(Food 8/8") && desc.Contains("1400(Food 7/8") &&
                 !desc.Split("1400(occ=")[0].Contains("industry>food<=") &&
                 desc.Contains("industry>food<=1") && Deny(v).Feedback.EndsWith(stop,StringComparison.Ordinal),

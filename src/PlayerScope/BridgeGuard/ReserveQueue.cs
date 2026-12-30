@@ -57,6 +57,26 @@ namespace HumankindArena.PlayerScope
 
         public static string ReceiptKey(this ReserveQueue source)=>"reserve:"+string.Join(",",source.Units);
 
+        // Only the ordered units are part of the wire key. Re-read the selected
+        // participant's permission when binding and again immediately before posting.
+        // Position zero denotes entry. Reordering always uses a 1-based position.
+        public static bool Current(BattleViewerTurnDto viewer,BattleCellRequest q)
+        {
+            if (viewer?.OwnReserves==null || q==null || q.Viewer<0 || q.Unit==0 || q.To!=-1 ||
+                q.PenultimateTileIndex.HasValue || q.Viewer!=viewer.EmpireIndex ||
+                q.Phase!=viewer.BattleState || q.BattleTurn!=viewer.CurrentTurn || q.BattleTurn<0 ||
+                (q.Phase!=BattlePhase.StateContenderRound && q.Phase!=BattlePhase.StateDeployment))return false;
+            var matches=viewer.OwnReserves.Where(x=>x?.Units?.Contains(q.Unit)==true).Take(2).ToArray();
+            if (matches.Length!=1)return false;
+            var current=matches[0];
+            if (current.Units.Contains(0) || current.Units.Distinct().Count()!=current.Units.Count ||
+                current.ReceiptKey()!=q.Target)return false;
+            if (q.ReservePosition==0)
+                return q.Phase==BattlePhase.StateContenderRound && current.EntryAvailable==true;
+            return current.Reorderable!=null && current.Reorderable.Count(id=>id==q.Unit)==1 &&
+                current.CanMove(q.Unit,q.ReservePosition);
+        }
+
         public static bool MovedTo(this ReserveQueue source, ReserveQueue after,ulong id,int position)
         {
             if (after==null || !source.CanMove(id,position))return false;

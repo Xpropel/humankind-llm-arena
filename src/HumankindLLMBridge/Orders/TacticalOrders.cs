@@ -48,11 +48,7 @@ namespace HumankindLLMBridge
                 if (units.Length != 1 || !units[0].FillOk || units[0].IsDead ||
                     units[0].EmpireIndex != q.Viewer || units[0].TileIndex != q.From) return false;
                 if (q.Target.StartsWith("reserve:",StringComparison.Ordinal))
-                {
-                    var current=live.ViewerTurn.OwnReserves.SingleOrDefault(x=>x.Units.Contains(q.Unit));
-                    return current!=null && current.ReceiptKey()==q.Target && q.ReservePosition>=0 &&
-                        q.ReservePosition<=current.Units.Count;
-                }
+                    return ReserveQueueChecks.Current(live.ViewerTurn,q);
                 if (q.To < 0) return !q.PenultimateTileIndex.HasValue;
                 var sight=SeatBattleSight.Read(live,q.Viewer);
                 var game = AISnapshots.Game;

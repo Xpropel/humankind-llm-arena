@@ -160,16 +160,23 @@ public static class LiveSocietyReadout
         return string.Join(", ", lines);
     }
 
+    public static bool IsAxisKey(string? key) =>
+        key is { Length: <=100 } && key.Length>"IdeologicalAxis_".Length &&
+        key.StartsWith("IdeologicalAxis_",StringComparison.Ordinal) &&
+        key.All(c=>c=='_' || char.IsAsciiLetterOrDigit(c));
+
     public static string Axis(IdeologicalAxisDto ax, bool detailed, bool skipLegacyFallback = false)
     {
         string label = OfficialEnglishLocalization.ToPureEnglishName(ax.LocalizedAxisName, ax.AxisName);
         string text = $"{label} value={ax.Value}, orientation={ax.OrientationName}";
         if (!ax.IsActive) return text + " (inactive)";
+        string key = detailed && IsAxisKey(ax.AxisName) && !label.Contains(ax.AxisName,StringComparison.Ordinal)
+            ? $" | definitionName={ax.AxisName}" : "";
         var sections = ax.Sections;
-        if (sections == null || sections.Count == 0) return text + " (thresholds unavailable)";
+        if (sections == null || sections.Count == 0) return text + " (thresholds unavailable)" + key;
         int current = sections.FindIndex(s => s.Minimum <= ax.Value && ax.Value <= s.Maximum &&
             s.SectionIndex == ax.SectionIndex && s.Orientation == ax.OrientationName);
-        if (current < 0) return text + " (section unverified)";
+        if (current < 0) return text + " (section unverified)" + key;
         var active = sections[current];
         text += $" {Span(active)}";
         string effect = Effect(active, skipLegacyFallback);
@@ -185,10 +192,10 @@ public static class LiveSocietyReadout
             text += $", higher at {higher} ({higher - ax.Value:+0;-0;0})";
         }
         string adj = FormatAdjacentBandBonuses(sections, current, detailed, skipLegacyFallback);
-        if (!detailed || sections.Count <= 1) return text + adj;
+        if (!detailed || sections.Count <= 1) return text + adj + key;
         var inactive = sections.Where((_, idx) => idx != current)
             .Select(s => $"{s.Orientation} {Span(s)}");
-        return text + " | Inactive bands: " + string.Join(", ", inactive) + adj + FormatAllInactiveBandDetails(sections, current, skipLegacyFallback);
+        return text + " | Inactive bands: " + string.Join(", ", inactive) + adj + FormatAllInactiveBandDetails(sections, current, skipLegacyFallback) + key;
     }
 
     private static string FormatAdjacentBandBonuses(List<IdeologySectionDto> sections, int current, bool detailed, bool skipLegacyFallback)

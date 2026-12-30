@@ -4,6 +4,71 @@ using static Source;
 
 internal sealed partial class Trial
 {
+    static bool NoDenialVerification(J x)=>x.P("VerificationMessage").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
+        x.P("VerificationMessage").ValueKind==JsonValueKind.String && x.S("VerificationMessage")=="";
+
+    // PlayerOrderObservation records the original member order on each side. A reordering
+    // between snapshots is harmless only if each journal entry matches its own snapshot.
+    static bool DeniedSelection(J observation,string side,string key,J army,J actor)
+    {
+        if(observation.P(side).List("Selections").Take(2).ToArray() is not [var choice] || choice.S("ActionId")!=key ||
+           choice.List("Armies").Take(2).ToArray() is not [var read] ||
+           new[]{"ArmyGuid","TileIndex","State","IsLocked","GoToDestinationTileIndex","GoToDestinationTurn"}
+               .Any(k=>read.P(k).ValueKind!=army.P(k).ValueKind || !SameData(read.P(k),army.P(k))))return false;
+        var ids=army.List("Units").Select(u=>u.P("UnitGuid").GetRawText()).ToArray();
+        return ids.SequenceEqual(read.List("Members").Select(x=>x.GetRawText())) &&
+            ids.Order().SequenceEqual(actor.List("Units").Select(u=>u.P("UnitGuid").GetRawText()).Order());
+    }
+
+    static bool PlainDenialEvidence(J tool,J order,J ticket,J before,J after,J actor,J origin,J dest)
+    {
+        var d=tool.P("Delivery");var obs=tool.P("Observation");
+        string key=order.S("ActionId"),id=actor.P("ArmyGuid").Value();
+        if(d.I("MovePairVersion")!=1 || d.P("March").Known() || d.P("SeaForecast").Known() ||
+           !NoDenialVerification(order) || !NoDenialVerification(ticket) ||
+           actor.I("TerritoryIndex")!=origin.I("TerritoryIndex") ||
+           actor.At("OwnCondition.HasGoToAction").ValueKind!=JsonValueKind.False ||
+           actor.P("GoToDestinationTileIndex").ValueKind!=JsonValueKind.Null ||
+           after.P("Military").List("OwnArmies").Where(a=>a.P("ArmyGuid").Value()==id).Take(2).ToArray() is not [var returned] ||
+           ArmyMark(actor)!=ArmyMark(returned) || returned.At("OwnCondition.OwnRosterVerified").ValueKind!=JsonValueKind.True ||
+           returned.I("UnitsTotalCount")!=returned.List("Units").Count() ||
+           returned.List("Units").Any(u=>u.P("UnitGuid").ValueKind!=JsonValueKind.Number ||
+               !PositiveId(u.P("UnitGuid").GetRawText())) ||
+           new[]{actor,returned}.Any(a=>a.P("ArmyGuid").ValueKind!=JsonValueKind.Number ||
+               a.P("State").ValueKind!=JsonValueKind.String || !IsReadyFlag(a,"IsLocked") ||
+               new[]{"GoToDestinationTileIndex","GoToDestinationTurn"}.Any(k=>a.P(k).ValueKind==JsonValueKind.Undefined)) ||
+           !DeniedSelection(obs,"Input",key,actor,actor) || !DeniedSelection(obs,"Returned",key,returned,actor))return false;
+
+        // Only the input can justify the absence of host observations. The host emits details
+        // even for a visible foreign occupant whose tile has no army marker.
+        var military=before.P("Military");int tile=dest.I("TileIndex");
+        var foreign=military.List("VisibleForeignArmies").ToArray();
+        if(!HasRows(before.P("Map"),"ExploredTerritories") || !HasRows(before.P("Diplomacy"),"MajorRelations") ||
+           dest.P("VisibleArmyGuid").ValueKind!=JsonValueKind.Number || dest.P("VisibleArmyGuid").GetRawText()!="0" ||
+           dest.P("DistrictName").ValueKind is not (JsonValueKind.String or JsonValueKind.Null) || dest.S("DistrictName")!="" ||
+           !HasRows(before,"Settlements") || before.List("Settlements").Any(s=>!HasRows(s,"Districts") ||
+               s.List("Districts").Any(row=>row.I("TileIndex")==tile)) ||
+           dest.P("NodeFlags").ValueKind is not (JsonValueKind.String or JsonValueKind.Null) ||
+           new[]{"ClimbWall","CannotClimbFortification","CannotCrossHostileFortifications"}
+               .Any(flag=>dest.S("NodeFlags").Contains(flag,StringComparison.OrdinalIgnoreCase)) ||
+           !IsReadyFlag(dest,"IsWater") || !IsReadyFlag(actor,"CanMoveOnWater") ||
+           (dest.B("IsWater") ? !actor.B("CanMoveOnWater") : actor.S("SpawnType")=="Maritime") ||
+           !actor.List("Units").Any(u=>u.P("MovementRatio").D()>0) || foreign.Any(a=>a.I("TileIndex")==tile) ||
+           !HasRows(military,"ActiveBattles") || military.List("ActiveBattles").Any(b=>
+               b.P("ViewerTurn").List("VisibleFortifications").Any(f=>f.I("TileIndex")==tile) ||
+               !b.B("IsFinished") && b.P("ViewerTurn").List("VisibleArenaTiles").Any(t=>t.D()==tile)))return false;
+
+        if(!HasRows(origin,"Neighbors"))return false;
+        foreach(var edge in origin.List("Neighbors")){
+            if(edge.I("TileIndex")==tile){
+                if(edge.P("HasRidge").Known() && edge.P("HasRidge").ValueKind!=JsonValueKind.False ||
+                    origin.P("Elevation").D()==null || origin.P("Elevation").D()!=dest.P("Elevation").D())return false;
+            }
+            else if(edge.I("TileIndex")>=0 && foreign.Any(a=>a.I("TileIndex")==edge.I("TileIndex")))return false;
+        }
+        return true;
+    }
+
     // The selectors are recomputed from the verified input. The returned observation
     // only bounds the denial. It cannot supply a missing fact for the earlier text.
     static bool DeniedMapText(J tool,J row,J ticket,J before,J after,J actor,J origin,J dest,
@@ -12,12 +77,10 @@ internal sealed partial class Trial
         string key=row.S("ActionId");
         int seat=tool.I("EmpireIndex"),width=before.P("Meta").I("WorldWidth"),height=before.P("Meta").I("WorldHeight");
         var proof=tool.P("Delivery");var obs=tool.P("Observation");
-        bool EmptyVerification(J x)=>x.P("VerificationMessage").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
-            x.P("VerificationMessage").ValueKind==JsonValueKind.String && x.S("VerificationMessage")=="";
         if(proof.I("MovePairVersion")!=1 || !QueueReceiptKey(tool.S("ReceiptId")) || row.S("PhaseKind")!="Interactive" ||
            row.I("SubPhase")!=row.I("Round") || seat is <0 or >3 || !UniqueKeys(ticket) ||
            row.P("SubmittedTargetTile").Known() || ticket.P("SubmittedTargetTile").Known() ||
-           !EmptyVerification(row) || !EmptyVerification(ticket) ||
+           !NoDenialVerification(row) || !NoDenialVerification(ticket) ||
            new[]{"March","OrderText","MovementAlert","ReadAlert","PanelAlert"}.Any(x=>proof.P(x).Known()) ||
            new[]{before,after}.Any(v=>v.At("Meta.BridgeVersion").Value()!="0.6.20" ||
                v.P("Meta").I("NumberOfMajorEmpires")!=4 || !IsReadyFlag(v.P("Meta"),"WorldWrap") ||
@@ -37,14 +100,8 @@ internal sealed partial class Trial
                new[]{"GoToDestinationTileIndex","GoToDestinationTurn"}.Any(k=>a.P(k).ValueKind!=JsonValueKind.Null) ||
                a.I("UnitsTotalCount")<=0 || a.I("UnitsTotalCount")!=a.List("Units").Count() ||
                a.List("Units").Any(u=>u.P("MovementRatio").D() is not (>0 and <=1) ||
-                   u.P("UnitGuid").ValueKind!=JsonValueKind.Number || !PositiveId(u.P("UnitGuid").GetRawText())) ||
-               obs.P(side).List("Selections").ToArray() is not [var choice] || choice.S("ActionId")!=key ||
-               choice.List("Armies").ToArray() is not [var read] ||
-               new[]{"ArmyGuid","TileIndex","State","IsLocked","GoToDestinationTileIndex","GoToDestinationTurn"}
-                   .Any(k=>read.P(k).ValueKind!=a.P(k).ValueKind || !SameData(read.P(k),a.P(k))))return false;
-            var ids=a.List("Units").Select(u=>u.P("UnitGuid").GetRawText()).ToArray();
-            return ids.SequenceEqual(read.List("Members").Select(x=>x.GetRawText())) &&
-                ids.Order().SequenceEqual(actor.List("Units").Select(u=>u.P("UnitGuid").GetRawText()).Order());
+                   u.P("UnitGuid").ValueKind!=JsonValueKind.Number || !PositiveId(u.P("UnitGuid").GetRawText())))return false;
+            return DeniedSelection(obs,side,key,a,actor);
         }
         if(!Endpoint(before,"Input") || !Endpoint(after,"Returned") ||
            !RefusedMapFacts(before,actor,origin,dest,false,out var first))return false;
@@ -75,21 +132,27 @@ internal sealed partial class Trial
     }
 
     // No successful tool, native post or positive transit receipt enters this table.
-    sealed record DeniedMapPair(TransitEcho Echo,bool Standalone);
+    sealed record DeniedMapPair(TransitEcho Echo,bool Standalone,bool ClockedPlain);
     readonly Dictionary<J,DeniedMapPair> deniedMapPairs=[];
     readonly Dictionary<J,bool> deniedMapWindows=[];
 
-    bool StageDeniedMap(J tool,J order,J ticket,J before,J after,string body)
+    bool StageDeniedMap(J tool,J order,J ticket,J before,J after,string body,bool clockedPlain=false)
     {
         string key=tool.S("ReceiptId");
-        if(!HasPlainMoveGuide(body) || !body.Contains(DeniedMapIntro,StringComparison.Ordinal) ||
+        bool detailed=body.Contains(DeniedMapIntro,StringComparison.Ordinal);
+        if(clockedPlain && (exactDeniedGuides.Contains(tool) || body.Contains(DeniedMapStop,StringComparison.Ordinal) ||
+            !QueueReceiptKey(key) || tool.P("Delivery").I("MovePairVersion")!=1 ||
+            order.S("PhaseKind")!="Interactive" || order.I("SubPhase")!=order.I("Round") ||
+            !UniqueKeys(order) || !UniqueKeys(ticket) || !UniqueKeys(tool) ||
+            new[]{before,after}.Any(x=>x.At("Meta.BridgeVersion").Value()!="0.6.20")))return false;
+        if(!HasPlainMoveGuide(body) || detailed==clockedPlain ||
            !transitEchoes.TryGetValue(tool,out var q) || !q.Immediate || q.Issued!=tool.I("ProviderCallSequence") ||
            q.Received<=q.Issued || q.Round!=tool.I("Round")+1 || q.ActionSha!=Digest(tool.S("ToolCallId")) ||
            q.ReceiptSha!=Digest(key) || !PlainMoveGuideText(tool,order,ticket,before,after,body) ||
            tools.Count(x=>x.S("ReceiptId").Same(key))!=1 || orders.Count(x=>x.S("ReceiptId").Same(key))!=1 ||
            orders.Count(x=>x.I("Turn")==tool.I("Turn") && x.I("EmpireIndex")==tool.I("EmpireIndex") &&
              (x.S("ToolCallId")==tool.S("ToolCallId") || x.S("ActionId")==order.S("ActionId")))!=1)return false;
-        return deniedMapPairs.TryAdd(tool,new(q,exactDeniedGuides.Remove(tool)));
+        return deniedMapPairs.TryAdd(tool,new(q,exactDeniedGuides.Remove(tool),clockedPlain));
     }
 
     // Reached through NoteTransitRelease only after the sender digest order, tool
@@ -99,6 +162,7 @@ internal sealed partial class Trial
         if(!deniedMapPairs.TryGetValue(tool,out var pending))return;
         bool Check(){
             var q=pending.Echo;var d=tool.P("Delivery");
+            if(pending.ClockedPlain && from.S("RequestedModel")==RelayModel && !from.P("BudgetCheck").B("Enforced"))return false;
             if(!finalBlock || q.Tools!=count || index<0 || index>=count || q.Issued!=from.I("CallSequence") ||
                q.Received!=to.I("CallSequence") || q.Round!=to.I("Round") ||
                VerifiedBody(d,wire) is not {} signed)return false;
@@ -155,7 +219,7 @@ internal sealed partial class Trial
             bool ok=deniedMapWindows.TryGetValue(tool,out bool exact) && exact &&
                 Signed(entry.Echo.Issued) && Signed(entry.Echo.Received);
             void Note(string key)=>CheckValue("MoveDeniedFeedback",tool.I("Turn"),tool.I("EmpireIndex"),tool.I("Round"),
-                tool.P("Delivery").I("InputFrame"),key,"1",ok?"1":"0",ok?null:"Unbound");
+                tool.P("Delivery").I("InputFrame"),key,"1",ok?"1":"0",ok || entry.ClockedPlain?null:"Unbound");
             Note("NoPost");if(ok){Note("Input");Note("Live");}
         }
         deniedMapPairs.Clear();deniedMapWindows.Clear();

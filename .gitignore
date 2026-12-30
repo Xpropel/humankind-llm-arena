@@ -21,6 +21,14 @@
 !/tools/**/*.csproj
 !/tools/verify_source.cjs
 !/tools/Observer/*.cjs
+!/tools/Observer/atlas/Atlas.md
+!/tools/Observer/atlas/arena.html
+!/tools/Observer/atlas/arena.js
+!/tools/Observer/atlas/arena.css
+!/tools/Observer/atlas/survey.cjs
+!/tools/Observer/atlas/landscape.cjs
+!/tools/Observer/atlas/observer.cjs
+!/tools/Observer/atlas/atlas-check.cjs
 !/tools/ScenarioBank/*.js
 !/tools/ScenarioBank/*.cjs
 !/tools/ScenarioBank/*.html

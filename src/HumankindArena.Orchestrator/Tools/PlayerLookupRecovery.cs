@@ -177,11 +177,44 @@ internal static class PlayerLookupRecovery
             "Check the military panel for current upgrade eligibility. This read-only lookup sent no order.";
     }
 
+    // A display label is a suggestion only. Let the next read select the exact
+    // key published by this empire. Never retry or synthesize a section here.
+    private static string AxisDirection(DefinitionInspectionRequestDto request,DefinitionInspectionDto error,
+        EmpireCompleteHumanView view)
+    {
+        if(error.CacheHit || error.SandboxFrame!=view.Meta.SandboxFrame ||
+            error.FailureReason!=DefinitionInspectionCodes.FailureReasonDefinitionNotFound ||
+            error.DefinitionName!=request.DefinitionName || request.ChoiceName!="" ||
+            request.ContextCityId!="" || request.ContextUnitId!="" || request.ContextArmyId!="" ||
+            request.ContextTileIndex!=-1 || request.DurationTurns.HasValue ||
+            (error.Message??"").StartsWith("AmbiguousDefinition",StringComparison.Ordinal) ||
+            view.CultureAndCivics is not {AxesUnlocked:true,IdeologicalAxes:{Count:>0} axes} ||
+            !Safe(request.DefinitionName))return "";
+        var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        IdeologicalAxisDto? candidate=null;
+        foreach(var axis in axes)
+        {
+            if(axis==null || !LiveSocietyReadout.IsAxisKey(axis.AxisName) || !ids.Add(axis.AxisName) ||
+                string.Equals(axis.AxisName,request.DefinitionName,StringComparison.OrdinalIgnoreCase))return "";
+            // A mistyped prefix can match only the complete suffix of a visible key.
+            // Never construct the suggested engine ID from the submitted string.
+            bool prefix=request.DefinitionName.StartsWith("Ideology_",StringComparison.Ordinal) &&
+                request.DefinitionName["Ideology_".Length..]==axis.AxisName["IdeologicalAxis_".Length..];
+            if(!prefix && axis.LocalizedAxisName!=request.DefinitionName)continue;
+            if(candidate!=null || !axis.IsActive)return "";
+            candidate=axis;
+        }
+        return candidate==null?"":$"\nYour civics panel lists this axis as definitionName=\"{candidate.AxisName}\". "+
+            "Use the exact key for the next lookup.";
+    }
+
     public static string Hint(DefinitionInspectionRequestDto request,DefinitionInspectionDto error,
         EmpireCompleteHumanView view,string code)
     {
         if(code!="DefinitionNotFound" || error.Succeeded || !DefinitionInspectionSession.MatchesRequest(request,error,view) ||
             view.UnavailableSections?.Count!=0)return "";
+        if(request.DefinitionType is DefinitionInspectionCodes.DefinitionTypeIdeology or DefinitionInspectionCodes.DefinitionTypeIdeologySection)
+            return AxisDirection(request,error,view);
         if(request.DefinitionType==DefinitionInspectionCodes.DefinitionTypeDiplomacy &&
             request.DefinitionName=="Alliance" && request.ChoiceName=="" && request.ContextCityId=="" &&
             request.ContextArmyId=="" && request.ContextUnitId=="" && request.ContextTileIndex==-1 &&

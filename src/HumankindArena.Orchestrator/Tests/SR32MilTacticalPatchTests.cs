@@ -9,7 +9,7 @@ using HumankindArena.PlayerScope;
 namespace HumankindArena.Orchestrator;
 
 /// <summary>
-/// SR-32 tactical suite (FinalIndependentReview F14 — 66-战斗2966等待实证.csv):
+/// SR-32 tactical suite for battle 2966 wait evidence in FinalIndependentReview F14, report 66.
 /// - SR32-MT-1: Unchanged opponent-turn manual battle skips redundant LLM polls and preserves PlayerRoundsPerTurn
 ///   while waking immediately when control returns (async StopOrWaitPassiveBattleAsync proof).
 /// - SR32-MT-2: VisibleWakeDigest changes on CurrentRound, EmpirePlayingIndex, visible unit tile/HP,

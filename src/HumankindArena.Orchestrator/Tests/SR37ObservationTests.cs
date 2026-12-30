@@ -39,6 +39,7 @@ public static partial class ArchitectureUnitTests
         RunTrialPauseBindings(run);
         RunPublicStarFormulaTests(run);
         RunLookupDirections274(run);
+        RunAxisDirections290(run);
         RunCampUpgradePriceChecks(run);
         RunAttachmentChecks(run);
         RunFoundingTransitChecks(run);

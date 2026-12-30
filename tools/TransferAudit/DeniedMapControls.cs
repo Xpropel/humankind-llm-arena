@@ -155,17 +155,25 @@ internal sealed partial class Trial
 
         // Mimic the receipt pipeline without files. The sibling is an independent
         // positive move-shaped record. It cannot provide this tool's ticket or text.
-        bool Released(string mode,J? budget=null,J? envelope=null,string? suffix=null){
+        bool Released(string mode,J? budget=null,J? envelope=null,string? suffix=null,bool plain=false,
+            bool dispatch=false,Action<JsonNode>? changeTool=null,Action<JsonNode>? changeInput=null,
+            Action<JsonNode>? changeReturn=null,bool expectMismatch=false){
             var other=D(new{Turn=39,EmpireIndex=2,Round=6,ProviderCallSequence=32,ToolCallId="go",ToolName=move,
                 ArgumentsJson=argument.Replace("1267","9988"),OrderRows=1,Succeeded=true,VerifiedActions=1,
                 ReceiptId="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"});
-            bool last=mode is "tick" or "wrong-clock" or "new" or "sole" or "buried" or "older-block";
-            string body=mode=="new"?basic+extra:basic;
+            bool last=plain ? mode is not ("nonterminal" or "peer-clock" or "crossed-slot") : mode is "tick" or "wrong-clock" or "new" or "sole" or "buried" or "older-block";
+            string body=plain?start+advice+selector:mode=="new"?basic+extra:basic;
+            J ClearAccess(J v)=>edit(v,n=>n["Diplomacy"]!["MajorRelations"]=new JsonArray());
+            J sourceView=plain && mode!="erased"?ClearAccess(a):a;
+            J returnedView=plain?ClearAccess(z):z;
             J selected=Tool(body);
+            if(changeTool!=null)selected=edit(selected,changeTool);
+            if(changeInput!=null)sourceView=edit(sourceView,changeInput);
+            if(changeReturn!=null)returnedView=edit(returnedView,changeReturn);
             J[] batch=last ? [other,selected] : [selected,other];
             if(mode=="sole")batch=[selected];
             string[] digests=batch.Select(x=>ToolDigest(x.S("ToolCallId"),move,x.S("ArgumentsJson"))).ToArray();
-            if(mode=="reorder")Array.Reverse(digests);
+            if(mode is "reorder" or "crossed-slot")Array.Reverse(digests);
             J Call(int n,int r)=>D(new{Turn=39,EmpireIndex=2,Round=r,SubPhaseIndex=1,SubPhase=1,PhaseKind="Interactive",
                 CallIndexWithinTurn=r,CallSequence=n,RequestedModel="fixture",ServedModel="fixture",
                 WireMatches=true,StreamRequested=false,SseChunkCount=0,Succeeded=true,ParseSucceeded=true,HttpStatusCode=200,
@@ -199,8 +207,11 @@ internal sealed partial class Trial
             var tr=new Trial(new TransitControl(mode=="twice" ? [row,row] : [row],batch),stream,true);
             if(TransitRecipient(left,right,selected,stream,batch.Length,body) is not {} pair)return false;
             tr.transitEchoes.Add(selected,pair);
-            tr.RecordDeniedGuide(selected,left,right,stream,next,batch,body);
-            if(!tr.StageDeniedMap(selected,row,primary,a,z,body))return false;
+            tr.RecordDeniedGuide(selected,left,right,stream,next,batch,body,prev);
+            bool staged=dispatch
+                ? tr.DispatchPlainGuide([pre,sibling,post],pre,post,selected,row,primary,sourceView,returnedView,body)
+                : tr.StageDeniedMap(selected,row,primary,sourceView,returnedView,body,clockedPlain:plain);
+            if(!staged)return false;
             void Wire()=>tr.NoteTransitRelease(left,right,prev,next,stream,batch,new(){move},[]);
             Wire();if(mode=="repeat")Wire();
             foreach(int n in new[]{32,35}){
@@ -208,6 +219,8 @@ internal sealed partial class Trial
                 tr.mixedChecks.Add(new(n,2,"Fixture",true,true,true,true,mode!=(n==32?"source":"receiver")));
             }
             tr.CompleteDeniedGuides();tr.CompleteDeniedGuides();
+            if(expectMismatch)return tr.checks is [{Stage:"MoveDeniedFeedback",Key:"NoPost",Status:"Mismatch"}] &&
+                tr.directTargets.Count==0 && !tr.routeReleases.ContainsKey(selected);
             return tr.checks.Count==3 && tr.checks.All(c=>c.Stage=="MoveDeniedFeedback" && c.Status=="Match") &&
                 tr.checks.Select(c=>c.Key).SequenceEqual(new[]{"NoPost","Input","Live"}) && tr.directTargets.Count==0 &&
                 !tr.routeReleases.ContainsKey(selected);
@@ -242,6 +255,17 @@ internal sealed partial class Trial
             !Clock(edit(sender,n=>n["BudgetCheck"]!["PreflightViolation"]="pre"),notice) &&
             !Clock(edit(sender,n=>n["BudgetCheck"]!["PostflightViolation"]="post"),notice) &&
             !Clock(edit(sender,n=>n["BudgetCheck"]!["WireCompaction"]="later"),notice),"budget-guard");
+        // These are signed denials in the last slot, with a verifiable clock.
+        // A naked body uses the original receiver path and cannot pass here.
+        C(Released("tick",plain:true),"plain-clock-batch");
+        C(Released("sole",plain:true,suffix:Tick(7)),"plain-clock-only");
+        C(Released("sole",sender,message,notice,plain:true),"plain-earned-advisory");
+        C(!Released("sole",sender,message,Tick(7),plain:true),"plain-stripped-advisory");
+        C(!Released("sole",SourceCall(boundary+1),message,notice,plain:true),"plain-unearned-advisory");
+        C(!Released("sole",sender,message,notice+" ",plain:true),"plain-extra-tail");
+        foreach(string mode in new[]{"bare","wrong-clock","nonterminal","buried","older-block","twice","bad-echo",
+            "gap","skipped","swap","source","receiver","repeat","erased","wrong-seat","reorder"})
+            C(!Released(mode,plain:true,suffix:mode=="bare"?null:mode=="wrong-clock"?Tick(8):Tick(7)),"plain-reject-"+mode);
         C(Released("sole",sender,message,notice),"sole-advisory");
         C(Released("sole",SourceCall(boundary+1),message,Tick(7)),"sole-clock");
         C(Released("peer-clock",sender,message,notice),"nonterminal-sibling-advisory");
@@ -258,5 +282,83 @@ internal sealed partial class Trial
             TextRetirementClock(prev9.List("messages").Last(),tick9,39,2,9,339,"","",false),"wide-clock-budget");
         foreach(string mode in new[]{"gap","skipped","wrong-seat","wrong-clock","nonterminal","tamper","swap","twice",
             "bad-echo","repeat","source","receiver","reorder"})C(!Released(mode),"blocked-"+mode);
+
+        // Go through the same legacy-or-clocked decision as CheckDeclinedMove. Calling
+        // StageDeniedMap alone would miss a bare last slot taken by the historical path.
+        bool Route(string mode,J? from,J? sent,string? tail,Action<JsonNode>? changeTool=null,
+            Action<JsonNode>? changeInput=null,Action<JsonNode>? changeReturn=null,bool mismatch=false)=>
+            Released(mode,from,sent,tail,plain:true,dispatch:true,changeTool:changeTool,changeInput:changeInput,
+                changeReturn:changeReturn,expectMismatch:mismatch);
+        C(Route("sole",sender,message,notice) && Route("tick",sender,message,notice) &&
+            Route("sole",SourceCall(boundary+1),message,Tick(7)),"dispatch-clock");
+        C(Route("sole",sender,message,"",mismatch:true) && Route("tick",sender,message,"",mismatch:true) &&
+            Route("sole",sender,message,Tick(7),mismatch:true),"dispatch-no-advisory-bypass");
+        C(Route("sole",SourceCall(boundary+1),message,"") &&
+            Route("peer-clock",sender,message,notice),"dispatch-bare-allowed");
+        C(Route("sole",null,null,"",n=>{
+            n["Delivery"]!.AsObject().Remove("MovePairVersion");
+            foreach(var side in new[]{"Input","Returned"})n["Observation"]![side]!.AsObject().Remove("Selections");
+        }),"dispatch-legacy-bare");
+        C(!Route("sole",sender,message,notice+" ") && !Route("sole",sender,message,Tick(8)+reminder) &&
+            !Route("nonterminal",sender,message,notice) && !Route("sole",sender,prev9,"") &&
+            !Route("sole",edit(sender,n=>n.AsObject().Remove("BudgetCheck")),message,Tick(7)) &&
+            !Route("crossed-slot",sender,message,"") &&
+            !Route("sole",edit(sender,n=>n.AsObject().Remove("BudgetCheck")),message,"") &&
+            !Route("sole",edit(sender,n=>n["BudgetCheck"]!["EstimatedInputTokens"]=1),message,""),
+            "dispatch-bad-tail-or-proof");
+        foreach(string mode in new[]{"gap","skipped","swap","repeat","wrong-seat","source","receiver","reorder","bad-echo","buried"})
+            C(!Route(mode,sender,message,notice),"dispatch-window-"+mode);
+
+        JsonNode Selected(JsonNode n,string side)=>n["Observation"]![side]!["Selections"]![0]!;
+        JsonNode Members(JsonNode n,string side)=>Selected(n,side)["Armies"]![0]!["Members"]!;
+        foreach(string side in new[]{"Input","Returned"}){
+            foreach(var change in new Action<JsonNode>[]{
+                n=>n["Observation"]![side]!.AsObject().Remove("Selections"),
+                n=>Selected(n,side)["ActionId"]="other",
+                n=>Selected(n,side)["Armies"]![0]!["ArmyGuid"]=9988,
+                n=>Selected(n,side)["Armies"]![0]!["TileIndex"]=1781,
+                n=>Members(n,side)[0]=88,n=>Members(n,side)[0]="77",n=>Members(n,side).AsArray().Add(77)})
+                C(!Route("sole",sender,message,notice,change),"dispatch-selection-"+side+"-"+ ++k);
+        }
+        C(!Route("sole",sender,message,notice,n=>Members(n,"Returned")[0]=91,
+            changeReturn:n=>Own(n)["Units"]![0]!["UnitGuid"]=91),"dispatch-replaced-member");
+        void PairUnits(JsonNode n,bool reverse){
+            Own(n)["UnitsTotalCount"]=2;
+            Own(n)["Units"]=JsonSerializer.SerializeToNode(new[]{
+                new{UnitGuid=reverse?91:77,MovementRatio=1},new{UnitGuid=reverse?77:91,MovementRatio=1}});
+        }
+        C(Route("sole",sender,message,notice,n=>{
+            Members(n,"Input").AsArray().Add(91);
+            Members(n,"Returned").AsArray().Insert(0,91);
+        },n=>PairUnits(n,false),n=>PairUnits(n,true)),"dispatch-member-order");
+        foreach(var change in new Action<JsonNode>[]{
+            n=>n["Delivery"]!["March"]=new JsonObject(),n=>n["Delivery"]!["BodySha256"]=Digest("other"),
+            n=>n["Delivery"]!["BodyChars"]=4,n=>n["Delivery"]!["ReturnedObservation"]=44,
+            n=>n["Delivery"]!.AsObject().Remove("MovePairVersion"),n=>n["ReceiptId"]="wrong"})
+            C(!Route("sole",sender,message,notice,change),"dispatch-proof-"+ ++k);
+
+        void Occupant(JsonNode n,int tile)=>n["Military"]!["VisibleForeignArmies"]=JsonSerializer.SerializeToNode(new[]{
+            new{ArmyGuid=9922,OwnerEmpireIndex=0,TileIndex=tile,Column=tile%76,Row=tile/76,IsInvisible=false}});
+        void Arena(JsonNode n,int tile)=>n["Military"]!["ActiveBattles"]=JsonSerializer.SerializeToNode(new[]{
+            new{BattleGuid=2121,IsFinished=false,BattleState="Deployment",ViewerTurn=new{EmpireIndex=2,BattleState="Deployment",
+                VisibleArenaTiles=new[]{tile},VisibleReinforcementEdges=Array.Empty<int>()}}});
+        void Edge(JsonNode n,bool ridge,int elevation){
+            CellAt(n,0)["Neighbors"]=JsonSerializer.SerializeToNode(new[]{new{TileIndex=1623,Column=27,Row=21,HasRidge=ridge}});
+            CellAt(n,0)["Elevation"]=1;CellAt(n)["Elevation"]=elevation;
+        }
+        foreach(var change in new Action<JsonNode>[]{
+            n=>CellAt(n)["DistrictName"]="Extension_Demo",
+            n=>n["Settlements"]=JsonSerializer.SerializeToNode(new[]{new{Districts=new[]{new{
+                TileIndex=1623,Column=27,Row=21,IsFortified=false}}}}),
+            n=>CellAt(n)["NodeFlags"]="CannotCrossHostileFortifications",
+            n=>CellAt(n)["VisibilityState"]="ExploredFogged",n=>CellAt(n)["VisibleArmyGuid"]=98,
+            n=>Occupant(n,1623),n=>Arena(n,1623),n=>Own(n)["Units"]![0]!["MovementRatio"]=0,
+            n=>{CellAt(n)["IsWater"]=true;Own(n)["CanMoveOnWater"]=false;},n=>Own(n)["SpawnType"]="Maritime",
+            n=>Edge(n,true,1),n=>Edge(n,false,2),
+            n=>{Occupant(n,1777);n["Map"]!["ExploredHexTiles"]!.AsArray().Add(JsonSerializer.SerializeToNode(Cell(1777,7,9922)));}})
+            C(!Route("sole",sender,message,notice,changeInput:change),"dispatch-detail-"+ ++k);
+        C(Route("sole",sender,message,notice,changeInput:n=>{Arena(n,100);Occupant(n,285);}) &&
+            Route("sole",sender,message,notice,changeReturn:n=>CellAt(n)["DistrictName"]="Extension_Demo"),
+            "dispatch-input-only");
     }
 }

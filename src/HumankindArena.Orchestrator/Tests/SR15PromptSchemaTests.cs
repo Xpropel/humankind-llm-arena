@@ -13,7 +13,7 @@ namespace HumankindArena.Orchestrator;
 /// <summary>
 /// SR-15 tests covering:
 /// - B06: city-coupled same-city worker transfer pairs &amp; per-city spawnType descriptions
-///   (matching IndependentReview-SR10 SchemaLive/Program.cs and 18-工人与出生点按城市验证.csv).
+///   (matching the SR10 schema review of worker and spawn options by city).
 /// - Section IX / R09: dynamic 700,000-token / 2,800,000-char effective budget per model config
 ///   while preserving legacy R46/MR02/MR28 570K/1.25M defaults intact.
 /// </summary>
@@ -58,14 +58,14 @@ public static class SR15PromptSchemaTests
                 $"Expected toJob=[science], got [{string.Join(",", ReadEnum(p, "toJob"))}].");
             string jobDesc = p["properties"]!["job"]!["description"]!.GetValue<string>();
             string toJobDesc = p["properties"]!["toJob"]!["description"]!.GetValue<string>();
-            foreach (string d in new[] { jobDesc, toJobDesc })
-            {
-                Assert(d.Contains("Global enum describes parameter type across cities; per-city valid moves:", StringComparison.Ordinal) &&
-                       d.Contains("903(Food 9/9, Industry 19/19, Money 14/14, Science 18/19: food>science; industry>science; money>science)", StringComparison.Ordinal) &&
-                       d.Contains("1550(Food 10/10, Industry 29/29, Money 17/17, Science 17/17: none)", StringComparison.Ordinal) &&
-                       d.Split(" Live note:").Length == 2,
-                    $"Unexpected per-city worker description: {d}");
-            }
+            Assert(jobDesc.Contains("Global enum describes parameter type across cities; per-city valid moves:", StringComparison.Ordinal) &&
+                   jobDesc.Contains("903(Food 9/9, Industry 19/19, Money 14/14, Science 18/19: food>science; industry>science; money>science)", StringComparison.Ordinal) &&
+                   jobDesc.Contains("1550(Food 10/10, Industry 29/29, Money 17/17, Science 17/17: none)", StringComparison.Ordinal) &&
+                   jobDesc.Split(" Live note:").Length == 2 &&
+                   toJobDesc.Split(" Live note:").Length == 2 &&
+                   toJobDesc.EndsWith("See job for transfers and limits by city.", StringComparison.Ordinal) &&
+                   !toJobDesc.Contains("903(") && !toJobDesc.Contains("1550("),
+                   "Worker details must be complete under job and referenced from toJob.");
 
             // Cross-city non-overlapping slots (City A has only full Food workers; City B has only empty Food capacity) -> 0 valid same-city pairs, no empty enum.
             var splitView = BuildBaseView();
@@ -139,7 +139,8 @@ public static class SR15PromptSchemaTests
             string spDesc = p["properties"]!["spawnType"]!["description"]!.GetValue<string>();
             string cDesc = p["properties"]!["cityId"]!["description"]!.GetValue<string>();
             Assert(spDesc.Contains("Ready spawn types with unselected alternatives: Land, Maritime.", StringComparison.Ordinal) &&
-                   spDesc.Contains("Per-city: [818: Land, Maritime]; [903: Land].", StringComparison.Ordinal) &&
+                   spDesc.EndsWith("See cityId for types and listed coordinates.", StringComparison.Ordinal) &&
+                   !spDesc.Contains("[818:") && !spDesc.Contains("[903:") &&
                    spDesc.Split(" Live note:").Length == 2 &&
                    cDesc.Contains("[818: Land, Maritime]; [903: Land]", StringComparison.Ordinal) &&
                    cDesc.Split(" Live note:").Length == 2,

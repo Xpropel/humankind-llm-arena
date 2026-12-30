@@ -29,6 +29,7 @@ public static class SR18CityEconPatchTests
 {
     public static void Register(Action<string, Action> run)
     {
+        R290ContextTests.Register(run);
         run("SR18-CEP-1 (B06): EnrichCityWorkers adds occ/vac/maxMov, blocks Captured Industry/Science, handles incomplete sibling, gates availability", () =>
         {
             var view = BaseView(0, 296, 18);
@@ -42,17 +43,16 @@ public static class SR18CityEconPatchTests
 
             string jobDesc = p["properties"]!["job"]!["description"]!.GetValue<string>();
             string toJobDesc = p["properties"]!["toJob"]!["description"]!.GetValue<string>();
-            foreach (string d in new[] { jobDesc, toJobDesc })
-            {
-                Assert(d.Contains("Global enum describes parameter type across cities; per-city valid moves:", StringComparison.Ordinal) &&
-                       d.Contains("903(Food 9/9, Industry 19/19, Money 14/14, Science 18/19: food>science; industry>science; money>science)", StringComparison.Ordinal) &&
-                       d.Contains("1550(Food 10/10, Industry 29/29, Money 17/17, Science 17/17: none)", StringComparison.Ordinal) &&
-                       d.Contains("1820(Food 1/2, Industry 0/3, Money 2/3, Science 0/3: food>money; money>food)", StringComparison.Ordinal) &&
-                       d.Contains("captured:toJob=food|money_only", StringComparison.Ordinal) &&
-                       d.Contains("occ=60/61, vac=1, maxMov=1", StringComparison.Ordinal) &&
-                       d.Split(" Live note:").Length == 2,
-                    $"Unexpected SR18 worker description:\n{d}");
-            }
+            Assert(jobDesc.Contains("Global enum describes parameter type across cities; per-city valid moves:", StringComparison.Ordinal) &&
+                   jobDesc.Contains("903(Food 9/9, Industry 19/19, Money 14/14, Science 18/19: food>science; industry>science; money>science)", StringComparison.Ordinal) &&
+                   jobDesc.Contains("1550(Food 10/10, Industry 29/29, Money 17/17, Science 17/17: none)", StringComparison.Ordinal) &&
+                   jobDesc.Contains("1820(Food 1/2, Industry 0/3, Money 2/3, Science 0/3: food>money; money>food)", StringComparison.Ordinal) &&
+                   jobDesc.Contains("captured:toJob=food|money_only", StringComparison.Ordinal) &&
+                   jobDesc.Contains("occ=60/61, vac=1, maxMov=1", StringComparison.Ordinal) &&
+                   jobDesc.Split(" Live note:").Length == 2 && toJobDesc.Split(" Live note:").Length == 2 &&
+                   toJobDesc.EndsWith("See job for transfers and limits by city.", StringComparison.Ordinal) &&
+                   !toJobDesc.Contains("occ=") && !toJobDesc.Contains("903(") && !toJobDesc.Contains("1820("),
+                   "A transfer limit or captured-city restriction was lost or duplicated.");
 
             // Incomplete sibling city keeps enums fail-open while still annotating healthy sibling.
             var mixedView = BaseView(0, 296, 18);
@@ -131,9 +131,10 @@ public static class SR18CityEconPatchTests
             string cDesc = p["properties"]!["cityId"]!["description"]!.GetValue<string>();
             Assert(spDesc.Contains("Global enum describes parameter type across cities only.", StringComparison.Ordinal) &&
                    spDesc.Contains("Ready spawn types with unselected alternatives: Land, Maritime.", StringComparison.Ordinal) &&
-                   spDesc.Contains("Per-city: [818: Land, Maritime]; [903: Land].", StringComparison.Ordinal) &&
-                   spDesc.Contains("Executable (cityId, spawnType@x,y): [818: Land@(1,2); Maritime@(3,4)]; [903: Land@(5,6)]; [999: none].", StringComparison.Ordinal) &&
-                   spDesc.Split(" Live note:").Length == 2 &&
+                   spDesc.EndsWith("See cityId for types and listed coordinates.", StringComparison.Ordinal) &&
+                   !spDesc.Contains("[818:") && !spDesc.Contains("Executable (") &&
+                   spDesc.Split(" Live note:").Length == 2 && cDesc.Split(" Live note:").Length == 2 &&
+                   cDesc.Contains("Cities with ready alternative spawn pins: [818: Land, Maritime]; [903: Land].", StringComparison.Ordinal) &&
                    cDesc.Contains("Executable (cityId, spawnType@x,y): [818: Land@(1,2); Maritime@(3,4)]; [903: Land@(5,6)]; [999: none].", StringComparison.Ordinal),
                 $"Unexpected spawn description:\nspawnType={spDesc}\ncityId={cDesc}");
         });

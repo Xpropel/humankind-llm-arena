@@ -384,7 +384,7 @@ public static partial class ArchitectureUnitTests
                    neItem2.ShortPromptLine.Contains("{0}"),
                 $"#551 An event location became a missing text argument. Got:\n{neItem2?.ShortPromptLine}");
 
-            // (c) #551: Chinese LocalizationArg ("亚述古城") translates cleanly via ZhToEn -> pure English, and pre-substituted non-CJK rawDesc fallback works when args are null
+            // (c) #551: A Chinese settlement name in LocalizationArg translates cleanly via ZhToEn -> pure English, and pre-substituted non-CJK rawDesc fallback works when args are null
             var (_, zhArgDesc) = OfficialEnglishLocalization.ResolveNarrativeEvent(
                 "NarrativeEvent_Regular266", "天使之翼", "在{0}...", new[] { "亚述古城" });
             var (_, rawFallbackDesc) = OfficialEnglishLocalization.ResolveNarrativeEvent(

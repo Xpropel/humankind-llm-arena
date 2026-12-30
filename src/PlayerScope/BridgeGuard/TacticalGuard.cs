@@ -288,7 +288,7 @@ namespace HumankindArena.PlayerScope
                 if (target!=-1 || queue==null || action==Reorder && (reservePosition<1 || reservePosition>queue.Units.Count))return null;
                 q.Target=queue.ReceiptKey();
                 q.ReservePosition=reservePosition;
-                return q;
+                return ReserveQueueChecks.Current(b.ViewerTurn,q) ? q : null;
             }
             if (actor.TileIndex<0 || actor.IsUndeployed)return null;
             // Only end_unit bypasses the native cell cursor. Keep all cell

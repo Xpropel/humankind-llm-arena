@@ -1,11 +1,12 @@
-// Loopback or self-contained export with the main SaveSeries recording.
+// Run each SaveSeries fixture separately. See replay-source.cjs for source IDs and --case.
 "use strict";
 const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs");
+const replay=require("./replay-source.cjs");
 (async()=>{
-    const target=new URL(process.argv[2]||"http://127.0.0.1:18780/");
+    const spec=replay.options("series");
+    const target=new URL(spec.url||"http://127.0.0.1:18780/");
     if(target.protocol!=="file:"&&!["localhost","127.0.0.1","[::1]"].includes(target.hostname))throw Error("Use a local observation service");
-    const branch=process.argv[4]||"\u4e3b\u7ebf";
-    const dest=process.argv[3];if(dest)fs.mkdirSync(dest,{recursive:true});
+    const dest=spec.dir;if(dest)fs.mkdirSync(dest,{recursive:true});
     const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
         channel:process.env.CHROME_BIN?undefined:"chrome",args:["--disable-background-networking"]});
     const errors=[],queries=[];
@@ -33,16 +34,14 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
             assert(await el("#plot").evaluate(c=>c.width>200&&c.height>80));
         };
         await p.goto(target.href);
-        await el("#source option").first().waitFor({state:"attached"});
-        const id=await el("#source option").evaluateAll((opts,text)=>opts.find(x=>x.innerText.includes(text))?.value,branch);
-        assert(id,"expected native archive "+branch);
-        await el("#source").selectOption(id);
+        const replayMenu=await replay.sources(p,spec);
+        await replayMenu.select("source");
         await el("#trends").waitFor();
         await ready(null,"god");
         await graph("#trends");
         assert.equal(await el("#curveValues > div").count(),4);
         const a=+await el("#seekTurn").getAttribute("min"),b=+await el("#seekTurn").getAttribute("max");
-        const linked=branch==="\u6218\u4e89\u5206\u652f";
+        const linked=replay.isLinked(spec,a,b),checked=[];
         const goal=linked?351:a<=300&&b>=300?300:Math.floor((a+b)/2);
         for(const mode of ["money","income","research","population","cities","wars","warCounter","armies","influence","fame"])
             await el('[data-metric="'+mode+'"]').click();
@@ -61,6 +60,8 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
             if(linked){
                 const counter=async name=>{
                     await el('[data-metric="'+name+'"]').click();
+                    const label=name==="warCounter"?"Direct wars":"Wartime rivals";
+                    assert.equal(await el("#curveCaption").textContent(),"T351 · "+label);
                     return await el("#curveValues b").innerText();
                 };
                 const raw=await counter("warCounter");
@@ -68,7 +69,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
                 if(i===2||i===3) {
                     assert.equal(raw.replace(/\s/g,""),(i===2?"0":"2"));
                     assert.equal(opponents.replace(/\s/g,""),(i===2?"1":"3"));
-                    await shot("war"+i);
+                    checked.push(i);await shot("war"+i);
                 }
             }
             if(i===2){
@@ -80,12 +81,15 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
             await p.keyboard.press("Escape");await el("#seekPanel").waitFor({state:"hidden"});
             await p.waitForFunction(()=>document.querySelector("#curveValues").childElementCount===0);
         }
+        assert.deepEqual(checked,linked?[2,3]:[],"Linked-war checks did not cover both seats at T351.");
         await p.keyboard.press("j");
         await el("#curveValues > div").first().waitFor();
         await el("#curveRange").focus();await p.keyboard.press("End");await el("#seekSubmit").click();
         await ready(b,"e3");
         assert.deepEqual(queries,target.protocol==="file:"?[]:["god","e0","e1","e2","e3","e3"]);
+        replayMenu.complete();
         assert.deepEqual(errors,[]);
-        console.log("Passed timeline",a,b,"jump",goal,"all perspectives, 10 indicators, event filters, clear and mobile");
+        console.log("Passed timeline",a,b,"jump",goal,"all perspectives, 10 indicators, event filters, clear and mobile.",
+            linked?"T351 linked-war counts verified for E2 and E3.":"Main series only. Linked-war checks require --case linked-war.");
     }finally{await browser.close();}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

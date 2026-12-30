@@ -51,16 +51,23 @@ public static class DiplomaticTargets
     public static string UnavailableNumber(EmpireCompleteHumanView view)=>
         "ERROR [UnknownDiplomacySelector] Check actions in view_panel(tab=\"diplomacy\"). No order issued. "+Hint(view);
 
-    public static string Hint(EmpireCompleteHumanView view)
+    // The menu is unordered. Keep the original reading order on panels and rejection receipts.
+    public static string Hint(EmpireCompleteHumanView view) => BuildHint(view, menu: false);
+    public static string MenuHint(EmpireCompleteHumanView view) => BuildHint(view, menu: true);
+
+    private static string BuildHint(EmpireCompleteHumanView view, bool menu)
     {
         if (!Current(view))return Template;
         const string noTargets=NumberRule+" "+StaticFilters+" "+Overview;
         if (view.Diplomacy?.MajorRelations==null)return noTargets;
         var snapshotTargets = new List<string>();
         var liveOnlyTargets = new List<string>();
-        foreach (var row in view.Diplomacy.MajorRelations)
+        var permitted = view.Diplomacy.MajorRelations
+            .Select(row => row == null ? null : Selection(view, row.OtherEmpireIndex))
+            .OfType<DiplomaticDetailRequest>();
+        if (menu) permitted = permitted.OrderBy(q => q.Partner);
+        foreach (var q in permitted)
         {
-            if (row==null || Selection(view,row.OtherEmpireIndex) is not { } q)continue;
             string number=q.Partner.ToString(CultureInfo.InvariantCulture);
             snapshotTargets.Add(number);
             snapshotTargets.Add(number+":sphere");

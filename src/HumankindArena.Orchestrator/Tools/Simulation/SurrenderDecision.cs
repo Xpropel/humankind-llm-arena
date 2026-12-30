@@ -42,6 +42,7 @@ internal sealed partial class SurrenderDecision
             view.Diplomacy?.MajorRelations is not {} rows)return;
         atRequest=stamp;
         CaptureReplies(view,stamp);
+        CaptureGifts(view,stamp);
         foreach(var r in rows)
             if(r is {IsAtWar:true} && Read(view,r.OtherEmpireIndex) is {} pair)pairs[r.OtherEmpireIndex]=pair;
     }
@@ -125,6 +126,7 @@ internal sealed partial class SurrenderDecision
     internal void Observe(LlmToolCall call,ToolProcessOutcome result)
     {
         ObserveReply(call,result);
+        ObserveGift(call,result);
         if(!current || call.Name is not ("surrender_terms" or "diplomacy") ||
             result.Succeeded && result.AuditedActions is {Count:0})return;
         if(TurnToolCatalog.TryParseArguments(call.Name,call.ArgumentsJson,out var args) &&
@@ -134,6 +136,7 @@ internal sealed partial class SurrenderDecision
     internal ToolProcessOutcome? Check(GameActionCommandDto cmd,EmpireCompleteHumanView view)
     {
         if(cmd.ActionType=="diplomatic_action")return CheckReply(cmd,view);
+        if(cmd.ActionType=="configure_gift")return CheckGift(cmd,view);
         if(cmd.ActionType!="configure_surrender_terms" ||
             !current && !ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20))return null;
         ToolProcessOutcome Stop()=>new(false,"ERROR [SurrenderReviewChanged] No order sent. "+

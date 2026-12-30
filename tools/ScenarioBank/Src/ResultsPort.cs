@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -68,15 +69,16 @@ public static class ResultsPort
             var item = new List<double?[]>(labels.Length);
             foreach (char lbl in labels)
             {
-                double? x = SafeNumber(row[lbl + "Start"]), y = SafeNumber(row[lbl + "End"]), delta = SafeNumber(row[lbl + "Change"]);
-                Check(Approx(Diff(y, x), delta));
+                double? x = Reading(row, lbl + "Start"), y = Reading(row, lbl + "End");
+                VerifyChange(Diff(y, x), Change(y, x), Reading(row, lbl + "Change"));
                 item.Add(new[] { x, y });
             }
             if (item.Count == 2)
             {
                 double? x = item[0][0], y = item[0][1], u = item[1][0], v = item[1][1];
-                Check((hasInputs || x == u) && Approx(Diff(v, y), SafeNumber(row["EndDifference"])) &&
-                    Approx(Diff(Diff(v, u), Diff(y, x)), SafeNumber(row["ChangeDifference"])));
+                Check(hasInputs || x == u);
+                VerifyChange(Diff(v, y), Change(v, y), Reading(row, "EndDifference"));
+                VerifyChange(Diff(Diff(v, u), Diff(y, x)), ChangeGap(Change(v, u), Change(y, x)), Reading(row, "ChangeDifference"));
             }
             else if (item.Count > 2)
             {
@@ -141,7 +143,7 @@ public static class ResultsPort
                 mObj[mk] = new JsonArray(list.Select(pair => (JsonNode)new JsonArray(ToJsonNum(pair[0]), ToJsonNum(pair[1]))).ToArray());
             dataObj[seatId.ToString()] = mObj;
         }
-        return new JsonObject { ["title"] = title, ["start"] = start, ["end"] = end, ["arms"] = arms, ["data"] = dataObj, ["change"] = change };
+        return WithChanges(new JsonObject { ["title"] = title, ["start"] = start, ["end"] = end, ["arms"] = arms, ["data"] = dataObj, ["change"] = change });
     }
 
     public static JsonObject AttachCrossover(JsonObject item, JsonObject report, IReadOnlyCollection<string> profiles)
@@ -182,7 +184,7 @@ public static class ResultsPort
             foreach (var kv in metricsObj)
             {
                 var expectedPair = kv.Value!.AsArray()[armIdx]!.AsArray();
-                Check(SafeNumber(beforeObj[kv.Key]) == SafeNumber(expectedPair[0]) && SafeNumber(afterObj[kv.Key]) == SafeNumber(expectedPair[1]));
+                Check(Reading(beforeObj, kv.Key) == SafeNumber(expectedPair[0]) && Reading(afterObj, kv.Key) == SafeNumber(expectedPair[1]));
             }
             var stats = new JsonObject();
             var sv = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -254,8 +256,8 @@ public static class ResultsPort
                 var row = new JsonObject { ["Seat"] = int.Parse(sk), ["Metric"] = kv.Key };
                 for (int i = 0; i < sources.Count; i++)
                 {
-                    double? b = SafeNumber(sources[i]["Before"]![sk]![kv.Key]);
-                    double? y = SafeNumber(sources[i]["After"]![sk]![kv.Key]);
+                    double? b = Reading(sources[i]["Before"]![sk]!.AsObject(), kv.Key);
+                    double? y = Reading(sources[i]["After"]![sk]!.AsObject(), kv.Key);
                     Check(b == a);
                     decimal? chg = OutcomesPort.SignedDiff(y, b);
                     string lbl = ArmLabels[i].ToString();
@@ -275,12 +277,85 @@ public static class ResultsPort
         return new JsonObject { ["Schema"] = 1, ["Scope"] = "operator", ["Arms"] = arms, ["ExpectedOpeningDifferences"] = new JsonArray(), ["Rows"] = rows };
     }
 
+    private static double? Reading(JsonObject row, string key) =>
+        row.TryGetPropertyValue(key, out var n) ? SafeNumber(n) : throw Fail();
+
+    private static void VerifyChange(double? estimate, decimal? exact, double? stated)
+    {
+        // Retain the legacy floating-point check. Its tolerance must not turn a real change into zero.
+        Check(Approx(estimate, stated) && exact.HasValue == stated.HasValue);
+        if (exact.HasValue && Math.Sign(exact.Value) != Math.Sign(stated!.Value))
+            Check(exact.Value == 0m && estimate == stated); // A legacy binary subtraction may leave a residual.
+    }
+
+    private static decimal? Change(double? end, double? start)
+    {
+        try
+        {
+            decimal? amount = OutcomesPort.SignedDiff(end, start);
+            if (amount == 0m) Check(end == start);
+            return amount;
+        }
+        catch (OverflowException) { throw Fail(); }
+    }
+
+    private static decimal? ChangeGap(decimal? second, decimal? first)
+    {
+        try { return second - first; }
+        catch (OverflowException) { throw Fail(); }
+    }
+
+    private static JsonNode? DecimalCell(decimal? n) => n.HasValue
+        ? JsonValue.Create(n.Value == 0m ? "0" : n.Value.ToString("0.############################", CultureInfo.InvariantCulture))
+        : null;
+
+    // Keep the original endpoint pairs. Rebuild every display cell, including for older selections.
+    // Decimal text survives the JSON/JavaScript boundary without a second rounding step.
+    private static JsonObject WithChanges(JsonObject item)
+    {
+        var data = item["data"] as JsonObject ?? throw Fail();
+        int count = (item["arms"] as JsonArray ?? throw Fail()).Count;
+        Check(data.Count > 0 && count > 0 && count <= ArmLabels.Length);
+        var deltas = new JsonObject();
+        foreach (var (seat, fields) in data)
+        {
+            if (fields is not JsonObject values || values.Count == 0) throw Fail();
+            var seatDeltas = new JsonObject();
+            foreach (var (key, row) in values)
+            {
+                if (row is not JsonArray pairs || pairs.Count != count) throw Fail();
+                var changes = new decimal?[count];
+                var ends = new double?[count];
+                var cells = new JsonArray();
+                for (int i = 0; i < count; i++)
+                {
+                    if (pairs[i] is not JsonArray pair || pair.Count != 2) throw Fail();
+                    ends[i] = SafeNumber(pair[1]);
+                    changes[i] = Change(ends[i], SafeNumber(pair[0]));
+                    cells.Add(DecimalCell(changes[i]));
+                }
+                if (count == 2)
+                {
+                    cells.Add(DecimalCell(Change(ends[1], ends[0])));
+                    cells.Add(DecimalCell(ChangeGap(changes[1], changes[0])));
+                }
+                seatDeltas[key] = cells;
+            }
+            deltas[seat] = seatDeltas;
+        }
+        item["deltas"] = deltas;
+        return item;
+    }
+
     public static string Render(JsonArray selected, string? watch, string templateHtml)
     {
         if (watch != null) Check(WatchRx.IsMatch(watch));
         var mObj = new JsonObject();
         foreach (var (k, v) in Metrics) mObj[k] = v;
-        var root = new JsonObject { ["items"] = selected.DeepClone(), ["metrics"] = mObj, ["watch"] = watch };
+        var items = selected.DeepClone().AsArray();
+        Check(items.Count > 0);
+        foreach (var item in items) WithChanges(item as JsonObject ?? throw Fail());
+        var root = new JsonObject { ["items"] = items, ["metrics"] = mObj, ["watch"] = watch };
         string payload = root.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })
             .Replace("<", "\\u003c", StringComparison.Ordinal).Replace(">", "\\u003e", StringComparison.Ordinal)
             .Replace("&", "\\u0026", StringComparison.Ordinal).Replace("\u2028", "\\u2028", StringComparison.Ordinal)
@@ -313,6 +388,7 @@ public static class ResultsPort
         Check(!Render(new JsonArray(enriched), null, template).Contains("omit raw", StringComparison.Ordinal));
         var badX = doc.DeepClone().AsObject(); badX["StrictPair"] = false; ExpectFail(() => AttachCrossover(item, badX, new[] { "X", "Y" }), "StrictPair false");
         var badAct = doc.DeepClone().AsObject(); badAct["Rows"]![0]!["ConfirmedOrders"] = new JsonObject { ["api_key"] = 1 }; ExpectFail(() => AttachCrossover(item, badAct, new[] { "X", "Y" }), "secret action");
+        Check(data["deltas"]!["1"]!["Money"]!.ToJsonString() == "[\"3\",\"1\",\"1\",\"-2\"]");
         Console.WriteLine("ResultsPort self-test passed (3/3 suites).");
         return 0;
     }

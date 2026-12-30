@@ -112,8 +112,81 @@ public static class SbTestResultsPort
                            html3.Contains("armCls=i=>String.fromCharCode(65+(i%12))", StringComparison.Ordinal), "K>=3 script, csvCell formula guard & armCls");
         foreach (char letter in "GHIJKL")
             ScenarioJson.Check(html3.Contains($".{letter}{{color:var(--{char.ToLowerInvariant(letter)})}}", StringComparison.Ordinal), "palette " + letter);
-        Console.WriteLine("SbTestResultsPort self-test: 4/4 passed");
+        CheckMeasurements(item3);
+        Console.WriteLine("SbTestResultsPort self-test: 5/5 passed");
         return 0;
+    }
+
+    private static void CheckMeasurements(JsonObject threeArms)
+    {
+        static JsonObject Export(JsonObject item)
+        {
+            string payload = ResultsPort.Render(new JsonArray(item.DeepClone()), null, "<!-- REPORT -->");
+            return JsonNode.Parse(payload)!["items"]![0]!.AsObject();
+        }
+
+        static void Verify(JsonObject item, string cells)
+        {
+            var expected = JsonNode.Parse(cells);
+            ScenarioJson.Check(ScenarioJson.SameJson(item["deltas"]!["0"]!["Money"], expected), "selected changes");
+            var legacy = item.DeepClone().AsObject();
+            legacy.Remove("deltas");
+            var rendered = Export(legacy);
+            ScenarioJson.Check(!legacy.ContainsKey("deltas") &&
+                ScenarioJson.SameJson(rendered["deltas"]!["0"]!["Money"], expected) &&
+                ScenarioJson.SameJson(rendered["data"], item["data"]), "rebuild from unchanged legacy pairs");
+            legacy["deltas"] = "untrusted";
+            ScenarioJson.Check(ScenarioJson.SameJson(Export(legacy)["deltas"]!["0"]!["Money"], expected),
+                "stale display cells ignored");
+        }
+
+        Verify(threeArms, """["2","5","-1"]""");
+        var doc = MakeSample();
+        var row = doc["Rows"]![0]!.AsObject();
+        row["AStart"] = 0.1; row["AEnd"] = 0.3; row["AChange"] = 0.2;
+        row["BStart"] = 0.1; row["BEnd"] = 0.30001; row["BChange"] = 0.20001;
+        row["EndDifference"] = 0.00001; row["ChangeDifference"] = 0.00001;
+        Verify(ResultsPort.Select("Precision", doc), """["0.2","0.20001","0.00001","0.00001"]""");
+
+        row["AEnd"] = 0.1; row["AChange"] = 0;
+        row["BEnd"] = 0.0999999; row["BChange"] = -0.0000001;
+        row["EndDifference"] = -0.0000001; row["ChangeDifference"] = -0.0000001;
+        Verify(ResultsPort.Select("Decrease", doc), """["0","-0.0000001","-0.0000001","-0.0000001"]""");
+        foreach (string key in new[] { "BChange", "EndDifference", "ChangeDifference" })
+        {
+            var wrong = doc.DeepClone().AsObject();
+            wrong["Rows"]![0]![key] = 0;
+            ExpectFail(() => ResultsPort.Select("Rounded", wrong), "sub-tolerance zero " + key);
+        }
+
+        doc["ExpectedOpeningDifferences"]!.AsArray().Add("E0.MoneyStock");
+        row["BStart"] = 0.2; row["BEnd"] = 0.4; row["BChange"] = 0.2;
+        row["AEnd"] = 0.3; row["AChange"] = 0.2;
+        row["EndDifference"] = 0.1; row["ChangeDifference"] = 0;
+        Verify(ResultsPort.Select("Equal changes", doc), """["0.2","0.2","0.1","0"]""");
+        row["ChangeDifference"] = (0.4 - 0.2) - (0.3 - 0.1);
+        Verify(ResultsPort.Select("Legacy subtraction", doc), """["0.2","0.2","0.1","0"]""");
+
+        row["BEnd"] = null; row["BChange"] = null;
+        row["EndDifference"] = null; row["ChangeDifference"] = null;
+        var partial = ResultsPort.Select("Missing reading", doc);
+        Verify(partial, """["0.2",null,null,null]""");
+        foreach (string key in new[] { "BEnd", "BChange", "EndDifference", "ChangeDifference" })
+        {
+            var missing = doc.DeepClone().AsObject();
+            missing["Rows"]![0]!.AsObject().Remove(key);
+            ExpectFail(() => ResultsPort.Select("Missing key", missing), "absent key " + key);
+        }
+        var bad = partial.DeepClone().AsObject();
+        var pair = bad["data"]!["0"]!["Money"]![1]!.AsArray();
+        pair[1] = "0";
+        ExpectFail(() => Export(bad), "string endpoint");
+        pair[0] = 0; pair[1] = 1e-40;
+        ExpectFail(() => Export(bad), "decimal underflow");
+        pair.RemoveAt(1);
+        ExpectFail(() => Export(bad), "absent endpoint");
+        bad.Remove("data");
+        ExpectFail(() => Export(bad), "absent readings");
     }
 
     private static JsonObject ZeroFlags()
@@ -123,7 +196,7 @@ public static class SbTestResultsPort
         return f;
     }
 
-    private static JsonObject MakeSample()
+    internal static JsonObject MakeSample()
     {
         var rows = new JsonArray();
         for (int seat = 0; seat < 2; seat++)

@@ -13,12 +13,25 @@ internal sealed partial class Trial
     readonly HashSet<J> exactDeniedGuides=[];
     readonly List<(int Turn,int Seat,int Round,int Frame,int Source,int Receiver)> pendingDeniedGuides=[];
 
-    void RecordDeniedGuide(J tool,J source,J receiver,J[] stream,J next,J[] issued,string body)
+    void RecordDeniedGuide(J tool,J source,J receiver,J[] stream,J next,J[] issued,string body,J sent=default)
     {
-        if(tool.S("ErrorCode")=="PlayerPathUnavailable" && HasPlainMoveGuide(body) &&
-           source.I("SubPhaseIndex")==1 && receiver.I("SubPhaseIndex")==1 &&
-           ArmyAdviceReceiver(source,receiver,stream,next,issued,tool,body)==receiver.I("CallSequence") &&
-           receiver.I("CallSequence")>source.I("CallSequence"))exactDeniedGuides.Add(tool);
+        if(issued.Length==0 || tool.S("ErrorCode")!="PlayerPathUnavailable" || !HasPlainMoveGuide(body) ||
+           source.I("SubPhaseIndex")!=1 || receiver.I("SubPhaseIndex")!=1 ||
+           ArmyAdviceReceiver(source,receiver,stream,next,issued,tool,body)!=receiver.I("CallSequence") ||
+           receiver.I("CallSequence")<=source.I("CallSequence"))return;
+
+        // Bind the final slot to the sender, even if both the ledger and echo were reordered.
+        // Only that slot can owe an advisory. A bare reply must not bypass it by losing the whole suffix.
+        if(source.S("RequestedModel")==RelayModel && !body.Contains(DeniedMapIntro,StringComparison.Ordinal) &&
+           !body.Contains(DeniedMapStop,StringComparison.Ordinal) &&
+           (source.P("BudgetCheck").B("Enforced") || tool.At("Delivery.MovePairVersion").Known())){
+            var hashes=source.List("ReturnedToolDigests").Select(x=>x.Value());
+            if(!hashes.SequenceEqual(issued.Select(x=>ToolDigest(x.S("ToolCallId"),x.S("ToolName"),x.S("ArgumentsJson"))),
+                StringComparer.OrdinalIgnoreCase))return;
+            if(issued[^1].Equals(tool) && (!source.P("BudgetCheck").B("Enforced") ||
+                DeniedClockBody(source,sent,"")!=""))return;
+        }
+        exactDeniedGuides.Add(tool);
     }
 
     // Called only after the host action, native ticket, pair of views and army
@@ -94,7 +107,8 @@ internal sealed partial class Trial
             $" Optional read-only map_route(armyId=\"{id}\",x={x},y={y},maxTurns={turns}) searches only current live sight. It cannot authorize a move.");
         if(ReviewedMapDenial(before,actor,tile,arg,p,body))
             return DeniedMapText(tool,order,primary,before,after,actor,origin,dest,lead,end,body);
-        return body==lead+end;
+        return body==lead+end && (!d.P("MovePairVersion").Known() ||
+            PlainDenialEvidence(tool,order,primary,before,after,actor,origin,dest));
     }
 
     bool DeferDeniedGuide(J tool,J order,J primary,J before,J after,string body)

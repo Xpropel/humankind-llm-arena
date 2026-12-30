@@ -236,7 +236,7 @@ internal sealed partial class Trial
                        TransitRecipient(c,known[i+1],tool,stream,issued.Length,body) is {} receiving)
                     {
                         transitEchoes[tool]=receiving;
-                        RecordDeniedGuide(tool,c,known[i+1],stream,next,issued,body);
+                        RecordDeniedGuide(tool,c,known[i+1],stream,next,issued,body,doc);
                     }
                     if(name=="research_queue" && state==null && i+1<known.Length && messages.Length==1 && echo &&
                        oneToOne && !pending && ContiguousToolResults(next,issued,1) &&

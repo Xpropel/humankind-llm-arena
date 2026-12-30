@@ -15,6 +15,14 @@ internal sealed partial class Trial
     bool NoRouteStatus(J a)=>IsUnconfirmedRoute(a) || a.S("ActionType")=="move_army" && a.S("Outcome")=="Rejected" &&
         NoPathDetail(a) && undisclosedMoves.Contains((a.I("Turn"),a.I("EmpireIndex"),a.S("ReceiptId"),a.S("ActionId")));
 
+    // Keep the live caller and the synthetic block checks on the same routing decision.
+    bool DispatchPlainGuide(J[] index,J first,J last,J tool,J order,J ticket,J before,J after,string body)
+    {
+        if(exactDeniedGuides.Contains(tool))return DeferDeniedGuide(tool,order,ticket,before,after,body);
+        return DeniedMapIndex(index,first,last,order) &&
+            StageDeniedMap(tool,order,ticket,before,after,body,clockedPlain:true);
+    }
+
     void CheckDeclinedMove(J tool,J a,J primary,string body,string? delivery)
     {
         if(a.S("OrderResponse")!="PlayerPathUnavailable" || a.P("PathResultStatus").Known())return;
@@ -59,7 +67,10 @@ internal sealed partial class Trial
             return;
         }
         if(HasPlainMoveGuide(body)){
-            if(delivery!=null || !stable || !DeferDeniedGuide(tool,a,primary,b,f,body))Fact("NoPost",false,true);
+            // A clock belongs to the host, outside the signed response. The full
+            // adjacent block must authenticate it before delivery can count.
+            if(delivery!=null || !stable || !DispatchPlainGuide(views,first,last,tool,a,primary,b,f,body))
+                Fact("NoPost",false,true);
             return;
         }
         bool intact=body.StartsWith(header,StringComparison.Ordinal) && body.EndsWith(guide,StringComparison.Ordinal) &&

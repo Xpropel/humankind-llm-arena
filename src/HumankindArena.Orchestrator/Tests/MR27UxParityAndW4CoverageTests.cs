@@ -195,7 +195,7 @@ public static class MR27UxParityAndW4CoverageTests
 
             Match w4Match = Regex.Match(
                 watchCjs,
-                @"for\s*\(\s*const\s+key\s+of\s*\[(?<items>[^\]]+)\]\s*\)\s*assert\s*\(\s*Object\.hasOwn\s*\(\s*api\.words\s*,\s*key\s*\)",
+                @"for\s*\(\s*const\s+key\s+of\s*\[(?<items>[^\]]+)\]\s*\)\s*(?:\{\s*)?assert\s*\(\s*Object\.hasOwn\s*\(\s*api\.words\s*,\s*key\s*\)",
                 RegexOptions.CultureInvariant);
             Assert(w4Match.Success, "watch.cjs W4 assertion loop over api.words not found.");
 

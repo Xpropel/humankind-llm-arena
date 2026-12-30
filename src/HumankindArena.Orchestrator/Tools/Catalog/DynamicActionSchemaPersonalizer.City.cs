@@ -108,7 +108,10 @@ internal static partial class DynamicActionSchemaPersonalizer
         {
             spawnProp["enum"] = JsonSerializer.SerializeToNode(orderedTypes);
             string baseDesc = StripLiveNote(spawnProp["description"]?.GetValue<string>() ?? string.Empty);
-            spawnProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities only. Ready spawn types with unselected alternatives: {string.Join(", ", orderedTypes)}. Per-city: {perCityText}. Executable (cityId, spawnType@x,y): {execText}.";
+            string details = props["cityId"] is JsonObject
+                ? "See cityId for types and listed coordinates."
+                : $"Per-city: {perCityText}. Executable (cityId, spawnType@x,y): {execText}.";
+            spawnProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities only. Ready spawn types with unselected alternatives: {string.Join(", ", orderedTypes)}. {details}";
         }
 
         if (props["cityId"] is JsonObject cityProp)
@@ -278,17 +281,10 @@ internal static partial class DynamicActionSchemaPersonalizer
             string[] orderedSrc = CanonicalWorkerJobs.Where(j => pairSources.Contains(j)).ToArray();
             string[] orderedDst = CanonicalWorkerJobs.Where(j => pairDests.Contains(j)).ToArray();
             if (props["job"] is JsonObject jobProp)
-            {
                 jobProp["enum"] = JsonSerializer.SerializeToNode(orderedSrc);
-                string baseDesc = StripLiveNote(jobProp["description"]?.GetValue<string>() ?? string.Empty);
-                jobProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities; per-city valid moves: {cityBreakdown}. Per-city occupied/vacant/movable: {countsBreakdown}.";
-            }
             if (props["toJob"] is JsonObject toJobProp)
-            {
                 toJobProp["enum"] = JsonSerializer.SerializeToNode(orderedDst);
-                string baseDesc = StripLiveNote(toJobProp["description"]?.GetValue<string>() ?? string.Empty);
-                toJobProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities; per-city valid moves: {cityBreakdown}. Per-city occupied/vacant/movable: {countsBreakdown}.";
-            }
+            WorkerNotes(props, $"{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities; per-city valid moves: {cityBreakdown}. Per-city occupied/vacant/movable: {countsBreakdown}.");
             return;
         }
 
@@ -304,20 +300,27 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (bothKnown && pairSources.Count == 0)
         {
             string note = $"{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities; 0 valid same-city transfer pairs across listed cities: {cityBreakdown}. Per-city occupied/vacant/movable: {countsBreakdown}.";
-            if (props["job"] is JsonObject emptyJobProp)
-                emptyJobProp["description"] = StripLiveNote(emptyJobProp["description"]?.GetValue<string>() ?? string.Empty) + note;
-            if (props["toJob"] is JsonObject emptyToJobProp)
-                emptyToJobProp["description"] = StripLiveNote(emptyToJobProp["description"]?.GetValue<string>() ?? string.Empty) + note;
+            WorkerNotes(props, note);
             return;
         }
 
         if (perCityCounts.Count > 0)
         {
             string note = $"{BattlePreviewLiveNoteMarker} Global enum describes parameter type across cities (incomplete workplace data for one or more cities); per-city status: {cityBreakdown}. Per-city occupied/vacant/movable: {countsBreakdown}.";
-            if (props["job"] is JsonObject partialDescJob)
-                partialDescJob["description"] = StripLiveNote(partialDescJob["description"]?.GetValue<string>() ?? string.Empty) + note;
-            if (props["toJob"] is JsonObject partialDescToJob)
-                partialDescToJob["description"] = StripLiveNote(partialDescToJob["description"]?.GetValue<string>() ?? string.Empty) + note;
+            WorkerNotes(props, note);
+        }
+    }
+
+    // Keep the full same-city evidence once, including missing data and captured-city limits.
+    private static void WorkerNotes(JsonObject props, string note)
+    {
+        var source = props["job"] as JsonObject;
+        if (source != null)
+            source["description"] = StripLiveNote(source["description"]?.GetValue<string>() ?? string.Empty) + note;
+        if (props["toJob"] is JsonObject destination)
+        {
+            string details = source == null ? note : BattlePreviewLiveNoteMarker + " See job for transfers and limits by city.";
+            destination["description"] = StripLiveNote(destination["description"]?.GetValue<string>() ?? string.Empty) + details;
         }
     }
 }

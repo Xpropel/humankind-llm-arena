@@ -224,7 +224,7 @@ namespace HumankindArena.Orchestrator
                         "same_turn_conflict must fail non-zero: rc=" + rcConf + " out=" + outConf);
                 });
 
-                // 10/10 SR05 admission5 live-readiness matrix (18-SR05严格准入对照.csv).
+                // The archived SR05 admission matrix in report 18 covers all ten readiness checks.
                 var adm5 = new (string Name, int ExpectedRc, string ExpectedCode)[]
                 {
                     ("control_live", 0, string.Empty),

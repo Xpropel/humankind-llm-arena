@@ -131,7 +131,53 @@ internal sealed partial class Trial
         check(PublishedPath(noPath,args,hidden) && !PublishedPath(noPath,args,paths) &&
             !PublishedPath(noPath,args,legacyHidden) && !PublishedPath(noPath,args,hidden+"\nPlayer path status Fail.") &&
             !PublishedPath(noPath,args,hidden.Replace("no steps","0 steps")),"04.delivery.undisclosed");
+        ForcedOriginControls(check);
         MarchControls(check);
+    }
+    static void ForcedOriginControls(Action<bool,string> check)
+    {
+        J Data(object value)=>JsonSerializer.SerializeToElement(value);
+        J Args(int via)=>Data(new{armyId="81",x=1,y=0,maxTurns=1,forcedPenultimateTile=via});
+        object Step(int tile,bool priced=true)=>new{Tile=tile,Index=1,Cost=priced?(decimal?)0.25m:null,
+            NativeScale=priced,FlagsDigest=Digest("MovingOnRiver")};
+        J Page(int? via=2,bool star=true,bool direct=false,bool priced=true,bool prefix=false)=>Data(new{
+            Width=8,Height=4,Turn=12,Origin=prefix?3:2,Destination=1,Army=81,Horizon=1,
+            State="Confirmed",AStar=star,Direct=direct,Via=via,
+            Steps=prefix?new[]{Step(2),Step(1)}:new[]{Step(1,priced)}});
+        const string start="## Army 81 · (2,0) → (1,0)\n";
+        const string selected="Player path status Success. Search horizon 1 turn(s).\n";
+        const string guidance=" · arrival turn index 1. Movement ratio is a share of a turn's movement allowance. Per-step MP spent is unavailable.\n";
+        const string unit="native cost 0.25 (unit unknown)";
+        const string single=start+selected+"Steps 1"+guidance+"- T1 (1,0) · "+unit+" · MovingOnRiver";
+        var args=Args(2);
+        bool Match(J page,string body=single)=>PublishedPath(page,args,body);
+        check(Match(Page()) && Match(Page(star:false),single.Replace("\n","\r\n")),"290.route.origin");
+        check(Match(Page(priced:false),single.Replace(unit,"cost unknown")),"290.route.unknown-cost");
+        check(!Match(Page(1)) && !Match(Page(null)) && !PublishedPath(Page(),Args(0),single) &&
+            !PublishedPath(Page(0),Args(0),single),"290.route.wrong-approach");
+        check(!Match(Page(star:false,direct:true)) && !Match(Page(),single+"\nA* result Unset.") &&
+            !Match(Page(),single+"\nProjected arrival T12."),"290.route.direct-or-clock");
+        check(!Match(Page(),single.Replace(unit,"movement ratio 0.25")) &&
+            !Match(Page(),single.Replace(unit,"transition cost before speed scaling 0.25")) &&
+            !Match(Page(),single.Replace("0.25","0.5")),"290.route.wrong-unit-or-cost");
+        check(!Match(Page(),single.Replace("(2,0)","(3,0)")) &&
+            !Match(Page(),single.Replace("MovingOnRiver","None")) &&
+            !Match(Page(),single+"\n- T1 (1,0) · "+unit+" · MovingOnRiver"),"290.route.origin-or-step");
+        const string multi="## Army 81 · (3,0) → (1,0)\n"+selected+"Steps 2"+guidance+
+            "- T1 (2,0) · movement ratio 0.25 · MovingOnRiver\n"+
+            "- T1 (1,0) · transition cost before speed scaling 0.25 · MovingOnRiver";
+        check(Match(Page(prefix:true),multi) && !PublishedPath(Page(3,prefix:true),Args(3),multi) &&
+            !Match(Page(prefix:true),multi.Replace("movement ratio 0.25",unit)),"290.route.real-prefix");
+        J Empty(string state,int? via)=>Data(new{Width=8,Height=4,Turn=12,Origin=2,Destination=1,Army=81,
+            Horizon=1,State=state,AStar=false,Direct=false,Via=via,Steps=Array.Empty<object>()});
+        const string hidden="No confirmable LiveVisible route for Army 81 (2,0) → (1,0) (no steps or path status were disclosed). No order sent.";
+        const string failed=start+"Player path status Fail. Search horizon 1 turn(s).\nNo complete route confirmed. No order sent.";
+        var plain=Data(new{armyId="81",x=1,y=0,maxTurns=1});
+        string directText=single.Replace(selected,selected+"A* result Unset.\n").Replace(unit,"transition cost before speed scaling 0.25");
+        check(PublishedPath(Page(null,star:false,direct:true),plain,directText) &&
+            PublishedPath(Empty("Fail",null),plain,failed),"290.route.ordinary");
+        check(Match(Empty("NoDisclosedPath",null),hidden) && !Match(Empty("NoDisclosedPath",2),hidden) &&
+            !Match(Empty("Fail",2),failed) && !Match(Empty("Confirmed",2),single),"290.route.no-leg");
     }
     void AdditionalCommandControls(Action<bool,string> check)
     {

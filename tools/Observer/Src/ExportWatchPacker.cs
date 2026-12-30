@@ -307,11 +307,22 @@ internal static class ExportWatchPacker
         return data;
     }
 
+    private static string? LocalLink(JsonObject data, string field)
+    {
+        if (data[field] == null) return null;
+        string? file = ObserverJson.GetStrOrNull(data, field);
+        ObserverJson.Require(file != null && (file.Length == 0 || LocalHtmlRegex.IsMatch(file)),
+            "Use a local HTML filename for " + field + ".");
+        return file;
+    }
+
     internal static string Render(JsonObject data, string staticDir)
     {
         string Read(string name) => File.ReadAllText(Path.Combine(staticDir, name), ObserverJson.Utf8NoBom);
         string html = Read("index.html");
         const string policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">";
+        _ = LocalLink(data, "editorFile");
+        string? resultsFile = LocalLink(data, "resultsFile");
         string blob = ExportWatchValidators.Packed(data)
             .Replace("<", "\\u003c", StringComparison.Ordinal)
             .Replace(">", "\\u003e", StringComparison.Ordinal)
@@ -330,12 +341,12 @@ internal static class ExportWatchPacker
         html = Patch(html, CspMetaRegex, policy);
         html = Patch(html, WatchCssRegex, "<style>\n" + Read("watch.css") + "\n</style>");
         string link = "<span id=\"research\" hidden></span>";
-        string? resultsFile = ObserverJson.GetStrOrNull(data, "resultsFile");
+
         if (!string.IsNullOrEmpty(resultsFile))
         {
-            ObserverJson.Require(LocalHtmlRegex.IsMatch(resultsFile), "Use a local report filename");
+
             string url = "./" + Uri.EscapeDataString(resultsFile);
-            link = "<a id=\"research\" href=\"" + url + "\" title=\"查看交接前后各席对比\" aria-label=\"查看实验记录\"><span data-icon=\"chart\"></span>实验记录</a>";
+            link = "<a id=\"research\" href=\"" + url + "\" title=\"Compare seats before and after handoff\" aria-label=\"View scenario results\"><span data-icon=\"chart\"></span>Scenario results</a>";
         }
         html = Patch(html, ResearchLinkRegex, link);
         html = Patch(html, RecordingTagRegex, "<script id=\"recording\" type=\"application/json\">" + blob + "</script>");

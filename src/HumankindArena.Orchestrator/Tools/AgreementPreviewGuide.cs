@@ -63,7 +63,7 @@ internal static class AgreementPreviewGuide
     {
         if(!Current(view) || Rows(view) is not {} rows)return "";
         var groups=new List<string>();
-        foreach(var g in rows.GroupBy(r=>r.Category))
+        foreach(var g in rows.GroupBy(r=>r.Category).OrderBy(g=>g.Key,StringComparer.Ordinal))
         {
             int lo=g.Min(r=>r.Level),hi=g.Max(r=>r.Level);
             if((long)hi-lo+1!=g.Count())return "";

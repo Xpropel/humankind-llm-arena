@@ -58,12 +58,17 @@ internal sealed partial class Trial
         if(lines.Count(x=>x=="## "+selection)!=1 || lines.Count(x=>x.StartsWith("## Army ",StringComparison.Ordinal))!=1)return false;
         string quote=$"Player path status {(state=="Confirmed"?"Success":"Fail")}. Search horizon {horizon} turn(s).";
         if(lines.Count(x=>x==quote)!=1)return false;
-        if(state=="Fail")return steps.Length==0 && body.Contains("No complete route confirmed. No order sent.") &&
+        if(state=="Fail")return steps.Length==0 && !page.P("Via").Known() && body.Contains("No complete route confirmed. No order sent.") &&
             !body.Contains("arrival turn index",StringComparison.Ordinal);
         if(state!="Confirmed" || steps.Length==0 || steps[^1].I("Tile")!=dest)return false;
         int via=page.I("Via");
-        if(page.P("Via").Known() && (via<0 || steps.Length<2 || steps[^2].I("Tile")!=via || args.I("forcedPenultimateTile")!=via) ||
+        if(page.P("Via").Known() && (via<0 || args.I("forcedPenultimateTile")!=via ||
+            (steps.Length==1 ? via!=from || page.B("Direct") : steps[^2].I("Tile")!=via)) ||
             !page.P("Via").Known() && args.P("forcedPenultimateTile").Known())return false;
+        if(via>=0 && steps.Length==1 && (!UniqueKeys(page) || lines.Any(s=>
+            s.StartsWith("A* result ",StringComparison.Ordinal) || s.Contains("Projected arrival T",StringComparison.Ordinal))))return false;
+        // Only a real A* prefix and its appended step can establish the two cost units.
+        bool joined=via>=0 && steps.Length>=2 && steps[^2].I("Index")==steps[^1].I("Index");
         int index=1;
         for(int i=0;i<steps.Length;i++){
             var leg=steps[i];
@@ -75,8 +80,8 @@ internal sealed partial class Trial
                 string amount=Number(cost);
                 bool specific=leg.B("NativeScale");
                 bool raw=page.B("Direct") && via<0 && steps.Length==1 ||
-                    page.B("AStar") && via>=0 && i==steps.Length-1 && steps[^2].I("Index")==steps[^1].I("Index");
-                bool ratio=page.B("AStar") && (via<0 || steps[^2].I("Index")==steps[^1].I("Index"));
+                    page.B("AStar") && joined && i==steps.Length-1;
+                bool ratio=page.B("AStar") && (via<0 || joined);
                 value=raw && specific?"transition cost before speed scaling "+amount:
                     ratio && specific?"movement ratio "+amount:"native cost "+amount+" (unit unknown)";
             }else if(leg.B("NativeScale") || leg.P("Cost").ValueKind!=JsonValueKind.Null)return false;

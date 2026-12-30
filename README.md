@@ -17,6 +17,7 @@ This independently developed project includes a HUMANKIND plugin and tools for r
 | Work on visibility rules or native orders | [Bridge](src/HumankindLLMBridge) · [PlayerScope](src/PlayerScope) · [Contracts](src/HumankindArena.Contracts) |
 | Work on model tools, context or combat | [CliHost](src/HumankindArena.CliHost) · [Orchestrator](src/HumankindArena.Orchestrator) · [Player manuals](manuals) |
 | Review tests and evidence | [Orchestrator tests](src/HumankindArena.Orchestrator/Tests) · [TransferAudit](tools/TransferAudit) · [PlayerDataAudit](tools/PlayerDataAudit) |
+| View a four-seat match locally | [Map, historical snapshots and live mode](tools/Observer/atlas/Atlas.md) |
 | Prepare a contribution | [Pre-commit checks](SECURITY.md) |
 
 ## First check
@@ -31,12 +32,12 @@ The [sample profiles](scripts/profiles) contain no credentials and use a reserve
 
 ## Versions
 
-[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R289](docs/Baselines.md#r289-changes) verifies army inspections, movement intent, negotiation choices and turn ownership before dispatch.
+[Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R290](docs/Baselines.md#r290-changes) checks battle reserves and diplomatic gift selections immediately before dispatch. It also adds a local four-seat spectator with Chinese controls. Player tools and development guides use English.
 
-[Verification on R289](docs/Baselines.md#r289-verification) covers offline checks and two complete live turns after a checkpoint reload. Full-match and independent native verification remain open.
+[R290 verification](docs/Baselines.md#r290-verification) records the scope of each check and the remaining limits. A passed release check alone does not establish a winner or complete native coverage.
 
 ```powershell
-git diff --stat sr37-r288 sr37-r289
+git diff --stat sr37-r289 sr37-r290
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

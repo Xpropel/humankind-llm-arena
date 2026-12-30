@@ -3976,6 +3976,39 @@
 
   const MAX_UI_COMPARE_RUNS = 6;
 
+  // Keep the catalog identity separate from the changing status and turn.
+  function runChoiceText(identity, status, turn, limit) {
+    const tag = status === 'Running' ? '● Live' : '○ Archived';
+    const reading = v => Number.isSafeInteger(v) && v >= 0 ? String(v) : '—';
+    return tag + ' ' + identity + ' · T' + reading(turn) + '/' + reading(limit);
+  }
+
+  function setRunChoices(select, runs) {
+    const labels = runs.map(x => {
+      const id = String(x.runId || '');
+      const name = String(x.runName || '').trim();
+      return !name ? id : name.includes(id) ? name : name + ' [' + id.slice(-12) + ']';
+    });
+    select.replaceChildren(...runs.map((x, i) => {
+      const id = String(x.runId || '');
+      const short = labels[i];
+      const identity = labels.indexOf(short) === labels.lastIndexOf(short) ? short : short + ' · ' + id;
+      const option = document.createElement('option');
+      option.value = id;
+      option.title = id;
+      option.dataset.identity = identity;
+      option.textContent = runChoiceText(identity, x.status, x.lastTurn, x.maxTurns);
+      return option;
+    }));
+  }
+
+  function refreshRunChoice(select, dash) {
+    const option = select?.selectedOptions?.[0];
+    if (!dash?.runId || !option?.dataset.identity || select.value !== dash.runId || option.value !== dash.runId) return;
+    const label = runChoiceText(option.dataset.identity, dash.status, dash.liveTurn, dash.maxTurns);
+    if (option.textContent !== label) option.textContent = label;
+  }
+
   function getSelectedCompareRunIds() {
     const checklist = document.getElementById('compareRunsChecklist');
     if (checklist) {
@@ -4198,14 +4231,7 @@
       if (!r.ok) return;
       const runs = await r.json();
       const sel = document.getElementById('runSelect');
-      sel.innerHTML = runs.map(x => {
-        const tag = x.status === 'Running' ? '● Live' : '○ Archived';
-        const name = (x.runName && String(x.runName).trim()) ? String(x.runName).trim() : String(x.runId || '');
-        const idSuffix = (x.runName && x.runId && !String(x.runName).includes(String(x.runId)))
-          ? ` [${String(x.runId).slice(-12)}]`
-          : '';
-        return `<option value="${esc(x.runId)}" title="${esc(x.runId)}">${tag} ${esc(name)}${esc(idSuffix)} · T${numText(x.lastTurn)}/${numText(x.maxTurns)}</option>`;
-      }).join('');
+      setRunChoices(sel, runs);
       if (!state.runId && runs.length > 0) state.runId = runs[0].runId;
       if (state.runId) sel.value = state.runId;
       syncResearchExportControls(runs);
@@ -4766,12 +4792,7 @@
       syncDynamicEmpires(dash);
       syncDynamicEmpireSelectors();
 
-      // Keep active run dropdown label live-synced with liveTurn / maxTurns (never frozen at old 200!)
-      const sel = document.getElementById('runSelect');
-      if (sel && sel.selectedOptions?.[0] && sel.value === dash.runId) {
-        const liveOptTxt = `${dash.status === 'Running' ? '● Live' : '○ Archived'} T${dash.liveTurn}/${dash.maxTurns}`;
-        if (sel.selectedOptions[0].textContent !== liveOptTxt) sel.selectedOptions[0].textContent = liveOptTxt;
-      }
+      refreshRunChoice(document.getElementById('runSelect'), dash);
 
       const calls = dash.recentToolCalls || [];
       if (calls.length > 0) {

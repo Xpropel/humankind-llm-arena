@@ -131,6 +131,24 @@ internal static partial class ObserverSelfTest
                   tag.Contains("form-action 'none'", StringComparison.Ordinal) &&
                   !html.Contains("script-src 'self'", StringComparison.Ordinal),
                 "export_watch R29 render emits single offline CSP");
+
+            bool localOnly = true;
+            foreach (string field in new[] { "editorFile", "resultsFile" })
+            {
+                foreach (string bad in new[] { "..", "../edit.html", @"..\edit.html", "/edit.html",
+                    @"C:\test.html", "edit.html?x=1", "edit.js", "data:text/html,noop", "edit.html\n" })
+                {
+                    emptyData[field] = bad;
+                    try { ExportWatchPacker.Render(emptyData, staticDir); localOnly = false; }
+                    catch (InvalidDataException e) { localOnly &= e.Message.Contains(field, StringComparison.Ordinal); }
+                }
+                emptyData[field] = "Report \u03B1 (1).html";
+            }
+            string linked = ExportWatchPacker.Render(emptyData, staticDir);
+            check(localOnly && linked.Contains("Report%20%CE%B1%20%281%29.html", StringComparison.Ordinal) &&
+                linked.Contains("Scenario results", StringComparison.Ordinal) &&
+                linked.Contains("connect-src 'none'", StringComparison.Ordinal),
+                "export_watch R290 limits both links to local HTML names and keeps offline CSP");
         }
         else
         {

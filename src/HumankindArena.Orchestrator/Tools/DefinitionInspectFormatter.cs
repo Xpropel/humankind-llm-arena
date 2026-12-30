@@ -85,6 +85,9 @@ internal static partial class DefinitionInspectFormatter
                     return (null, $"ERROR [EmptyContext] Select a value for {key} or omit it.", "EmptyContext");
             if (choiceName.Length > 0 && !DefinitionInspectionCodes.SupportsChoiceName(normalizedType))
                 return (null, "ERROR [ChoiceContext] choiceName applies only to civic, ideology, ideologySection, diplomaticAbility, or agreement cards.", "ChoiceContext");
+            if (normalizedType == DefinitionInspectionCodes.DefinitionTypeUnit && args.ContainsKey("contextCityId"))
+                return (null, "ERROR [ContextType] For a base unit card omit contextCityId, contextArmyId and contextUnitId. " +
+                    "For recruitment check view_panel(tab=\"cities\", targetId=\"<cityId>:units\").", "ContextType");
             if (args.ContainsKey("contextCityId") && normalizedType != DefinitionInspectionCodes.DefinitionTypeConstructible ||
                 args.ContainsKey("contextArmyId") && normalizedType != DefinitionInspectionCodes.DefinitionTypeUnit)
                 return (null, "ERROR [ContextType] Use contextCityId for construction or contextArmyId for a unit.", "ContextType");

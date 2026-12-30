@@ -1,8 +1,10 @@
-// Requires the operator's calibrated T351+ war branch, not a generated fixture.
+// Use --source-id ID for the calibrated war series in a multi-replay catalog.
 "use strict";
 const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs");
+const replay=require("./replay-source.cjs");
 (async()=>{
-    const target=new URL(process.argv[2]||"http://127.0.0.1:18780/"),dir=process.argv[3];
+    const spec=replay.options("negotiations");
+    const target=new URL(spec.url||"http://127.0.0.1:18780/"),dir=spec.dir;
     if(target.protocol!=="file:"&&!["localhost","127.0.0.1","[::1]"].includes(target.hostname))throw Error("Local replay required");
     if(dir)fs.mkdirSync(dir,{recursive:true});
     const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
@@ -30,14 +32,13 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
                 document.getElementById(id).textContent===""));
         };
         await p.goto(target.href);
-        await el("#source option").first().waitFor({state:"attached"});
-        const branch=await el("#source option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("\u6218\u4e89\u5206\u652f"))?.value);
-        assert(branch);
-        if(branch!==await el("#source").inputValue())await el("#source").selectOption(branch);
+        const replayMenu=await replay.sources(p,spec);
+        await replayMenu.select("source");
         await el("#trends").waitFor();await ready(null,"god");await graph();
         await el("#eventType").selectOption("talks");
-        const j=await el("#turnEvent option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("T356"))?.value);
-        assert(j);await el("#turnEvent").selectOption(j);
+        const matches=await el("#turnEvent option").evaluateAll(opts=>opts.filter(x=>x.textContent.startsWith("T356 · ")).map(x=>x.value));
+        assert(matches.length===1&&matches[0],"Expected one T356 negotiation event.");
+        await el("#turnEvent").selectOption(matches[0]);
         assert.match(await el("#eventPreview").innerText(),/E3 Surrender drafts 0 → 1/);
         await el("#newerEvent").click();assert.equal(await el("#seekTurn").inputValue(),"357");
         await el("#olderEvent").click();assert.equal(await el("#seekTurn").inputValue(),"356");
@@ -60,7 +61,9 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
             }
             await graph();
             assert.equal(await el("#curveValues>div").count(),1);
-            for(const type of await el("#eventType option").evaluateAll(list=>list.map(q=>q.value))){
+            const types=await el("#eventType option").evaluateAll(list=>list.map(q=>q.value));
+            if(i===3)assert(types.includes("talks"),"The E3 negotiation event is missing.");
+            for(const type of types){
                 await el("#eventType").selectOption(type);
                 const names=await el("#turnEvent").textContent();
                 for(let j=0;j<4;j++)if(i!==j)assert(!names.includes("E"+j+" "));
@@ -74,6 +77,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
             }
             await p.keyboard.press("Escape");await done();
         }
+        replayMenu.complete();
         assert.deepEqual(errors,[]);
         console.log("War branch T356, T357 event navigation, only E3 private draft, directional vassal status, four scoped graphs and mobile cleared.");
     }finally{await browser.close();}

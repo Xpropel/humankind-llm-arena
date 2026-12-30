@@ -165,6 +165,7 @@ public static partial class ArchitectureUnitTests
                 cmd.ActionId==call.Id && cmd.Parameters["review"]==translated.Parameters["review"],
                 "A valid fresh review should still reach exactly one command POST");
         }
+        RunGiftDraft290Tests(run,View);
         run("R288 diplomacy: additional claim during decision does not cross dispatch",()=>Dispatch(true,true));
         run("R288 diplomacy: unchanged response posts once",()=>Dispatch(false,true));
         run("R288 diplomacy: nondecision caller retains the live review",()=>Dispatch(true,false));

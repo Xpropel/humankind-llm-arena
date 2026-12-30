@@ -8,7 +8,7 @@ namespace HumankindArena.Orchestrator;
 /// referenced by the Orchestrator test assembly (it depends on the Unity game assemblies), so every
 /// engine-adjacent fix is pinned with TWO independent guards:
 ///   1. a COMMENT-AWARE source contract scan (<see cref="V065Code"/>) that asserts the exact executable
-///      gate/liveness expression exists and that the known-broken pattern is gone 鈥?comments that merely
+///      gate/liveness expression exists and that the known-broken pattern is gone. Comments that merely
 ///      DOCUMENT a bug can never satisfy the assertion;
 ///   2. a DTO-level behaviour assertion where a shared contract type already exists (viewer-role matrix,
 ///      fail-closed defaults, pool-identity semantics), so the source marker is backed by executable truth.
@@ -171,7 +171,7 @@ public static partial class ArchitectureUnitTests
             Batch2AssertContains(mapper, "if (!drained)", "B-C4: a batch that could not be drained must fail closed");
 
             // The HTTP-facing inspector enters the gate and releases it ONLY in the finally after TryRunBatch
-            // has returned (i.e. after the drain handshake) 鈥?never on the early timeout path.
+            // has returned (i.e. after the drain handshake), never on the early timeout path.
             string inspector = V065Code("src/HumankindLLMBridge/DefinitionInspector.cs");
             Batch2AssertContains(inspector, "EffectMapperAccess.TryRunBatch(", "B-C4: the inspector must run engine evaluation through the gated batch");
             Batch2AssertContains(inspector, "finally", "B-C4: the gate release must live in a finally block");
@@ -211,7 +211,7 @@ public static partial class ArchitectureUnitTests
 
         Run("262. V067 B-H3/B-H5/B-H6/B-H7/B-H4: battle-report stealth uses the live invisible-army set, third parties see only the public siege summary, Reserve vs Invested stay separated, ConditionIndex is remapped after empty-line skips, and HTTP threads no longer read live L1", () =>
         {
-            // (a) B-H3: IsStealth is a static unit trait 鈥?the report filters must use the live invisible-army set,
+            // (a) B-H3: IsStealth is a static unit trait. The report filters must use the live invisible-army set,
             //     deployment state and viewer tile visibility instead.
             string report = V065Code("src/HumankindLLMBridge/Extractors/BattleReportFacts.cs");
             Batch2AssertContains(report, "private static bool IsForeignBattleUnitRowViewable(BattleReportL1UnitRow row, GameSnapshot gameSnap, int viewerEmpireIndex)",
@@ -278,7 +278,7 @@ public static partial class ArchitectureUnitTests
             Batch2AssertContains(inspector, "int conditionIndex = e < snapshot.ConditionIndexPerEffect.Count ? snapshot.ConditionIndexPerEffect[e] : -1;",
                 "B-H7: the inspector must consume the remapped condition index");
 
-            // (e) B-H4: worker/HTTP threads must not read live L1 directly 鈥?dispatch to the Unity main thread.
+            // (e) B-H4: worker/HTTP threads must not read live L1 directly. Dispatch to the Unity main thread.
             string orders = V065Code("src/HumankindLLMBridge/Orders/OrderExecutorCore.cs");
             Batch2AssertContains(orders.Replace(" ", ""), "EnrichFailureOnMainThread(dto,empireIndex,order,command,stillCurrent);",
                 "B-H4: failure enrichment must be routed through the main-thread helper");

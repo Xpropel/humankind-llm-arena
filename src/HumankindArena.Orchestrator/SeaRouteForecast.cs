@@ -32,7 +32,10 @@ public sealed record SeaRouteForecast(long Observation,DateTimeOffset CapturedAt
     internal static SeaRouteForecast? Read(EmpireCompleteHumanView v,ArmyCompleteState army,RoutePreviewRequestDto q,
         RoutePreviewResponseDto? path,GameActionCommandDto cmd,string? args,string warning)
     {
-        if(path==null || string.IsNullOrWhiteSpace(warning) || !warning.TrimStart().StartsWith(Prefix,StringComparison.Ordinal) ||
+        // The separate sea-warning proof still requires an observed penultimate leg
+        // for a forced ending. A map preview may instead name its origin.
+        if(path==null || path.TotalSteps==1 && q?.Options?.ForcedPenultimateTile!=null ||
+            string.IsNullOrWhiteSpace(warning) || !warning.TrimStart().StartsWith(Prefix,StringComparison.Ordinal) ||
             v?.Meta is not {SeatObservationSequence:>0} m || m.CapturedAtUtc==default ||
             cmd?.ActionType!="move_army" || string.IsNullOrWhiteSpace(cmd.ActionId) || cmd.Parameters==null || args==null ||
             q==null || !MarchReading.Selected(args,cmd.Parameters,q.ArmyGuid,q.TargetTileIndex,m.WorldWidth,m.WorldHeight) ||

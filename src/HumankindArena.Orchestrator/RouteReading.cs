@@ -139,7 +139,11 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
             prior=leg.TurnIndex;
         }
         var opt=reply.EffectiveOptions;
-        if(opt?.ForcedPenultimateTile is int via && (!Current(via) || legs.Length<2 || legs[^2].Tile!=via))return null;
+        // A single published leg leaves the selected origin. It has no A* prefix,
+        // and the Bridge reserves its direct Unset marker for an unforced search.
+        if(opt?.ForcedPenultimateTile is int via && (!Current(via) || legs.Length==0 ||
+            (legs.Length==1 ? via!=start || reply.AStarResultStatus is not (null or "Success") :
+                legs[^2].Tile!=via)))return null;
         return new(m.EmpireIndex,m.Turn,m.SandboxFrame,m.WorldWidth,m.WorldHeight,own.ArmyGuid,start,target,
             query.Options.MaxTurns.Value,Identity(m),Hash(args),state,reply.AStarResultStatus=="Success",
             reply.AStarResultStatus=="Unset" && opt?.AcceptDirectTransition==true,opt?.ForcedPenultimateTile,legs);

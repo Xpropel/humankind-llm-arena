@@ -41,6 +41,7 @@ nav select{font-size:15px;font-weight:600}
 .track b.end{background:currentColor;width:9px;height:9px;margin-left:-4px;top:3px}
 .A{color:var(--a)}.B{color:var(--b)}.C{color:var(--c)}.D{color:var(--d)}.E{color:var(--e)}.F{color:var(--f)}.G{color:var(--g)}.H{color:var(--h)}.I{color:var(--i)}.J{color:var(--j)}.K{color:var(--k)}.L{color:var(--l)}#contrast{display:flex;gap:8px 19px;flex-wrap:wrap;padding-top:11px;border-top:1px solid #e0e3df;margin-top:12px;font-size:13px}
 #contrast strong{font:600 15px var(--num);margin-left:8px}
+#contrast span,.nums small{min-width:0;overflow-wrap:anywhere}
 #checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:10px;margin:19px 0}
 .arm{border:1px solid var(--line);border-radius:6px;background:#fff;padding:12px 16px;border-left:4px solid currentColor}
 .arm .dim{margin-top:4px}.warning{color:#90441e;font-weight:600}
@@ -101,9 +102,40 @@ footer{font-size:13px;margin:22px 0 40px;line-height:1.85}footer p{max-width:92c
 "use strict";
 const $=id=>document.getElementById(id),{items,metrics,watch}=JSON.parse($("payload").textContent);
 const element=(tag,text,style="")=>{const x=document.createElement(tag);x.textContent=text;x.className=style;return x};
-const num=x=>x==null?"—":x.toLocaleString("en-US",{maximumFractionDigits:3}),delta=x=>x>0?"+"+num(x):num(x);
-const sub=(u,v)=>u==null||v==null?null:Math.round((u-v)*1000)/1000;
-const measures=xs=>{const per=xs.flatMap(([s,e])=>[s,e,sub(e,s)]);return xs.length===2?[...per,sub(xs[1][1],xs[0][1]),sub(per[5],per[2])]:per};
+// Verified endpoints are numeric. Changes and gaps are unrounded decimal text from ResultsPort.
+const grouped=s=>s.replace(/^-?\d+/,whole=>whole.replace(/\B(?=(\d{3})+(?!\d))/g,","));
+const num=x=>x===null?"—":Number.isFinite(x)?grouped(String(x)):"—";
+const decimalText=s=>typeof s==="string"&&s.length<=31&&s!=="-0"&&/^-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/.test(s);
+const delta=s=>s===null?"—":(s==="0"||s.startsWith("-")?"":"+")+grouped(s);
+function measures(item,id,key){
+ const xs=item.data?.[id]?.[key],ds=item.deltas?.[id]?.[key],n=item.arms?.length;
+ const invalid=()=>{throw new Error("Incomplete scenario measurements")};
+ if(!Number.isInteger(n)||n<1||!Array.isArray(xs)||xs.length!==n||!Array.isArray(ds)||ds.length!==(n===2?4:n))invalid();
+ const check=(v,a,b)=>{
+  if(a===null||b===null){if(v!==null)invalid();}
+  else if(!decimalText(v)||(a===b)!==(v==="0"))invalid();
+  else if(Number.isFinite(a)&&Number.isFinite(b)&&(b<a)!==v.startsWith("-"))invalid();
+  return v;
+ };
+ const vals=[];
+ for(let i=0;i<n;i++){
+  const pair=xs[i];
+  if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>v===null||Number.isFinite(v)))invalid();
+  const [a,b]=pair;
+  vals.push(a,b,check(ds[i],a,b));
+ }
+ if(n===2)vals.push(check(ds[2],vals[1],vals[4]),check(ds[3],ds[0],ds[1]));
+ return vals;
+}
+function hasChange(vals,n){
+ if(vals.some((v,i)=>(i%3===2||i===n*3)&&v!==null&&v!=="0"))return true;
+ return n>2&&new Set(Array.from({length:n},(_,i)=>vals[i*3+1]).filter(v=>v!==null)).size>1;
+}
+function csvMetric(v){
+ if(v===null)return "";
+ if(Number.isFinite(v)||decimalText(v))return String(v);
+ throw new Error("Invalid numeric CSV cell");
+}
 const keys=Object.keys(metrics);
 let run,seat;
 if(watch){$("replay").href="./"+encodeURIComponent(watch);$("replay").hidden=false}
@@ -159,12 +191,13 @@ function armInfo(a,i){
  box.append(line);return box;
 }
 function chart(){
- const xs=current()[$("metric").value],values=xs.flat().filter(Number.isFinite),lo=Math.min(0,...values),hi=Math.max(0,...values);
+ const key=$("metric").value,xs=current()[key],m=measures(run,seat,key);
+ const values=xs.flat().filter(Number.isFinite),lo=Math.min(0,...values),hi=Math.max(0,...values);
  const pos=v=>(hi===lo?50:(v-lo)*100/(hi-lo));
  $("graph").replaceChildren();$("contrast").replaceChildren();
  xs.forEach(([a,b],i)=>{
   const t=label(i),c=armCls(i),row=element("div","","nums "+c);
-  row.append(element("strong",t),element("output",num(a)+" → "+num(b)),element("small","Change "+delta(sub(b,a))));
+  row.append(element("strong",t),element("output",num(a)+" → "+num(b)),element("small","Change "+delta(m[i*3+2])));
   const track=element("div","","track");
   if(a!=null&&b!=null){
    const mark=(v,cls)=>{const dot=element("b","",cls);dot.style.left=pos(v)+"%";track.append(dot)};
@@ -174,7 +207,7 @@ function chart(){
   }
   const group=element("div","",c);group.append(row,track);$("graph").append(group);
  });
- const m=measures(xs);
+
  const contrastItems=xs.length===2?[["End gap B − A",6],["Change gap B − A",7]]:xs.length===1?[["Seat change",2]]:xs.map((_,i)=>[label(i)+" change",i*3+2]);
  for(const [name,k] of contrastItems){
   const line=element("span",name);line.append(element("strong",delta(m[k])));$("contrast").append(line);
@@ -211,10 +244,8 @@ function refresh(){
  $("labels").replaceChildren(header);
  $("rows").replaceChildren();
  for(const key of keys){
-  const vals=measures(current()[key]);
-  const isChanged=vals.some((v,i)=>(i<armCols?i%3===2:i===armCols)&&v!=null&&v!==0)||
-   (run.arms.length>2&&new Set(Array.from({length:run.arms.length},(_,idx)=>vals[idx*3+1]).filter(v=>v!=null)).size>1);
-  if($("changed").checked&&!isChanged)continue;
+  const vals=measures(run,seat,key);
+  if($("changed").checked&&!hasChange(vals,run.arms.length))continue;
   const row=element("tr","",key===$("metric").value?"selected":"");
   const name=element("th",""),btn=element("button",metrics[key]);
   btn.onclick=()=>{$("metric").value=key;refresh();$("metric").scrollIntoView({block:"center"})};name.append(btn);row.append(name);
@@ -232,13 +263,30 @@ function choose(){
  $("metric").value=run.change?.metric??(run.crossover&&current().DirectWars?.some(([x,y])=>x!=null&&y!=null&&x!==y)?"DirectWars":"Money");$("changed").checked=false;refresh();
 }
 $("study").onchange=choose;$("metric").onchange=$("changed").onchange=refresh;
+function csvRows(){
+ const lines=[["Seat","Field",...head()].map(csvCell).join(",")];
+ for(const i of ids())for(const k of keys){
+  const labels=["E"+i,k,metrics[k]].map(csvCell);
+  lines.push([...labels,...measures(run,i,k).map(csvMetric)].join(","));
+ }
+ return lines.join("\r\n");
+}
 $("csv").onclick=()=>{
- const lines=[["Seat","Field",...head()]];
- for(const i of ids())for(const k of keys)lines.push(["E"+i,k,metrics[k],...measures(run.data[i][k])]);
- const href=URL.createObjectURL(new Blob(["\ufeff",lines.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+ const href=URL.createObjectURL(new Blob(["\ufeff",csvRows()],{type:"text/csv;charset=utf-8"}));
  const link=element("a","");link.href=href;link.download="T"+run.start+"-T"+run.end+"-results.csv";
  link.click();setTimeout(()=>URL.revokeObjectURL(href),2000);
 };
-choose();
+try{
+ if(!items.length||!keys.length)throw new Error("Empty report");
+ for(const item of items){
+  const seats=Object.keys(item.data);
+  if(!seats.length)throw new Error("Missing seats");
+  for(const id of seats)for(const key of keys)measures(item,id,key);
+ }
+ choose();
+}catch{
+ $("name").textContent="Incomplete or invalid report. Export it again from the verified results.";
+ for(const id of ["study","metric","changed","csv"])$(id).disabled=true;
+}
 </script>
 </body></html>

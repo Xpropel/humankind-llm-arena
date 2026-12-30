@@ -84,7 +84,7 @@ public static partial class ArchitectureUnitTests
             Assert(messages.Any(m => m.Role == "assistant" && m.ReasoningContent == "[compacted]"),
                 "older reasoning blocks must carry the explicit \"[compacted]\" marker.");
 
-            // O-H2: historical arguments stay VALID JSON with the same keys 鈥?never a foreign {"_elided":鈥 key.
+            // O-H2 checks that historical arguments retain valid JSON and their original keys without an extra _elided field.
             int checkedArgs = 0;
             foreach (var message in messages)
             {

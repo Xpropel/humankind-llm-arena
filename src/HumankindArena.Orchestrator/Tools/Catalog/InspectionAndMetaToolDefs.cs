@@ -22,7 +22,7 @@ public static partial class TurnToolCatalog
         var copy=JsonSerializer.SerializeToNode(spec.OpenAiDefinition)!;
         var field=copy["function"]!["parameters"]!["properties"]!["targetId"]!;
         field["description"]=field["description"]!.GetValue<string>().Replace(
-            DiplomaticTargets.Template,DiplomaticTargets.Hint(view)+Tools.AgreementPreviewGuide.Schema(view),StringComparison.Ordinal);
+            DiplomaticTargets.Template,DiplomaticTargets.MenuHint(view)+Tools.AgreementPreviewGuide.Schema(view),StringComparison.Ordinal);
         return copy;
     }
 

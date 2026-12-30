@@ -1,5 +1,5 @@
-// Browser acceptance test for the private Siege356 recording. Supply either
-// a local Watch URL or an exported file URL. Requires playwright-core and Chrome.
+// Supply a local Watch or export URL with --siege-id ID and --funded-id ID.
+// Browser acceptance requires playwright-core and Chrome.
 // Pass --self-test to run the dependency-free MR-26 W1/W2/W4 check on watch.js directly.
 "use strict";
 const assert=require("node:assert/strict");
@@ -74,8 +74,10 @@ function runMr26SelfTests(){
     const panel=getEl("panel");
     const runCheck=(v,scope)=>{api.state.scope=scope;api.state.match=matchObj;api.state.frame=v;api.checkFrame(v,ptObj,matchObj,scope);};
     // W4: all 14 exact Orchestrator tool keys present
-    for(const key of ["claim_wonder","rename_entity","change_unit_spawn_position","detach_territory","pick_tenet","army_cursor_order","army_action","agent_action","acknowledge_report","minor_action","map_ping","consulate_action","congress_action","culture_transition"])
+    for(const key of ["claim_wonder","rename_entity","change_unit_spawn_position","detach_territory","pick_tenet","army_cursor_order","army_action","agent_action","acknowledge_report","minor_action","map_ping","consulate_action","congress_action","culture_transition"]){
         assert(Object.hasOwn(api.words,key),"Missing words label for "+key);
+        assert.match(api.words[key],/^[A-Za-z][A-Za-z -]*$/,"Expected an English label for "+key);
+    }
     // W1: valid god lateGame (active countdown + canceled strike + congress + air/missile counts)
     const godLate=frames.god({lateGame:{
         nuclearStrikes:[
@@ -118,10 +120,12 @@ function runMr26SelfTests(){
     assert.throws(()=>runCheck(frames.god({podium:{turn:200,standings:[{seat:0,fame:100.9},{seat:1,fame:100.1}],tieBreakAuditBadge:"<img src=x>"}}),"god"),/invalid podium audit badge/);
     console.log("Passed MR-26 watch.js self-tests (zero XSS, W1 lateGame/FoW, W2 tieBreakAuditBadge/native-order, W4 tool labels).");
 }
-if(process.argv.includes("--self-test")){runMr26SelfTests();process.exit(0);}
+if(process.argv.length===3&&process.argv[2]==="--self-test"){runMr26SelfTests();process.exit(0);}
+const replay=require("./replay-source.cjs");
 const pw=require("playwright-core");
 (async()=>{
-    const target=new URL(process.argv[2] || "http://127.0.0.1:18780/");
+    const spec=replay.options("watch");
+    const target=new URL(spec.url || "http://127.0.0.1:18780/");
     if(target.protocol!=="file:" && !["localhost","127.0.0.1","[::1]"].includes(target.hostname))throw Error("Use a local test service.");
     const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
         channel:process.env.CHROME_BIN?undefined:"chrome",args:["--disable-background-networking"]});
@@ -148,19 +152,14 @@ const pw=require("playwright-core");
             },{frame,scope});
             await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
         };
-        const source=async name=>{
-            const id=await loc("#source option").evaluateAll((opts,tag)=>opts.find(x=>x.textContent.includes(tag))?.value,name);
-            assert(id,"missing test archive "+name);
-            await loc("#source").selectOption(id);
-        };
         const seat=async (n,frame)=>{await click('[data-scope="'+n+'"]');await ready(frame,n);};
         const seek=async (pos,frame)=>{
             await loc("#scrub").evaluate((s,n)=>{s.value=n;s.dispatchEvent(new Event("input"));s.dispatchEvent(new Event("change"));},pos);
             await ready(frame);
         };
         await page.goto(target.href,{waitUntil:"domcontentloaded"});
-        await page.waitForFunction(()=>document.querySelector("#source option"));
-        await source("\u56f4\u57ce");await ready(86,"god");
+        const replayMenu=await replay.sources(page,spec);
+        await replayMenu.select("siege");await ready(86,"god");
         await seat("e2",86);await click('[data-pane="combat"]');
         assert.match(await text("#panel"),/Burūsa · Siege/);
         assert.doesNotMatch(await text("#panel"),/Besieger 922|Militia fatigue|Can assault|Reserves|Deployed units/);
@@ -240,7 +239,7 @@ const pw=require("playwright-core");
             await page.unroute("**/api/watch/frame?*");
         }
         await seat("e0",140);
-        await source("\u8865\u8db3\u8d44\u91d1\u7ec4");
+        await replayMenu.select("funded");
         await page.waitForFunction(()=>document.querySelector("#noticeText").textContent.includes("not recorded"));
         assert.equal(await loc("#panel").textContent(),"");
         assert.equal(await loc("#mapLabel").textContent(),"");
@@ -250,7 +249,7 @@ const pw=require("playwright-core");
         await click("#next");
         await page.waitForFunction(t=>document.querySelector("#turn").innerText!==t,recorded);
         await ready();assert.notEqual(await text("#turn"),recorded);
-        await source("\u56f4\u57ce");await ready(86);
+        await replayMenu.select("siege");await ready(86);
         for(const [width,height] of [[320,700],[390,844],[768,860],[1120,720],[1800,1030]]){
             await page.setViewportSize({width,height});
             await page.waitForTimeout(100);
@@ -258,6 +257,7 @@ const pw=require("playwright-core");
                 document.querySelector("#earth").clientWidth,document.querySelector("#earth").clientHeight]);
             assert(size[0]<=size[1]&&size[2]>220&&size[3]>220,JSON.stringify(size));
         }
+        replayMenu.complete();
         assert.deepEqual(errors,[]);
         console.log("Passed. 5 views, contacts, replay, pause and seek controls, wall health, missing views, 5 layouts, requests",requests.length);
     }finally{await browser.close();}

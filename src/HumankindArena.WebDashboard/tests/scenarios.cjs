@@ -1,11 +1,13 @@
-// Run with the recorded sortie, culture and border clips. No live game needed.
+// Supply --sortie-id ID --culture-id ID --border-id ID. See replay-source.cjs.
 "use strict";
 const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=require("node:fs");
+const replay=require("./replay-source.cjs");
 (async()=>{
-    const target=new URL(process.argv[2]||"http://127.0.0.1:18780/");
+    const spec=replay.options("scenarios");
+    const target=new URL(spec.url||"http://127.0.0.1:18780/");
     if(target.protocol!=="file:"&&!["localhost","127.0.0.1","[::1]"].includes(target.hostname))
         throw Error("Use a local observation service");
-    const dir=process.argv[3];if(dir)fs.mkdirSync(dir,{recursive:true});
+    const dir=spec.dir;if(dir)fs.mkdirSync(dir,{recursive:true});
     const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
         channel:process.env.CHROME_BIN?undefined:"chrome",args:["--disable-background-networking"]});
     try{
@@ -24,18 +26,14 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
                 document.querySelector("#perspectives [aria-pressed=true]").dataset.scope===s,[scope,index]);
         };
         const loc=s=>page.locator(s), panel=()=>loc("#panel").innerText();
-        const select=async label=>{
-            const id=await loc("#source option").evaluateAll((opts,k)=>opts.find(o=>o.textContent.includes(k))?.value,label);
-            assert(id,label);
-            await loc("#source").selectOption(id);await ready("god",0);
-        };
         const seat=async(scope,i)=>{await loc('[data-scope="'+scope+'"]').click();await ready(scope,i);};
         const next=async(i,s="god")=>{await loc("#next").click();await ready(s,i);};
         const tab=n=>loc('[data-pane="'+n+'"]').click();
         const snap=async(n)=>{if(dir)await page.screenshot({path:dir+"/"+n+".png"});};
         await page.goto(target.href,{waitUntil:"domcontentloaded"});
-        await loc("#source option").first().waitFor({state:"attached"});
-        await select("\u51fa\u57ce\u8fce\u6218");
+        const replayMenu=await replay.sources(page,spec);
+        const select=async role=>{await replayMenu.select(role);await ready("god",0);};
+        await select("sortie");
         await next(1);await next(2);await tab("log");
         assert.match(await panel(),/became the tactical attacker/);
         await tab("status");
@@ -53,7 +51,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
         assert.doesNotMatch(await panel(),/Occupying:/);
         await seat("e1",8);assert.doesNotMatch(await panel(),/Occupied by rivals:|Occupying:|Byblos/);
         await seat("e2",8);assert.match(await panel(),/Occupying: 1/);
-        await seat("god",8);await select("\u9884\u9009\u548c\u786e\u8ba4");
+        await seat("god",8);await select("culture");
         assert.match(await panel(),/Provisional · Dutch/);
         await next(1);assert.doesNotMatch(await panel(),/Provisional · Dutch|Confirmed · Dutch/);
         await next(2);await next(3);
@@ -61,7 +59,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
         await seat("e0",3);assert.doesNotMatch(await panel(),/Dutch/);
         await seat("e3",3);assert.match(await panel(),/Effective at turn resolution/);
         assert.match(await loc('[data-scope="e3"]').innerText(),/Mongols/);await snap("culture");
-        await seat("god",3);await select("\u8fb9\u754c\u884c\u52a8");
+        await seat("god",3);await select("border");
         await next(1);await next(2);await tab("log");
         assert.match(await panel(),/Ongoing actions/);assert.match(await panel(),/Turns left: 5/);
         for(let i=0;i<3;i++){
@@ -69,6 +67,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
         }
         await seat("e3",2);assert.match(await panel(),/Ongoing actions/);
         await next(3,"e3");assert.doesNotMatch(await panel(),/Ongoing actions/);
+        replayMenu.complete();
         assert.deepEqual(errors,[]);console.log("Occupation, pending culture, cancellation and separate seat controls passed");
     }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

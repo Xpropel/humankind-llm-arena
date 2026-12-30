@@ -13,6 +13,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r287` | Feedback when switching between automatic exploration and manual movement, missing map markers and delivery checks. Two live turns verified after archival. | 3,691 |
 | `sr37-r288` | Rechecks for march dispatch, battle previews and diplomatic replies, plus records of feedback delivery and decision times. Verified offline. | 3,708 |
 | `sr37-r289` | Verified army selectors, order intent and wake decisions. Two live turns checked after a protected reload. | 3,716 |
+| `sr37-r290` | Updated battle reserve and diplomatic gift checks, lookup feedback and the local spectator. See the verification scope below. | 3,731 |
 
 ### SHA-256 of the original packages
 
@@ -27,6 +28,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R287 | `E3CC105B5805A2B4279B84C01C88785C363BB0B61B674BEAE78A2A534292DCC9` |
 | R288 | `9EF32E05148897CA9572A22E4D598620C1DD23B78BD5D6BC2E8FCE73B9C1BAE5` |
 | R289 | `BA2FD30ECD5BDE145B8A901770819CB62ACDAF73BE42EAFF310852F39E4D5DB7` |
+| R290 | `4A86B7DA4CF09FAD799D8106CFEB1B9EA14E0C290CD5DD88630B57E94E6748CF` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -185,6 +187,21 @@ The desktop tools and development guides use English. The public mirror also upd
 - Recovery guidance for display labels, gift drafts and changing reserve permissions still requires separate checks. This sample does not establish end-game coverage or a project-wide completion percentage. The formal research gate remains closed.
 
 The public release checker runs in Node.js and verifies the index and reachable history. The public checkout omits local build inputs, active providers, saved games, telemetry and test records. A new checkout needs its own build and runtime checks.
+
+## R290 changes
+
+A reserve queue can change while a model is choosing a unit. R290 checks the current queue and the player's permission to move or deploy the selected unit. The post-order observation has to refer to the same queue and unit. Changing a proposed diplomatic gift also requires a fresh selection before dispatch. An expired draft cannot authorize a new one.
+
+Failed definition lookups can now point to the exact ideology key or a natural site already known to that player. The hint does not submit a command. The route audit binds the sender, selected army, membership and map observation to the original decision. Evidence of a refused move gives no credit for travel or arrival.
+
+The [local spectator](../tools/Observer/atlas/Atlas.md) builds a shaded map from a supplied recording. It can follow consecutive reloads, display recorded terrain and compare the current roster with the game. The spectator is omniscient. Keep it separate from every model and player. This release ships the rendering source and synthetic checks. It excludes recordings, generated artwork and local launch settings.
+
+### R290 verification
+
+- The private build passed 6,598 unit checks, including 51 focused cases. The transfer audit passed 21,283 controls. The scenario and observer checks each passed 47 cases. All 65 native checks passed using the prior executable after verifying its 59 source files.
+- The strict fallback check covered 4,495 sites. The historical check covered 36 frames from eight prior runs. Six fog-of-war comparisons covered 24 seat trials. The spectator passed six synthetic checks and a two-segment local integration check on a 13,158-tile recording. The integration check included denial of cross-origin reads.
+- All five offline release checks passed. The source archive matched all 3,731 file digests. Two English test corrections were already present in the previous public tag. The public source checker admits only the eight listed spectator files.
+- One deliberately incomplete replay still fails the closed-run gate. Its missing terminal evidence and missing independent observations cannot be supplied by later runs. These results do not establish complete order coverage or a finished match. The formal research gate remains closed.
 
 ## Import policy
 

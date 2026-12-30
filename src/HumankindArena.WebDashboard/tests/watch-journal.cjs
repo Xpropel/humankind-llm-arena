@@ -1,5 +1,5 @@
-// No argument runs the deterministic projection tests. Supply the two-scene
-// private T92 offline export to exercise every scope and both recordings.
+// No arguments run the deterministic projection tests. For both T92 replays
+// supply a local file URL, --sortie-id ID and --orders-id ID.
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const source=fs.readFileSync(path.join(__dirname,"../wwwroot/watch-journal.js"),"utf8");
@@ -26,8 +26,10 @@ assert.deepEqual(delta(sample("god",5,1),sample("e0",6,0)),[]);
 assert.deepEqual(delta(sample("e0",5,null),sample("e0",6,0)),[]);
 assert.match(delta(sample("e0",5,1),sample("e0",6,0))[0],/100% → 0%/);
 console.log("Battle orientation, missing readings, old contacts and isolated changes passed.");
-if(process.argv[2])run(new URL(process.argv[2])).catch(e=>{console.error(e);process.exitCode=1;});
-async function run(url){
+if(process.argv.length>2)run().catch(e=>{console.error(e);process.exitCode=1;});
+async function run(){
+    const replay=require("./replay-source.cjs");
+    const spec=replay.options("journal"),url=new URL(spec.url);
     assert.equal(url.protocol,"file:");
     const browser=await require("playwright-core").chromium.launch({headless:true,
         executablePath:process.env.CHROME_BIN||undefined,channel:process.env.CHROME_BIN?undefined:"chrome",
@@ -58,12 +60,10 @@ async function run(url){
             await ready(scope,n);
         };
         await p.goto(url.href);
-        const matches=await p.locator("#source option").evaluateAll(xs=>xs.map(n=>[n.value,n.innerText]));
+        const replayMenu=await replay.sources(p,spec);
         let count=0;
-        for(const [selector,total] of [["\u51fa\u51fb",14],["Qwen",18]]){
-            const src=matches.find(x=>x[1].includes(selector));
-            assert(src,"T92 sample unavailable");
-            await p.selectOption("#source",src[0]);
+        for(const [role,total] of [["sortie",14],["orders",18]]){
+            await replayMenu.select(role);
             for(const scope of ["god","e0","e2","e1","e3"]){
                 await choose(scope);await open(total);count+=total;
                 const journal=await text("#journalList");
@@ -108,6 +108,8 @@ async function run(url){
                 await p.keyboard.press("Escape");await p.locator("#journal").waitFor({state:"hidden"});
             }
         }
+        replayMenu.complete();
+        assert.equal(count,160,"Expected both journals across five perspectives.");
         assert.deepEqual(failures,[]);
         console.log("Scoped T92 journal passed for",count,"projections and five viewport widths.");
     }finally{await browser.close();}
