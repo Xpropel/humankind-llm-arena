@@ -52,7 +52,9 @@ public static partial class EnginePanelInspector
 
     // An input may disappear between battle phases while the player remains a
     // principal. Count known fights separately from actionable deployment and unit phases.
-    public static string MilitaryRosterReading(EmpireCompleteHumanView view)
+    public static string MilitaryRosterReading(EmpireCompleteHumanView view) => MilitaryRosterReading(view,false);
+
+    private static string MilitaryRosterReading(EmpireCompleteHumanView view,bool replyOnly)
     {
         int seat=view.Meta.EmpireIndex;
         var mil=view.Military;
@@ -76,7 +78,8 @@ public static partial class EnginePanelInspector
         string inlineLockTag = lockedWithoutParticipation
             ? " (confirmed/tracked only; unconfirmed LockedByBattle present)"
             : "";
-        string lockNote = lockedWithoutParticipation
+        // In a reply the adjacent control summary supplies the lock notice once.
+        string lockNote = lockedWithoutParticipation && !replyOnly
             ? " | Note: own army reports IsLockedByBattle=true (may be pinned in a third-party arena or unconfirmed Confirmation battle; check `army_upkeep(op=\"reinforce\"/\"move_reinforce\")` — not a participant battleId)"
             : "";
         return $"Own armies (air squadrons excluded)={count} | Active battles involving you={active.Count}{inlineLockTag} | "+
@@ -84,7 +87,9 @@ public static partial class EnginePanelInspector
             (waiting>0 ? $" | Awaiting battle control data={waiting}" : "")+lockNote;
     }
 
-    public static string BattleControlSummary(EmpireCompleteHumanView view)
+    public static string BattleControlSummary(EmpireCompleteHumanView view) => BattleControlSummary(view,false);
+
+    public static string BattleControlSummary(EmpireCompleteHumanView view,bool replyOnly)
     {
         int me=view.Meta.EmpireIndex;
         var battles=view.Military.ActiveBattles;
@@ -92,7 +97,9 @@ public static partial class EnginePanelInspector
         bool participating=battles.Any(b=>b!=null && !b.IsFinished && TacticalGuard.Participant(b,me));
         bool hasOwnBattleLock = view.Military.OwnArmies.Any(a => a?.OwnerEmpireIndex == me && a.OwnCondition?.IsLockedByBattle == true);
         string lockHint = !participating && hasOwnBattleLock
-            ? " An own army reports LockedByBattle — it may be pinned in a third-party arena (e.g. Confirmation) or eligible only via `army_upkeep(op=\"reinforce\"/\"move_reinforce\")`, not `battle_command` / `siege_command`."
+            ? (replyOnly
+                ? " An own army reports IsLockedByBattle=true. Reinforcement orders are unavailable in this reply."
+                : " An own army reports LockedByBattle — it may be pinned in a third-party arena (e.g. Confirmation) or eligible only via `army_upkeep(op=\"reinforce\"/\"move_reinforce\")`, not `battle_command` / `siege_command`.")
             : "";
         if (observed.Length==0)
             return !participating && hasOwnBattleLock

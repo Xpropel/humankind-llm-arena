@@ -69,6 +69,63 @@ public static partial class ArchitectureUnitTests
         const string closed="Reinforcement orders are unavailable in this reply.";
         const string toEdge="""{"armyId":"33","x":1,"y":0,"maxTurns":2}""";
 
+        run("R284 Boolean preview refusal and military reads keep a battle lock without offering closed reinforcement",()=>{
+            var v=Page();var m=v.Meta;var actor=v.Military.OwnArmies.Single();
+            actor.IsLocked=true;actor.OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=true};
+            v.Military.VisibleForeignArmies.Add(new(){ArmyGuid=500,OwnerEmpireIndex=1,TileIndex=1,Column=1,Row=0});
+            v.Map.ExploredHexTiles[1].VisibleArmyGuid=500;
+            Assert(MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v).Any(i=>i.Category=="DiplomaticProposal") &&
+                !PlayerReplyScope.Allows(TurnToolCatalog.AllSpecs["army_upkeep"],new(),v),"Expected a restricted reply.");
+            const string request="""{"armyId":"33","targetArmyId":"500"}""";
+            var refusal=new BattlePreviewDto{GameId=m.GameId,LoadId=m.LoadId,Turn=m.Turn,ResultFrame=m.SandboxFrame,
+                ViewerEmpireIndex=2,AttackerEmpireIndex=2,AttackerArmyGuid=33,AttackerTileIndex=0,AttackerPositionTileIndex=0,
+                AttackerIsAdjacent=true,DefenderEmpireIndex=1,DefenderKind="Army",DefenderGuid=500,
+                BattleTileIndex=1,BattleColumn=1,BattleRow=0,TargetSelector="targetArmyId",RequestStatus="Completed",
+                Succeeded=true,IsValid=false,EngineValid=false,IsFinished=false,
+                DirectPreviewStatus="EngineInvalid",ApproachPreviewStatus="Omitted"};
+            string Failed(bool wake,bool ready=false)
+            {
+                var r=ReadWakePreview283(v,request,refusal,wake,ready);
+                Assert(!r.Succeeded && r.ErrorCode=="BattlePreviewUnavailable" && r.Feedback.Contains("IsValid=false") &&
+                    r.Feedback.Contains("[DirectEngagementPreview] Status=EngineInvalid"),"Lost the Boolean refusal.");
+                return r.Feedback;
+            }
+            const string normalHint="army_upkeep(op=\"reinforce\"/\"move_reinforce\")";
+            const string scope="No active battle under your control is confirmed.";
+            static bool Safe(string s)=>s.Contains("IsLockedByBattle=true") &&
+                !s.Contains("army_upkeep") && !s.Contains("move_reinforce") && !s.Contains("siege_command");
+            string normal=Failed(false),reply=Failed(true);
+            Assert(normal.Contains(normalHint) && normal==Failed(false) && reply==Failed(true,true) &&
+                reply.Contains(scope) && reply.Contains(closed) && Safe(reply) && reply.Length<normal.Length &&
+                reply[reply.IndexOf("[DirectEngagementPreview]",StringComparison.Ordinal)..]==
+                    normal[normal.IndexOf("[DirectEngagementPreview]",StringComparison.Ordinal)..],"Lock summary changed verdict or advertised an order.");
+            foreach(var args in new[]{"""{"tab":"military"}""","""{"tab":"military","targetId":"33"}"""}){
+                string Panel(bool wake)=>Read(v,wake,"view_panel",args).Feedback;
+                string previous=Panel(false),current=Panel(true);
+                Assert(previous.Contains(normalHint) && previous==Panel(false) && Safe(current) &&
+                    current.Contains(scope) && current.Split(closed).Length==2,"Closed roster or control hint escaped.");
+            }
+            actor.OwnCondition.IsLockedByBattle=null;
+            Assert(!Failed(true).Contains(closed),"A generic lock was treated as a battle lock.");
+            actor.IsLocked=false;actor.OwnCondition.IsLockedByBattle=false;
+            v.Military.OwnArmies.Add(new(){ArmyGuid=44,OwnerEmpireIndex=2,TileIndex=2,Column=2,IsLocked=true,
+                OwnCondition=new(){IsLockedByBattle=true}});
+            v.Map.ExploredHexTiles[2].VisibleArmyGuid=44;
+            string other=Failed(true);
+            Assert(Safe(other) && other.Contains(closed) && other.Contains("Your armyId=33 has IsLocked=False"),
+                "A different army's lock was assigned to the selected army.");
+            foreach(var args in new[]{"""{"tab":"military"}""","""{"tab":"military","targetId":"33"}"""}){
+                var current=Read(v,true,"view_panel",args);
+                Assert(current.Succeeded && Safe(current.Feedback) && current.Feedback.Contains(scope) &&
+                    current.Feedback.Split(closed).Length==2 &&
+                    Read(v,false,"view_panel",args).Feedback.Contains(normalHint),
+                    "A separate army's battle lock changed panel permissions.");
+            }
+            Arena(v);
+            string participant=Failed(true);
+            Assert(!participant.Contains(scope) && !participant.Contains(closed),"A participant became an observer.");
+        });
+
         run("R283 a treaty reply can inspect an explored goal without recommending an unavailable move",()=>{
             var v=Page();
             Assert(MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v).Any(i=>i.IsHardEngineLock &&

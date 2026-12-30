@@ -13,7 +13,8 @@ public sealed partial class InspectionAndMetaToolHandler
     /// (<c>BattlePreviewUnavailable</c> / <c>BattlePreviewTimedOut</c> / <c>BattlePreviewNotAdjacent</c> /
     /// <c>BattlePreviewNotVisible</c>). Never reports a failed preview as a success.
     /// </summary>
-    internal static (string ErrorCode, string Text) FormatBattlePreviewFailure(BattlePreviewDto preview, bool includeEligibility = true)
+    internal static (string ErrorCode, string Text) FormatBattlePreviewFailure(BattlePreviewDto preview,
+        bool includeEligibility = true, bool restrictedHint = false)
     {
         if (preview.Succeeded && !preview.IsValid && preview.EngineValid==false && preview.IsFinished==false)
             return ("BattlePreviewUnavailable","ERROR [BattlePreviewUnavailable] RequestBattlePreview returned IsValid=false and IsFinished=false. " +
@@ -26,6 +27,7 @@ public sealed partial class InspectionAndMetaToolHandler
         string errorCode;
         string headline;
         string nextSteps;
+        string message = string.IsNullOrWhiteSpace(preview.Message) ? "battle preview unavailable." : preview.Message;
         switch (reason)
         {
             case "DispatchUnavailable":
@@ -53,6 +55,13 @@ public sealed partial class InspectionAndMetaToolHandler
             case "NeedAdjacentFirst":
                 errorCode = "BattlePreviewNotAdjacent";
                 headline = "ERROR [BattlePreviewNotAdjacent]";
+                if (restrictedHint)
+                {
+                    message = "A direct preview requires an adjacent target.";
+                    nextSteps = "Check current positions. Strategic movement is unavailable in this reply. " +
+                                BattleOrderRules.RangeNote;
+                    break;
+                }
                 nextSteps = "Preview requires an ADJACENT target. Use `map_route`/`move_army` to an open neighboring hex. " +
                             (preview.Message?.Contains("AttackRange", StringComparison.Ordinal) == true ? "" : BattleOrderRules.RangeNote);
                 break;
@@ -60,6 +69,13 @@ public sealed partial class InspectionAndMetaToolHandler
             case "NotVisible":
                 errorCode = "BattlePreviewNotVisible";
                 headline = "ERROR [BattlePreviewNotVisible]";
+                if (restrictedHint)
+                {
+                    message = "Battle preview withheld. No target details are available.";
+                    nextSteps = "Check the current military view. Only visible targets can be previewed. " +
+                                "Strategic movement is unavailable in this reply.";
+                    break;
+                }
                 nextSteps = "the target is not currently visible to your empire; explore/scout or move a unit into vision range first, " +
                             "then retry. Fog-of-war information is never disclosed by this tool.";
                 break;
@@ -83,7 +99,7 @@ public sealed partial class InspectionAndMetaToolHandler
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine($"{headline}: {(string.IsNullOrWhiteSpace(preview.Message) ? "battle preview unavailable." : preview.Message)}");
+        sb.AppendLine($"{headline}: {message}");
         if (!preview.Succeeded && reason.StartsWith("Approach",StringComparison.Ordinal) && preview.EngineValid==null)
             sb.AppendLine($"- UnavailableReason=`{reason}`. " + (BattleApproachFeedback.SeparateDirectResult(preview)
                 ? "No combat verdict for the requested approach. See the separate direct check."
@@ -98,7 +114,7 @@ public sealed partial class InspectionAndMetaToolHandler
     // If necessary read one current player observation, without repeating the preview or issuing an order.
     internal static async Task<string> PreviewRefusalContext(EmpireCompleteHumanView view,
         BattlePreviewRequestDto request,BattlePreviewDto preview,
-        Func<CancellationToken,Task<EmpireCompleteHumanView?>> refresh,CancellationToken ct)
+        Func<CancellationToken,Task<EmpireCompleteHumanView?>> refresh,CancellationToken ct,bool replyOnly=false)
     {
         if(view?.Meta==null || view.Meta.SandboxFrame<0 || view.Meta.WorldSeed!=null)return "";
         int me=view.Meta.EmpireIndex;
@@ -204,7 +220,7 @@ public sealed partial class InspectionAndMetaToolHandler
             string read=PreviewReadAdvice.DirectRead(live,request,preview,verifiedTargetVisible,mpRatio);
             if(read.Length>0)facts.Add(read);
         }
-        string summary=EnginePanelInspector.BattleControlSummary(live);
+        string summary=EnginePanelInspector.BattleControlSummary(live,replyOnly);
         if (summary.Length>0)facts.Add(summary);
         string queues=EnginePanelInspector.QueueBattleLocks(live,actor.TileIndex);
         if (queues.Length>0)facts.Add(queues);

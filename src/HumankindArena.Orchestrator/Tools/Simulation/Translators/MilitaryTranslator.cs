@@ -195,6 +195,9 @@ public sealed partial class SimulationOrderToolHandler
                             if(live && lowerTool=="army_upkeep" && resumable is {Length:0} &&
                                 EmptyRouteRefusal(view,args) is string explanation)
                                 return (explanation,null);
+                            if(live && lowerTool=="army_upkeep" && resumable is {Length:>0} observedGroup &&
+                                ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20))
+                                return (DifferentRouteGroup(view,args,observedGroup),null);
                             var option=ArmyReadinessOptions.FurtherControl(view);
                             string hint=option==null || view.Meta.SandboxFrame<0
                                 ? "Refresh the military panel to recheck your routes."
@@ -488,5 +491,39 @@ public sealed partial class SimulationOrderToolHandler
             ActionType = bridgeAction,
             Parameters = p
         });
+    }
+
+    // A new command using the current group may select entirely different armies.
+    // Read the same own group as the translator. Never turn a rejection into a replacement command.
+    private static string DifferentRouteGroup(EmpireCompleteHumanView view,Dictionary<string,string> args,
+        ArmyCompleteState[] current)
+    {
+        const string start="ERROR [RouteSelection] No order sent. ";
+        const string check=" Check view_panel(tab=\"military\").";
+        const string unknown=start+"Do not substitute another group."+check;
+        static string Csv(IEnumerable<ulong> ids)=>string.Join(",",ids.Select(id=>id.ToString(CultureInfo.InvariantCulture)));
+        var m=view.Meta;
+        var own=view.Military.OwnArmies;
+        string? raw=args.GetValueOrDefault("armyIds");
+        if(!m.IsAlive || m.WorldSeed.HasValue || m.Turn<1 || m.EmpireIndex<0 || m.EmpireIndex>=m.NumberOfMajorEmpires ||
+            m.SandboxFrame<0 || m.SeatObservationSequence is not >0 || m.CapturedAtUtc==default ||
+            string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) || view.UnavailableSections?.Count!=0 ||
+            own.Count!=view.Military.OwnArmyCount || own.Count!=view.Military.OwnArmiesTotalCount ||
+            own.Any(a=>a.OwnCondition is not {OwnRosterVerified:true,HasGoToAction:bool,CanFurtherGoToAction:bool} ||
+                a.OwnCondition.HasGoToAction==false && a.OwnCondition.CanFurtherGoToAction==true) ||
+            current.Any(a=>a.IsLocked!=false || a.OwnCondition?.IsLockedByBattle!=false) ||
+            args.Count!=2 || !FieldOperationRules.TryUnits(raw,out var requested) || Csv(requested)!=raw ||
+            requested.Any(id=>FieldIdentity.Army(view,id)==null))return unknown;
+
+        var ids=current.Select(a=>a.ArmyGuid).ToArray();
+        int common=requested.Intersect(ids).Count();
+        string reason=common==0
+            ? requested.Length==1 && FieldIdentity.Army(view,requested[0])?.OwnCondition is {HasGoToAction:true,CanFurtherGoToAction:false}
+                ? "GoTo active. This army cannot use continue_routes now. Only other armies are in the group."
+                : "The group contains none of the requested armies."
+            : common==requested.Length ? "The full group includes additional armies."
+            : common==ids.Length ? "The group excludes some requested armies."
+            : "The group excludes some requested armies and includes others.";
+        return start+reason+check+FormattableString.Invariant($" Group readback T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame} O{m.SeatObservationSequence} armyIds=\"{Csv(ids)}\".");
     }
 }

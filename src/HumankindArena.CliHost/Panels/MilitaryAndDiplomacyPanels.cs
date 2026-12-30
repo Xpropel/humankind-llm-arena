@@ -445,8 +445,8 @@ public static partial class EnginePanelInspector
         bool foreignCountUnknown = mil.VisibleForeignArmies.Count == 0 && (mil.VisibleForeignArmiesTotalCount < 0 || mil.VisibleForeignArmyCount < 0);
         string foreignHeaderTag = focus == null && foreignCountUnknown ? ", VisibleForeign=`unknown`" : string.Empty;
         sb.AppendLine($"## Military Forces & Active Battles (TotalStrength=`{ViewerUnitFacts.Number(mil.TotalCombatStrength)}`, MaxArmySize=`{ViewerUnitFacts.Number(mil.ArmyMaximumSize)}`{foreignHeaderTag}){OwnStrengthNote(view)}");
-        if (focus==null)sb.AppendLine(MilitaryRosterReading(view));
-        string control=BattleControlSummary(view);
+        if (focus==null)sb.AppendLine(MilitaryRosterReading(view,replyOnly));
+        string control=BattleControlSummary(view,replyOnly);
         if (control.Length>0)sb.AppendLine(control);
         if(focus==null && (replyOnly ? FurtherRouteRead(view) : ArmyReadinessOptions.FurtherControl(view)) is {} further)sb.AppendLine("- "+further);
         string queueLocks=QueueBattleLocks(view,focus?.TileIndex);

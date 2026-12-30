@@ -71,6 +71,7 @@ internal sealed partial class Trial
             string line=ClosureLine(fact);w=w with{Body=line};
             check(ClosureReceipt(w,fact) && ClosureTarget(w,a,b).State=="Match",label+"baseline");
             if(treaty){
+                PeaceOpeningControls(check,edit,w,a,b);
                 const string proposalDetail=" E0 proposed EndWar on T9. E1 signed on T9.";
                 const string own=" War support from F12 to F15 was 55 -> 55 for E1.";
                 const string both=" War support from F12 to F15 was 55 -> 55 for E1 and 50 -> 50 for E0.";

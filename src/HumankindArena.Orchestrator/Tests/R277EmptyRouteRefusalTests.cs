@@ -150,5 +150,93 @@ public static partial class ArchitectureUnitTests
             Assert(error==null && cmd?.ActionType=="further_actions" && cmd.Parameters["armyIds"]=="502" &&
                 cmd.Parameters["origins"]=="11","Complete selection no longer translated unchanged.");
         });
+
+        EmpireCompleteHumanView Mixed(int seat=2)
+        {
+            var v=View(seat);
+            v.Military.ActiveBattles.Clear();
+            for(int i=0;i<2;i++){
+                var a=v.Military.OwnArmies[i];
+                a.State="Idle";a.IsLocked=a.OwnCondition.IsLockedByBattle=false;
+                a.ViewerBattleSlot=null;a.IsAutoExplore=true;
+                a.GoToDestinationTileIndex=15+i;a.GoToDestinationTurn=i;
+                a.OwnCondition.HasGoToAction=true;
+                a.OwnCondition.CanFurtherGoToAction=i==1;
+            }
+            return v;
+        }
+        static void NoCommand(string s)=>Assert(s.StartsWith("ERROR [RouteSelection] No order sent.") &&
+            s.Contains("view_panel(tab=\"military\")") && !s.Contains("army_upkeep(") && !s.Contains("move_army") &&
+            !s.Contains("arrived") && !s.Contains("7788") && !s.Contains("8899"),"Unsafe route correction.");
+
+        run("R284 earlier bridges keep their route-selection response without group evidence",()=>{
+            var v=Mixed();
+            v.Meta.BridgeVersion="0.6.19";
+            string legacy=Rejected(v);
+            Assert(legacy.StartsWith("ERROR [RouteSelection] Use the complete current list") &&
+                !legacy.Contains("Group readback") && !legacy.Contains("GoTo active."),
+                "An earlier client was given an unsupported route reading.");
+        });
+
+        run("R284 a different eligible army is a reading, never a substitute order",()=>{
+            for(int seat=0;seat<4;seat++){
+                var v=Mixed(seat);
+                string before=Rejected(v);
+                NoCommand(before);
+                Assert(before.Contains("GoTo active. This army cannot use continue_routes now.") &&
+                    before.Contains("Only other armies are in the group.") &&
+                    before.EndsWith($"Group readback T12 E{seat} F57 O42 armyIds=\"502\".") &&
+                    !before.Contains("501") && !before.Contains("503"),"Selection and current group conflated.");
+                var proof=ToolDeliveryProof.Capture(before,seat,12,v,v,"army_upkeep");
+                Assert(proof is {InputFrame:57,ReturnedFrame:57,InputObservation:42,ReturnedObservation:42,March:null} &&
+                    proof.HasFullBody(before) && proof.HasFullBody(before+"\nReminder") &&
+                    !proof.HasFullBody(before.Replace("502","501")) && !proof.HasFullBody(before[..^1]),
+                    "Readback did not bind the same-view rejection.");
+                var second=v.Military.OwnArmies[1];
+                second.GoToDestinationTileIndex=Army(v).GoToDestinationTileIndex;
+                Assert(Rejected(v)==before,"A common destination changed the selected army.");
+                var (error,action)=SimulationOrderToolHandler.TranslateToBridgeCommand("ok","army_upkeep",Args("502"),v);
+                Assert(error==null && action?.ActionType=="further_actions" && action.Parameters.Count==2 &&
+                    action.Parameters["armyIds"]=="502" && action.Parameters["origins"]=="11","Eligible group changed.");
+                v.Meta.SeatObservationSequence++;
+                Army(v).OwnCondition.CanFurtherGoToAction=true;
+                second.OwnCondition.CanFurtherGoToAction=false;
+                string after=Rejected(v,"502");
+                NoCommand(after);
+                Assert(after.EndsWith("F57 O43 armyIds=\"501\".") && !after.Contains("502"),"Stale group reused.");
+                Army(v).OwnCondition.CanFurtherGoToAction=false;
+                Assert(Rejected(v)==old,"Empty selection changed.");
+            }
+        });
+        run("R284 subset, superset, partial overlap and disjoint groups stay distinct",()=>{
+            var v=Mixed();var third=v.Military.OwnArmies[2];
+            third.OwnCondition.HasGoToAction=third.OwnCondition.CanFurtherGoToAction=true;
+            third.GoToDestinationTileIndex=17;third.GoToDestinationTurn=2;
+            foreach(var (ids,reason) in new[]{("502","includes additional armies"),("501,502,503","excludes some requested armies."),
+                ("501,503","excludes some requested armies and includes others"),("504","none of the requested armies")}){
+                string read=Rejected(v,ids);NoCommand(read);
+                Assert(read.Contains(reason) && read.EndsWith("armyIds=\"502,503\"."),"Mismatched group scope.");
+            }
+            var (error,cmd)=SimulationOrderToolHandler.TranslateToBridgeCommand("ok","army_upkeep",Args("503,502"),v);
+            Assert(error==null && cmd?.ActionType=="further_actions" && cmd.Parameters["armyIds"]=="502,503" &&
+                cmd.Parameters["origins"]=="11,12","An exact group in a different order failed.");
+        });
+        run("R284 ambiguous route selections and incomplete observations disclose no replacement group",()=>{
+            void Generic(EmpireCompleteHumanView v,string ids="501"){
+                var s=Rejected(v,ids);
+                Assert(!s.Contains("armyIds=") && !s.Contains("army_upkeep(") && !s.Contains("GoTo active") &&
+                    !s.Contains("8899") && !s.Contains("7788"),"Unverified or foreign IDs echoed.");
+            }
+            foreach(var raw in new[]{"8899","501,8899","0501"," 501","501,501"})Generic(Mixed(),raw);
+            foreach(var change in new Action<EmpireCompleteHumanView>[]{
+                v=>v.Meta.SeatObservationSequence=null,v=>v.Meta.CapturedAtUtc=default,v=>v.Meta.LoadId="",
+                v=>v.UnavailableSections.Add("Domain9.Military"),v=>v.Military.OwnArmiesTotalCount++,
+                v=>v.Military.OwnArmyCount--,v=>Army(v).OwnCondition.HasGoToAction=null,
+                v=>Army(v).OwnCondition.CanFurtherGoToAction=null,v=>Army(v).OwnerEmpireIndex=1,
+                v=>v.Military.OwnArmies[1].OwnCondition.OwnRosterVerified=false,
+                v=>v.Military.OwnArmies[1].IsLocked=true,v=>v.Military.OwnArmies[1].OwnCondition.IsLockedByBattle=true,
+                v=>v.Military.OwnArmies[2].OwnCondition.CanFurtherGoToAction=true
+            }){var v=Mixed();change(v);Generic(v);}
+        });
     }
 }

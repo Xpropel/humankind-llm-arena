@@ -240,12 +240,16 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
 
                 if (!preview.Succeeded || !preview.IsValid)
                 {
-                    string splitBlocks=FormatSplitPreviewBlocks(previewRequest,preview);
-                    var (code,detail)=FormatBattlePreviewFailure(preview,includeEligibility:splitBlocks.Length==0);
+                    // The native explanation may itself contain open-turn instructions.
+                    bool restrictedHint=ctx.ReplyOnlyGuidance && !preview.Succeeded &&
+                        preview.UnavailableReason is "NotVisible" or "UnderFog" or "NeedAdjacentFirst";
+                    string splitBlocks=FormatSplitPreviewBlocks(previewRequest,preview,null,null,restrictedHint);
+                    var (code,detail)=FormatBattlePreviewFailure(preview,includeEligibility:splitBlocks.Length==0,
+                        restrictedHint:restrictedHint);
                     if (preview.Succeeded && preview.EngineValid==false && preview.IsFinished==false)
                     {
                         string context=await PreviewRefusalContext(view,previewRequest,preview,
-                            token=>ctx.Bridge.ReadToolRefreshAsync(ctx.EmpireIndex,true,token,view),ct);
+                            token=>ctx.Bridge.ReadToolRefreshAsync(ctx.EmpireIndex,true,token,view),ct,replyOnly:ctx.ReplyOnlyGuidance);
                         return new ToolProcessOutcome(false,detail+context+splitBlocks,audited,view,code,targetKey);
                     }
                     if (preview.UnavailableReason?.StartsWith("Approach",StringComparison.Ordinal)==true)

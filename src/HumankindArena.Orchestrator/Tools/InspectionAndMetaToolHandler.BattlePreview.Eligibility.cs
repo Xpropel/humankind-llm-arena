@@ -15,7 +15,8 @@ public sealed partial class InspectionAndMetaToolHandler
         FormatSplitPreviewBlocks(request, preview, null, null);
 
     internal static string FormatSplitPreviewBlocks(
-        BattlePreviewRequestDto? request, BattlePreviewDto preview, EmpireCompleteHumanView? view, ArmyCompleteState? attacker)
+        BattlePreviewRequestDto? request, BattlePreviewDto preview, EmpireCompleteHumanView? view, ArmyCompleteState? attacker,
+        bool restrictedHint = false)
     {
         if (string.IsNullOrEmpty(preview.DirectPreviewStatus) && string.IsNullOrEmpty(preview.ApproachPreviewStatus))
             return string.Empty;
@@ -34,7 +35,7 @@ public sealed partial class InspectionAndMetaToolHandler
             sb.Append(" DirectIsFinished=").Append(preview.DirectIsFinished.Value);
         if (separate)
             sb.Append(" at the army's current position. No order sent.");
-        else if (!string.IsNullOrWhiteSpace(preview.DirectPreviewMessage))
+        else if (!restrictedHint && !string.IsNullOrWhiteSpace(preview.DirectPreviewMessage))
             sb.Append(" — ").Append(preview.DirectPreviewMessage);
         else
             sb.Append(" (read-only; no order sent).");
@@ -48,7 +49,7 @@ public sealed partial class InspectionAndMetaToolHandler
             sb.Append(" — EntireRouteVisible preserved; no fog path revealed.");
         else if (approachStatus == "Omitted")
             sb.Append(" — no route fields supplied; direct engagement preview only.");
-        else if (!string.IsNullOrWhiteSpace(preview.ApproachFailureMessage))
+        else if (!restrictedHint && !string.IsNullOrWhiteSpace(preview.ApproachFailureMessage))
             sb.Append(" — ").Append(preview.ApproachFailureMessage).Append(" EntireRouteVisible preserved; no fog path revealed.");
         else
             sb.Append(" — EntireRouteVisible preserved; no fog path revealed.");
