@@ -1,13 +1,15 @@
-# 项目保护规则
+# Project safeguards
 
-- 本仓库用于源码维护。保持用户、系统环境变量及 PATH 原样。禁止写入注册表、登录配置和持久化工具目录。不要更改机器上的 SDK 或游戏依赖。
-- 任何可能直接或间接调用 .NET SDK 的任务都必须先运行 `BuildSafety/Invoke-Guarded.ps1 -SelfTest`。通过后，只能用同一入口启动已审阅的项目任务。详见 [开发说明](docs/Development.md)。
-- 入口在独立子进程中固定 CLI 主目录，关闭全局工具路径写入和开发证书生成。不得绕开保护、改用旧脚本或启动清空这些设置的嵌套任务。检查失败时停止相关工作，报告原因，不自动改写 PATH。
-- 默认进行静态分析。不得连接正在运行的对战、发出游戏订单、覆盖插件或改动用户存档。任何实机工作均需独立授权与独立的保护流程。
-- 提交前审阅实际暂存内容并按 [提交前检查](SECURITY.md) 执行。不要将凭据、真实模型配置、游戏文件、运行记录、存档及备份加入 Git 对象。
+- Maintain this repository as a source checkout. Leave the user and system environment, including PATH, unchanged. Do not write registry values, login profiles or persistent tool paths. Preserve the machine's SDK and game dependencies.
+- Run `BuildSafety/Invoke-Guarded.ps1 -SelfTest` before any task that could invoke the .NET SDK directly or indirectly. Only the same protected entry point may launch reviewed project tasks after that check passes. See [Development](docs/Development.md).
+- The entry point runs a separate child process with a stable CLI home. It disables global tool path registration and developer certificate generation. Do not bypass these controls, run old scripts or launch nested tasks that clear the protections. If the check fails, stop the affected work and report the cause. Never repair PATH automatically.
+- Default to static analysis. Keep this checkout disconnected from running matches. Do not issue game orders, replace installed plugins or change user saves. Live work requires separate authorization and an independent protected workflow.
+- Before committing, review the actual index and follow the [release checks](SECURITY.md). Keep credentials, active provider settings, game files, telemetry, saves and backups out of Git objects.
 
-## 公开版本管理
+## Public releases
 
-- 本仓库公开经过脱敏的源码。由版本维护者从通过计划验证的封存版本提取可公开差异，在独立检出目录完成检查和推送。禁止从实机工作目录直接同步整棵目录。
-- `main` 记录已核验的发布版本。工程标签沿用 `sr<阶段>-r<迭代>`，每版一个附注标签。工程迭代号与协议版本分别记录。说明验证范围，区分静态检查、离线验证与实机结果。
-- 每次发布前按 [提交前检查](SECURITY.md) 核对暂存区、完整历史及目标仓库。发布后从远端核对提交、标签和文件树。遇到冲突或敏感信息时停止外发并报告，切勿覆盖已发布版本。
+The maintainer extracts reviewed changes from sealed releases that passed their planned checks. Use a separate full checkout for publication. Never copy an entire live workspace into this repository.
+
+Keep verified releases on `main`. Give each engineering revision an annotated `sr<stage>-r<revision>` tag. Track protocol versions separately. Document verification scope and distinguish static checks, offline validation and results observed in the running game.
+
+Check the target repository, index and full history before publication. After pushing, compare the remote commit, tag target and full tree with the local records. Stop publication and report conflicts or sensitive content without disclosing values. Never replace a published tag.

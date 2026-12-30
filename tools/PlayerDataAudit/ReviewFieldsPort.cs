@@ -18,15 +18,15 @@ public static class ReviewFieldsPort
 
     private static readonly string[] CategoryHeaders =
     {
-        "含数值零的帧数", "含数值负一的帧数", "含真的帧数", "含假的帧数",
-        "含空值的帧数", "含空数组的帧数", "含小数的帧数"
+        "FramesWithZero", "FramesWithMinusOne", "FramesWithTrue", "FramesWithFalse",
+        "FramesWithNull", "FramesWithEmptyArray", "FramesWithFraction"
     };
 
     private static readonly string[] OutputHeaders =
     {
-        "入口域", "类型", "属性", "属性类型", "桥接写入信号", "核查结论", "实机总视图", "实机出现视图",
-        "实机非空视图含零与假", "实机相邻可比次数", "实机变化次数", "历史变化次数（单列）",
-        "常量紧邻写入点（待核）", "桥接赋值位置", "其他赋值位置", "直接展示位置"
+        "Domain", "Model", "Field", "FieldType", "BridgeWriteSignal", "ReviewFinding", "LiveViews", "LiveViewsWithField",
+        "NonNullLiveViewsIncludingZeroAndFalse", "ComparableLivePairs", "LiveChanges", "HistoricalChangesOnly",
+        "NearbyLiteralWritesForReview", "BridgeWriteSites", "OtherWriteSites", "DirectDisplaySites"
     };
 
     public sealed record WindowData(Dictionary<(string Model, string Field), string[]> Rows, long Frames);
@@ -146,10 +146,11 @@ public static class ReviewFieldsPort
         var parsed = ReadCsvStrict(text, strictQuotes: false);
         if (parsed.Count == 0) throw new InvalidDataException($"Unexpected format in {path}");
         string[] header = parsed[0];
+        bool legacy = AuditReportLabels.NormalizeColumns(header);
         bool okLen = header.Length == 22 || header.Length == 29 || header.Length == 30;
-        bool okCol29 = header.Length != 30 || header[29] == "非空标量取值种数下限（最多计二）";
+        bool okCol29 = header.Length != 30 || header[29] == "DistinctNonNullScalarsCappedAt2";
         bool okCats = header.Length < 29 || CategoryHeaders.SequenceEqual(header.Skip(22).Take(7), StringComparer.Ordinal);
-        bool okPairs = header.Length >= 18 && header[16] == "同席同对象相邻回合可比对数" && header[17] == "值变化次数";
+        bool okPairs = header.Length >= 18 && header[16] == "ComparableAdjacentSeatObjectPairs" && header[17] == "Changes";
         if (!okLen || !okCol29 || !okCats || !okPairs)
             throw new InvalidDataException($"Unexpected format in {path}");
 
@@ -159,7 +160,7 @@ public static class ReviewFieldsPort
         {
             string[] row = parsed[idx];
             var key = (row.Length > 1 ? row[1] : string.Empty, row.Length > 2 ? row[2] : string.Empty);
-            if (row.Length != header.Length || !row[20].StartsWith(source, StringComparison.Ordinal) || rows.ContainsKey(key))
+            if (row.Length != header.Length || !AuditReportLabels.MatchesSource(legacy, source, row[20]) || rows.ContainsKey(key))
                 throw new InvalidDataException($"Wrong source or duplicate in {path}: {key}");
             long rowFrames = ParseLong(row[7]);
             if (!frames.HasValue) frames = rowFrames;
@@ -198,26 +199,26 @@ public static class ReviewFieldsPort
     {
         if ((model == "TurnMetaAndVictoryState" && field == "WorldSeed") ||
             (model == "HexTileCompleteState" && field == "BattleUnitIndex"))
-            return "玩家视图有意遮蔽";
+            return "Intentionally hidden in the player view";
         if (model == "BattleExternalSupportDto" && field == "IsSquadron")
-            return "来自已核对归属和本席身份的原生支援编队，见 ParticipantSupport.cs";
+            return "Native support formation with verified ownership and viewer identity. See ParticipantSupport.cs.";
         if (model.StartsWith("Bombard", StringComparison.Ordinal) ||
             (model == "BattleCompleteState" && field == "BombardPreview"))
-            return "静态快照无预选目标。玩家选定己方编队与可见格后，按需查询单独的 StrikeAnswer，禁止补推隐蔽目标";
+            return "The snapshot has no preselected target. Query StrikeAnswer only after the player selects an owned formation and a visible tile. Never infer hidden targets.";
         if (model == "LastHumanStandingProgressDto" &&
             (field == "EliminatedEmpireIndices" || field == "VassalizedEmpireIndices"))
-            return "由玩家已知关系生成列表，见 EndGameViewerProgress.cs";
+            return "Derived from relations known to the player. See EndGameViewerProgress.cs.";
         if (model == "LeverageActionDto" && field == "CooldownRemainingTurns")
-            return "原生 ActionNotReady 指示该双边本回合是否已行动。未启用能力时不推算冷却";
+            return "ActionNotReady indicates whether this pair acted this turn. Do not infer a cooldown for a disabled ability.";
         if (model == "GrievanceOpportunityDto" && field == "Cost")
-            return "该原生行动槽没有单列费用，按已知资格和各自账目读取，不以零费用填空";
-        if (changes != 0) return "实机观察到变化";
-        if (past != 0) return "仅历史样本观察到变化";
-        if (observed == 0) return "本次未读到非空值";
-        if (pairs == 0) return "无可比对象或属于集合";
-        if (!string.IsNullOrEmpty(literal)) return "有常量分支且采样内稳定，需复核";
-        if (signal == "未见直接赋值") return "排查间接写入";
-        return "采样内稳定，不能判定写死";
+            return "The native slot lists no separate cost. Check eligibility and each account. Do not assume zero.";
+        if (changes != 0) return "Changed in live observations";
+        if (past != 0) return "Changed only in historical samples";
+        if (observed == 0) return "No non-null values observed";
+        if (pairs == 0) return "No comparable object or the field is a collection";
+        if (!string.IsNullOrEmpty(literal)) return "Stable sample with a constant branch. Review required.";
+        if (AuditReportLabels.WriteSignal(signal) == AuditReportLabels.NoDirect) return "Check for indirect writes";
+        return "A stable sample cannot establish a hardcoded value.";
     }
 
     private static string ResolveForDistinct(string path)
@@ -247,8 +248,8 @@ public static class ReviewFieldsPort
             if (!distinct.Add(ResolveForDistinct(p)))
                 throw new ArgumentException("Use distinct inputs and output.");
         }
-        var previous = Read(archivePath, "历史回放");
-        var windows = windowPaths.Select(p => Read(p, "实机")).ToList();
+        var previous = Read(archivePath, AuditReportLabels.Archive);
+        var windows = windowPaths.Select(p => Read(p, AuditReportLabels.Live)).ToList();
         long frames = windows.Sum(w => w.Frames);
         foreach (var w in windows)
         {
@@ -261,7 +262,7 @@ public static class ReviewFieldsPort
                     throw new InvalidDataException("Incompatible fields. Use one schema.");
             }
         }
-        var header = OutputHeaders.Concat(windowPaths.Select(p => "变化次数 " + Path.GetFileName(p))).ToArray();
+        var header = OutputHeaders.Concat(windowPaths.Select(p => "Changes in " + Path.GetFileName(p))).ToArray();
         var outRows = new List<string[]>(previous.Rows.Count);
         var reasons = new Dictionary<string, int>(StringComparer.Ordinal);
         var totals = new Dictionary<string, long>(StringComparer.Ordinal)
@@ -292,7 +293,7 @@ public static class ReviewFieldsPort
             if (!string.IsNullOrEmpty(literal) && changes > 0) totals["varying_literal"] += 1;
             var row = new List<string>(header.Length)
             {
-                field[0], field[1], field[2], field[3], field[4], reason,
+                field[0], field[1], field[2], field[3], AuditReportLabels.WriteSignal(field[4]), reason,
                 frames.ToString(CultureInfo.InvariantCulture), seen.ToString(CultureInfo.InvariantCulture),
                 observed.ToString(CultureInfo.InvariantCulture), pairs.ToString(CultureInfo.InvariantCulture),
                 changes.ToString(CultureInfo.InvariantCulture), past.ToString(CultureInfo.InvariantCulture),
@@ -348,20 +349,20 @@ public static class ReviewFieldsPort
         {
             if (!ok) throw new InvalidOperationException("ReviewFieldsPort self-test failed: " + msg);
         }
-        Assert(Note("TurnMetaAndVictoryState", "WorldSeed", "", "", 1, 0, 0, 0) == "玩家视图有意遮蔽", "WorldSeed note");
-        Assert(Note("HexTileCompleteState", "BattleUnitIndex", "", "", 1, 0, 0, 0) == "玩家视图有意遮蔽", "BattleUnitIndex note");
+        Assert(Note("TurnMetaAndVictoryState", "WorldSeed", "", "", 1, 0, 0, 0) == "Intentionally hidden in the player view", "WorldSeed note");
+        Assert(Note("HexTileCompleteState", "BattleUnitIndex", "", "", 1, 0, 0, 0) == "Intentionally hidden in the player view", "BattleUnitIndex note");
         Assert(Note("BattleExternalSupportDto", "IsSquadron", "", "", 1, 0, 0, 0).Contains("ParticipantSupport.cs", StringComparison.Ordinal), "IsSquadron note");
         Assert(Note("BombardTarget", "Tile", "", "", 0, 0, 0, 0).Contains("StrikeAnswer", StringComparison.Ordinal), "Bombard note");
         Assert(Note("LastHumanStandingProgressDto", "EliminatedEmpireIndices", "", "", 0, 0, 0, 0).Contains("EndGameViewerProgress.cs", StringComparison.Ordinal), "LHS note");
         Assert(Note("LeverageActionDto", "CooldownRemainingTurns", "", "", 1, 0, 0, 0).Contains("ActionNotReady", StringComparison.Ordinal), "Leverage note");
-        Assert(Note("GrievanceOpportunityDto", "Cost", "", "", 1, 0, 0, 0).Contains("单列费用", StringComparison.Ordinal), "Grievance note");
-        Assert(Note("X", "Y", "直接", "", 2, 1, 0, 1) == "实机观察到变化", "varying note");
-        Assert(Note("X", "Y", "直接", "", 2, 0, 1, 1) == "仅历史样本观察到变化", "past note");
-        Assert(Note("X", "Y", "直接", "", 0, 0, 0, 0) == "本次未读到非空值", "unobserved note");
-        Assert(Note("X", "Y", "直接", "", 0, 0, 0, 1) == "无可比对象或属于集合", "no pairs note");
-        Assert(Note("X", "Y", "直接", "lit", 2, 0, 0, 1) == "有常量分支且采样内稳定，需复核", "literal note");
-        Assert(Note("X", "Y", "未见直接赋值", "", 2, 0, 0, 1) == "排查间接写入", "indirect note");
-        Assert(Note("X", "Y", "直接", "", 2, 0, 0, 1) == "采样内稳定，不能判定写死", "stable note");
+        Assert(Note("GrievanceOpportunityDto", "Cost", "", "", 1, 0, 0, 0).Contains("no separate cost", StringComparison.Ordinal), "Grievance note");
+        Assert(Note("X", "Y", "Direct assignment", "", 2, 1, 0, 1) == "Changed in live observations", "varying note");
+        Assert(Note("X", "Y", "Direct assignment", "", 2, 0, 1, 1) == "Changed only in historical samples", "past note");
+        Assert(Note("X", "Y", "Direct assignment", "", 0, 0, 0, 0) == "No non-null values observed", "unobserved note");
+        Assert(Note("X", "Y", "Direct assignment", "", 0, 0, 0, 1) == "No comparable object or the field is a collection", "no pairs note");
+        Assert(Note("X", "Y", "Direct assignment", "lit", 2, 0, 0, 1) == "Stable sample with a constant branch. Review required.", "literal note");
+        Assert(Note("X", "Y", "No direct assignment found", "", 2, 0, 0, 1) == "Check for indirect writes", "indirect note");
+        Assert(Note("X", "Y", "Direct assignment", "", 2, 0, 0, 1) == "A stable sample cannot establish a hardcoded value.", "stable note");
 
         var round = ReadCsvStrict(FormatCsvRow(new[] { "a,b", "c\"d", "e" }));
         Assert(round.Count == 1 && round[0][0] == "a,b" && round[0][1] == "c\"d" && round[0][2] == "e", "CSV roundtrip");
@@ -373,18 +374,13 @@ public static class ReviewFieldsPort
         Directory.CreateDirectory(dir);
         try
         {
-            var hdr = new string[30];
-            for (int i = 0; i < 30; i++) hdr[i] = "c" + i;
-            hdr[16] = "同席同对象相邻回合可比对数";
-            hdr[17] = "值变化次数";
-            for (int i = 0; i < 7; i++) hdr[22 + i] = CategoryHeaders[i];
-            hdr[29] = "非空标量取值种数下限（最多计二）";
+            var hdr = AuditReportLabels.Fields.Split(',');
 
             string[] MakeRow(string src, string model, string prop, string frames, string seen, string pairs, string chg, string obs, string d)
             {
                 var r = new string[30];
                 for (int i = 0; i < 30; i++) r[i] = "0";
-                r[0] = "Dom"; r[1] = model; r[2] = prop; r[3] = "int"; r[4] = "直接";
+                r[0] = "Dom"; r[1] = model; r[2] = prop; r[3] = "int"; r[4] = "Direct assignment";
                 r[7] = frames; r[8] = seen; r[10] = "a.cs:1"; r[12] = ""; r[13] = ""; r[15] = "";
                 r[16] = pairs; r[17] = chg; r[19] = obs; r[20] = src; r[29] = d;
                 return r;
@@ -392,16 +388,41 @@ public static class ReviewFieldsPort
             string arc = Path.Combine(dir, "archive.csv");
             string w1 = Path.Combine(dir, "win1.csv");
             string outCsv = Path.Combine(dir, "out.csv");
-            WriteCsvFile(arc, hdr, new[] { MakeRow("历史回放A", "M", "F", "10", "10", "5", "2", "10", "2") }, true);
-            WriteCsvFile(w1, hdr, new[] { MakeRow("实机W1", "M", "F", "6", "6", "3", "1", "6", "2") }, true);
+            WriteCsvFile(arc, hdr, new[] { MakeRow("Archived replay", "M", "F", "10", "10", "5", "2", "10", "2") }, true);
+            WriteCsvFile(w1, hdr, new[] { MakeRow("Live", "M", "F", "6", "6", "3", "1", "6", "2") }, true);
             var sum = Generate(arc, outCsv, new[] { w1 });
-            Assert(sum.Views == 6 && sum.Totals["varying"] == 1 && sum.Reasons["实机观察到变化"] == 1, "Generate integration");
+            Assert(sum.Views == 6 && sum.Totals["varying"] == 1 && sum.Reasons["Changed in live observations"] == 1, "Generate integration");
+            // Historic reports come in three widths. Their labels stay local to the reader.
+            foreach (int width in new[] { 22, 29, 30 })
+            {
+                var legacy = AuditReportLabels.LegacyFields.Take(width).ToArray();
+                string oldArc = Path.Combine(dir, $"archive-{width}.csv");
+                string oldWin = Path.Combine(dir, $"window-{width}.csv");
+                var ar = MakeRow("历史回放A", "M", "F", "10", "10", "5", "2", "10", "2");
+                ar[4] = "未见直接赋值";
+                var win = MakeRow("实机W1", "M", "F", "6", "6", "3", "1", "6", "2");
+                win[4] = "有直接赋值";
+                WriteCsvFile(oldArc, legacy, new[] { ar[..width] }, true);
+                WriteCsvFile(oldWin, legacy, new[] { win[..width] }, true);
+                var fromArchive = Generate(oldArc, outCsv, new[] { oldWin });
+                var translated = ReadCsvStrict(File.ReadAllText(outCsv));
+                Assert(fromArchive.Views == 6 && fromArchive.Totals["changes"] == 1 && translated[0][5] == "ReviewFinding" &&
+                    translated[1][4] == "No direct assignment found" && translated[1][5] == "Changed in live observations" &&
+                    translated[1][11] == "2", "legacy report labels or independent historical counts");
+                Assert(Generate(oldArc, outCsv, new[] { w1 }).Totals["changes"] == 1, "English observations with an archived reference");
+            }
+            Assert(Note("X", "Y", "未见直接赋值", "", 2, 0, 0, 1) == "Check for indirect writes", "archived signal");
 
             string bad = Path.Combine(dir, "bad.csv");
-            WriteCsvFile(bad, hdr, new[] { MakeRow("实机W1", "M", "F", "6", "6", "3", "0", "0", "1") }, true);
+            WriteCsvFile(bad, hdr, new[] { MakeRow("Live", "M", "F", "6", "6", "3", "0", "0", "1") }, true);
             bool rejected = false;
-            try { Read(bad, "实机"); } catch (InvalidDataException) { rejected = true; }
+            try { Read(bad, "Live"); } catch (InvalidDataException) { rejected = true; }
             Assert(rejected, "col 29 nonzero with observed=0 must fail");
+            var mixed = hdr.ToArray(); mixed[17] = AuditReportLabels.LegacyFields[17];
+            WriteCsvFile(bad, mixed, new[] { MakeRow("Live", "M", "F", "6", "6", "3", "1", "6", "2") }, false);
+            rejected = false;
+            try { Read(bad, AuditReportLabels.Live); } catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "mixed header rejected");
         }
         finally
         {

@@ -167,11 +167,11 @@ test("budget uses recorded decimal places, flags duplicate quotes and never fill
 });
 
 test("engine amount scale and currency are independent of display fallbacks",()=>{
-    for(const invalid of [null,undefined,false,"",NaN,Infinity])a.equal(measured(invalid),"未知");
-    a.equal(displayQuote(0,"Money"),"0 金钱");
-    a.equal(displayQuote(0.00001,"Population"),"0.00001 人口");
-    a.equal(displayQuote(null,"Influence"),"未知 影响力");
-    a.equal(displayQuote(7),"7 单位未知");
+    for(const invalid of [null,undefined,false,"",NaN,Infinity])a.equal(measured(invalid),"Unknown");
+    a.equal(displayQuote(0,"Money"),"0 Money");
+    a.equal(displayQuote(0.00001,"Population"),"0.00001 Population");
+    a.equal(displayQuote(null,"Influence"),"Unknown Influence");
+    a.equal(displayQuote(7),"7 unit unknown");
     a(validStock(0,16));a(validStock(-12.0625,16));a(!validStock(-12.001,16));
     a(validStock(0.000001,null));a(!validStock(1,0));a(!validStock(null,1000));
     a(validStock(2147483.646,1000));a(!validStock(2147483.647,1000));

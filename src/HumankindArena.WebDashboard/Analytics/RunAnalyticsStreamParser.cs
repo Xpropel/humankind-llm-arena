@@ -452,7 +452,7 @@ internal sealed partial class RunAnalyticsIndexer
                         if (!isExp && !string.IsNullOrEmpty(dDef))
                         {
                             totalUrban++;
-                            string cat = ClassifyDistrictCategoryZh(dDef);
+                            string cat = ClassifyDistrictCategory(dDef);
                             typeCounts[cat] = typeCounts.TryGetValue(cat, out int cnt) ? cnt + 1 : 1;
                         }
                     }

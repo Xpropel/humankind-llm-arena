@@ -1,2 +1,36 @@
-// UI translations only. The identity of a good comes from the active resource ledger.
-const rname={Horses:"马",Copper:"铜",Iron:"铁",Saltpetre:"硝石",Coal:"煤",Oil:"石油",Aluminium:"铝",Uranium:"铀",Salt:"盐",Sage:"鼠尾草",Coffee:"咖啡",Tea:"茶",Saffron:"藏红花",Dye:"染料",Ebony:"乌木",Marble:"大理石",Obsidian:"黑曜石",Silk:"丝绸",Incense:"香",Porcelain:"瓷器",Pearls:"珍珠",Gold:"黄金",Gemstone:"宝石",Ambergris:"龙涎香",Papyrus:"纸莎草",Lead:"铅",Mercury:"汞",Silver:"白银",Weapons:"武器",Pharmaceuticals:"药品","Salted Beef":"咸牛肉",Paper:"纸"};
+// Historical catalogs may store a localized display name. Never change the resource key.
+const legacyResources=Object.freeze({
+  "\u9a6c":"Horses",
+  "\u94dc":"Copper",
+  "\u94c1":"Iron",
+  "\u785d\u77f3":"Saltpetre",
+  "\u7164":"Coal",
+  "\u77f3\u6cb9":"Oil",
+  "\u94dd":"Aluminium",
+  "\u94c0":"Uranium",
+  "\u76d0":"Salt",
+  "\u9f20\u5c3e\u8349":"Sage",
+  "\u5496\u5561":"Coffee",
+  "\u8336":"Tea",
+  "\u85cf\u7ea2\u82b1":"Saffron",
+  "\u67d3\u6599":"Dye",
+  "\u4e4c\u6728":"Ebony",
+  "\u5927\u7406\u77f3":"Marble",
+  "\u9ed1\u66dc\u77f3":"Obsidian",
+  "\u4e1d\u7ef8":"Silk",
+  "\u9999":"Incense",
+  "\u74f7\u5668":"Porcelain",
+  "\u73cd\u73e0":"Pearls",
+  "\u9ec4\u91d1":"Gold",
+  "\u5b9d\u77f3":"Gemstone",
+  "\u9f99\u6d8e\u9999":"Ambergris",
+  "\u7eb8\u838e\u8349":"Papyrus",
+  "\u94c5":"Lead",
+  "\u6c5e":"Mercury",
+  "\u767d\u94f6":"Silver",
+  "\u6b66\u5668":"Weapons",
+  "\u836f\u54c1":"Pharmaceuticals",
+  "\u54b8\u725b\u8089":"Salted Beef",
+  "\u7eb8":"Paper"
+});
+const resourceLabel=value=>Object.hasOwn(legacyResources,value)?legacyResources[value]:value;

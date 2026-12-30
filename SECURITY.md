@@ -1,30 +1,32 @@
-# 提交前检查
+# Source release checks
 
-## 允许的内容
+## What can be published
 
-提交自主维护的源代码、工程文件、必要的合成测试、已审阅的字段和路由清单、无凭据模板及文档。新增文件类型时先审查其来源，再同步修改 [忽略规则](.gitignore) 和 [检查脚本](tools/verify_source.py) 的允许清单。
+Include project source code, build definitions, necessary synthetic tests, reviewed field and routing catalogs, documentation and templates with placeholder values. Review the provenance and contents of new file types before updating both the [ignore rules](.gitignore) and the [source checker](tools/verify_source.cjs).
 
-## 留在本机的内容
+## What stays private
 
-- 各提供方的真实地址和密钥、登录缓存、OAuth 授权码、Cookie、账户配置、私钥与证书。敏感配置置于仓库外。代码示例只接受占位地址，禁止把实际值写入提交消息或标签。
-- 游戏安装文件、托管程序集、BepInEx、Harmony、资源包、第三方二进制与反编译副本。
-- 用户存档、快照、自动存档、回放、场景清单、实机截图、对局种子、未裁剪的玩家或全图视角。
-- 模型请求、原始回答、推理内容、审计流水、诊断包、历史构建目录和压缩归档。复现缺陷请用最小合成输入。
+- Keep provider addresses, credentials, sign-in caches, OAuth codes, cookies, accounts, private keys and certificates outside the checkout. Use placeholder addresses only. Check commit text and annotated tags as well as source files.
+- Exclude game installations, managed assemblies, BepInEx, Harmony, asset bundles, third-party binaries and decompiled copies.
+- Exclude saves, snapshots, automatic saves, replays, scenario manifests, screenshots, match seeds and unfiltered player or spectator views.
+- Exclude model requests, raw answers, reasoning, logs, diagnostic bundles, build directories and archives. Reproduce problems with small synthetic inputs.
 
-## 检查流程
+## Before a release
 
-1. 逐项暂存已审阅的路径。避免强制加入被忽略文件。
-2. 检查实际将进入 Git 的文件名和内容。
-3. 发布前核实授权目标为公开仓库 `Xpropel/humankind-llm-arena`。确认使用完整历史，检查文件名、提交信息、作者邮箱和附注标签，用 GitHub noreply 邮箱提交。所有分支在推送前都要脱敏，临时分支同样对外可见。
-4. 在本地建立提交和本版附注标签后扫描全部可达历史。扫描异常、敏感项未查清、远端出现未合并提交或同名标签冲突时停止发布，保留现场。不得强推、改写已发布标签或将凭据写进远端 URL。
-5. 仅快进推送 `main` 和本次标签。通过 GitHub 读回仓库可见性、分支提交、标签目标和完整文件树，核对本地版本后再记录发布成功。
+1. Review each path and stage it explicitly. Never force-add ignored files. Inspect the names and full contents of the index, including changes to the checker itself.
+2. Verify that the authorized destination is the public repository `Xpropel/humankind-llm-arena`. Use a complete checkout. Inspect file names, commit messages, author and committer addresses and annotated tags. Use GitHub noreply addresses. All branches must be safe before being shared.
+3. Run the index check. After creating the local commit and annotated tag, check the entire reachable history and object database. Stop if a check fails, a finding remains unresolved, the remote branch advances or the tag exists with a different target. Retain local evidence for review.
+4. Push only a fast-forward of `main` and the new annotated tag, atomically when supported. Never force-push, overwrite a tag, disable certificate verification or put a credential in a remote URL.
+5. Read the repository visibility, branch commit, peeled tag target and complete tree back from GitHub. Compare them with the verified local release before recording success.
 
 ```powershell
 git diff --cached --stat
-python -B tools/verify_source.py
-python -B tools/verify_source.py --history
+git diff --cached
+node tools/verify_source.cjs
+node tools/verify_source.cjs --history
+git fsck --full --strict --no-dangling
 ```
 
-脚本读取 Git 对象，拒绝未在清单内的路径、链接、二进制、异常大小、常见密钥格式和含凭据的示例。它只报告文件名、规则与行号。静态匹配无法判断所有业务秘密，提交前仍要人工复核。未经提交的修改不会出现在历史扫描里，第一条检查命令也不能代替内容审阅。
+The source checker reads Git objects. It rejects paths outside the allowlist, links, binary data, unexpected sizes, common credential formats and unsafe example settings. Diagnostics identify locations without printing matched values. Manual review is still needed for project-specific information. The history scan omits uncommitted changes. Reviewing only a diff summary cannot verify file contents.
 
-如果发现真实凭据，先停止推送并通过原提供方撤销或轮换，排查曾经可读的范围。清理历史前与仓库所有者确认影响，避免重写他人分支。报告问题时提供脱敏位置与复现条件，切勿粘贴原始值。
+If a real credential is discovered, stop sharing immediately. Arrange revocation or rotation with the provider and assess previous exposure. Consult the repository owner before rewriting shared history. Report only the sanitized location and reproduction conditions.

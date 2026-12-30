@@ -68,7 +68,7 @@ async function main(){
     await get(data);verify(!view().includes('synthetic')&&state.telegrams.length===0,'malformed-or-crossed');
   }
   await get(response(scope(),[row(4,{recipientEmpireIndex:-1,isPublicBroadcast:true})]));
-  verify(view().includes('诸邦公告'),'public');
+  verify(view().includes('Public announcement'),'public');
   dash(scope('a','new'));
   state.dashboard.telegrams=[row(89)];
   verify(!view().includes('synthetic'),'no-inline-or-same-count-fallback');

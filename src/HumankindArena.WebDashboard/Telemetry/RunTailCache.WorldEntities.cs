@@ -72,7 +72,7 @@ public sealed partial class LiveTelemetryService
                             endGameEraLimit = eraLim;
                     }
 
-                    // Harvest localized resource names (Resource01 / Strategic01 / Luxury13 -> official Chinese title)
+                    // Harvest localized resource names for current and legacy resource identifiers
                     var eco = v["Economy"] ?? v["economy"];
                     var resArr = eco?["Resources"] as JsonArray ?? eco?["resources"] as JsonArray;
                     if (resArr != null)

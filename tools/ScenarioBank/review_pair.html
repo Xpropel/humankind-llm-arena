@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
-<title>对照起点复核 · HUMANKIND</title>
+<title>Review starting conditions · HUMANKIND</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#193841;background:#f7f5f0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;--line:#d7dcd9;--muted:#587277;--ink:#143640;--accent:#096554}
+*{box-sizing:border-box}body{margin:0;color:#193841;background:#f7f5f0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;--line:#d7dcd9;--muted:#587277;--ink:#143640;--accent:#096554}
 main,header>div,footer>div{width:min(1060px,94%);margin:auto}
 header{background:#102933;color:#e9f1ed;padding:20px 0}
 header>div,.stats,footer>div,.bar,.confirm{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
@@ -24,26 +24,26 @@ label.line:hover{background:#fff9e9}label.line:has(:checked){background:#f0f8f3}
 .seat{background:#e6efec;border-radius:5px;padding:3px 6px;font:12px ui-monospace,monospace;color:#366556;margin-right:7px}
 .detail{min-width:0}.detail>small{color:var(--muted);margin-left:8px}
 .detail code{display:block;font:12px/1.6 ui-monospace,Consolas,monospace;color:#6d8182;overflow-wrap:anywhere;margin-top:3px}
-.value{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace}
+.value{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace}
 .minus{color:#a54e32}.plus{color:var(--accent)}
 .confirm{margin:16px 0;gap:8px;align-items:flex-start}.confirm input{margin-top:4px}.confirm p{flex:1}
 footer{background:#f7f5f0ed;position:sticky;bottom:0;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:14px 0}footer>div{gap:10px}#note{flex:1;color:#355f59;font-size:13px}
 @media(max-width:760px){main{padding-top:22px}.stats{grid-template-columns:1fr 1fr;gap:14px}.line{grid-template-columns:27px repeat(3,minmax(0,1fr));padding:12px;gap:6px}.detail{grid-column:2/5}.line:first-child .detail{display:none}.value:nth-last-child(3){grid-column:2}.value{text-align:left;font-size:13px}.detail>small{display:block;margin:2px 0}.status{flex:none}.bar{justify-content:space-between}#note{flex:1 1 100%}footer>div{justify-content:space-between}#save{font-size:14px}.stats b{font-size:15px}.detail code{font-size:11px}}
 </style></head>
 <body>
-<header><div><span>HUMANKIND &nbsp; / &nbsp; ARENA</span><strong>交接实验室　·　离线复核</strong></div></header>
+<header><div><span>HUMANKIND &nbsp; / &nbsp; ARENA</span><strong>Scenario Lab · Offline review</strong></div></header>
 <main>
 <p id="turn"></p>
-<h1>对照起点复核</h1>
+<h1>Review starting conditions</h1>
 <p id="source"></p>
 <div class="stats" id="stats"></div>
 <div id="summary"></div>
-<div class="bar"><h2>交接时的差异</h2><div class="status"><span id="progress"></span><progress id="meter" aria-label="逐项复核进度"></progress></div></div>
+<div class="bar"><h2>Differences at handoff</h2><div class="status"><span id="progress"></span><progress id="meter" aria-label="Review progress"></progress></div></div>
 <div id="rows" class="sheet"></div>
-<p>逐项检查是否符合实验设计。某些操作会同时改变多座城市的产出。若对象变动或只显示摘要，请回到本地原始报告核对。两局都还没有调用模型。</p>
-<label class="confirm"><input type="checkbox" id="accept"><p>我已核对起点、席位和每项差异，允许用这两组指纹复测。任何未预期的变化都应停止实验。</p></label>
+<p>Check each difference against the experiment design. One action can change output in several cities. If an object changed or only a summary is shown, check the local report. Neither run has called a model.</p>
+<label class="confirm"><input type="checkbox" id="accept"><p>I have checked the start, seats and each difference. I approve these two fingerprints for a rerun. Stop if anything else changes.</p></label>
 </main>
-<footer><div><span id="note" role="status"></span><button id="reset">重新检查</button><button id="save" disabled>导出复核条件</button></div></footer>
+<footer><div><span id="note" role="status"></span><button id="reset">Start over</button><button id="save" disabled>Export review</button></div></footer>
 <script id="input" type="application/json"><!-- DATA --></script>
 <script>
 "use strict";
@@ -53,26 +53,26 @@ const $=id=>document.getElementById(id);
 const {design:d,rows,totals=[]}=JSON.parse($("input").textContent);
 const el=(tag,text,cls="")=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
 $("turn").textContent="T"+d.Turn+"   /   A × B";
-$("source").textContent="同一存档 "+d.SourceHash.slice(0,12)+"…　·　指纹版本 "+d.FingerprintVersion+"　·　"+d.SeatCount+" 席";
+$("source").textContent="Same save "+d.SourceHash.slice(0,12)+"… · Fingerprint version "+d.FingerprintVersion+" · Seats "+d.SeatCount;
 const people=d.Players;
-for(const [name,value]of [["A 组指纹",d.First.slice(0,12)+"…"],["B 组指纹",d.Second.slice(0,12)+"…"],
-  ["模型接手",people?.Seats?.map(i=>"E"+i).join(" ")||"未选择"],["运行回合",people?people.Turns+" 回合":"未选择"]]){
+for(const [name,value]of [["A fingerprint",d.First.slice(0,12)+"…"],["B fingerprint",d.Second.slice(0,12)+"…"],
+  ["Model seats",people?.Seats?.map(i=>"E"+i).join(" ")||"None selected"],["Model turns",people?people.Turns:"None selected"]]){
   const c=el("div","");c.append(el("small",name),el("b",value));$("stats").append(c);
 }
 const headings=el("div","","line");
-headings.append(el("span","核对"),el("span","席位与字段","detail"),...["A 组","B 组","B − A"].map(k=>el("span",k,"value")));
+headings.append(el("span","✓"),el("span","Seat and field","detail"),...["A","B","B − A"].map(k=>el("span",k,"value")));
 $("rows").append(headings);
-if(!rows.length)$("rows").append(el("div","两次加载的起点指纹相同。","bar line"));
+if(!rows.length)$("rows").append(el("div","Both loads have the same opening fingerprint.","bar line"));
 for(const t of totals){
-    const row=el("div","");row.append(el("b",t.label+"　"+t.net),el("small","　按 "+t.n+" 座有变化的城市合计，每回合产出。"));
+    const row=el("div","");row.append(el("b",t.label+" · "+t.net),el("small"," per turn · Affected cities "+t.n));
     $("summary").append(row);
 }
 const boxes=[];
 for(const q of rows){
   const item=el("label","","line"),check=el("input",""),info=el("div","","detail");
-  check.type="checkbox";check.setAttribute("aria-label","核对 "+q.path);
+  check.type="checkbox";check.setAttribute("aria-label","Review "+q.path);
   check.addEventListener("change",update);boxes.push(check);
-  info.append(el("span",q.path.split(".")[0],"seat"),el("b",q.field||"状态变化"),el("small",q.object.split(" · ").map(x=>Object.hasOwn(rname,x)?rname[x]+" · "+x:x).join(" · ")),el("code",q.path));
+  info.append(el("span",q.path.split(".")[0],"seat"),el("b",q.field||"State change"),el("small",/\.(Access|Licenses)\[/.test(q.path)?q.object.split(" · ").map(resourceLabel).join(" · "):q.object),el("code",q.path));
   item.append(check,info,el("span",q.before,"value"),el("span",q.after,"value"),
         el("b",q.delta??"—","value "+(q.delta?.startsWith("-")?"minus":q.delta?"plus":"")));
   $("rows").append(item);
@@ -82,9 +82,9 @@ function update(){
   $("accept").disabled=!done;
   if(!done)$("accept").checked=false;
   $("save").disabled=!done||!$("accept").checked;
-  $("progress").textContent=n+" / "+rows.length+" 项";
+  $("progress").textContent=n+" / "+rows.length+" reviewed";
   $("meter").max=rows.length||1;$("meter").value=n||Number(!rows.length);
-  $("note").textContent=done?"导出只生成 JSON。复测时还会重新读取存档、比对数值和两组指纹。":"还需核对 "+(rows.length-n)+" 项。发现计划外的变化时，请返回实验室修改方案。";
+  $("note").textContent=done?"Export creates a JSON file. A rerun reloads the save and checks values and both fingerprints.":"Remaining items · "+(rows.length-n)+". If you find an unexpected change, revise the plan in Scenario Lab.";
 }
 $("accept").onchange=update;
 $("reset").onclick=()=>{for(const b of boxes)b.checked=false;$("accept").checked=false;update();};

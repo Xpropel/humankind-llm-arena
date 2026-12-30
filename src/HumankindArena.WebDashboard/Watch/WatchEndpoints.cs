@@ -19,7 +19,7 @@ internal static class WatchEndpoints
             catch(Exception ex) when(ex is IOException or HttpRequestException or InvalidDataException or
                 System.Text.Json.JsonException or OperationCanceledException or FormatException or UnauthorizedAccessException)
             {
-                return Results.Json(new{error="这份观察暂不可用，请重新选取记录或刷新。"},statusCode:409);
+                return Results.Json(new{error="This view is unavailable. Choose another record or refresh."},statusCode:409);
             }
         });
         readOnly.MapGet("/status",(WatchLibrary svc)=>Results.Ok(new{service="HumankindArena.WebDashboard",version=ArenaRelease.Current,readOnly=true,diagnostics=svc.GetDiagnostics()}));

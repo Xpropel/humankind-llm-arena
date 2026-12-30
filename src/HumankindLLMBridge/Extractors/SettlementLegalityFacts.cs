@@ -323,8 +323,8 @@ namespace HumankindLLMBridge
         /// <summary>
         /// Fills the Batch 2 legality fields of an <see cref="AvailableConstructionDto"/>:
         /// raw <c>FullFailureFlags</c> (AI snapshot keeps the unmasked engine flags), L4 constructible
-        /// definition flags/prerequisites (zero reflection) and 闂?when the L1 settlement facts are
-        /// available 闂?exact Influence instant+buyout totals and affordability from
+        /// definition flags/prerequisites (zero reflection) and, when the L1 settlement facts are
+        /// available, exact Influence instant+buyout totals and affordability from
         /// <c>DepartmentOfTheTreasury</c>/<c>DepartmentOfCulture</c>.
         /// </summary>
         private const Amplitude.Mercury.Simulation.ConstructionFailureFlags HiddenSpawnArmyFailureMask =

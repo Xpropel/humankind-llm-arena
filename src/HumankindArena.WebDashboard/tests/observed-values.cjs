@@ -12,7 +12,7 @@ function block(from, to) {
 const board = { style: {}, querySelectorAll: () => [] };
 const state = { dashboard: { empires: [] } };
 const api = new Function('state', 'board', `
-  const document = { getElementById: () => board }, window = { innerWidth: 1200 }, AFFINITY_ZH = {}, METRIC_META = {};
+  const document = { getElementById: () => board }, window = { innerWidth: 1200 }, AFFINITY_LABELS = {}, METRIC_META = {};
   function updateScrubberVisuals() {}
   function syncDockTopOffset() {}
   function getActiveEmpires() { return state.dashboard.empires; }
@@ -35,12 +35,12 @@ for (const key of ['fame', 'fameRank', 'eraIndex', 'eraStarsCount', 'eraStarsReq
 assert.equal(measured.fameDelta, null);
 state.dashboard.empires = [missing];
 api.patchTopHeaderAndScoreboard();
-assert.match(board.innerHTML, /时代星 —\/—/);
+assert.match(board.innerHTML, /Era Stars —\/—/);
 assert.match(board.innerHTML, /#—/);
 assert.doesNotMatch(board.innerHTML, /100%|NaN|null|undefined|star-pip /);
 state.dashboard.empires = [measured];
 api.patchTopHeaderAndScoreboard();
-assert.match(board.innerHTML, /时代星 0\/0/);
+assert.match(board.innerHTML, /Era Stars 0\/0/);
 assert.match(board.innerHTML, /#1/);
 assert.match(board.innerHTML, />0%<\/span>/);
 const history = [0, null, 34, 0, 4].map((stability, i) => ({
@@ -51,6 +51,6 @@ assert.deepEqual(history.map((_, i) => diff(i)), [null, null, null, -34, null]);
 const curves = api.metricSegments(history, 0, 'stability', x => x, y => y);
 assert.deepEqual(curves.map(c => c.map(p => p.y)), [[0], [34, 0], [4]]);
 api.renderCausalDossier(history, 2, 'stability', [0]);
-assert.match(board.innerHTML, /无可比数据/);
-assert.doesNotMatch(board.innerHTML, /持平|自然产出/);
+assert.match(board.innerHTML, /No comparison/);
+assert.doesNotMatch(board.innerHTML, /Unchanged|Recurring output/);
 console.log('Dashboard missing, zero, rank, replay, chart gaps and deltas passed');

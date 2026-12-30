@@ -35,30 +35,30 @@ public static class ReviewPairPort
 
     public static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
-        ["MoneyStock"] = "国库",
-        ["InfluenceStock"] = "影响力库存",
-        ["CurrentEraIndex"] = "当前时代",
-        ["OwnFame"] = "名望",
-        ["MoneyNet"] = "每回合净收入",
-        ["InfluenceNet"] = "每回合影响力",
-        ["ResearchNet"] = "每回合科研",
-        ["CityCountingTowardCap"] = "占用城市上限",
-        ["Research"] = "科研",
-        ["Industry"] = "工业",
-        ["Money"] = "金钱",
-        ["Science"] = "科研",
-        ["Food"] = "食物",
-        ["Faith"] = "信仰",
-        ["Influence"] = "影响力",
-        ["TotalAccessCount"] = "可用份数",
-        ["PurchasedCount"] = "已购买许可",
-        ["Population"] = "人口",
-        ["StabilityCurrent"] = "当前稳定度",
-        ["StabilityTarget"] = "目标稳定度",
-        ["Visible"] = "可见格数",
-        ["MapDigest"] = "地图摘要",
-        ["CurrentProductionStock"] = "当前生产库存",
-        ["Discovered"] = "已探索格数"
+        ["MoneyStock"] = "Treasury",
+        ["InfluenceStock"] = "Influence balance",
+        ["CurrentEraIndex"] = "Current era",
+        ["OwnFame"] = "Fame",
+        ["MoneyNet"] = "Net Money per turn",
+        ["InfluenceNet"] = "Influence per turn",
+        ["ResearchNet"] = "Science per turn",
+        ["CityCountingTowardCap"] = "Cities counted toward cap",
+        ["Research"] = "Research",
+        ["Industry"] = "Industry",
+        ["Money"] = "Money",
+        ["Science"] = "Science",
+        ["Food"] = "Food",
+        ["Faith"] = "Faith",
+        ["Influence"] = "Influence",
+        ["TotalAccessCount"] = "Copies available",
+        ["PurchasedCount"] = "Licenses purchased",
+        ["Population"] = "Population",
+        ["StabilityCurrent"] = "Current stability",
+        ["StabilityTarget"] = "Target stability",
+        ["Visible"] = "Visible tiles",
+        ["MapDigest"] = "Map digest",
+        ["CurrentProductionStock"] = "Production stock",
+        ["Discovered"] = "Explored tiles"
     };
 
     private static readonly JsonSerializerOptions HtmlSafeOpts = new()
@@ -264,15 +264,15 @@ public static class ReviewPairPort
         if (section == "Cities")
         {
             string guid = row["SettlementGuid"]?.ToString() ?? string.Empty;
-            string label = lookup.TryGetValue((seatIdx, "city", guid), out string? found) && found.Length > 0 ? found : "城市";
-            return PairPort.IsJsonInt(row["TileIndex"], out int tile) ? $"{label} · 地块 {tile}" : label;
+            string label = lookup.TryGetValue((seatIdx, "city", guid), out string? found) && found.Length > 0 ? found : "City";
+            return PairPort.IsJsonInt(row["TileIndex"], out int tile) ? $"{label} · Tile {tile}" : label;
         }
         if (section == "Access")
         {
             string key = SafeName(row["Name"]);
             return lookup.TryGetValue((seatIdx, "resource", key), out string? found) && found.Length > 0 ? found : key;
         }
-        string place = PairPort.IsJsonInt(row["OtherEmpireIndex"], out int other) ? $"与 E{other}" : string.Empty;
+        string place = PairPort.IsJsonInt(row["OtherEmpireIndex"], out int other) ? $"With E{other}" : string.Empty;
         Match slot = LicenseSlot.Match(path);
         if (slot.Success && row["Licenses"] is JsonArray lic && int.Parse(slot.Groups[1].Value, CultureInfo.InvariantCulture) is int li && li < lic.Count)
         {
@@ -285,13 +285,13 @@ public static class ReviewPairPort
 
     public static string Display(JsonNode? v)
     {
-        if (v == null) return "无记录";
-        if (PairPort.IsJsonBool(v, out bool bv)) return bv ? "是" : "否";
+        if (v == null) return "Unrecorded";
+        if (PairPort.IsJsonBool(v, out bool bv)) return bv ? "Yes" : "No";
         if (PairPort.IsJsonNumber(v)) return v.ToJsonString();
         string? sv = PairPort.AsString(v);
         if (sv != null && Hex64.IsMatch(sv)) return sv[..12] + "…";
         string cleaned = SafeName(v);
-        return cleaned.Length > 0 ? cleaned : "详见 observed.json";
+        return cleaned.Length > 0 ? cleaned : "See observed.json";
     }
 
     private static bool IsTruthyGuid(JsonNode? node)
@@ -376,7 +376,7 @@ public static class ReviewPairPort
             string key = PairPort.AsString(d["Path"])!;
             string u = ElementLabel(a, fa, key), v = ElementLabel(b, fb, key);
             string last = key.Split('.').Last();
-            string title = u != v ? "对象变化" : (Names.TryGetValue(last, out string? found) ? found : string.Empty);
+            string title = u != v ? "Object changed" : (Names.TryGetValue(last, out string? found) ? found : string.Empty);
             string? delta = null;
             if (PairPort.IsJsonNumber(d["Before"]) && PairPort.IsJsonNumber(d["After"]))
             {
@@ -386,7 +386,7 @@ public static class ReviewPairPort
             rows.Add(new JsonObject
             {
                 ["path"] = key, ["field"] = title,
-                ["object"] = u == v ? u : $"{(u.Length > 0 ? u : "无")} → {(v.Length > 0 ? v : "无")}",
+                ["object"] = u == v ? u : $"{(u.Length > 0 ? u : "None")} → {(v.Length > 0 ? v : "None")}",
                 ["before"] = Display(d["Before"]), ["after"] = Display(d["After"]), ["delta"] = delta
             });
         }
@@ -435,6 +435,10 @@ public static class ReviewPairPort
             PairPort.Require(rejected, "unreviewed criteria must reject");
             string rendered = Render(left, right, repoRoot);
             PairPort.Require(rendered.Contains("E1.MoneyStock", StringComparison.Ordinal) && !rendered.Contains("<!-- DATA -->", StringComparison.Ordinal), "Render failed");
+            PairPort.Require(rendered.Contains("<html lang=\"en\">", StringComparison.Ordinal) &&
+                rendered.Contains("Review starting conditions", StringComparison.Ordinal) &&
+                rendered.Contains("Treasury", StringComparison.Ordinal) &&
+                Display(null) == "Unrecorded" && Display(JsonValue.Create(false)) == "No", "English comparison labels");
             PairPort.Require(Signature(JsonNode.Parse("{\"\\ue000\":1,\"\\uD800\\uDC00\":2}")) == "8706b5798a29d65739b3d1bbb1d009f87d005c71c8130c5353c4990c15ddfec8" &&
                 Signature(JsonNode.Parse("{\"x\":1.00}")) == "bf32f56236899e13ef54db875d136c6cbcc65244464829c54911aa9069b0ae25" &&
                 Signature(new JsonObject { ["x"] = "\u0085\u009f" }) == "f7bf9231f88f0ed72a3e79c10f0c27cc1769f8d09f9b7169df9cf51b750d4b5c" &&

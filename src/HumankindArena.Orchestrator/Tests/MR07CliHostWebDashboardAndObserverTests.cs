@@ -77,7 +77,7 @@ public static class MR07CliHostWebDashboardAndObserverTests
             string tailers = StripCSharpComments(File.ReadAllText(Path.Combine(root, "src", "HumankindArena.OverlayHud", "LiveArenaStateTracker.LogTailers.cs")));
             string tracker = StripCSharpComments(File.ReadAllText(Path.Combine(root, "src", "HumankindArena.OverlayHud", "LiveArenaStateTracker.cs")));
             Assert(inspector.Contains("EraIndex;", StringComparison.Ordinal) &&
-                   inspector.Contains("时代 未知", StringComparison.Ordinal) &&
+                   inspector.Contains("Era unknown", StringComparison.Ordinal) &&
                    !inspector.Contains("?.EraIndex ?? 0", StringComparison.Ordinal) &&
                    inspector.Contains("InspectorErrorCount", StringComparison.Ordinal),
                 "EmpireInspectorService.cs must render unknown era on null and track error counters.");

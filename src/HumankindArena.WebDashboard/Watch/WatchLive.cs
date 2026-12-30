@@ -47,7 +47,7 @@ internal sealed partial class WatchLibrary
             var current=RelatedRun(game,load,count);
             var (stage,target)=ObserveStage(h.Get("Session"),current,turn);
             var render=h.Get("Render");
-            var match=new WatchMatch("live-"+Key(game+" "+load),"正在运行的对局","","Live",count,
+            var match=new WatchMatch("live-"+Key(game+" "+load),"Live match","","Live",count,
                 current?.Match.Players??Array.Empty<int>(),current?.Match.Models??Array.Empty<string>(),turn,turn,current?.Match.Calls,true);
             // Live observer polling never forces fresh ExtractAndPublish captures to avoid AiApiMutex contention.
             bool needsFresh=false;

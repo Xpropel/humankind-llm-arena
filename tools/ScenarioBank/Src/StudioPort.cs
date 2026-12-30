@@ -32,7 +32,7 @@ public static class StudioPort
         "InfluenceNet", "Contracts"
     };
 
-    private static readonly Regex AreaRegex = new(@"\AE[0-9] [\u4e00-\u9fff]{2,16}\z", RegexOptions.Compiled);
+    private static readonly Regex LegacyAreaRegex = new(@"\AE[0-9] [\u4e00-\u9fff]{2,16}\z", RegexOptions.Compiled);
     private static readonly Regex Hex64 = new("\\A[A-Fa-f0-9]{64}\\z", RegexOptions.Compiled);
     private static readonly Regex SecretJsonRegex = new("(?i)\"(?:api[_-]?key|password|baseurl|endpoint|token|authorization)\"\\s*:|sk-[0-9a-zA-Z]{16,}", RegexOptions.Compiled);
     private static readonly JsonSerializerOptions HtmlOpts = new()
@@ -49,6 +49,67 @@ public static class StudioPort
             .Replace("\u2028", "\\u2028", StringComparison.Ordinal)
             .Replace("\u2029", "\\u2029", StringComparison.Ordinal);
 
+    // Keep the old report grammar. Only known field names are valid in new English reports.
+    // Translate on the editor copy so the report and its fingerprints remain untouched.
+    private static JsonNode DisplayArea(JsonNode? node)
+    {
+        if (!ScenarioJson.IsStr(node, out string area) || area.Length < 4 || area[0] != 'E' ||
+            area[1] < '0' || area[1] > '9' || area[2] != ' ')
+            throw new InvalidDataException("Invalid repeatability field.");
+        string name = area[3..];
+        if (name == RepeatsPort.OtherArea || RepeatsPort.Labels.Values.Contains(name, StringComparer.Ordinal))
+            return JsonValue.Create(area)!;
+        if (!LegacyAreaRegex.IsMatch(area))
+            throw new InvalidDataException("Invalid repeatability field.");
+        string? key = name switch
+        {
+            "\u5730\u56fe" => "MapDigest",
+            "\u63a2\u7d22\u8303\u56f4" => "Discovered",
+            "\u53ef\u89c1\u683c\u6570" => "Visible",
+            "\u5df1\u65b9\u519b\u961f" => "Armies",
+            "\u5df1\u65b9\u7a7a\u519b" => "Squadrons",
+            "\u6218\u6597" => "Battles",
+            "\u56f4\u57ce" => "Sieges",
+            "\u6218\u4e89" => "Wars",
+            "\u4e0d\u6ee1" => "Grievances",
+            "\u8981\u6c42" => "Demands",
+            "\u548c\u8c08" => "PeaceOffers",
+            "\u5916\u4ea4\u5173\u7cfb" => "Relations",
+            "\u53ef\u89c1\u7684\u5176\u4ed6\u519b\u961f" => "Decisions.OtherArmies",
+            "\u884c\u52a8\u8ba1\u65f6" => "Decisions.ActionClocks",
+            "\u8fb9\u754c" => "Decisions.Borders",
+            "\u72ec\u7acb\u6c11\u65cf" => "Decisions.Peoples",
+            "\u9886\u571f\u5f52\u5c5e" => "Decisions.Organized",
+            "\u4e8b\u4ef6" => "Decisions.Events",
+            "\u6e17\u900f\u4e8b\u4ef6" => "Decisions.Osmosis",
+            "\u534f\u8bae" => "Decisions.Proposals",
+            "\u8d60\u793c" => "Decisions.Gifts",
+            "\u8bae\u4f1a" => "Decisions.Congress",
+            "\u5408\u540c" => "Decisions.Contracts",
+            "\u8d44\u6e90\u4f7f\u7528\u6743" => "Access",
+            "\u56fd\u5e93" => "MoneyStock",
+            "\u5f71\u54cd\u529b" => "InfluenceStock",
+            "\u51c0\u6536\u5165" => "MoneyNet",
+            "\u5f71\u54cd\u529b\u51c0\u589e" => "InfluenceNet",
+            "\u79d1\u7814\u4ea7\u51fa" => "ResearchNet",
+            "\u805a\u843d" => "Cities",
+            "\u79d1\u7814" => "Science",
+            "\u65f6\u4ee3\u661f" => "Stars",
+            "\u5e02\u653f" => "Civics",
+            "\u5b97\u6559" => "Faith",
+            "\u540d\u671b" => "OwnFame",
+            "\u5b58\u6d3b" => "IsAlive",
+            "\u5168\u7403\u6c61\u67d3" => "GlobalPollutionStock",
+            "\u672c\u56fd\u6c61\u67d3" => "EmpirePollutionStock",
+            "\u65f6\u4ee3" => "CurrentEraIndex",
+            "\u6587\u5316" => "CurrentFactionName",
+            "\u57ce\u5e02\u6570\u91cf" => "CityCounts",
+            "\u57ce\u5e02\u4e0a\u9650\u5360\u7528" => "CityCountingTowardCap",
+            _ => null
+        };
+        return JsonValue.Create(area[..3] + (key == null ? RepeatsPort.OtherArea : RepeatsPort.Labels[key]))!;
+    }
+
     public static void AttachRepeats(JsonArray rows, JsonObject doc)
     {
         JsonArray results = ScenarioJson.GetArr(doc, "Rows") ?? new JsonArray();
@@ -63,7 +124,7 @@ public static class StudioPort
             string? rSha = ScenarioJson.GetStrOrNull(r, "SourceSha256");
             string? rowSha = ScenarioJson.GetStrOrNull(row, "SourceSha256");
             JsonArray? areas = ScenarioJson.GetArr(r, "ChangeAreas");
-            bool areasOk = areas != null && areas.All(x => ScenarioJson.IsStr(x, out string s) && AreaRegex.IsMatch(s));
+
             if (!ScenarioJson.SameJson(r["Turn"], row["SourceTurn"]) ||
                 rSha == null || rowSha == null || rSha != rowSha.ToLowerInvariant() ||
                 !ScenarioJson.SameJson(ScenarioJson.Prop(r, "Fingerprint"), ScenarioJson.Prop(row, "Fingerprint")) ||
@@ -71,12 +132,12 @@ public static class StudioPort
                 !ScenarioJson.IsExactInt(r["Variants"], out long variants) || variants < 1 || variants > loads ||
                 !ScenarioJson.IsExactInt(r["Equal"], out long equal) || equal < 1 || equal > loads ||
                 !ScenarioJson.IsExactInt(r["Blocked"], out long blocked) || blocked < 0 || blocked >= loads ||
-                ((variants == 1) != (equal == loads)) || !areasOk)
+                ((variants == 1) != (equal == loads)) || areas == null)
                 throw new InvalidDataException("inconsistent repeatability statistics");
             row["Replication"] = new JsonObject
             {
                 ["Loads"] = loads, ["Equal"] = equal, ["Variants"] = variants,
-                ["Blocked"] = blocked, ["ChangeAreas"] = areas!.DeepClone()
+                ["Blocked"] = blocked, ["ChangeAreas"] = new JsonArray(areas.Select(DisplayArea).ToArray())
             };
         }
     }
@@ -252,7 +313,7 @@ public static class StudioPort
             string fp = new string('C', 64);
             var catalog = new JsonObject
             {
-                ["Schema"] = 1, ["Scope"] = "operator", ["ResourceLabels"] = new JsonObject { ["Iron"] = "铁" },
+                ["Schema"] = 1, ["Scope"] = "operator", ["ResourceLabels"] = new JsonObject { ["Iron"] = "\u94c1" },
                 ["Rows"] = new JsonArray(new JsonObject
                 {
                     ["SourceTitle"] = "auto-save 20", ["SourceTurn"] = 20, ["SourceFile"] = "auto-save 20.ctr",
@@ -286,6 +347,10 @@ public static class StudioPort
             ScenarioJson.Check(!data.ToJsonString().Contains("SecretField", StringComparison.Ordinal), "seat fields filtered");
             string html = CompilePage(data, Path.Combine(repoRoot, "tools", "ScenarioBank"));
             ScenarioJson.Check(!html.Contains("<!-- LAB_DATA -->", StringComparison.Ordinal) && html.Contains("auto-save 20", StringComparison.Ordinal), "CompilePage embeds catalog");
+            ScenarioJson.Check(html.Contains("<html lang=\"en\">", StringComparison.Ordinal) &&
+                html.Contains("Find a start by handoff goals", StringComparison.Ordinal) &&
+                html.Contains("Enter a valid handoff turn.", StringComparison.Ordinal) &&
+                html.Contains("Export plan", StringComparison.Ordinal), "Editor and goal search use English");
 
             string badPreset = Path.Combine(presetsDir, "T020_bad.json");
             ScenarioJson.WriteJsonNew(badPreset, new JsonObject

@@ -328,18 +328,18 @@ else if (args.Length==3)
 using var output=playerCampaign
     ? new StreamWriter(new FileStream(outputPath,FileMode.CreateNew,FileAccess.Write,FileShare.None),new UTF8Encoding(true))
     : new StreamWriter(outputPath, false, new UTF8Encoding(true));
-output.WriteLine("入口域,类型,属性,属性类型,桥接写入信号,直接展示引用,其余消费者引用,样本总帧数,出现帧数,非空且非零样例帧数,桥接赋值位置,桥接读取位置,其他赋值位置,直接展示位置,其他读取位置,常量紧邻写入点（待核）,同席同对象相邻回合可比对数,值变化次数,变化证据,非空帧数含真零和假,样本来源,核查提示,含数值零的帧数,含数值负一的帧数,含真的帧数,含假的帧数,含空值的帧数,含空数组的帧数,含小数的帧数,非空标量取值种数下限（最多计二）");
+output.WriteLine(AuditReportLabels.Fields);
 static string Sites(SortedSet<string> sites)=>string.Join(" | ",sites);
 foreach (var t in matrix.OrderBy(f=>f.Group).ThenBy(f=>f.Model).ThenBy(f=>f.Name))
 {
     output.WriteLine(string.Join(",",new[]{t.Group,t.Model,t.Name,t.Type,t.Signal,t.Render.Count.ToString(),t.OtherReads.Count.ToString(),
         frames.ToString(),t.Count.ToString(), t.Examples.ToString(),Sites(t.Sets),Sites(t.EngineReads),Sites(t.OtherSets),Sites(t.Render),Sites(t.OtherReads),
         Sites(t.Literals), t.Pairs.ToString(), t.Changes.ToString(),
-        t.Changes>0 ? "样本中有变化" : t.Pairs>0 ? "样本内未变化" : "无可比样本",
-        t.NonNull.ToString(),partial ? "实机（超时，仅已验证轮次）" : live ? "实机" : historical ? "历史独立重载（不计当前构建）" : scenarios ? "实机受控场景（仅覆盖）" : openings ? "实机独立重载（仅覆盖）" :
-            phases ? "实机战斗阶段（仅覆盖）" : playerCampaign ? "实机玩家逐回合（存活受控席）" : playerTrial ? "实机玩家试验（起止帧）" : journey ? "实机连续观察（同一实例）" : frames == 0 ? "仅源码" : "历史回放",
-        t.Changes > 0 ? "观察到同对象变化" : t.NonNull == 0 ? "本样本缺少读数" :
-        t.Pairs == 0 ? "没有相邻对象证据" : t.Literals.Count > 0 ? "样本内未变且有常量分支，需复核" : "样本内稳定，不能断定写死",
+        t.Changes > 0 ? "Changed in sample" : t.Pairs > 0 ? "Unchanged in sample" : "No comparable samples",
+        t.NonNull.ToString(), partial ? AuditReportLabels.TimedOut : historical ? "Historical reloads (excluded from current build)" :
+            live || openings || journey ? AuditReportLabels.Modes[args[2]] : frames == 0 ? "Source only" : AuditReportLabels.Archive,
+        t.Changes > 0 ? "Same object changed" : t.NonNull == 0 ? "No reading in this sample" :
+        t.Pairs == 0 ? "No adjacent observations of the same object" : t.Literals.Count > 0 ? "Stable sample with a constant branch. Review required." : "A stable sample cannot establish a hardcoded value.",
         t.Zeros.ToString(),t.MinusOnes.ToString(),t.Trues.ToString(),t.Falses.ToString(),
         t.Nulls.ToString(),t.EmptyLists.ToString(),t.Fractions.ToString(),t.ScalarKinds.ToString()}
         .Select(x=>"\""+x.Replace("\"","\"\"")+"\"")));
@@ -467,7 +467,7 @@ sealed class FieldTrace(string group,string model,string name,string type,string
     }
     public SortedSet<string> Literals = new();
     public SortedSet<string> Sets=new(),EngineReads=new(),Render=new(),OtherReads=new(),OtherSets=new();
-    public const string Access="集合访问（待核）";
-    public string Signal => Sets.Count>0?"有直接赋值":Collection && EngineReads.Count>0?Access:
-        Child!=null && EngineReads.Count>0?"嵌套对象访问":OtherSets.Count>0?"其他层赋值":"未见直接赋值";
+    public const string Access = AuditReportLabels.Collection;
+    public string Signal => Sets.Count > 0 ? AuditReportLabels.Direct : Collection && EngineReads.Count > 0 ? Access :
+        Child != null && EngineReads.Count > 0 ? AuditReportLabels.Nested : OtherSets.Count > 0 ? AuditReportLabels.Other : AuditReportLabels.NoDirect;
 }

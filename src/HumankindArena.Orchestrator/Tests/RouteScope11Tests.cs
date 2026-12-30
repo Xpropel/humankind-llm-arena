@@ -82,6 +82,42 @@ public static partial class ArchitectureUnitTests
             q=Ask();q.Options.MaxTurns=null;Assert(!Accept(Answer(),q,0),"Missing horizon.");
             var exact=Answer();exact.OriginTileIndex=1;Assert(!Accept(exact),"Moved source.");
         });
+        run("RouteScope11 a matching option echo cannot override the returned approach tile",()=>
+        {
+            var q=Ask();var a=Answer();
+            // Both step arrays agree, but the selected via was bypassed.
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=3;
+            Assert(!Accept(a,q),"A forced approach was accepted on the strength of its echo.");
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=1;
+            Assert(Accept(a,q),"Matching approach lost.");
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=null;
+            Assert(Accept(a,q),"An ordinary route needs no forced approach.");
+        });
+        run("RouteScope11 the origin is the only possible approach for a one-step route",()=>
+        {
+            var q=Ask();var a=Answer();
+            q.TargetTileIndex=a.TargetTileIndex=1;
+            a.Steps.RemoveAt(1);a.StepTileIndices.RemoveAt(1);a.TotalSteps=1;
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=0;
+            Assert(Accept(a,q),"A one-step route from the requested origin was lost.");
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=3;
+            Assert(!Accept(a,q),"A one-step route invented an intermediate tile.");
+        });
+        run("RouteScope11 ordinary direct Unset and terrain-only replies retain their boundaries",()=>
+        {
+            var q=Ask();var a=Answer();
+            q.TargetTileIndex=a.TargetTileIndex=1;
+            a.Steps.RemoveAt(1);a.StepTileIndices.RemoveAt(1);a.TotalSteps=1;
+            q.Options.ForcedPenultimateTile=a.EffectiveOptions.ForcedPenultimateTile=null;
+            q.Options.AcceptDirectTransition=a.EffectiveOptions.AcceptDirectTransition=true;
+            a.AStarResultStatus="Unset";
+            Assert(Accept(a,q),"A legitimate direct transition requires no intermediate step.");
+            var fog=new RoutePreviewResponseDto{LoadId="active",Turn=3,ViewerEmpireIndex=1,ArmyGuid=11,
+                OriginTileIndex=0,TargetTileIndex=2,TerrainOnly=true};
+            Assert(Accept(fog),"An undisclosed route must not need a visible approach.");
+            fog.StepTileIndices.Add(1);
+            Assert(!Accept(fog),"An undisclosed approach leaked a tile.");
+        });
         run("RouteScope11 failed or interrupted HTTP previews cannot carry a residual route",()=>
         {
             var failed=Answer();
@@ -128,9 +164,10 @@ public static partial class ArchitectureUnitTests
             var diagnostics=V065Source("src/HumankindLLMBridge/SandboxOrderDiagnostics.cs");
             int capture=route.IndexOf("bool projected=PreviewLockRetry.TryWorkerLocked",StringComparison.Ordinal);
             int first=route.IndexOf("!VisiblePathNow(viewer,request)",StringComparison.Ordinal);
+            int via=route.IndexOf("!RouteDisclosure.Bound(input,copy)",StringComparison.Ordinal);
             int second=route.LastIndexOf("!VisiblePathNow(viewer,request)",StringComparison.Ordinal);
             int publish=route.IndexOf("published=copy",StringComparison.Ordinal);
-            Assert(capture>0 && first>capture && second>first && publish>second &&
+            Assert(capture>0 && first>capture && via>first && second>via && publish>second &&
                 route.Contains("gameSnap.SandboxFrame!=frame") && route.Contains("PathfindingFlags.DetectEverything") &&
                 route.Contains("RouteDisclosure.EndpointOptions(options)") && diagnostics.Contains("CursorPathVisible(seat,route.AStarResults)") &&
                 diagnostics.Contains("command.PathResult==PathResultStatus.Success.ToString()"),"An earlier proof escaped its publication.");

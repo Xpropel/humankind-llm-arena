@@ -2,15 +2,15 @@
 function installWatchSeries(env){
     const {state,$,show,txt,el,listen,options,count,color,dot,available,read,loadFrame,pause,describeCulture,era}=env;
     const modal=$("seekPanel"),turn=$("seekTurn"),frame=$("seekFrame"),plot=$("plot"),range=$("curveRange");
-    const indicators={fame:"名望",money:"国库",income:"净收入",population:"城内人口",cities:"城市",armies:"军队",warCounter:"直接战争",wars:"交战方",
-        engaged:"参与战斗",sieges:"参与围城",shortfall:"到货不足",influence:"影响力",research:"科研",technologies:"已研科技",
-        captured:"占领他方",occupied:"本方被占",demands:"索赔",drafts:"投降草案"};
-    const hints={engaged:"计入本方有参战记录的未结束战斗。旁观标记不计入。",
-        sieges:"计入本席正在攻打或防守的围城。",shortfall:"付费许可中实际到货不足的资源种数。缺少许可或到货明细时留空。",
-        research:"显示当前的科研产出。",drafts:"只计本方仍在拟定的投降条款。对方无法查看。",
-        demands:"本席提出或收到且当时有效的索赔数量。",wars:"本席可见的交战帝国数，包含通过附庸关系参战的帝国。",
-        warCounter:"游戏直接记录的战争数。附庸可能在计数为零时仍参与宗主的战争。"};
-    const categories={era:"文化与战争",battle:"参战与围城",city:"城市控制",talks:"外交议程",cash:"国库与贸易"};
+    const indicators={fame:"Fame",money:"Treasury",income:"Net income",population:"City population",cities:"Cities",armies:"Armies",warCounter:"Direct wars",wars:"Wartime rivals",
+        engaged:"Active battles",sieges:"Sieges",shortfall:"Shortfalls",influence:"Influence",research:"Science",technologies:"Technologies",
+        captured:"Cities occupied",occupied:"Cities under occupation",demands:"Demands",drafts:"Surrender drafts"};
+    const hints={engaged:"Ongoing battles with confirmed participation. Observer markers are excluded.",
+        sieges:"Sieges this seat is attacking or defending.",shortfall:"Resource types delivered below the amount licensed. Blank if license or delivery details are missing.",
+        research:"Current Science output.",drafts:"Only this seat’s draft surrender terms. Opponents cannot see them.",
+        demands:"Active demands made or received by this seat.",wars:"Visible enemy empires at war with this seat, including those involved through vassal ties.",
+        warCounter:"Wars recorded directly by the game. Vassals may fight in a liege’s war even at zero."};
+    const categories={era:"Culture and war",battle:"Battles and sieges",city:"City control",talks:"Diplomacy",cash:"Treasury and trade"};
     const types=$("eventType"),nodes=$("turnEvent");
     let events=[],selected=[];
     let metric="fame",lines=null,index=0,active=null,source=null;
@@ -49,7 +49,7 @@ function installWatchSeries(env){
         if(bottom===top)top=1;
         const y=v=>h-29-(v-bottom)/norm*(h-50);
         const compact=value=>{
-            if(Math.abs(value)>=10000)return count(value/10000)+"万";
+            if(Math.abs(value)>=10000)return count(value/1000)+"k";
             return count(value);
         };
         ctx.font='11px ui-monospace,Consolas,monospace';
@@ -99,7 +99,7 @@ function installWatchSeries(env){
     function refresh(){
         if(!lines)return;
         range.max=state.points.length-1;range.value=index;
-        range.setAttribute("aria-valuetext","第 "+state.points[index].turn+" 回合");
+        range.setAttribute("aria-valuetext","Turn "+state.points[index].turn);
         for(const b of $("indicators").children)b.setAttribute("aria-pressed",String(b.dataset.metric===metric));
         const info=[];
         for(const line of lines){
@@ -110,15 +110,15 @@ function installWatchSeries(env){
         }
         $("curveValues").replaceChildren(...info);
         txt("curveHint",hints[metric]||"");
-        txt("curveCaption","T"+state.points[index].turn+"　"+indicators[metric]);
-        txt("curveMarks",selected.length?"上沿标记 · "+categories[types.value]:"");
+        txt("curveCaption","T"+state.points[index].turn+" · "+indicators[metric]);
+        txt("curveMarks",selected.length?"Top markers · "+categories[types.value]:"");
         const current=selected.find(e=>e.i===index);
         nodes.value=current?String(index):"";
         txt("eventPreview",current?.text||"");
         $("olderEvent").disabled=!selected.some(e=>e.i<index);
         $("newerEvent").disabled=!selected.some(e=>e.i>index);
-        plot.setAttribute("aria-label",indicators[metric]+"趋势，第 "+state.points[index].turn+" 回合。"+
-            lines.map(r=>"E"+r.seat+" "+count(r.points[index][metric])).join("，"));
+        plot.setAttribute("aria-label",indicators[metric]+" trend, turn "+state.points[index].turn+". "+
+            lines.map(r=>"E"+r.seat+" "+count(r.points[index][metric])).join(", "));
         paint();
     }
     function sync(k,keepInput=false){
@@ -127,7 +127,7 @@ function installWatchSeries(env){
         if(!keepInput)turn.value=p.turn;
         const choices=[];
         state.points.forEach((point,i)=>{
-            if(point.turn===p.turn&&available(point))choices.push([i,point.frame==null?"开局":"F"+point.frame]);
+            if(point.turn===p.turn&&available(point))choices.push([i,point.frame==null?"Opening":"F"+point.frame]);
         });
         options(frame,choices);show("seekFrame",choices.length>1);frame.value=k;
         $("seekSubmit").disabled=!available(p);
@@ -135,11 +135,11 @@ function installWatchSeries(env){
         show("labTie",false);
         if(editor&&/^[a-f0-9]{24}$/.test(key)&&available(p)){
             $("labTie").href="./"+encodeURIComponent(editor)+"?"+new URLSearchParams({bank:key,turn:p.turn});
-            $("labTie").textContent="从 T"+p.turn+" 设计实验 ↗";
+            $("labTie").textContent="Plan an experiment from T"+p.turn+" ↗";
             show("labTie",true);
         }
         $("turnEvent").value="";
-        txt("seekFeedback",available(p)?"":"此处没有当前席位的记录。");
+        txt("seekFeedback",available(p)?"":"No record for this seat at this point.");
         refresh();
     }
     function invalid(){
@@ -147,7 +147,7 @@ function installWatchSeries(env){
         if(k<0){
             $("seekSubmit").disabled=true;show("seekFrame",false);show("labTie",false);
             nodes.value="";txt("eventPreview","");
-            txt("seekFeedback","该回合没有当前视角的记录。");
+            txt("seekFeedback","No record for this view on that turn.");
             return;
         }
         sync(k,true);
@@ -169,18 +169,18 @@ function installWatchSeries(env){
                 }
                 if(a&&((Number.isInteger(a.era)&&Number.isInteger(b.era)&&a.era!==b.era)||
                     (a.culture&&b.culture&&a.culture!==b.culture)))add("era",describe(b));
-                changed("era","warCounter","直接战争",true);
-                changed("era","wars","交战方",true);
-                changed("battle","engaged","参与战斗",true);
-                changed("battle","sieges","参与围城",true);
-                changed("city","cities","城市");
-                changed("city","captured","占领他方",true);
-                changed("city","occupied","本方被占",true);
-                changed("talks","drafts","投降草案",true);
-                changed("talks","demands","有效索赔",true);
+                changed("era","warCounter","Direct wars",true);
+                changed("era","wars","Wartime rivals",true);
+                changed("battle","engaged","Active battles",true);
+                changed("battle","sieges","Sieges",true);
+                changed("city","cities","Cities");
+                changed("city","captured","Cities occupied",true);
+                changed("city","occupied","Cities under occupation",true);
+                changed("talks","drafts","Surrender drafts",true);
+                changed("talks","demands","Active demands",true);
                 if(Number.isFinite(a?.money)&&Number.isFinite(b.money)&&(a.money<0)!==(b.money<0))
-                    add("cash",b.money<0?"国库转负":"国库恢复非负");
-                changed("cash","shortfall","到货不足",true);
+                    add("cash",b.money<0?"Treasury went negative":"Treasury recovered to zero or above");
+                changed("cash","shortfall","Shortfalls",true);
             }
             if(Object.keys(parts).length)events.push({i,parts});
         }
@@ -193,8 +193,8 @@ function installWatchSeries(env){
     }
     function filterEvents(){
         const type=types.value;
-        selected=events.filter(q=>q.parts[type]).map(q=>({i:q.i,text:q.parts[type].join("，")}));
-        options(nodes,[["","选节点或点两侧按钮"],...selected.map(e=>[e.i,"T"+state.points[e.i].turn+"　"+e.text])]);
+        selected=events.filter(q=>q.parts[type]).map(q=>({i:q.i,text:q.parts[type].join(", ")}));
+        options(nodes,[["","Select an event or use the arrows"],...selected.map(e=>[e.i,"T"+state.points[e.i].turn+" · "+e.text])]);
         refresh();
     }
     function nextEvent(direction){
@@ -226,8 +226,8 @@ function installWatchSeries(env){
         const m=state.match,points=state.points,scope=state.scope,saveSeries=m.state==="SaveSeries",series=saveSeries||points.length>0;
         const start=points[0].turn,last=points.at(-1).turn;
         turn.min=start;turn.max=last;
-        txt("seekTitle",series?"历史趋势 · "+(scope==="god"?"上帝视角":"席位 E"+scope[1]):"选择回合");
-        txt("seekGuide",m.title+"　T"+start+(last>start?"–"+last:"")+(saveSeries?"　原生 AI 存档开局，点图可选取回合。":series?"　点图可选取回合。":""));
+        txt("seekTitle",series?"Trends · "+(scope==="god"?"World view":"Seat E"+scope[1]):"Choose turn");
+        txt("seekGuide",(m.title==="\u5386\u53f2\u5bf9\u5c40"?"Archived match":m.title)+" · T"+start+(last>start?"–"+last:"")+(saveSeries?" · Native AI turn openings. Select a turn on the chart.":series?" · Select a turn on the chart.":""));
         sync(Math.max(0,state.idx));
         modal.showModal();turn.focus({preventScroll:true});turn.select();
         modal.scrollTop=0;
@@ -243,7 +243,7 @@ function installWatchSeries(env){
                 if(window.matchMedia("(pointer:coarse)").matches)turn.blur();
             }
         }catch(error){
-            if(valid())txt("seekFeedback","趋势数据暂不可用，可直接输入回合数。");
+            if(valid())txt("seekFeedback","Trends unavailable. Enter a turn number to jump there.");
         }finally{clearTimeout(timeout);}
     }
     function fromPlot(e){

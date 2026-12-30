@@ -20,16 +20,7 @@ public static partial class CoverageGatePort
         "EraAndCulture", "EventsAndNotifications"
     };
 
-    public static readonly IReadOnlyDictionary<string, string> Modes = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        [CampaignMode] = "实机玩家逐回合（存活受控席）",
-        ["--player-trial"] = "实机玩家试验（起止帧）",
-        ["--battle-phases"] = "实机战斗阶段（仅覆盖）",
-        ["--scenarios"] = "实机受控场景（仅覆盖）",
-        ["--openings"] = "实机独立重载（仅覆盖）",
-        ["--live"] = "实机",
-        ["--journey"] = "实机连续观察（同一实例）"
-    };
+    public static readonly IReadOnlyDictionary<string, string> Modes = AuditReportLabels.Modes;
 
     public static readonly HashSet<string> IdKeys = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -235,25 +226,25 @@ public static partial class CoverageGatePort
         string csvText;
         try { csvText = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(csvSpan); }
         catch (DecoderFallbackException ex) { throw new InvalidDataException("invalid UTF-8 in CSV: " + ex.Message); }
-        var csvRows = ParseCsvWithHeader(csvText);
+        var csvRows = ParseHeaderRows(csvText, fieldReport: true, out bool archived);
         var rows = new Dictionary<(string Model, string Field), CsvCounter>(csvRows.Count);
-        string expectedModeLabel = Modes[mode];
+        string expectedModeLabel = archived ? AuditReportLabels.LegacyMode(mode) : Modes[mode];
         bool allowsPairs = mode == "--live" || mode == "--journey" || mode == "--player-trial" || mode == CampaignMode;
         foreach (var r in csvRows)
         {
-            string model = r.TryGetValue("类型", out var mv) ? mv : string.Empty;
-            string field = r.TryGetValue("属性", out var fv) ? fv : string.Empty;
+            string model = r.TryGetValue("Model", out var mv) ? mv : string.Empty;
+            string field = r.TryGetValue("Field", out var fv) ? fv : string.Empty;
             var key = (model, field);
             Require(!string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(field) && !rows.ContainsKey(key),
                 "empty or repeated field identity");
-            if (!(ParseIntCell(r, "非空帧数含真零和假", out int nn) &&
-                  ParseIntCell(r, "出现帧数", out int seen) &&
-                  ParseIntCell(r, "值变化次数", out int changed) &&
-                  ParseIntCell(r, "同席同对象相邻回合可比对数", out int pairs) &&
-                  ParseIntCell(r, "样本总帧数", out int totalFrames) &&
-                  ParseIntCell(r, "非空且非零样例帧数", out int nonZero)))
+            if (!(ParseIntCell(r, "NonNullFramesIncludingZeroAndFalse", out int nn) &&
+                  ParseIntCell(r, "SeenFrames", out int seen) &&
+                  ParseIntCell(r, "Changes", out int changed) &&
+                  ParseIntCell(r, "ComparableAdjacentSeatObjectPairs", out int pairs) &&
+                  ParseIntCell(r, "SampleFrames", out int totalFrames) &&
+                  ParseIntCell(r, "NonNullNonzeroFrames", out int nonZero)))
                 throw new InvalidDataException("inconsistent evidence counters");
-            if (!(r.TryGetValue("样本来源", out var srcLabel) && srcLabel == expectedModeLabel && totalFrames == n &&
+            if (!(r.TryGetValue("SampleSource", out var srcLabel) && srcLabel == expectedModeLabel && totalFrames == n &&
                   nonZero >= 0 && nonZero <= nn && nn <= seen && seen <= n &&
                   changed >= 0 && changed <= pairs && (nn > 0 || pairs == 0) &&
                   (allowsPairs || pairs == 0) &&

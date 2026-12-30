@@ -1,5 +1,6 @@
 using HumankindArena.Contracts;
 using HumankindArena.Orchestrator.Tools;
+using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator;
 public static partial class ArchitectureUnitTests
@@ -13,6 +14,81 @@ public static partial class ArchitectureUnitTests
             for(int i=0;i<kv.Length;i+=2)args.Add(kv[i],kv[i+1]);
             return SimulationOrderToolHandler.TranslateToBridgeCommand("choice",action,args,v).Cmd;
         }
+        static bool Rejected(Action check)
+        {
+            try { check(); return false; }
+            catch (PlayerInputError) { return true; }
+        }
+        Run("BridgeIntent289 attack target aliases must agree without rewriting the selection",()=>
+        {
+            var p=StrictInput.Parameters(new Dictionary<string,string>
+                {["attackerArmyGuid"]="17",["targetGuid"]="83",["useInstantResolve"]="false"});
+            int? Tile(int? declared)=>StrictInput.AttackTile(p,StrictInput.Guid(StrictInput.Text(p,"targetGuid"),"targetGuid"),declared);
+            Assert(Tile(null)==null && Tile(0)==0,"A target tile was invented or lost.");
+            p["TargetArmyGuid"]="00083";p["targetTileIndex"]="4";
+            var prior=p.ToArray();
+            Assert(Tile(null)==4 && Tile(4)==4 && p.SequenceEqual(prior),"Matching legacy selections changed.");
+            Assert(Rejected(()=>Tile(5)),"Conflicting coordinate and legacy tile accepted.");
+            foreach(string token in new[]{"84","0","83,84","18446744073709551616"})
+            {
+                p["targetArmyGuid"]=token;
+                Assert(Rejected(()=>Tile(4)) && p["targetGuid"]=="83" && p["targetArmyGuid"]==token,
+                    "The supplied defender was ignored or replaced.");
+            }
+            p["targetArmyGuid"]="83";p["targetTileIndex"]="-1";
+            Assert(Rejected(()=>Tile(null)),"An invalid explicit target tile was dropped.");
+            p.Remove("targetTileIndex");p.Remove("targetGuid");
+            Assert(Rejected(()=>Tile(null)),"An alias supplied the missing primary defender.");
+        });
+        Run("BridgeIntent289 stationary orders cannot silently ignore path settings",()=>
+        {
+            var p=StrictInput.Parameters(new Dictionary<string,string>
+                {["attackerArmyGuid"]="17",["targetGuid"]="83",["tileIndex"]="0",["useInstantResolve"]="false"});
+            StrictInput.ForbidRoute(p);
+            foreach(string key in PlayerRouteInput.Keys)
+            {
+                foreach(string value in key=="maxTurns"?new[]{"1"}:key=="forcedPenultimateTile"?new[]{"0"}:new[]{"false","true"})
+                {
+                    p[key]=value;
+                    Assert(Rejected(()=>StrictInput.ForbidRoute(p)) && p[key]==value,"Ignored route field "+key);
+                }
+                p.Remove(key);
+            }
+            StrictInput.ForbidRoute(p);
+            var v=FieldView();
+            var direct=Choose(v,"attack","armyId","33","targetId","500","mode","direct","useInstantResolve","false");
+            var move=Choose(v,"attack","armyId","33","targetId","500","mode","move","maxTurns","2","acceptDirectTransition","false");
+            Assert(direct?.ActionType=="create_battle" && move?.ActionType=="goto_and_create_battle" &&
+                move.Parameters["acceptDirectTransition"]=="false","A legitimate movement option or order changed.");
+            StrictInput.ForbidRoute(direct!.Parameters);
+        });
+        Run("BridgeIntent289 the Bridge checks the chosen defender and each stationary branch before posting",()=>
+        {
+            const string root="src/HumankindLLMBridge/Orders/";
+            string military=V065Code(root+"MilitaryAndCombatOrders.cs");
+            string settlement=V065Code(root+"SettlementAndEconomyOrders.cs");
+            static bool InOrder(string source,params string[] tokens)
+            {
+                int start=0;
+                foreach(var token in tokens)
+                {
+                    int i=source.IndexOf(token,start,StringComparison.Ordinal);
+                    if(i<0)return false;
+                    start=i+token.Length;
+                }
+                return true;
+            }
+            const string guard="StrictInput.ForbidRoute(p);";
+            Assert(InOrder(military,"case attack_target:","case create_battle:","case goto_and_create_battle:",
+                "target=RequireUlong(p,targetGuid)","requested=StrictInput.AttackTile(p,target,ResolveOptionalTileIndex(p))",
+                "TryResolveVisibleAttackTarget(","requested.Value!=tile","new OrderGoToAndCreateBattle(",guard,
+                "new OrderCreateBattle(","PostAndWaitOrder("),"Attack intent checks were bypassed.");
+            Assert(InOrder(military,"new OrderGoToAndCutForest(",guard,"new OrderCutForest ",
+                "new OrderGoToAndUseSettlerAbility(",guard,"new OrderUseSettlerAbility",
+                "new OrderGoToAndJoinBattle(",guard,"new OrderJoinBattle(") &&
+                InOrder(settlement,"if (key==found_outpost)",guard,"new OrderArmySettle ","new OrderGoToAndSettle("),
+                "A stationary branch lost its route guard.");
+        });
         Run("Live formation orders bind the exact operation, selected units, route and receiver",()=>
         {
             var v=FieldView();

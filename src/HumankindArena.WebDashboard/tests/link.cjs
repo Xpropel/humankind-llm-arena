@@ -37,7 +37,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict");
             assert.equal(new URL(back.url()).searchParams.get("bank"),key);
             await back.close();
             ref.searchParams.set("bank","f".repeat(24));
-            await watch.goto(ref.href);await watch.waitForFunction(()=>document.querySelector("#status").textContent==="未匹配");
+            await watch.goto(ref.href);await watch.waitForFunction(()=>document.querySelector("#status").textContent==="No match");
             assert.equal(await watch.locator("#panel").textContent(),"");
             await watch.close();
             console.log("Branch",i,"jumped",t,"returned",event,"wrong timeline rejected");

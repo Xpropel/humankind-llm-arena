@@ -426,7 +426,7 @@ class Atlas {
         disc(c,x,y,r+1.4,"#0c1923","#f9ebc4",1.4);
         disc(c,x,y,r-.65,this.hooks.color(u.seat));
         c.fillStyle="#162534a8";c.beginPath();c.arc(x,y,r-.5,0,tau);c.fill();
-        const label=z.units?.length>1?z.units.length+" 单位":k<44?"E"+u.seat:name;
+        const label=z.units?.length>1?z.units.length+" units":k<44?"E"+u.seat:name;
         c.font="600 "+clamp(k*.186,8,12)+"px system-ui,sans-serif";
         c.textAlign="center";c.fillStyle="#fff";c.fillText(label,x,y+3,r*1.72);
         if(u.health!=null&&z.units.length===1){

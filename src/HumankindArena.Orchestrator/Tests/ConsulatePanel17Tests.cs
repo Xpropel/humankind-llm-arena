@@ -37,6 +37,96 @@ public static partial class ArchitectureUnitTests
         static bool Required(EmpireCompleteHumanView v)=>MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v)
             .Any(x=>x.Category=="ConsulateProposal");
 
+        static EmpireCompleteHumanView WakeView()
+        {
+            var v=View();
+            v.Meta.BridgeVersion="0.6.20";
+            v.Meta.IsAlive=true;
+            v.Diplomacy.MajorRelations.Single().PendingConsulateProposition=Pending();
+            return v;
+        }
+        static string WakeKey(EmpireCompleteHumanView v)=>ReplyFrame.Describe(v)!.Signature;
+        Run("R289 consulate wake reopens a pending offer when the first reply appears",()=>
+        {
+            var v=WakeView();
+            var rows=v.Diplomacy.MajorRelations.Single().ConsulateOptions;
+            var refuse=rows.Single(x=>x.Action=="Refuse" && x.Agreement==vision);
+            var spec=TurnToolCatalog.AllSpecs["consulate_action"];
+            rows.Clear();
+            string first=WakeKey(v);
+            Assert(Required(v) && Panel(v).Contains("No enabled reply confirmed") &&
+                !PlayerReplyScope.Allows(spec,Args("Refuse"),v),"Empty reply matrix was treated as actionable.");
+            rows.Add(refuse);
+            var next=ReplyFrame.Describe(v)!;
+            Assert(next.HardLock && next.HasNonBattleMandatory && !next.HasActionableBattlePhase &&
+                PlayerReplyScope.Allows(spec,Args("Refuse"),v) &&
+                !ArenaMatchRunner.ShouldSkipRepeatedWakeSignature(first,next.Signature,false,false,null,out bool retry) && !retry &&
+                ArenaMatchRunner.MayRecheckLateInput(1,3,true,next.Signature,first,-1),
+                "The same pending proposal masked its first available reply.");
+        });
+        Run("R289 consulate wake distinguishes Accept and Refuse at equal button counts",()=>
+        {
+            var v=WakeView();
+            var rows=v.Diplomacy.MajorRelations.Single().ConsulateOptions;
+            var accept=rows.Single(x=>x.Action=="Accept" && x.Agreement==vision);
+            var refuse=rows.Single(x=>x.Action=="Refuse" && x.Agreement==vision);
+            string both=WakeKey(v);
+            accept.Flags="CantAfford";
+            string refusal=WakeKey(v);
+            accept.Flags="None";refuse.Flags="Unavailable";
+            string acceptance=WakeKey(v);
+            Assert(refusal!=acceptance && refusal!=both && acceptance!=both &&
+                !ArenaMatchRunner.MayRecheckLateInput(3,3,true,acceptance,refusal,-1) &&
+                !ArenaMatchRunner.MayRecheckLateInput(1,3,false,acceptance,refusal,-1),
+                "The reply set collided or renewed an exhausted budget.");
+        });
+        Run("R289 consulate wake ignores reordering and other or disabled cells",()=>
+        {
+            var v=WakeView();
+            var rows=v.Diplomacy.MajorRelations.Single().ConsulateOptions;
+            string both=WakeKey(v);
+            rows.Reverse();
+            rows.Single(x=>x.Action=="Refuse" && x.Agreement==tech).Flags="Unavailable";
+            rows.Single(x=>x.Action=="Counter" && x.Agreement==vision).Flags="Unavailable";
+            v.Meta.SandboxFrame++;
+            Assert(both==WakeKey(v),"An unrelated cell or frame woke an unchanged proposal.");
+            var accept=rows.Single(x=>x.Action=="Accept" && x.Agreement==vision);
+            accept.Flags="CantAfford";
+            string first=WakeKey(v);
+            accept.Flags="Unavailable";
+            Assert(ArenaMatchRunner.ShouldSkipRepeatedWakeSignature(first,WakeKey(v),false,false,null,out bool retry) && !retry,
+                "A disabled reason or a tactical retry renewed the same reply.");
+        });
+        Run("R289 consulate wake does not count malformed cells or outgoing records",()=>
+        {
+            var v=WakeView();
+            var r=v.Diplomacy.MajorRelations.Single();
+            var row=r.ConsulateOptions.Single(x=>x.Action=="Accept" && x.Agreement==vision);
+            r.ConsulateOptions.Add(row);
+            Assert(!Required(v),"Duplicate cell.");
+            r.ConsulateOptions.Remove(row);row.Viewer=2;
+            Assert(!Required(v),"Wrong viewer.");
+            row.Viewer=1;row.Turn++;
+            Assert(!Required(v),"Stale cell.");
+            row.Turn--;var p=r.PendingConsulateProposition!;
+            p.InitiatorEmpireIndex=1;p.SignerEmpireIndex=2;
+            Assert(!Required(v),"Outgoing offer.");
+            p.Status="Countered";p.SignerEmpireIndex=1;
+            Assert(!Required(v),"Read-only counter.");
+        });
+        Run("R289 consulate wake preserves legacy keys and keeps proposal prices distinct",()=>
+        {
+            var v=WakeView();
+            var r=v.Diplomacy.MajorRelations.Single();
+            string first=WakeKey(v);
+            r.PendingConsulateProposition!.BribeExact=2;
+            Assert(Required(v) && first!=WakeKey(v),"Offer price was dropped from the mandatory signature.");
+            v.Meta.BridgeVersion="0.6.18";
+            string old=WakeKey(v);
+            r.ConsulateOptions.Clear();
+            Assert(Required(v) && old==WakeKey(v),"Legacy wake key changed.");
+        });
+
         Run("Consulate Countered records stay readable without a button, a charge or a mandatory reply",()=>
         {
             var v=View();var r=v.Diplomacy.MajorRelations.Single();

@@ -286,6 +286,9 @@ internal sealed partial class Trial
         var nativeAlert=JsonSerializer.SerializeToElement(new{Seat=0,Frame=59,
             Battles=new[]{new{Id=5225,Role="Attacker",State="Confirmation"}},Armies=new[]{new{Id=2768,Column=25,Row=11}}});
         var detected=ConfirmAlert([combatBanner,line,force],"2768",93,0,10,58,nativeAlert);
+        check(detected!=null && ConfirmAlert([combatBanner,line,force],"army:2768",93,0,10,58,nativeAlert)==detected &&
+            new[]{"army:2769","army:02768","army:2768:1","actions:army:2768","army:0"}.All(key=>
+                ConfirmAlert([combatBanner,line,force],key,93,0,10,58,nativeAlert)==null),"R289.selected-alert");
         check(detected!=null && SameAlert(witness,combat,detected) && !SameAlert(witness,combat,detected with{Seat=1}) &&
             !SameAlert(witness,combat,detected with{Army="1"}) && !SameAlert(witness,combat,detected with{Frame=61}) &&
             !SameAlert(witness,combat,detected with{Frame=54}) && !SameAlert(witness,combat,detected with{Battle="12"}),"12.earlier-combatBanner");

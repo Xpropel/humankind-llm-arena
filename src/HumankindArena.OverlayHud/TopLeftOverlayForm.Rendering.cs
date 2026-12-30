@@ -34,6 +34,7 @@ public sealed partial class TopLeftOverlayForm
 
     private void RenderSurface(Graphics g, OverlaySnapshot snap, int w, int h, float scale, bool drawInspectorTextDirectly)
     {
+        scale = SurfaceScale(scale, w);
         EnsureFonts(scale);
         _hitRegions.Clear();
 
@@ -75,28 +76,30 @@ public sealed partial class TopLeftOverlayForm
         g.FillRectangle(accentBrush, 1f, 1f, Sf(4f, scale), h - 2f);
 
         using var titleBrush = new SolidBrush(Color.FromArgb(238, 246, 255));
-        string turnStr = snap.CurrentTurn > 0 ? $"T{snap.CurrentTurn}/{snap.MaxTurns}" : "等待";
-        g.DrawString($"● LLM竞技场 {turnStr}", _empNameFont!, titleBrush, new RectangleF(Sf(12f, scale), Sf(11f, scale), Sf(155f, scale), Sf(18f, scale)), _ellipsisFormat);
+        string turnStr = snap.CurrentTurn > 0 ? $"T{snap.CurrentTurn}/{snap.MaxTurns}" : "Waiting";
+        g.DrawString($"● LLM Arena  {turnStr}", _empNameFont!, titleBrush, new RectangleF(Sf(12f, scale), Sf(11f, scale), Sf(155f, scale), Sf(18f, scale)), _ellipsisFormat);
 
         float chipX = Sf(168f, scale);
+        float chipStep = Math.Min(Sf(58f, scale), Math.Max(0, w - chipX - Sf(96f, scale)) / Math.Max(1, snap.Empires.Count));
         foreach (var emp in snap.Empires)
         {
             Color c = EmpirePalette[Math.Abs(emp.EmpireIndex) % EmpirePalette.Length];
             string st = emp.Phase switch
             {
                 EmpireLivePhase.Ready => "✓",
-                EmpireLivePhase.Thinking => "思",
+                EmpireLivePhase.Thinking => "…",
                 EmpireLivePhase.Executing => "▶",
                 _ => "·"
             };
-            var rect = new RectangleF(chipX, Sf(8f, scale), Sf(54f, scale), Sf(24f, scale));
+            var rect = new RectangleF(chipX, Sf(8f, scale), Math.Max(0, chipStep - Sf(3f, scale)), Sf(24f, scale));
+            string chip = chipStep >= Sf(32f, scale) ? $"E{emp.EmpireIndex} {st}" : $"E{emp.EmpireIndex}";
             int capturedIdx = emp.EmpireIndex;
-            DrawPillButton(g, rect, $"mini-emp-{capturedIdx}", $"E{capturedIdx} {st}", c, false, () => SelectEmpire(capturedIdx));
-            chipX += Sf(58f, scale);
+            DrawPillButton(g, rect, $"mini-emp-{capturedIdx}", chip, c, false, () => SelectEmpire(capturedIdx));
+            chipX += chipStep;
         }
 
         DrawPillButton(g, new RectangleF(w - Sf(96f, scale), Sf(8f, scale), Sf(86f, scale), Sf(24f, scale)),
-            "mini-expand", "展开面板 F7", Color.FromArgb(144, 202, 249), false, ToggleMiniCollapsed);
+            "mini-expand", "Expand  F7", Color.FromArgb(144, 202, 249), false, ToggleMiniCollapsed);
     }
 
     private void DrawLeftDashboard(Graphics g, OverlaySnapshot snap, int leftW, int h, float scale)
@@ -115,37 +118,37 @@ public sealed partial class TopLeftOverlayForm
         // Header Line 1: Title + Top-right control buttons
         using var titleBrush = new SolidBrush(Color.FromArgb(238, 246, 255));
         g.DrawString(
-            "HUMANKIND LLM 竞技场 · 交互监视台",
+            "HUMANKIND · LLM Arena",
             _titleFont!,
             titleBrush,
-            new RectangleF(Sf(13f, scale), Sf(7f, scale), leftW - Sf(228f, scale), Sf(21f, scale)),
+            new RectangleF(Sf(13f, scale), Sf(7f, scale), leftW - Sf(266f, scale), Sf(21f, scale)),
             _ellipsisFormat);
 
         float btnY = Sf(6f, scale);
         float btnH = Sf(20f, scale);
         float rightCursor = leftW - Sf(10f, scale);
 
-        // [折叠F7]
-        float foldW = Sf(56f, scale);
+        // Collapse
+        float foldW = Sf(74f, scale);
         rightCursor -= foldW;
-        DrawPillButton(g, new RectangleF(rightCursor, btnY, foldW, btnH), "btn-fold", "— 折叠", Color.FromArgb(165, 206, 232), false, ToggleMiniCollapsed);
+        DrawPillButton(g, new RectangleF(rightCursor, btnY, foldW, btnH), "btn-fold", "Collapse  F7", Color.FromArgb(165, 206, 232), false, ToggleMiniCollapsed);
 
-        // [穿透F6]
+        // Click-through
         rightCursor -= Sf(4f, scale);
-        float ptW = Sf(60f, scale);
+        float ptW = Sf(98f, scale);
         rightCursor -= ptW;
         DrawPillButton(g, new RectangleF(rightCursor, btnY, ptW, btnH), "btn-clickthrough",
-            _clickThrough ? "穿透:开" : "穿透F6",
+            _clickThrough ? "F6 to interact" : "Click-through  F6",
             _clickThrough ? Color.FromArgb(255, 213, 79) : Color.FromArgb(150, 178, 204),
             _clickThrough, ToggleClickThrough);
 
-        // [归位] if dragged
+        // Return a dragged window to its anchor.
         if (_userDraggedManually)
         {
             rightCursor -= Sf(4f, scale);
-            float snapW = Sf(44f, scale);
+            float snapW = Sf(48f, scale);
             rightCursor -= snapW;
-            DrawPillButton(g, new RectangleF(rightCursor, btnY, snapW, btnH), "btn-reanchor", "归位", Color.FromArgb(129, 199, 132), false, () =>
+            DrawPillButton(g, new RectangleF(rightCursor, btnY, snapW, btnH), "btn-reanchor", "Dock", Color.FromArgb(129, 199, 132), false, () =>
             {
                 _userDraggedManually = false;
                 UpdateWindowAnchor();
@@ -156,7 +159,7 @@ public sealed partial class TopLeftOverlayForm
         // Header Line 2: Turn | Mode | Vision + inline quick control buttons
         string modeLabel = FormatRenderMode(snap.RenderMode);
         string visionLabel = FormatVisionMode(snap.VisionMode, snap.VisionEmpireIndex);
-        string turnPart = snap.CurrentTurn > 0 ? $"回合 T{snap.CurrentTurn}/{snap.MaxTurns}" : "等待回合";
+        string turnPart = snap.CurrentTurn > 0 ? $"Turn {snap.CurrentTurn}/{snap.MaxTurns}" : "Waiting for turn";
         string line2 = $"{turnPart}  |  {modeLabel}  |  {visionLabel}";
         using var subBrush = new SolidBrush(Color.FromArgb(165, 206, 232));
         g.DrawString(line2, _subFont!, subBrush, new RectangleF(Sf(13f, scale), Sf(31f, scale), leftW - Sf(186f, scale), Sf(17f, scale)), _ellipsisFormat);
@@ -166,38 +169,43 @@ public sealed partial class TopLeftOverlayForm
         float rendW = Sf(78f, scale);
         bool isOmni = snap.VisionMode.Equals("OmniVision", StringComparison.OrdinalIgnoreCase);
         DrawPillButton(g, new RectangleF(leftW - Sf(10f, scale) - omniW, quickY, omniW, Sf(19f, scale)),
-            "btn-omni", "全图视角", Color.FromArgb(77, 208, 225), isOmni, () =>
+            "btn-omni", "Full map", Color.FromArgb(77, 208, 225), isOmni, () =>
             {
-                ShowToast("已请求切换为全图上帝视角");
+                ShowToast("Full map view requested.");
                 _ = _tracker.SetSpectatorVisionAsync("OmniVision", 0);
             });
         DrawPillButton(g, new RectangleF(leftW - Sf(14f, scale) - omniW - rendW, quickY, rendW, Sf(19f, scale)),
-            "btn-render", snap.RenderMode.Equals("Normal", StringComparison.OrdinalIgnoreCase) ? "切无渲染" : "切3D画面",
+            "btn-render", snap.RenderMode.Equals("Normal", StringComparison.OrdinalIgnoreCase) ? "Hide 3D" : "Show 3D",
             Color.FromArgb(129, 199, 132), false, () =>
             {
-                ShowToast("已切换 3D / 无渲染模式");
+                ShowToast("Rendering change requested.");
                 _ = _tracker.ToggleRenderModeAsync();
             });
 
         // Header Line 3: Model | Calls | Tokens | Failures summary
-        string modelShort = string.IsNullOrWhiteSpace(snap.ModelName) ? "检测活跃对局..." : snap.ModelName;
-        string effPart = string.IsNullOrWhiteSpace(snap.ReasoningEffort) ? "" : $"({snap.ReasoningEffort})";
+        string modelShort = string.IsNullOrWhiteSpace(snap.ModelName) ? "Looking for a match…" : snap.ModelName;
+        string effPart = string.IsNullOrWhiteSpace(snap.ReasoningEffort) ? "" : $" ({snap.ReasoningEffort})";
         string tokenPart = snap.TotalLlmCalls > 0
-            ? $"调用{snap.TotalLlmCalls}次 · 入{FormatK(snap.TotalPromptTokens)}/出{FormatK(snap.TotalCompletionTokens)}(思{FormatK(snap.TotalReasoningTokens)})"
-            : "等待首次调用...";
-        string failPart = snap.TotalRealFailures > 0 ? $" · 失败{snap.TotalRealFailures}" : "";
+            ? $"Calls {snap.TotalLlmCalls} · In {FormatK(snap.TotalPromptTokens)} · Out {FormatK(snap.TotalCompletionTokens)} ({FormatK(snap.TotalReasoningTokens)} reasoning)"
+            : "Waiting for first call…";
+        string failPart = snap.TotalRealFailures > 0 ? $" · Failed {snap.TotalRealFailures}" : "";
         using var mutedBrush = new SolidBrush(Color.FromArgb(132, 154, 178));
-        g.DrawString($"模型: {modelShort}{effPart} | {tokenPart}{failPart}", _subFont!, mutedBrush,
-            new RectangleF(Sf(13f, scale), Sf(51f, scale), leftW - Sf(24f, scale), Sf(17f, scale)), _ellipsisFormat);
+        // Clip a long model name before any counts or failure badges.
+        string usage = tokenPart + failPart;
+        float usageW = Math.Min(leftW - Sf(110f, scale), g.MeasureString(usage, _subFont!).Width + Sf(4f, scale));
+        g.DrawString(modelShort + effPart, _subFont!, mutedBrush,
+            new RectangleF(Sf(13f, scale), Sf(51f, scale), leftW - usageW - Sf(32f, scale), Sf(17f, scale)), _ellipsisFormat);
+        g.DrawString(usage, _subFont!, mutedBrush,
+            new RectangleF(leftW - usageW - Sf(11f, scale), Sf(51f, scale), usageW, Sf(17f, scale)), _rightAlignFormat);
 
         float y = Sf(78f, scale);
 
         // Section 1: Clickable Empire Cards
-        DrawSectionHeader(g, "大模型帝国状态 (点击卡片查看详情)", snap.CurrentTurn > 0 ? $"本回合 {snap.CurrentTurnElapsedSec:F0}s" : "", 0, leftW, scale, ref y);
+        DrawSectionHeader(g, "Empires · Select a card to inspect", snap.CurrentTurn > 0 ? $"Turn time {snap.CurrentTurnElapsedSec:F0}s" : "", 0, leftW, scale, ref y);
 
         if (snap.Empires.Count == 0)
         {
-            g.DrawString("  等待对局快照或读取 runs 目录...", _summaryFont!, mutedBrush,
+            g.DrawString("  Waiting for a match or an archived run…", _summaryFont!, mutedBrush,
                 new RectangleF(Sf(12f, scale), y + Sf(6f, scale), leftW - Sf(24f, scale), Sf(20f, scale)), _ellipsisFormat);
             y += Sf(42f, scale);
         }
@@ -219,7 +227,7 @@ public sealed partial class TopLeftOverlayForm
 
         if (filteredOps.Count == 0)
         {
-            g.DrawString("  当前筛选条件下暂无操作记录", _summaryFont!, mutedBrush,
+            g.DrawString("  No actions match these filters.", _summaryFont!, mutedBrush,
                 new RectangleF(Sf(12f, scale), y + Sf(4f, scale), leftW - Sf(24f, scale), Sf(18f, scale)), _ellipsisFormat);
         }
         else
@@ -267,18 +275,22 @@ public sealed partial class TopLeftOverlayForm
         using var stripeBrush = new SolidBrush(empColor);
         g.FillRectangle(stripeBrush, cardRect.X, cardRect.Y, Sf(4f, scale), cardH);
 
-        // Top line: E0 Culture (E1) | Stats | Phase
+        // Top line: Seat and era, culture, statistics and phase.
         using var empBrush = new SolidBrush(empColor);
-        g.DrawString($"E{emp.EmpireIndex} {emp.FactionDisplay} (E{emp.EraIndex})", _empNameFont!, empBrush,
+        g.DrawString($"E{emp.EmpireIndex} · Era {emp.EraIndex} · {emp.FactionDisplay}", _empNameFont!, empBrush,
             new RectangleF(Sf(17f, scale), y + Sf(3.5f, scale), Sf(156f, scale), Sf(18f, scale)), _ellipsisFormat);
 
         string failBadge = emp.FailedActionCount > 0 ? $" ✗{emp.FailedActionCount}" : "";
-        string battleTag = emp.IsInBattle==true ? " [战]" : emp.IsInBattle==false ? "" : " [?]";
+        string battleTag = emp.IsInBattle == true ? " [Battle]" : emp.IsInBattle == false ? "" : " [?]";
         string starText = emp.EraStarsRequired > 0 ? $"★{emp.EraStarsCount}/{emp.EraStarsRequired}" : $"★{emp.EraStarsCount}";
-        string stats = $"名望{emp.Fame:F0} {starText} 城{emp.CityCount} 领{emp.TerritoryCount} 军{emp.ArmyCount}{battleTag}{failBadge}";
+        string fame = emp.Fame?.ToString("F0") ?? "—";
+        string stats = $"Fame {fame}  {starText}  Cities {emp.CityCount}  Terr. {emp.TerritoryCount}  Armies {emp.ArmyCount}{battleTag}{failBadge}";
+        float statsW = leftW - Sf(310f, scale);
+        if (g.MeasureString(stats, _empMetaFont!).Width > statsW)
+            stats = $"Fame {fame}  {starText}  C{emp.CityCount}  T{emp.TerritoryCount}  A{emp.ArmyCount}{battleTag}{failBadge}";
         using var statsBrush = new SolidBrush(Color.FromArgb(196, 212, 228));
         g.DrawString(stats, _empMetaFont!, statsBrush,
-            new RectangleF(Sf(174f, scale), y + Sf(4.5f, scale), leftW - Sf(326f, scale), Sf(17f, scale)), _ellipsisFormat);
+            new RectangleF(Sf(174f, scale), y + Sf(4.5f, scale), statsW, Sf(17f, scale)), _ellipsisFormat);
 
         Color phaseColor = emp.Phase switch
         {
@@ -291,22 +303,22 @@ public sealed partial class TopLeftOverlayForm
         };
         using var phaseBrush = new SolidBrush(phaseColor);
         g.DrawString(emp.PhaseText, _sectionFont!, phaseBrush,
-            new RectangleF(leftW - Sf(150f, scale), y + Sf(4f, scale), Sf(136f, scale), Sf(18f, scale)), _rightAlignFormat);
+            new RectangleF(leftW - Sf(134f, scale), y + Sf(4f, scale), Sf(120f, scale), Sf(18f, scale)), _rightAlignFormat);
 
         // Bottom line: Summary + Inspect cue
         string summaryText = string.IsNullOrWhiteSpace(emp.LatestSummary)
-            ? "等待模型首轮决策摘要..."
-            : $"意图: {ActionSummaryFormatter.Truncate(emp.LatestSummary, 54)}";
+            ? "Waiting for a turn summary…"
+            : $"Plan · {ActionSummaryFormatter.Truncate(emp.LatestSummary, 54)}";
         using var summaryBrush = new SolidBrush(Color.FromArgb(152, 174, 198));
         g.DrawString(summaryText, _summaryFont!, summaryBrush,
-            new RectangleF(Sf(17f, scale), y + Sf(23f, scale), leftW - Sf(170f, scale), Sf(16f, scale)), _ellipsisFormat);
+            new RectangleF(Sf(17f, scale), y + Sf(23f, scale), leftW - Sf(196f, scale), Sf(16f, scale)), _ellipsisFormat);
 
         string cue = isSelected
-            ? "◀ 正在检视"
-            : (isHover ? "点击检视详情 ▶" : (emp.LatestSummaryTurn is > 0 ? $"T{emp.LatestSummaryTurn} · 思{(emp.LatestReasoningTokens is int rt ? FormatK(rt) : "—")} · {(emp.LatestLatencySec is double sec ? $"{sec:F1}s" : "—")}" : "点击检视 ▶"));
+            ? "◀ Selected"
+            : (isHover ? "View details ▶" : (emp.LatestSummaryTurn is > 0 ? $"T{emp.LatestSummaryTurn} · {(emp.LatestReasoningTokens is int rt ? FormatK(rt) : "—")} reasoning · {(emp.LatestLatencySec is double sec ? $"{sec:F1}s" : "—")}" : "Inspect ▶"));
         using var cueBrush = new SolidBrush(isSelected || isHover ? empColor : Color.FromArgb(115, 142, 168));
         g.DrawString(cue, _footerFont!, cueBrush,
-            new RectangleF(leftW - Sf(152f, scale), y + Sf(23.5f, scale), Sf(138f, scale), Sf(15f, scale)), _rightAlignFormat);
+            new RectangleF(leftW - Sf(176f, scale), y + Sf(23.5f, scale), Sf(162f, scale), Sf(15f, scale)), _rightAlignFormat);
     }
 
     private void DrawOpsHeaderWithFilters(Graphics g, OverlaySnapshot snap, int leftW, float scale, ref float y)
@@ -316,16 +328,17 @@ public sealed partial class TopLeftOverlayForm
         g.FillRectangle(barBrush, Sf(8f, scale), y, leftW - Sf(16f, scale), barH);
 
         using var textBrush = new SolidBrush(Color.FromArgb(144, 202, 249));
-        g.DrawString("▸ 实时操作流 (点击行查诊断)", _sectionFont!, textBrush,
-            new RectangleF(Sf(13f, scale), y + Sf(4f, scale), Sf(200f, scale), Sf(16f, scale)), _ellipsisFormat);
+        int maxEmp = Math.Max(4, snap.Empires.Count);
+        float headerW = leftW - Sf(128f + 31f * maxEmp, scale);
+        g.DrawString(headerW < Sf(160f, scale) ? "▸ Actions" : "▸ Actions · Select for details", _sectionFont!, textBrush,
+            new RectangleF(Sf(13f, scale), y + Sf(4f, scale), Math.Max(0, headerW), Sf(16f, scale)), _ellipsisFormat);
 
         // Filter pills on right side of header bar
         float px = leftW - Sf(12f, scale);
         float py = y + Sf(2.5f, scale);
         float ph = Sf(18f, scale);
 
-        // Empire filters E3..E0 (right-to-left)
-        int maxEmp = Math.Max(4, snap.Empires.Count);
+        // Lay out empire filters from right to left.
         for (int e = maxEmp - 1; e >= 0; e--)
         {
             int capturedE = e;
@@ -342,10 +355,10 @@ public sealed partial class TopLeftOverlayForm
             px -= Sf(3f, scale);
         }
 
-        // [仅失败]
-        float failW = Sf(52f, scale);
+        // Failures only
+        float failW = Sf(58f, scale);
         px -= failW;
-        DrawPillButton(g, new RectangleF(px, py, failW, ph), "flt-fail", "仅失败✗",
+        DrawPillButton(g, new RectangleF(px, py, failW, ph), "flt-fail", "Failed",
             Color.FromArgb(255, 118, 117), _opFilterOnlyFailures, () =>
             {
                 _opFilterOnlyFailures = !_opFilterOnlyFailures;
@@ -354,11 +367,11 @@ public sealed partial class TopLeftOverlayForm
             });
         px -= Sf(3f, scale);
 
-        // [全部]
+        // Reset both filters
         float allW = Sf(38f, scale);
         px -= allW;
         bool isAll = !_opFilterEmpire.HasValue && !_opFilterOnlyFailures;
-        DrawPillButton(g, new RectangleF(px, py, allW, ph), "flt-all", "全部",
+        DrawPillButton(g, new RectangleF(px, py, allW, ph), "flt-all", "All",
             Color.FromArgb(144, 202, 249), isAll, () =>
             {
                 _opFilterEmpire = null;
@@ -406,14 +419,14 @@ public sealed partial class TopLeftOverlayForm
             new RectangleF(Sf(50f, scale), y + Sf(4f, scale), Sf(26f, scale), Sf(15f, scale)), _ellipsisFormat);
 
         using var catBg = new SolidBrush(Color.FromArgb(38, op.CategoryColor.R, op.CategoryColor.G, op.CategoryColor.B));
-        g.FillRectangle(catBg, Sf(77f, scale), y + Sf(2.5f, scale), Sf(36f, scale), Sf(16f, scale));
+        var badge = new RectangleF(Sf(77f, scale), y + Sf(2.5f, scale), Sf(62f, scale), Sf(16f, scale));
+        g.FillRectangle(catBg, badge);
         using var catBrush = new SolidBrush(op.CategoryColor);
-        g.DrawString(op.CategoryTag, _footerFont!, catBrush,
-            new RectangleF(Sf(79f, scale), y + Sf(3.5f, scale), Sf(34f, scale), Sf(15f, scale)), _ellipsisFormat);
+        g.DrawString(op.CategoryTag, _footerFont!, catBrush, badge, _centerFormat);
 
         using var descBrush = new SolidBrush(Color.FromArgb(224, 234, 246));
         g.DrawString(op.Description, _opFont!, descBrush,
-            new RectangleF(Sf(119f, scale), y + Sf(3f, scale), leftW - Sf(190f, scale), Sf(16f, scale)), _ellipsisFormat);
+            new RectangleF(Sf(145f, scale), y + Sf(3f, scale), leftW - Sf(238f, scale), Sf(16f, scale)), _ellipsisFormat);
 
         Color outColor = op.Outcome switch
         {
@@ -423,7 +436,7 @@ public sealed partial class TopLeftOverlayForm
         };
         using var outBrush = new SolidBrush(outColor);
         g.DrawString(op.OutcomeLabel, _footerFont!, outBrush,
-            new RectangleF(leftW - Sf(70f, scale), y + Sf(3.5f, scale), Sf(58f, scale), Sf(15f, scale)), _rightAlignFormat);
+            new RectangleF(leftW - Sf(90f, scale), y + Sf(3.5f, scale), Sf(78f, scale), Sf(15f, scale)), _rightAlignFormat);
     }
 
     private void DrawRightInspectorChrome(Graphics g, OverlaySnapshot snap, int x0, int panelW, int h, float scale, bool drawTextDirectly)
@@ -436,28 +449,30 @@ public sealed partial class TopLeftOverlayForm
         using var hdrBg = new SolidBrush(Color.FromArgb(18, 28, 43));
         g.FillRectangle(hdrBg, x0 + 1f, 1f, panelW - 2f, headerH);
 
-        // Row 1: Empire Switcher pills + Title + [✕ 收起]
+        // Row 1: Empire switcher, title and close button.
         float px = x0 + Sf(10f, scale);
         float py = Sf(7f, scale);
         float ph = Sf(21f, scale);
         int empCount = Math.Max(4, snap.Empires.Count);
+        float closeW = Sf(62f, scale);
+        float step = Math.Min(Sf(38f, scale), Math.Max(0, panelW - closeW - Sf(20f, scale)) / empCount);
         for (int i = 0; i < empCount; i++)
         {
             int captured = i;
-            float pw = Sf(34f, scale);
+            float pw = Math.Max(0, step - Sf(4f, scale));
             Color c = EmpirePalette[captured % EmpirePalette.Length];
             DrawPillButton(g, new RectangleF(px, py, pw, ph), $"insp-emp-{captured}", $"E{captured}", c, captured == empIdx, () => SelectEmpire(captured));
-            px += pw + Sf(4f, scale);
+            px += step;
         }
 
-        string title = _currentBundle?.HeaderSubtitle ?? $"帝国 E{empIdx} 深度检视器";
+        string title = _currentBundle?.HeaderSubtitle ?? $"Empire E{empIdx}";
         using var titleBrush = new SolidBrush(empColor);
-        g.DrawString(title, _empNameFont!, titleBrush,
-            new RectangleF(px + Sf(6f, scale), Sf(9f, scale), x0 + panelW - px - Sf(80f, scale), Sf(18f, scale)), _ellipsisFormat);
+        if (x0 + panelW - px > Sf(130f, scale))
+            g.DrawString(title, _empNameFont!, titleBrush,
+                new RectangleF(px + Sf(6f, scale), Sf(9f, scale), x0 + panelW - px - Sf(80f, scale), Sf(18f, scale)), _ellipsisFormat);
 
-        float closeW = Sf(62f, scale);
         DrawPillButton(g, new RectangleF(x0 + panelW - Sf(10f, scale) - closeW, py, closeW, ph),
-            "insp-close", "✕ 收起", Color.FromArgb(255, 138, 128), false, CloseInspector);
+            "insp-close", "× Close", Color.FromArgb(255, 138, 128), false, CloseInspector);
 
         // Row 2: Turn Navigator + Camera Sync Buttons
         float r2Y = Sf(38f, scale);
@@ -468,9 +483,14 @@ public sealed partial class TopLeftOverlayForm
         tx += Sf(32f, scale);
 
         int shownTurn = _inspectedTurn > 0 ? _inspectedTurn : Math.Max(1, snap.CurrentTurn);
-        string turnBadge = _followLatestTurn ? $"第 T{shownTurn} 回合 (实时)" : $"第 T{shownTurn} 回合 (历史)";
+        // Reserve room for both buttons on high-DPI displays.
+        bool narrow = panelW < Sf(406f, scale);
+        float liveW = Sf(narrow ? 48f : 68f, scale);
+        float camW = Sf(narrow ? 64f : 104f, scale);
+        float turnBoxW = Math.Clamp(panelW - liveW - camW - Sf(94f, scale), 0, Sf(134f, scale));
+        string turnBadge = turnBoxW < Sf(106f, scale) ? $"T{shownTurn}"
+            : _followLatestTurn ? $"Turn {shownTurn} · Latest" : $"Turn {shownTurn} · History";
         using var turnBg = new SolidBrush(Color.FromArgb(25, 38, 56));
-        float turnBoxW = Sf(134f, scale);
         g.FillRectangle(turnBg, tx, r2Y, turnBoxW, r2H);
         using var turnBrush = new SolidBrush(Color.FromArgb(228, 240, 252));
         g.DrawString(turnBadge, _subFont!, turnBrush, new RectangleF(tx, r2Y, turnBoxW, r2H), _centerFormat);
@@ -479,8 +499,8 @@ public sealed partial class TopLeftOverlayForm
         DrawPillButton(g, new RectangleF(tx, r2Y, Sf(28f, scale), r2H), "insp-next", "▶", Color.FromArgb(165, 206, 232), false, () => NavigateTurn(1));
         tx += Sf(32f, scale);
 
-        DrawPillButton(g, new RectangleF(tx, r2Y, Sf(68f, scale), r2H), "insp-live",
-            _followLatestTurn ? "● 跟随中" : "回到最新",
+        DrawPillButton(g, new RectangleF(tx, r2Y, liveW, r2H), "insp-live",
+            narrow ? "Latest" : _followLatestTurn ? "Following" : "Go to latest",
             Color.FromArgb(105, 240, 174), _followLatestTurn, () =>
             {
                 _followLatestTurn = true;
@@ -491,12 +511,11 @@ public sealed partial class TopLeftOverlayForm
             });
 
         // Camera Sync right-aligned
-        float camW = Sf(116f, scale);
         bool lockedToThis = snap.VisionMode.Equals("Empire", StringComparison.OrdinalIgnoreCase) && snap.VisionEmpireIndex == empIdx;
         DrawPillButton(g, new RectangleF(x0 + panelW - Sf(10f, scale) - camW, r2Y, camW, r2H),
-            "insp-vision-emp", $"锁定 E{empIdx} 游戏视野", empColor, lockedToThis, () =>
+            "insp-vision-emp", narrow ? $"E{empIdx} view" : $"View as E{empIdx}", empColor, lockedToThis, () =>
             {
-                ShowToast($"游戏视野已切换至 E{empIdx}");
+                ShowToast($"E{empIdx} view requested.");
                 _ = _tracker.SetSpectatorVisionAsync("Empire", empIdx);
             });
 
@@ -505,11 +524,20 @@ public sealed partial class TopLeftOverlayForm
         float tabH = Sf(24f, scale);
         float tabGap = Sf(5f, scale);
         float totalTabsW = panelW - Sf(20f, scale);
-        float eachTabW = (totalTabsW - tabGap * (InspectorTabs.Length - 1)) / InspectorTabs.Length;
+        float eachTabW = Math.Max(0, totalTabsW - tabGap * (InspectorTabs.Length - 1)) / InspectorTabs.Length;
 
         for (int i = 0; i < InspectorTabs.Length; i++)
         {
             var (tabKind, label) = InspectorTabs[i];
+            if (eachTabW < Sf(74f, scale))
+                label = tabKind switch
+                {
+                    InspectorTabKind.EmpireState => "Stats",
+                    InspectorTabKind.Reasoning => "Model",
+                    InspectorTabKind.CommandDiagnostics => "Actions",
+                    InspectorTabKind.MemoryAndDiplomacy => "Notes",
+                    _ => "I/O"
+                };
             float rx = x0 + Sf(10f, scale) + i * (eachTabW + tabGap);
             bool active = _activeTab == tabKind;
             var capturedTab = tabKind;
@@ -552,8 +580,8 @@ public sealed partial class TopLeftOverlayForm
         g.DrawLine(divPen, 1f, footerY, w - 2f, footerY);
 
         string text = DateTime.UtcNow < _statusToastUntilUtc && !string.IsNullOrEmpty(_statusToast)
-            ? $"✓ {_statusToast}"
-            : "点击任意帝国卡片或操作记录查看详情/思考/诊断  |  [F6] 鼠标穿透  [F7] 折叠/展开  [Ctrl+F11] 显示/隐藏  |  拖拽标题栏可移动";
+            ? _statusToast
+            : "F6  Click-through    ·    F7  Collapse / expand    ·    Ctrl+F11  Show / hide    ·    Drag the title bar to move";
 
         using var footerBrush = new SolidBrush(
             DateTime.UtcNow < _statusToastUntilUtc

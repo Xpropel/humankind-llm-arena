@@ -12,7 +12,7 @@ namespace HumankindArena.Orchestrator;
 /// - SR10-DiploMinors-1: CampaignPathPort.cs covers podium, player_row, lifecycle, summary, duplicate-key
 ///   rejection, symlink guard, exact 18-column CSV header, and RunSelfTest(string repoRoot).
 /// - SR10-DiploMinors-2: WarHistoryPort.cs covers order filtering, archive timestamp regex, all 5 snapshot
-///   attribution labels, exact 7-column Chinese CSV header, UTF-8 BOM, and RunSelfTest(string repoRoot).
+///   attribution labels, exact 7-column English CSV header, UTF-8 BOM, and RunSelfTest(string repoRoot).
 /// - SR10-DiploMinors-3: OrderCheckPort.cs regexes match live Tools/Catalog and Orders declarations on .NET
 ///   and preserve outcome/unmapped privacy invariants in RunSelfTest(string repoRoot).
 /// - SR10-DiploMinors-4: All 4 owned SR-10 files obey line caps (&lt;=500L ports, &lt;=1000L test), pure LF,
@@ -75,14 +75,14 @@ public static class SR10DiploMinorsTests
             Assert(src.Contains(@"^(\d{8}_\d{6})(?:_|$)", StringComparison.Ordinal) &&
                    src.Contains("OrderBattleInstantResolve", StringComparison.Ordinal) &&
                    src.Contains("OrderBattleSetInstantResolve", StringComparison.Ordinal) &&
-                   src.Contains("实验目录时间戳,回合,席位,强制结算记录数,该行不同战斗编号数,旧日志记录结果,同席同回合快照核对", StringComparison.Ordinal),
-                "WarHistoryPort must match war_history.py timestamp regex, order filter, and Chinese header.");
+                   src.Contains("RunTimestamp,Turn,Seat,ForcedResolutionRecords,DistinctBattlesInRow,RecordedResult,SameSeatTurnSnapshotCheck", StringComparison.Ordinal),
+                "WarHistoryPort must match war_history.py timestamp regex, order filter, and English report header.");
 
             foreach (string label in new[]
                      {
-                         "没有匹配的回合快照", "快照身份不一致", "快照中本席位非主战方",
-                         "两方均为主要帝国", "涉及非主要帝国", "回合快照未含该战斗",
-                         "强制结算", "本方选择", "成功", "未确认"
+                         "No matching turn snapshot", "Snapshot identity mismatch", "Seat is neither the primary attacker nor defender",
+                         "Both sides are major empires", "Includes a non-major empire", "No matching battle in the turn snapshot",
+                         "Forced resolution", "Seat preference", "Success", "Unconfirmed"
                      })
             {
                 Assert(src.Contains(label, StringComparison.Ordinal),

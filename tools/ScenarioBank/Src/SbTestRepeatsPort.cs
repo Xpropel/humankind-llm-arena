@@ -13,7 +13,7 @@ public static class SbTestRepeatsPort
         // 1. Refusal counted per load and attached cleanly by StudioPort.AttachRepeats.
         RepeatsPort.RepeatRow row = RepeatsPort.Summarize(Fixture("a"), new[] { Fixture("b", army: true, rejected: true), Fixture("c") });
         ScenarioJson.Check(row.Loads == 3 && row.Equal == 2 && row.Blocked == 1 && row.Variants == 2, "refusal counts");
-        ScenarioJson.Check(row.ChangeAreas.Contains("E1 地图") && row.ChangeAreas.Contains("E0 可见的其他军队"), "change areas");
+        ScenarioJson.Check(row.ChangeAreas.Contains("E1 Map") && row.ChangeAreas.Contains("E0 Visible foreign armies"), "change areas");
         var rowObj = new JsonObject
         {
             ["Turn"] = row.Turn, ["SourceSha256"] = row.SourceSha256, ["Fingerprint"] = row.Fingerprint,
@@ -27,6 +27,20 @@ public static class SbTestRepeatsPort
         var repDoc = new JsonObject { ["Scope"] = "operator", ["FingerprintVersion"] = BankPort.FingerprintVersion, ["Rows"] = new JsonArray(rowObj.DeepClone()) };
         StudioPort.AttachRepeats(studioRows, repDoc);
         ScenarioJson.Check(ScenarioJson.IsExactInt(studioRows[0]!["Replication"]!["Loads"], out long ld) && ld == 3, "StudioPort attaches repeats");
+        var legacyDoc = (JsonObject)repDoc.DeepClone();
+        legacyDoc["Rows"]![0]!["ChangeAreas"] = new JsonArray("E1 \u5730\u56fe", "E0 \u53ef\u89c1\u7684\u5176\u4ed6\u519b\u961f");
+        StudioPort.AttachRepeats(studioRows, legacyDoc);
+        var displayed = studioRows[0]!["Replication"]!["ChangeAreas"]!.AsArray();
+        ScenarioJson.Check(displayed.Count == 2 && displayed[0]!.GetValue<string>() == "E1 Map" &&
+            displayed[1]!.GetValue<string>() == "E0 Visible foreign armies" &&
+            legacyDoc["Rows"]![0]!["ChangeAreas"]![0]!.GetValue<string>() == "E1 \u5730\u56fe", "legacy areas, original unchanged");
+        foreach (string invalid in new[] { "E1 Map ", "E11 Map", "E1 Unlisted", "E1 Map\n", "E1 <unsafe>" })
+        {
+            legacyDoc["Rows"]![0]!["ChangeAreas"] = new JsonArray(invalid);
+            bool refused = false;
+            try { StudioPort.AttachRepeats(studioRows, legacyDoc); } catch (InvalidDataException) { refused = true; }
+            ScenarioJson.Check(refused, "invalid area rejected");
+        }
         studioRows[0]!["SourceSha256"] = new string('b', 64);
         bool shaRejected = false;
         try { StudioPort.AttachRepeats(studioRows, repDoc); } catch (InvalidDataException) { shaRejected = true; }

@@ -739,7 +739,8 @@ public static class Round25OrchestratorPlatformSecurity20Tests
                    !js.Contains("${m.label}", StringComparison.Ordinal) &&
                    !js.Contains("${m ? m.label :", StringComparison.Ordinal) &&
                    !js.Contains("${inModal ? st.short + ' · ' : ''}${m.label}", StringComparison.Ordinal) &&
-                   !js.Contains("⚔ 驻军：${empStyle(army.empireIndex).short}", StringComparison.Ordinal),
+                   !js.Contains("${empStyle(army.empireIndex).short}", StringComparison.Ordinal) &&
+                   js.Contains("${esc(empStyle(army.empireIndex).short)}", StringComparison.Ordinal),
                 "All 8 unescaped st.short / m.label innerHTML sinks in app.js must be wrapped in esc(...).");
             Assert(js.Contains(".replace(/'/g, '&#39;')", StringComparison.Ordinal),
                 "app.js esc() must also escape single quotes.");
@@ -844,8 +845,8 @@ public static class Round25OrchestratorPlatformSecurity20Tests
             var buildStateText = inspectorType.GetMethod("BuildEmpireStateText", BindingFlags.NonPublic | BindingFlags.Static)!;
             string rendered = (string)buildStateText.Invoke(null, new object?[] { 1, 12, negBattleView, Activator.CreateInstance(snapType)! })!;
             Assert(!rendered.Contains("E-1", StringComparison.Ordinal) &&
-                   rendered.Contains("攻? vs 守?", StringComparison.Ordinal) &&
-                   rendered.Contains("攻E1 vs 守?", StringComparison.Ordinal),
+                   rendered.Contains("Attacker ? vs. defender ?", StringComparison.Ordinal) &&
+                   rendered.Contains("Attacker E1 vs. defender ?", StringComparison.Ordinal),
                 $"Negative empire indices must never render as E-1: {rendered}");
 
             // 7. ResolveRunsDirectory uses relative/configurable default (never hardcoded stale path).

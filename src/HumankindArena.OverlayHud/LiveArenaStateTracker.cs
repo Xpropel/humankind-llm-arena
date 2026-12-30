@@ -405,7 +405,7 @@ public sealed partial class LiveArenaStateTracker : IDisposable
             CapturedAtUtc = DateTimeOffset.UtcNow,
             BridgeConnected = health != null,
             IsInGame = health?.IsInGame ?? false,
-            RuntimeState = health?.Session?.RuntimeState ?? (health == null ? "Bridge未连接" : "Running"),
+            RuntimeState = health?.Session?.RuntimeState ?? (health == null ? "Bridge offline" : "Running"),
             CurrentTurn = currentTurn,
             MaxTurns = _maxTurns,
             RenderMode = renderMode,
@@ -506,7 +506,7 @@ public sealed partial class LiveArenaStateTracker : IDisposable
                     EraIndex = call.EraIndex,
                     IsAlive = true,
                     Phase = EmpireLivePhase.Waiting,
-                    PhaseText = "读取归档数据",
+                    PhaseText = "Archive",
                     LatestSummary = call.TurnSummary,
                     LatestSummaryTurn = call.Turn,
                     LatestReasoningTokens = call.ReasoningTokens,
@@ -531,35 +531,35 @@ public sealed partial class LiveArenaStateTracker : IDisposable
         LlmCallHistoryEntry? latestCall)
     {
         if (!isAlive)
-            return (EmpireLivePhase.Eliminated, "已淘汰");
+            return (EmpireLivePhase.Eliminated, "Eliminated");
 
         if (!isInGame || currentTurn <= 0)
-            return (EmpireLivePhase.Waiting, "等待开局");
+            return (EmpireLivePhase.Waiting, "Waiting for start");
 
         bool endTurnSubmitted = (barrierState?.HasSubmittedEndTurnForCurrentTurn ?? false) ||
                                 (_lastEndTurnSubmittedTurn.TryGetValue(empireIndex, out int etTurn) && etTurn >= currentTurn);
 
         if (endTurnSubmitted)
-            return (EmpireLivePhase.Ready, "✓ 本回合就绪");
+            return (EmpireLivePhase.Ready, "✓ End turn submitted");
 
         if (latestCall != null && latestCall.Turn >= currentTurn)
         {
             if (!latestCall.Succeeded)
-                return (EmpireLivePhase.Error, "! 接口重试中");
+                return (EmpireLivePhase.Error, "! Last call failed");
 
             if (latestCall.ConsultedTopics.Count > 0 && latestCall.CommandCount == 0)
-                return (EmpireLivePhase.Thinking, "◆ 查阅规则手册...");
+                return (EmpireLivePhase.Thinking, "◆ Reading manual");
 
-            return (EmpireLivePhase.Executing, $"▶ 执行指令 ({latestCall.CommandCount}条)");
+            return (EmpireLivePhase.Executing, $"▶ Commands {latestCall.CommandCount}");
         }
 
         if (barrierEnabled && (barrierState == null || barrierState.IsLlmControlled))
         {
             int sec = Math.Max(1, (int)Math.Round(turnElapsedSec));
-            return (EmpireLivePhase.Thinking, $"● 深度思考中 {sec}s");
+            return (EmpireLivePhase.Thinking, $"● Waiting · {sec}s");
         }
 
-        return (EmpireLivePhase.Waiting, "等待回合");
+        return (EmpireLivePhase.Waiting, "Waiting for turn");
     }
 
 

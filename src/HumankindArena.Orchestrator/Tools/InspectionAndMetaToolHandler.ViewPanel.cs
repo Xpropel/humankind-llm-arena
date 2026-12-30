@@ -48,6 +48,19 @@ public sealed partial class InspectionAndMetaToolHandler
         string normTab = (tab ?? string.Empty).Trim().ToLowerInvariant();
         string normTarget = (targetId ?? string.Empty).Trim().ToLowerInvariant();
         ArgumentNullException.ThrowIfNull(view);
+        // Normalize only the local display ID after validating the current owned army.
+        if (normTab=="military" && normTarget.StartsWith("army:",StringComparison.Ordinal))
+        {
+            if (!ArmyPanelReading.OwnSelector(targetId,out var id) ||
+                ctx.InputClosed || ctx.LastRefreshFailed || ctx.Turn<1 || ctx.EmpireIndex<0 ||
+                view.Meta is not { IsAlive:true } m || m.EmpireIndex!=ctx.EmpireIndex || m.Turn!=ctx.Turn ||
+                string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+                view.UnavailableSections is not {Count:0} || FieldIdentity.Army(view,id)==null ||
+                view.Military.OwnArmies.Any(a=>a==null) ||
+                view.Military.VisibleForeignArmies?.Any(a=>a?.ArmyGuid==id)==true)
+                return new(false,"Use a numeric ID from your current army roster.",audited,view,"UnknownMilitarySelector",normTab);
+            targetId=normTarget=id.ToString(CultureInfo.InvariantCulture);
+        }
         if(normTab is "notes" or "notebook" or "memory" &&
            (ctx.InputClosed || ctx.EmpireIndex<0 || ctx.Turn<1 || view.Meta==null ||
             ctx.EmpireIndex!=view.Meta.EmpireIndex || ctx.Turn!=view.Meta.Turn))

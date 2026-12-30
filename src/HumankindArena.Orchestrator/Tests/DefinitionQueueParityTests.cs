@@ -7,6 +7,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunDefinitionQueueParityTests(Action<string, Action> Run)
     {
+        RunR289OrderGuidanceTests(Run);
         Run("Definition replies must match the requested city, choice, name and instance in every seat", () =>
         {
             for (int i = 0; i < 4; i++)

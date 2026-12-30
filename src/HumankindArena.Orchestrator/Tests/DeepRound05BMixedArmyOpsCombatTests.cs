@@ -28,6 +28,7 @@ public static partial class ArchitectureUnitTests
 
     public static void RunDeepRound05BTests(Action<string, Action> run)
     {
+        RunArmyCard289(run);
         run("DeepR5B-1: RequestArmyUnitsAction (army_unit_actions) selector, BridgeApiClient scope/FoW validation, FormatArmyActionsPanel, and zero cross-partial static-init", () =>
         {
             string handlerSrc = V065Source("src/HumankindLLMBridge/Orders/CombatAndAirPreviews.ArmyActions.cs");

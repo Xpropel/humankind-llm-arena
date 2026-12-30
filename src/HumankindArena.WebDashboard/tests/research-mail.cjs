@@ -30,7 +30,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
         await waitForText('other-sample');
         assert.doesNotMatch(await box.innerText(),/synthetic|9223372036854775807/);
         await page.locator('#runSelect').selectOption('absent');
-        await waitForText('国书已隐藏');
+        await waitForText('Messages hidden');
         assert.equal(await box.locator('[data-didx]').count(),0);
         assert.doesNotMatch(await box.innerText(),/synthetic|other-sample/);
         assert.deepEqual(errors,[]);

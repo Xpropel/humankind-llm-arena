@@ -19,7 +19,7 @@
 !/src/HumankindArena.WebDashboard/tests/*.cjs
 !/tools/**/*.cs
 !/tools/**/*.csproj
-!/tools/verify_source.py
+!/tools/verify_source.cjs
 !/tools/Observer/*.cjs
 !/tools/ScenarioBank/*.js
 !/tools/ScenarioBank/*.cjs

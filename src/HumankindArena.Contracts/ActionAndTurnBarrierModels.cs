@@ -297,7 +297,7 @@ namespace HumankindArena.Contracts
         public string TurnNote { get; set; }
     }
 
-    /// <summary>Player cursor parameters only. Omitted options are read from the game's current cursor parameters.</summary>
+    /// <summary>Route requests require a positive MaxTurns. Other omitted options use the game's cursor defaults.</summary>
     public sealed class RouteOptions
     {
         public int? MaxTurns {get;set;}

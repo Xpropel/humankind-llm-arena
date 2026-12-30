@@ -35,10 +35,12 @@ namespace HumankindArena.Orchestrator
                 Assert(rnr.Contains(")\\z\"", StringComparison.Ordinal) &&
                        rnr.Contains("w.WriteString(\"ReviewCodeSha256\"", StringComparison.Ordinal),
                     "ReviewNativeRoutesPort must anchor regexes with \\z and emit ReviewCodeSha256.");
-                int decIdx = rnr.IndexOf("WriteSortedDict(w, \"处理结论\"", StringComparison.Ordinal);
-                int bldIdx = rnr.IndexOf("WriteSortedDict(w, \"按构造\"", StringComparison.Ordinal);
-                Assert(decIdx >= 0 && bldIdx > decIdx,
-                    "ReviewNativeRoutesPort summary.json ByKind keys must follow codepoint sort order.");
+                int bldIdx = rnr.IndexOf("WriteSortedDict(w, \"ByBuild\"", StringComparison.Ordinal);
+                int tagsIdx = rnr.IndexOf("WriteSortedDict(w, \"CrossTags\"", StringComparison.Ordinal);
+                int decIdx = rnr.IndexOf("WriteSortedDict(w, \"Decisions\"", StringComparison.Ordinal);
+                int grpIdx = rnr.IndexOf("WriteSortedDict(w, \"Groups\"", StringComparison.Ordinal);
+                Assert(bldIdx >= 0 && tagsIdx > bldIdx && decIdx > tagsIdx && grpIdx > decIdx,
+                    "ReviewNativeRoutesPort summary.json ByKind keys must remain in ordinal order.");
 
                 string rf = File.ReadAllText(Path.Combine(pda, "ReviewFieldsPort.cs"), Utf8NoBom);
                 Assert(rf.Contains("StrictUtf8NoBom.GetString", StringComparison.Ordinal) &&

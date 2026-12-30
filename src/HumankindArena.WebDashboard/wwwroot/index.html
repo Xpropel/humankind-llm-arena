@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
-<title>世界观战台 · HUMANKIND</title>
-<link rel="stylesheet" href="./watch.css?v=17.1">
+<title>Match viewer · HUMANKIND</title>
+<link rel="stylesheet" href="./watch.css?v=18">
 </head>
 <body>
 <div id="arena">
@@ -20,158 +20,158 @@
         <path d="m24 4 4 16 16 4-16 4-4 16-4-16-16-4 16-4Z" fill="#11222d"/>
         <path d="M24 4v20l-4-4ZM44 24H24l4-4ZM24 44V24l4 4ZM4 24h20l-4 4Z" fill="currentColor"/>
       </svg>
-      <div><h1>世界观战台</h1><small>HUMANKIND / ARENA</small></div>
+      <div><h1>Match viewer</h1><small>HUMANKIND / ARENA</small></div>
     </div>
     <div id="sourceControl">
-      <span class="status" id="status">连接中</span>
-      <select id="source" aria-label="选择实时对局或历史回放"></select>
-      <button id="sync" data-icon="refresh" title="刷新对局目录" aria-label="刷新对局目录"></button>
+      <span class="status" id="status">Connecting</span>
+      <select id="source" aria-label="Live matches and replays"></select>
+      <button id="sync" data-icon="refresh" title="Refresh match list" aria-label="Refresh match list"></button>
     </div>
     <span id="render" hidden></span>
-    <a id="research" href="/research.html" title="打开研究面板，查看全局统计"><span data-icon="chart"></span>研究面板</a>
-    <button id="showGuide" data-icon="help" title="图例与快捷键" aria-label="图例与快捷键"></button>
+    <a id="research" href="/research.html" title="Open match analytics"><span data-icon="chart"></span>Analytics</a>
+    <button id="showGuide" data-icon="help" title="Map key and shortcuts" aria-label="Map key and shortcuts"></button>
   </header>
   <nav>
-    <span class="navLabel">观察视角</span>
-    <div id="perspectives" role="group" aria-label="选择观察视角"></div>
+    <span class="navLabel">View</span>
+    <div id="perspectives" role="group" aria-label="Choose perspective"></div>
     <span id="coverage"></span>
   </nav>
   <main>
     <div id="stage">
-      <canvas id="earth" role="img" aria-label="世界六边形地图"></canvas>
+      <canvas id="earth" role="img" aria-label="World hex map"></canvas>
       <div class="tools surface">
-        <button id="layers" data-icon="layers" aria-controls="layerPanel" aria-expanded="false" title="显示图层">图层</button>
-        <button id="focusFight" data-icon="battle" title="查看交战区域" hidden>定位交战</button>
-        <button id="openJournal" data-icon="activity" aria-haspopup="dialog" title="按当前视角浏览战报 (K)" hidden>战报</button>
+        <button id="layers" data-icon="layers" aria-controls="layerPanel" aria-expanded="false" title="Show map layers">Layers</button>
+        <button id="focusFight" data-icon="battle" title="Zoom to battle" hidden>Find battle</button>
+        <button id="openJournal" data-icon="activity" aria-haspopup="dialog" title="Browse events in this view (K)" hidden>Journal</button>
       </div>
       <div id="layerPanel" class="surface" hidden>
-        <strong>地图图层</strong>
-        <label><input type="checkbox" data-layer="zones" checked>势力范围</label>
-        <label><input type="checkbox" data-layer="names" checked>城市名称</label>
-        <label><input type="checkbox" data-layer="forces" checked>军队与空军</label>
-        <label><input type="checkbox" data-layer="arena" checked>战场与占领点</label>
-        <label><input type="checkbox" data-layer="goods">资源分布</label>
-        <label><input type="checkbox" data-layer="grid">六边格线</label>
+        <strong>Map layers</strong>
+        <label><input type="checkbox" data-layer="zones" checked>Territory</label>
+        <label><input type="checkbox" data-layer="names" checked>City names</label>
+        <label><input type="checkbox" data-layer="forces" checked>Armies and aircraft</label>
+        <label><input type="checkbox" data-layer="arena" checked>Battlefields and capture points</label>
+        <label><input type="checkbox" data-layer="goods">Resources</label>
+        <label><input type="checkbox" data-layer="grid">Hex grid</label>
       </div>
       <div id="compass" aria-hidden="true">N<svg viewBox="0 0 42 44"><path fill="currentColor" d="M21 1 8 37 21 30 34 37Z"/><path fill="#274155" d="M21 6 21 28 31 34Z"/></svg></div>
       <div id="zoom" class="surface">
-        <button id="plus" data-icon="plus" title="放大" aria-label="放大"></button>
-        <button id="minus" data-icon="minus" title="缩小" aria-label="缩小"></button>
-        <button id="fit" data-icon="fit" title="查看整张地图" aria-label="查看整张地图"></button>
-        <button id="expand" data-icon="expand" title="展开地图" aria-label="展开地图" aria-pressed="false"></button>
+        <button id="plus" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+        <button id="minus" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+        <button id="fit" data-icon="fit" title="Fit world" aria-label="Fit world"></button>
+        <button id="expand" data-icon="expand" title="Expand map" aria-label="Expand map" aria-pressed="false"></button>
       </div>
       <div id="mapLabel" class="surface" hidden></div>
       <div id="inspector" class="surface" hidden>
-        <button id="unpin" data-icon="close" title="取消选中" aria-label="取消选中"></button>
+        <button id="unpin" data-icon="close" title="Clear selection" aria-label="Clear selection"></button>
         <div id="tileFacts"></div>
       </div>
       <div id="tip" class="surface" hidden></div>
-      <div id="notice" role="status"><span id="noticeText">正在整理观战记录…</span><button id="retry" hidden>重新读取</button></div>
+      <div id="notice" role="status"><span id="noticeText">Loading match…</span><button id="retry" hidden>Retry</button></div>
     </div>
     <aside>
-      <div id="tabs" role="group" aria-label="观测内容">
-        <button data-pane="status" aria-pressed="true" data-icon="flag">局势</button>
-        <button data-pane="economy" aria-pressed="false" data-icon="chart">发展</button>
-        <button data-pane="combat" aria-pressed="false" data-icon="battle">交战</button>
-        <button data-pane="log" aria-pressed="false" data-icon="activity">动态</button>
+      <div id="tabs" role="group" aria-label="Match panels">
+        <button data-pane="status" aria-pressed="true" data-icon="flag">Overview</button>
+        <button data-pane="economy" aria-pressed="false" data-icon="chart">Economy</button>
+        <button data-pane="combat" aria-pressed="false" data-icon="battle">Battles</button>
+        <button data-pane="log" aria-pressed="false" data-icon="activity">Activity</button>
       </div>
       <div id="panel"></div>
     </aside>
   </main>
-  <div id="fieldBrief" role="group" aria-label="当前进度与战况" hidden></div>
+  <div id="fieldBrief" role="group" aria-label="Match progress and battles" hidden></div>
   <footer>
     <div class="time">
-      <button id="openSeek" title="跳到指定回合或观察历史趋势" aria-label="选择回合" aria-haspopup="dialog">
-        <span>回合</span><strong id="turn">—</strong><svg class="caret" viewBox="0 0 14 10" aria-hidden="true"><path d="m2 2 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>
+      <button id="openSeek" title="Jump to a turn or view trends" aria-label="Choose turn" aria-haspopup="dialog">
+        <span>Turn</span><strong id="turn">—</strong><svg class="caret" viewBox="0 0 14 10" aria-hidden="true"><path d="m2 2 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" /></svg>
       </button>
       <small id="tick"></small>
-      <button id="trends" data-icon="chart" hidden title="查看历史趋势" aria-label="历史趋势" aria-haspopup="dialog">趋势</button>
+      <button id="trends" data-icon="chart" hidden title="View trends" aria-label="Trends" aria-haspopup="dialog">Trends</button>
     </div>
     <div class="transport">
-      <button id="back" data-icon="prev" title="上一个记录点" aria-label="上一个记录点" disabled></button>
-      <button id="play" data-icon="play" title="播放" aria-label="播放" disabled></button>
-      <button id="next" data-icon="next" title="下一个记录点" aria-label="下一个记录点" disabled></button>
-      <button id="speed" title="切换播放速度">1×</button>
+      <button id="back" data-icon="prev" title="Previous frame" aria-label="Previous frame" disabled></button>
+      <button id="play" data-icon="play" title="Play" aria-label="Play" disabled></button>
+      <button id="next" data-icon="next" title="Next frame" aria-label="Next frame" disabled></button>
+      <button id="speed" title="Change playback speed">1×</button>
     </div>
     <div class="track" id="track">
-      <input type="range" id="scrub" aria-label="记录点时间轴" min="0" max="1" value="0" disabled>
+      <input type="range" id="scrub" aria-label="Replay timeline" min="0" max="1" value="0" disabled>
       <div id="marks"></div>
     </div>
     <div id="progress" aria-live="polite"></div>
   </footer>
 </div>
 <dialog id="seekPanel" aria-labelledby="seekTitle">
-  <button id="dismissSeek" data-icon="close" title="关闭" aria-label="关闭回合选择"></button>
-  <h2 id="seekTitle">选择回合</h2>
+  <button id="dismissSeek" data-icon="close" title="Close" aria-label="Close turn picker"></button>
+  <h2 id="seekTitle">Choose turn</h2>
   <p id="seekGuide"></p>
   <div id="seekSeries" hidden>
-    <div id="indicators" role="group" aria-label="趋势指标"></div>
+    <div id="indicators" role="group" aria-label="Trend metrics"></div>
     <div id="plotBox">
       <div id="curveLegend"><b id="curveCaption"></b><small id="curveMarks"></small></div>
-      <canvas id="plot" role="img" aria-label="历史趋势"></canvas>
+      <canvas id="plot" role="img" aria-label="Trends"></canvas>
     </div>
-    <input type="range" id="curveRange" aria-label="选取趋势图上的回合" min="0" max="1">
+    <input type="range" id="curveRange" aria-label="Select a turn on the chart" min="0" max="1">
     <div id="curveValues"></div>
     <p id="curveHint"></p>
     <div id="changesBox">
-      <label for="eventType">关键节点</label>
-      <select id="eventType" aria-label="事件类别"></select>
+      <label for="eventType">Events</label>
+      <select id="eventType" aria-label="Event type"></select>
       <div class="eventNav">
-        <button id="olderEvent" data-icon="prev" aria-label="上一节点" title="上一节点"></button>
-        <select id="turnEvent" aria-label="选择节点"></select>
-        <button id="newerEvent" data-icon="next" aria-label="下一节点" title="下一节点"></button>
+        <button id="olderEvent" data-icon="prev" aria-label="Previous event" title="Previous event"></button>
+        <select id="turnEvent" aria-label="Choose event"></select>
+        <button id="newerEvent" data-icon="next" aria-label="Next event" title="Next event"></button>
       </div>
     </div>
     <p id="eventPreview" aria-live="polite"></p>
   </div>
   <form id="seekForm">
-    <label for="seekTurn">回合</label>
+    <label for="seekTurn">Turn</label>
     <input id="seekTurn" inputmode="numeric" required type="number" step="1">
-    <select id="seekFrame" aria-label="同回合帧"></select>
-    <button type="submit" id="seekSubmit">前往</button>
-    <a id="labTie" target="_blank" rel="noopener noreferrer" hidden>从此回合设计实验 ↗</a>
+    <select id="seekFrame" aria-label="Frame within turn"></select>
+    <button type="submit" id="seekSubmit">Go</button>
+    <a id="labTie" target="_blank" rel="noopener noreferrer" hidden>Set up a trial from this turn ↗</a>
   </form>
   <div id="seekFeedback" role="status"></div>
 </dialog>
 <dialog id="journal" aria-labelledby="journalTitle">
   <div class="line">
-    <h2 id="journalTitle">战报</h2>
-    <button id="closeJournal" data-icon="close" aria-label="关闭战报"></button>
+    <h2 id="journalTitle">Journal</h2>
+    <button id="closeJournal" data-icon="close" aria-label="Close journal"></button>
   </div>
   <p id="journalNote"></p>
   <div class="journalBar">
-    <div id="journalFilters" role="group" aria-label="筛选战报">
-      <button data-topic="all" aria-pressed="true">全部</button>
-      <button data-topic="combat" aria-pressed="false">交战</button>
-      <button data-topic="orders" aria-pressed="false">模型</button>
-      <button data-topic="changes" aria-pressed="false">变化</button>
+    <div id="journalFilters" role="group" aria-label="Filter journal">
+      <button data-topic="all" aria-pressed="true">All</button>
+      <button data-topic="combat" aria-pressed="false">Battles</button>
+      <button data-topic="orders" aria-pressed="false">Model calls</button>
+      <button data-topic="changes" aria-pressed="false">Changes</button>
     </div>
     <div class="journalNav">
-      <button id="journalBack" data-icon="prev" aria-label="较早记录"></button>
+      <button id="journalBack" data-icon="prev" aria-label="Earlier entries"></button>
       <small id="journalRange"></small>
-      <button id="journalNext" data-icon="next" aria-label="较晚记录"></button>
+      <button id="journalNext" data-icon="next" aria-label="Later entries"></button>
     </div>
   </div>
   <div id="journalList"></div>
   <div id="journalProgress" role="status"></div>
 </dialog>
 <dialog id="guide">
-  <button id="hideGuide" data-icon="close" aria-label="关闭帮助"></button>
-  <h2>观战指南</h2>
-  <p>上帝视角展示主机记录的世界和各席状态。旧档标有「合并视野」时，只显示同一帧各席已记录的范围。暗色区域表示尚未探索或缺少记录。</p>
-  <p>选择席位后，只读该席记录。灰蓝色为已探索、当前不可见的地形。玩家面板仅列出自己的内政数据和已知对手。短横线表示没有可靠记录。</p>
-  <p>点选地图上的格子查看详情。滚轮或双指缩放，拖动平移。点选交战卡片可放大局部，战场圆标代表已部署单位，底部短线表示生命，城墙标识表示可见工事。城市的金色虚线表示被占领，红色虚线表示正在被围。已知原属方时，双色圆标左下为原属方，右上为当前控制方。地图由游戏记录绘制。</p>
-  <p>战区边缘的浅色虚线圈出本视角记录到的交战范围，旗帜标出可见的占领点。在「交战」中查看各方准备进度。玩家视角只显示本方的预备队与阶段确认。围城工程和民兵疲劳来自游戏当前读数，不推算下一轮结果。</p>
-  <p>按 K 打开「战报」，选择当前视角的一条记录回到现场。战术攻守取自当时的交战双方。守方出城迎战时，原来的守城方可能成为战术进攻方。可见单位数变化也可能来自视野变化。</p>
-  <p>实时对局会显示场景准备和交接进度。模型接手后，卡片可显示本席正等待模型回复、处理指令或已提交的阶段。确认变动来自游戏回读，一个队列批次按一次计数。相同回合内再次需要决策时，轮次和变动数按新阶段重新计算。</p>
-  <p>实时观战可暂停回看本视角最近最多 60 个采样点。切换视角或刷新会清空这段缓存。时间轴逐个播放存档采样点，间隔不代表真实时长。切换席位保留同一记录点，回合快照的帧号可能不同。逐帧回放只列出该帧采集前的操作。仅有回合快照的旧档会列出该回合操作，可能发生在快照之后。</p>
-  <p>点左下角回合数可跳到对应记录。在原生 AI 存档回放中，可查看各回合开局的历史趋势。不同存档的帧号独立计算。上帝视角可比较各席，玩家视角仅显示本席曲线。LLM 接手片段另列在对局菜单中。</p>
-  <div class="keys"><kbd>J</kbd> 选择回合　<kbd>空格</kbd> 播放或暂停　<kbd>←</kbd> <kbd>→</kbd> 切换记录点<br><kbd>G</kbd> 上帝视角　<kbd>0</kbd> 至 <kbd>9</kbd> 切换席位<br><kbd>F</kbd> 查看全图　<kbd>B</kbd> 定位交战　<kbd>K</kbd> 战报　<kbd>Esc</kbd> 收起</div>
+  <button id="hideGuide" data-icon="close" aria-label="Close help"></button>
+  <h2>Viewer guide</h2>
+  <p>World view shows the map and all seats recorded by the host. In older replays, “Combined vision” shows the union of player views captured in the same frame. Dark tiles are unexplored or unrecorded.</p>
+  <p>Select a seat to see only its records. Blue-gray tiles were explored but are out of sight. The panel shows that seat’s domestic data and known rivals. A dash means no reliable reading.</p>
+  <p>Select a hex for details. Drag to pan and scroll or pinch to zoom. Choose a battle card to zoom in. Circles mark deployed units, bars show health, and walls mark visible fortifications. Dashed city borders indicate occupation in gold or siege in red. A split marker shows the original owner at lower left and the current controller at upper right when known.</p>
+  <p>Pale dashes outline the recorded battlefield. Flags mark visible capture points. Open Battles to check readiness. Seat views show only that player’s reserves and phase confirmations. Siege works and militia fatigue are observed in the current frame.</p>
+  <p>Press K to open the journal. Select an entry to jump to its recorded frame. Attackers and defenders reflect their roles in that battle. A garrison can attack during a sortie. Visibility changes can also affect unit counts.</p>
+  <p>Live status tracks setup and handoff. Seat cards show when a model is responding, orders are being processed or the turn has been submitted. Confirmed changes come from game readings. A queue batch counts once. A new decision phase resets the round and change counts even within the same turn.</p>
+  <p>Pause live playback to review up to 60 recent samples. Switching views or refreshing clears this history. Playback steps through samples at a fixed pace. Switching seats keeps the same replay point, but turn snapshots may have different frame numbers. Frame replays show only earlier actions. Older turn snapshots can also include later actions from that turn.</p>
+  <p>Use the turn number at lower left to jump to a record. Native AI replays show trends from turn openings. Frame numbers are local to each save. World view compares seats. A seat view shows only its own series. Model-controlled segments appear separately in the match list.</p>
+  <div class="keys"><kbd>J</kbd> Choose turn · <kbd>Space</kbd> Play or pause · <kbd>←</kbd> <kbd>→</kbd> Step through frames<br><kbd>G</kbd> World view · <kbd>0</kbd> to <kbd>9</kbd> Choose seat<br><kbd>F</kbd> Fit map · <kbd>B</kbd> Find battle · <kbd>K</kbd> Journal · <kbd>Esc</kbd> Close</div>
 </dialog>
 <script id="recording" type="application/json"></script>
-<script src="./watch-map.js?v=17"></script>
-<script src="./watch-series.js?v=17"></script>
-<script src="./watch-journal.js?v=17"></script>
-<script src="./watch.js?v=20.1"></script>
+<script src="./watch-map.js?v=18"></script>
+<script src="./watch-series.js?v=18"></script>
+<script src="./watch-journal.js?v=18"></script>
+<script src="./watch.js?v=21"></script>
 </body>
 </html>

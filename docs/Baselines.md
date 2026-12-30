@@ -1,169 +1,196 @@
-# 版本与来源
+# Versions and provenance
 
-本仓库从两份封存的 SR37 源码包建立独立 Git 历史，并在相同协议 0.6.20 下追加迭代。原始 ZIP、旧工作目录和实机证据没有进入 Git 历史。
+This repository started a separate Git history from two archived SR37 source packages. Later revisions kept protocol 0.6.20. The original ZIP files, earlier working directories and live match evidence remain outside Git.
 
-| 标签 | 封存时的证据范围 | 原包文件数 |
+| Tag | Scope of the evidence | Files in original package |
 | --- | --- | ---: |
-| `sr37-r281` | 已有 T66–67 的实机核验记录。保留其代码作为比较起点。 | 3,635 |
-| `sr37-r282` | 最初封存为离线候选。后续完成两个回合的实机检查，范围见下文。 | 3,641 |
-| `sr37-r283` | 编译、离线回放和回归通过，尚未运行该版本的实机对战。 | 3,660 |
-| `sr37-r284` | 受限回复纠错、续行拒绝提示和白和提醒核验。封存后完成两回合实机核验。 | 3,663 |
-| `sr37-r285` | 行军反馈、交叠战斗、外交回复与归档内存优化。已完成离线验证。 | 3,675 |
-| `sr37-r286` | 投降条款复核、战斗回执时点与决策观测对照。已完成离线验证。 | 3,684 |
-| `sr37-r287` | 自动探索和手动移动的双向反馈、地图标记缺失提示及收件核验。封存后完成两回合实机核验。 | 3,691 |
-| `sr37-r288` | 复核行军投递、战斗预览和外交回复，补充收件与决策时钟。已完成离线验证。 | 3,708 |
+| `sr37-r281` | Live verification on turns 66–67. This revision serves as the comparison baseline. | 3,635 |
+| `sr37-r282` | Archived as an offline candidate. A later live check covered two turns, as detailed below. | 3,641 |
+| `sr37-r283` | Compilation, offline replay and regression checks passed. No live match on this revision. | 3,660 |
+| `sr37-r284` | Corrections to restricted replies, continuation refusals and white peace reminders. Two live turns verified after archival. | 3,663 |
+| `sr37-r285` | March feedback, overlapping battles, diplomatic replies and lower memory use during archive checks. Verified offline. | 3,675 |
+| `sr37-r286` | Surrender term checks, timing of battle receipts and comparison of decision snapshots. Verified offline. | 3,684 |
+| `sr37-r287` | Feedback when switching between automatic exploration and manual movement, missing map markers and delivery checks. Two live turns verified after archival. | 3,691 |
+| `sr37-r288` | Rechecks for march dispatch, battle previews and diplomatic replies, plus records of feedback delivery and decision times. Verified offline. | 3,708 |
+| `sr37-r289` | Verified army selectors, order intent and wake decisions. Two live turns checked after a protected reload. | 3,716 |
 
-### 原始包 SHA-256
+### SHA-256 of the original packages
 
-- R281 为 `F8CA0785F0C25F983BD4E723CC4CB839A5B9B68B834597628B002825E3FFFE3F`
-- R282 为 `8E833EAE0D31DDB4E469AB624A4AA4E0F3E296039218FAD06289AEEB244D7A05`
-- R283 为 `FA466CAC4C2763D992AB2935CB295AC3703DCFBFDC90C07758B1C998089821BA`
-- R284 为 `B866BFC592A3958755B392E6B774B35C8811DF9E33D049DAC89B34BEA941F50A`
-- R285 为 `5AF970F48E0D5D3B22CC58DB2A63B06DA56E0C3ED278D92C9A17085F71444C4B`
-- R286 为 `802E29DFEF0F5287F85D7A77CFEAFCE9E961DAB8B5ACF8D8BDA56B05032AE9B7`
-- R287 为 `E3CC105B5805A2B4279B84C01C88785C363BB0B61B674BEAE78A2A534292DCC9`
-- R288 为 `9EF32E05148897CA9572A22E4D598620C1DD23B78BD5D6BC2E8FCE73B9C1BAE5`
+| Revision | SHA-256 |
+| --- | --- |
+| R281 | `F8CA0785F0C25F983BD4E723CC4CB839A5B9B68B834597628B002825E3FFFE3F` |
+| R282 | `8E833EAE0D31DDB4E469AB624A4AA4E0F3E296039218FAD06289AEEB244D7A05` |
+| R283 | `FA466CAC4C2763D992AB2935CB295AC3703DCFBFDC90C07758B1C998089821BA` |
+| R284 | `B866BFC592A3958755B392E6B774B35C8811DF9E33D049DAC89B34BEA941F50A` |
+| R285 | `5AF970F48E0D5D3B22CC58DB2A63B06DA56E0C3ED278D92C9A17085F71444C4B` |
+| R286 | `802E29DFEF0F5287F85D7A77CFEAFCE9E961DAB8B5ACF8D8BDA56B05032AE9B7` |
+| R287 | `E3CC105B5805A2B4279B84C01C88785C363BB0B61B674BEAE78A2A534292DCC9` |
+| R288 | `9EF32E05148897CA9572A22E4D598620C1DD23B78BD5D6BC2E8FCE73B9C1BAE5` |
+| R289 | `BA2FD30ECD5BDE145B8A901770819CB62ACDAF73BE42EAFF310852F39E4D5DB7` |
 
-以上值校验导入前的封存包。仓库中经过筛选和脱敏的内容用 Git 标签和树对象定位。各包内的每个文件都曾按各自独立清单核对 SHA-256。
+These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
-## R282 的增量
+## R282 changes
 
-共 14 个 C# 文件及两份生成的字段回退表。重点有三项。
+R282 updated 14 C# files and two generated field fallback tables.
 
-1. 并行战斗预览按发起者和可见目标关联，覆盖回复逆序与可见性变化。
-2. 城市购买回执分开描述已付金额、下次报价和可见的粮食或科研变化。缺少同目标证据时保留原有回执。
-3. 森林操作补充同一格的成对地形观测，避免从地形变化推断未证实的因果关系。
+1. Concurrent battle previews now match the requesting army and visible target even when replies arrive out of order or visibility changes.
+2. City purchase receipts distinguish the amount paid, the next quote and visible changes in food or science. When the evidence cannot identify the same target, the original receipt stands.
+3. Forestry actions report paired terrain observations for the same tile. A change in terrain alone does not establish its cause.
 
-## R283 的增量
+## R283 changes
 
-相对 R282，本次同步 83 个 C# 文件和两份字段审计表。协议版本和游戏端插件接口保持不变。
+R283 updated 83 C# files and two field audit tables relative to R282. The protocol and game plugin interface remained unchanged.
 
-- **军事。** 高预算普通开局按本席当前观察显示逐军续行资格。已准备三段完整笔记时优先保留笔记。活动路线的军队行缺失、读数冲突或预算不足时，整组新增标志都省略。标志不触发移动，也不证明到达。菜单和首屏的核验不增加订单得分。
-- **战斗。** 区分接近路线、原地直接预览和真正派单。审核签内请求提示与独立原地预览结果时，只确认只读反馈，不能据此认定接战或战果。已覆盖的唤醒预览、路线、移动范围和增援面板省略此时关闭的战略订单建议。撤退后的战报依据正文摘要、通知身份与同席接收顺序复核。
-- **外交。** 按签署方和可见按钮缩小回复选项，区分还价的发送方和签署方。本次白和中，接收席只有签署、忽略两项合法回复。未披露报价时仍须核对按钮费用。单笔唤醒签署后，该席下一次请求必须恰为同一载入的次回合普通首问。和平状态、时钟和预算复核通过才会附上一条历史提示，错过不顺延。
-- **城市。** 对特定连续状态读数显示购入前后粮食产出和增长变化，保留原付款与下一报价。未看见的因果关系继续标为未知。
+- **Military.** When a normal turn opens with a large context budget, the current player's view can show whether each army may continue its route. Three complete note sections take priority. The host omits the entire set of new flags if any army on an active route is missing, the readings conflict or space runs out. A flag neither moves an army nor proves arrival. Menu and opening checks add no order credit.
+- **Combat.** The host distinguishes an approach route, a direct preview from the current tile and a dispatched order. A signed request hint and an independently verified in-place preview establish only that the preview returned information. They cannot confirm engagement or the outcome of a battle. During a wake-up, the covered preview, route, movement range and reinforcement panels omit advice to issue disabled strategic orders. Retreat reports are checked against the body digest, notification identity and delivery sequence for the same seat.
+- **Diplomacy.** Reply options depend on the signing party and visible buttons. The host distinguishes the sender of a counteroffer from its signatory. In the observed white peace case, the recipient could only sign or ignore the proposal. The host must still check button costs when the offer omits a price. After a single signing action in a wake-up, that seat's very next request must be the first normal request of the following turn in the same game load. A historical reminder appears only if the peace state, timing and budget checks pass. It cannot carry over to a later request.
+- **Cities.** For qualifying consecutive readings, purchase receipts show food production and growth before and after the purchase alongside the original payment and next quote. Unobserved causes remain unknown.
 
-### 验证范围与限制
+### R282 live verification and R283 offline checks
 
-R282 的两回合实机测试中，30 笔已发订单均判定已应用。29 笔取得独立目标证据，28 笔还具备具体反馈。该窗口包含结束战争的提议与签署，以及一次未获得接近路线的只读预览，没有新的野战订单。白和签署后，该席位在本阶段没有再次请求模型，另有一次跨状态购买缺少独立的状态身份。两笔保留原判。
+In the two-turn R282 live test, the audit classified all 30 dispatched orders as applied. Of these, 29 had independent evidence for the target and 28 also had specific feedback. The sample included a proposal to end a war, its signing and a read-only preview that found no confirmed approach route. It contained no new field battle orders. After signing white peace, the seat made no further model request in that phase. One purchase spanning a state change lacked independent evidence of the status identity. Both findings stand.
 
-R283 在受保护的开发副本中运行 6,229 项单元测试与 20,246 项审计控制，全部通过。严格字段检查覆盖 4,444 个位置，未发现必须清除的替代值。另以封存数据复验军队续行资格、预览拒绝、撤退通知、购买反馈及签署白和后的下一回合提示。回放保留历史判定，不对未发生的现场接收补分。战斗预览期间若目标离开视野，通用失败帮助仍可能建议侦察或移动。实际订单仍受唤醒权限限制。公开测试沿用合成数据，运行档案保留在仓库之外。
+The protected R283 development copy passed 6,229 unit tests and 20,246 audit controls. Strict checks of 4,444 field locations found no fallback values requiring removal. Replays checked army continuation eligibility, preview refusals, retreat notifications, purchase feedback and the next-turn white peace reminder. The replay preserved historical findings and awarded no credit for delivery that never took place.
 
-## R284 的增量
+If a target left sight during a battle preview, generic failure help could still suggest scouting or moving. Wake-up permissions continued to restrict actual orders. Public tests use synthetic data. Match archives remain outside the repository.
 
-相对 R283 改动 14 个 C# 文件，其中新增 3 个。另更新两份静态字段审计表。协议和现场游戏端的接口均保持 0.6.20。
+## R284 changes
 
-- **军事**　当 0.6.20 的实时续行请求选错军队时，拒绝信息保留可核验的本方组员、回合、席位和观测编号，去掉针对另一组军队的替代命令。身份、资格或名册不全时省略组员。旧客户端的原提示和合法续行派单保持原样。这项检查不证明行军已完成，也不保证后续目的地未变。
-- **战斗**　受限回复中，预览在返回时失去视野或要求相邻，保留只读状态、错误类型与可见性说明，省略可能引导行军的附文。另一支己军被战斗锁定时，预览和军情面板会区分本席战锁与实际参战，不再建议当时关闭的增援命令。普通回合保留原指引。
-- **外交**　离线审计新增 `peace-openings.json`。对具备双边证据的白和签署，交叉核验签署身份、行动前后观察、两端调用、预算模式、载入、时钟、次回合首问与历史提示原文。投影冲突保留为独立计数。记录缺失、重复声明、错席、正文冲突分别诊断。该表不用于补记历史收件或战果。
+R284 changed 14 C# files relative to R283, including 3 new files, and updated two static field audit tables. Both the protocol and the live game interface remained at 0.6.20.
 
-### R284 的验证范围
+- **Military.** When a live 0.6.20 continuation request names the wrong army, the refusal keeps verifiable members of the player's own group, the turn, the seat and the observation number. It no longer suggests an alternative order for another group. Incomplete identity, eligibility or roster data suppress the member list. Older clients retain their original messaging, and valid continuations still dispatch as before. These checks cannot establish that a march finished or that the destination stayed the same afterward.
+- **Combat.** If a preview target leaves sight by response time or the preview requires adjacency, a restricted reply still reports the read-only result, error type and visibility limits. It omits advice that could prompt a march. When another friendly army is locked in battle, the military and preview panels distinguish a lock affecting the seat from actual participation by the selected army. They omit unavailable reinforcement orders. Normal turns keep the original guidance.
+- **Diplomacy.** The new offline report `peace-openings.json` checks white peace signatures with evidence from both parties. It compares the signatory, pre- and post-action views, calls on both sides, budget mode, game load, timestamps, the next turn's first request and the exact historical reminder. It counts projection conflicts separately and distinguishes missing records, duplicates, seat mismatches and conflicting text. It grants no retroactive credit for delivery or combat outcomes.
 
-受保护的开发副本通过 6,234 项单元测试、20,312 项审计控制和 4,445 个字段位置的严格检查。合成测试复现了失去视野、战斗锁与续行纠错的旧行为。重放上一版使用的两回合材料时，87,053 条核验记录与原有目标、计分和反馈结论一致。原始请求没有新版本的历史提醒，独立核验保留未报告状态。
+### R284 verification
 
-此后用 R284 从第 70 回合继续至第 72 回合开局。三席共完成 52 次模型决策，有一次请求经重试恢复。144 笔已派发游戏命令全部判为已应用，144 笔均有针对操作的反馈，143 笔还取得同一目标的独立旁证。余下一笔买断的原生读数晚于玩家视图，保留缺证。进一步要求整帧一致时共 134 笔通过。29 处原始读数差异保留，其中 28 处涉及城市与共享项目进度，另有一处涉及科研计数。
+The protected development copy passed 6,234 unit tests, 20,312 audit controls and strict checks of 4,445 field locations. Synthetic cases reproduced the previous behavior for lost visibility, battle locks and continuation refusals. Replaying the previous two-turn sample yielded 87,053 checks consistent with the original target, scoring and feedback findings. The original requests contained no reminder from the new version, so the independent audit recorded it as unreported.
 
-实机中观察到已在途部队继续前进、跨地图边界移动和两项双边协议的提出与签署。两回合没有发生新的战斗下单。未验证整局结束、最终计分或全部战斗分支。该窗口的比例只描述这批命令。
+A later R284 run resumed on turn 70 and stopped at the opening of turn 72. Three seats made 52 model decisions. One request recovered on retry. The audit classified all 144 dispatched game orders as applied. All 144 had action-specific feedback. Of those, 143 also had independent evidence for the same target. In one buyout, the native reading came after the player view, leaving the evidence incomplete. Requiring agreement across the entire frame reduced the count to 134. All 29 raw discrepancies remain, including 28 for city versus shared project progress and one for the research count.
 
-## R285 的增量
+The sample showed armies continuing active marches, movement across the map boundary and the proposal and signing of two bilateral agreements. It included no new battle orders. The run did not verify the end of a full match, final scoring or all combat branches. Its proportions describe only these orders.
 
-相对 R284，本次同步 55 个 C# 文件，其中新增 12 个。另更新两份静态字段审计表。协议版本为 0.6.20。
+## R285 changes
 
-- **军事**　分别记录受理、实际位移、活动目标与抵达证据。途中停步、旧目标仍在和路线变化需要分别核对。混合续行保留各军的状态，未确认时提示勿重复下单。简短反馈保留动作结论和必要提醒，完整回执另行核对。
-- **战斗**　核对同一票据下的参战与战后消息。新战场遮挡已经结束的战斗时，分别核实原订单和当前战场。区分攻城方、守城方与同格的其他军队，身份矛盾时保留未确认状态。
-- **外交**　按对手核对白和之后的可用回复，分开展示待答协议、还价、赠礼条件与新类型贸易连接的维护费。待答提示要求先处理提案，是否同意由模型决定。存在重复、过期或互相矛盾的报价时，限制可据此作出的判断。
-- **视图与反馈**　城市目录选择器颠倒时，仅根据同一可见视图提供可用写法。最终时代符合展示条件时明确显示所需星数为零。审计只读取开局对应分节，排除笔记中的旧标题和重复行。
-- **归档与审计**　归档校验缓存仅保留五个标量。针对采样晚于玩家视图、早于发单的队首买断，新增独立诊断。余额和完整队列身份吻合也不补记原判。缺少军队名单时，后续证据保持保守解释。
+R285 changed 55 C# files relative to R284, including 12 new files, and updated two static field audit tables. The protocol stayed at 0.6.20.
 
-### R285 的验证范围
+- **Military.** The host records acceptance, displacement, the active destination and evidence of arrival separately. Stopping en route, retaining an old target and changing routes require different checks. When continuation results vary across armies, the feedback keeps each army's status. Unconfirmed outcomes warn against resubmission. Short summaries preserve the outcome and essential warnings. The audit checks the full receipt separately.
+- **Combat.** Participation and aftermath messages must match the same ticket. If a new battle obscures a finished one, the audit checks the original order and the current battlefield separately. It distinguishes besiegers, defenders and other armies on the same tile. Conflicting identities leave the outcome unconfirmed.
+- **Diplomacy.** The host checks replies after white peace for each counterpart. It separates pending agreements, counteroffers, gift conditions and upkeep for new trade connection types. Reminders ask the model to handle a pending proposal while leaving the choice to the model. Duplicate, expired or contradictory offers limit the conclusions the host can draw.
+- **Views and feedback.** If the city catalog selector is reversed, the correction uses only options in the same visible view. When the final era qualifies for display, the panel explicitly shows zero required stars. The audit reads the relevant opening section, excluding old headings in notes and duplicate rows.
+- **Archives and audit.** The archive verification cache retains only five scalar values. A separate diagnostic covers queue-head buyouts sampled after the player view but before dispatch. Matching balances and complete queue identities leave the original verdict unchanged. A missing army list limits what later evidence can establish.
 
-开发副本通过 6,334 项单元测试、20,513 项审计控制以及 4,452 个字段位置的严格检查，必须清除的替代值为零。另有 65 项命令行、47 项场景库和 46 项观测器自检通过。
+### R285 verification
 
-用 R284 实机封存的 288 份动作前后视图，在两个版本中分别重算 120 笔队列操作与 24 笔其他游戏动作。144 笔的执行判定和规范化反馈保持一致。六次开局重建中，一次新增明确的最终时代零值。历史原文可核对的开局字段由 252 项增至 253 项，总计 254 项。原文没有给出的阈值仍计缺失。历史证据不补记新提示的送达。
+The development copy passed 6,334 unit tests, 20,513 audit controls and strict checks of 4,452 field locations. No fallback values required removal. The command-line tools, scenario bank and observer also passed 65, 47 and 46 self-checks respectively.
 
-在同一批 617 个归档文件上，两版各完成两遍只读核对，摘要一致且没有写入原档。该次测量的进程峰值工作集从约 8.55 GiB 降至 358 MiB，耗时约从 30.7 秒增至 33.0 秒。此测量仅描述该样本。R285 尚未进行实机对战，交叠战斗和新提示的实际送达仍待验证。
+Both versions replayed 120 queue operations and 24 other game actions against 288 before-and-after views from the R284 live run. All 144 execution verdicts and normalized feedback results agreed. Of six reconstructed openings, one gained an explicit zero for the final era. The number of opening fields verifiable against the original text rose from 252 to 253 out of 254. A threshold missing from the original text remains missing. The audit grants no historical delivery credit for the new hint.
 
-## R286 的增量
+Each version made two read-only passes over the same 617 archive files. Digests agreed and the archive stayed unchanged. Peak process working set fell from about 8.55 GiB to 358 MiB. Elapsed time rose from about 30.7 to 33.0 seconds. These measurements describe this sample only. R285 had no live match. Overlapping battles and actual delivery of the new hints still needed live verification.
 
-相对 R285，本次同步 24 个 C# 文件，其中新增 9 个。另更新两份静态字段审计表。工程标签与协议版本分开记录。协议和游戏端接口沿用 0.6.20。
+## R286 changes
 
-### 模型作答期间，投降条件变了怎么办
+R286 changed 24 C# files relative to R285, including 9 new files, and updated two static field audit tables. Engineering tags are independent of the protocol version. The protocol and game interface stayed at 0.6.20.
 
-编排器在发出模型请求之前，按对手保存本席可见的战时关系、提案身份、条款、编辑权限和可用按钮的报价。模型回复到达后，在派单前重新核对。两条外交工具入口共用检查。
+### If surrender terms change while the model is deciding
 
-- 换提案、改金额、可见槽位变化、读数不全或上下文变化时，停止派单并要求重新查看。即使两份提案价格相同，也要核对身份。
-- 同一批内，若本席对该对手的编辑失败、结果未定或已实际派单，后续提交须等新一次决策。已成功的纯查看不会消耗本次选择，其他对手仍独立处理。
-- 提醒按对手分别保留最后一份可核对的状态。部分读数无法证明任务结束。自愿草案关闭时，仍然有效的强制任务继续保留，暂时不能编辑的槽位标为只读。
+Before requesting a decision, the orchestrator records the wartime relationship, proposal identity, terms, editing permissions and button prices visible to this seat for each counterpart. It checks them again before dispatch. Both diplomatic tool entry points share these checks.
 
-### 行军与战斗
+- A different proposal, changed amount, change in visible slots, incomplete reading or different context stops dispatch and prompts a fresh review. Offers with identical prices still require an identity check.
+- Within one batch, if an edit for that counterpart fails, remains unresolved or actually dispatches an order, submission must wait for a new decision. A successful read-only inspection preserves the choice. Other counterparts remain independent.
+- Reminders retain the last verifiable state for each counterpart. Partial readings cannot establish completion. Closing a voluntary draft leaves active mandatory tasks in place. Slots that cannot currently be edited appear as read-only.
 
-- **接近战场**　若路线和战锁两项界面状态都缺失，原目的地仍可见，而选中军队已成为新战场的守方主军，则保留未确认状态并提示勿重发。部署及后续阶段也检查这类冲突。只有参战身份、成员和票据能相互核对时，才额外说明守方身份。确切进攻证据优先，仍沿用原来的复读上限。
-- **撤退**　跨回合同一载入的保留战报须在命令输入帧之后、结果帧或之前被观察到。同帧或更早的旧战报可供历史查看，不用于确认本次撤退。另有独立有效的本人通知时仍可核验。
+### Marches and battles
 
-### 决策与执行之间的观测
+- **Approaching a battle.** A selected army may become the main defender in a new battle while its original destination remains visible and both route and battle-lock indicators are missing from the UI. The result stays unconfirmed and warns against resubmission. The same check applies during deployment and later phases. The host may identify the defender only if participation, membership and the ticket agree. Conclusive evidence of an attack takes priority. The existing limit on repeat reads still applies.
+- **Retreat.** For a retained battle report from a different turn in the same load to confirm a retreat, its observation frame must fall strictly after the order's input frame and no later than its result frame. Older reports, including those from the input frame, remain available as history. An independent, valid notification for the player can still verify the retreat.
 
-合格的请求可在本地调用记录附带 `DecisionView`。其中六项为记录格式版本、回合、席位、游戏帧、席位观察序号和 UTC 抓取时间。该记录保留在操作端，不进入模型请求。审计器附加 `decision-views.json`，将经过核验的调用与同一局、同一载入、同一席位的开局或动作视图进行对照。同帧另一次读取、身份冲突和旧版未标记分别记录。时点相同只支持确认视图身份。模型收件、指令执行及游戏状态改变仍需分别取证。
+### Observations between decision and execution
 
-### R286 的验证范围
+Eligible local call records can include `DecisionView`. Its six fields are the schema version, turn, seat, game frame, seat observation sequence and UTC capture time. The record stays with the operator and never enters the model request.
 
-- 开发副本通过 6,384 项单元测试、20,589 项审计控制和 4,459 个字段位置的严格检查。未发现必须清除的替代值。
-- 在使用内存传输的派发测试中，等待时改价、同价换单和失败编辑后换入口提交，三种情况都没有产生游戏请求。合法的先查看再提交只产生一次序列化请求。该测试在请求送达模拟接收端时停止。
-- 在第 70–71 回合的封存样本中重放 144 笔动作，执行判定与规范化反馈均与 R285 一致。另对更早的 6 笔接近、8 笔撤退及 6 笔投降操作重放，两版结果也一致。历史实际送达情况保留原判。
-- 对第 66–71 回合三段共 179 次旧调用复验，均保留未标记。每段 8 份核心审计表与 R285 相同。另用 6 张开局玩家视图在隔离记录器中做合成时点测试，均能找到相应读取。错席、观察号为零及时间冲突均不能通过。
-- R286 没有启动新一轮实机对战。实际换单拦截、接近途中转入防守以及跨回合撤退仍须自然样本验收。离线对照没有增加历史目标、收件或战果得分。
+The audit adds `decision-views.json` to compare verified calls against opening or action views for the same game, load and seat. It distinguishes a different reading in the same frame, conflicting identities and unmarked legacy records. A matching timestamp supports identification of the view only. Delivery, execution and a change in game state each require separate evidence.
 
-## R287 的增量
+### R286 verification
 
-相对 R286，更新 18 个 C# 文件，其中 7 个为新增文件。协议仍为 0.6.20。以下变化针对成功回执的附加说明，没有引入新的游戏命令。
+- The development copy passed 6,384 unit tests, 20,589 audit controls and strict checks of 4,459 field locations. No fallback values required removal.
+- Dispatch tests used an in-memory transport. A price change while waiting, substitution of an equally priced proposal and a submission through another entry point after a failed edit all produced zero game requests. A valid inspection followed by submission produced one serialized request. The test ended when the simulated receiver got the request.
+- Replaying 144 archived actions from turns 70–71 yielded the same execution verdicts and normalized feedback as R285. Earlier samples of 6 approaches, 8 retreats and 6 surrender actions also matched across both versions. The original delivery verdicts stand.
+- All 179 historical calls across three samples from turns 66–71 remained unmarked. The 8 core audit tables in each sample matched R285. Synthetic timing checks in an isolated recorder matched all 6 opening player views to their readings. A different seat, an observation number of zero or conflicting times failed the checks.
+- R286 had no new live match. Live verification still requires a proposal replacement, a switch to defense during an approach and a retreat spanning turns. Offline comparisons awarded no additional credit for historical targets, delivery or battle outcomes.
 
-### 自动探索与手动行军
+## R287 changes
 
-- 手动下令后，若自动探索由开转关、同一军队有实际位移且所选目标仍在途，回执可以同时显示两次位置和移动力。每帧用自己的速度上限。跨越海陆时，不把两次可用移动力之差解释为这一步的消耗。
-- 若军事面板给出位置，地图标记却无法确认，提示复核两处读数。目的地仍在途时不报告抵达。只有接收新路线、军队仍在原格的情况，单独报告设置变化和未位移。
-- 开启自动探索时，如果本席两次看到同一军队停留在原格、原目的地仍活动且可续行，提示原目的地仍在。只有候选增援身份不会判为已参战。战斗身份冲突、名单不全、视野消失和目标变更都会阻止这条提示。
-- 回执中原有的经济变化、海况和其他附加说明继续保留。遇到无法按普通移动格式核验的复合消息，跳过新增的两帧对照。审计器核对附加内容、命令与回执身份、观察时点及后续收件。未带附加内容的旧记录沿用原判。
+R287 updated 18 C# files relative to R286, including 7 new files. The protocol stayed at 0.6.20. This revision adds detail to successful receipts without introducing new game orders.
 
-### R287 的验证范围
+### Automatic exploration and manual marches
 
-- 开发副本通过 6,405 项单元测试、20,812 项审计控制，以及 4,462 个字段位置的严格检查。没有必须清除的替代值。
-- 第 36–71 回合的 17 段封存资料中，重放 115 笔移动和 11 笔自动探索设置。相对 R286，126 笔执行判定一致。6 笔反馈按预期补充信息，其他 120 笔保持一致。这里比较的是两版校验和格式化结果。
-- 6 笔补充反馈在隔离内存中与原有观察和命令配对。6 条均通过，24 条篡改时点、数值、重复文本或结尾的反例均被拒绝。这些合成回执没有发给实机模型。
-- 第 48–50、64–65 和 70–71 回合各复核 11 份审计表，未改写历史结果。不同载入之间只能对照有记录的离散观察。一次续行可涉及多支军队，后续抵达不会改写初始订单的在途状态。
-### R287 后续实机验证
+- After a manual order, if automatic exploration switches off, the same army moves and its requested destination remains active en route, the receipt can show both positions and both movement point readings. Each frame uses its own speed limit. When an army crosses between land and sea, the difference in available movement points cannot establish the cost of that step.
+- If the military panel reports a position that the map marker cannot confirm, the receipt asks the player to check both readings. It avoids reporting arrival while the route is still active. If the army has received a new route but remains on its original tile, the receipt separates the setting change from the lack of movement.
+- When automatic exploration switches on, the receipt can flag an existing destination if both readings show the same army on its original tile with the same active route and permission to continue. Being a reinforcement candidate alone does not count as participation. Conflicting battle identities, an incomplete roster, lost visibility or a changed target suppress this hint.
+- Existing economic updates, sea conditions and other notices remain intact. Compound messages that fail the standard movement format checks omit the extra two-frame comparison. The audit checks the added text, order and receipt identities, observation times and subsequent delivery. Older records without the added text keep their original verdict.
 
-完成封存后，R287 从既有续档运行了第 72 和 73 回合。三个在局席位发起 37 次模型调用，均在首次请求成功并核实返回的模型。107 次工具调用中有 97 次在同一阶段存在同席下一问，97 段正文均逐字匹配。其余 10 次没有后续收件样本。
+### R287 verification
 
-- 发往游戏的 22 笔指令全部确认执行，目标与具体反馈均可核对。20 笔满足观察时点对齐要求，10 笔还满足整帧无排除项的条件。单城投入与共享项目总投入属于两个统计层级，17 条原始差异继续保留。
-- 一次奇观认领在下单前被拒绝，模型收到明确原因。两次接敌预览没有确认可用路线，没有发出攻击。该批次的两个范围面板分别列出 26 和 92 个候选格，坐标摘要与本席可见范围均已复核。范围结果只描述移动候选。
-- 该窗口没有新的军事、战斗或外交订单，不能验证实战结算或条约执行。第 74 回合用作下一次续档。工程验证不计作完整战局或正式研究样本。
+- The development copy passed 6,405 unit tests, 20,812 audit controls and strict checks of 4,462 field locations. No fallback values required removal.
+- Replays covered 115 moves and 11 automatic exploration settings across 17 archived samples from turns 36–71. All 126 execution verdicts matched R286. The expected detail appeared in 6 receipts. The other 120 were unchanged. This comparison covered validation and formatting in both versions.
+- In isolated memory, the 6 revised receipts were paired with their original observations and orders. All 6 passed. The audit rejected all 24 negative cases with altered timestamps, changed values, duplicate text or altered endings. No live model received these synthetic receipts.
+- The audit rechecked 11 tables for each of turns 48–50, 64–65 and 70–71 without changing past results. Across separate game loads, only the recorded observations can be compared. One continuation may cover multiple armies. A later arrival leaves the initial order's in-transit status intact.
 
-## R288 的增量
+### R287 live verification
 
-相对 R287 更新 52 个 C# 文件，其中新增 17 个，协议维持 0.6.20。保留现有订单名、参数和共享数据契约。
+After archival, R287 resumed an existing save for turns 72 and 73. The three active seats made 37 model calls. All succeeded on the first attempt, and the returned model identity was verified for each call. Of 107 tool calls, 97 had a subsequent request from the same seat in the same phase. All 97 bodies matched exactly. The remaining 10 had no subsequent delivery sample.
 
-### 军事与行军
+- All 22 orders sent to the game had confirmed execution, verifiable targets and specific feedback. Of those, 20 met the observation timing requirements and 10 also met the complete-frame requirement with no exclusions. City contributions and shared project totals describe different levels of progress. The audit retains all 17 raw discrepancies.
+- One wonder claim failed before dispatch and the model received the reason. Neither of the two combat approach previews established a route. No attack was issued. The two range panels listed 26 and 92 candidate tiles. The audit checked the coordinate summaries and visibility for the requesting seat. These results describe movement candidates only.
+- The window contained no new military, combat or diplomatic orders. It cannot validate combat resolution or treaty execution. Turn 74 served as the next resume point. This engineering check covers neither a complete match nor a formal research sample.
 
-- 取消或续行前，主机复核军队身份、位置、成员、目的地和可续行集合。取消其中一军后，只有紧邻的已核实回执和原来明确选定的剩余对象才能沿用选择。不会擅自改写军队名单。
-- 桥首次读到命令时保存所选军队的路线与成员，在原生命令投递前再次读取。投递检查不会等待快照锁。忙时在原时间窗内重新核对，仍只允许投递一次。两次读数之间先变后还原的状态，以及请求抵桥前的变化，仍可能无法检出。
-- 面板分开说明范围查询、寻路和接敌预览使用的回合上限。只有原请求与当时可见对象相符，才显示明确指定的终点选项。A* 搜索成功后，玩家通行条件仍然生效。
+## R288 changes
 
-### 战斗与外交
+R288 updated 52 C# files relative to R287, including 17 new files. The protocol stayed at 0.6.20. Order names, parameters and shared data contracts remained unchanged.
 
-- 报告区分增援受理和实际参战。攻城状态尚未落定时，不提前宣布占领。双军预览分别绑定己方军队与所请求的上限，避免把相邻工具调用的参数带入提示。
-- 主机复查 12 种外交回复，核对对方、条款、报价和强制答复状态。撤回己方诉求后，剩余条款仍须与原先核对的内容相符。切换条约类别、同价换目标或同一答复待核时，不能沿用旧授权。
-- 审计器用收发双方的记录核对战报、外交附注和预览。后见战场只在本席可见主军、对应战报和本席原生记录一致时附上防方对照。笔记后单独请求结束回合时，只有同席紧邻、全窗唯一且正文一致的回显才可补充决策时钟。该时钟不授予执行权限。
+### Armies and marches
 
-### R288 的验证范围
+- Before cancellation or continuation, the host checks army identity, position, membership, destination and which armies can continue. After cancelling one army's route, the host can reuse the original selection only for the explicitly selected remaining armies and only with a verified receipt from the immediately preceding action. It never silently changes the army list.
+- The bridge records the selected armies' routes and members when it first reads an order and checks them again just before native dispatch. The dispatch check never blocks on the snapshot lock. If the lock is busy, the bridge rechecks within the original time window and still permits only one dispatch. Changes before the order reaches the bridge and changes reversed between the two readings can escape detection.
+- Panels distinguish the turn limits for movement range, pathfinding and combat approach previews. Explicit destination options appear only when the original request matches the objects visible at the time. A successful A* search still leaves player access restrictions in force.
 
-- 私有工程通过 6,508 项单元测试、21,192 项审计检查、4,475 个字段位置的严格检查。6 组战雾对照保持字节一致，故意引入信息泄漏的反例全部被拒绝。另有 8 份历史记录中的 36 帧通过核验。
-- 在同一批 6 组封存资料上比较两版审计器，涉及 660 笔订单。执行和目标判定均未改变，目标与具体反馈齐全的订单从 593 笔增至 594 笔。新增一笔源于旧战斗反馈中的提示行得到核验。另有一条带回合计数的只读预览得到匹配，仍然没有确认接敌。
-- 6 次接近攻击后首次可见的战场主军、两条外交附注和一条己方战报作为后续证据单列，历史计数保持原样。原始记录中的缺项和严格审计未决项仍在。R288 仅完成离线验收，尚未获得本版自然对战样本。
+### Combat and diplomacy
 
-## 入库处理
+- Reports distinguish acceptance of a reinforcement order from actual participation. An unresolved siege does not establish occupation. When previewing two armies, each preview keeps its own requesting army and requested limit, preventing parameters from adjacent calls from leaking into the hint.
+- The host rechecks 12 diplomatic replies against the counterpart, terms, price and mandatory response status. After withdrawing a demand, the remaining terms must still match those reviewed. A changed treaty category, an equally priced replacement target or a pending result for the same reply prevents reuse of the earlier authorization.
+- The audit compares sender and recipient records for battle reports, diplomatic notices and previews. A later battlefield gains a separate defender comparison only if the main army visible to the seat, the matching battle report and the seat's native record agree. When a separate end-turn request follows a note, the audit may add a decision timestamp only for an immediately adjacent, same-seat echo that is unique across the entire window and matches the body exactly. This timestamp grants no execution authority.
 
-- 初始版本对称处理。保留全部 C#、C++ 源码和项目文件，以及网页源文件、玩家手册、原生工具、必要的静态审计表和无凭据示例。少量生成表统一了异常换行。
-- 将中转域名与原机专用目录替换为占位符或相对路径，移除绑定特定磁盘的 CLI 查找分支。脱敏测试通过合成值验证凭据遮盖。测试中出现的文件类型、模拟路径和历史断言不包含存档内容。
-- 不带入实机配置、场景计划、直播数据、原始交接材料、自动部署和进程控制脚本。部分历史集成测试仍引用这些外部输入，缺少前置材料时应注明未执行。
-- 额外纳入项目保护入口、独立构建任务、发布范围检查和维护文档。此处的标签用于比较源码，不能代替原始包字节校验或对新副本的完整构建验收。
+### R288 verification
 
-`FormalResearchGate=false`。此文档只描述导入来源，当前对战的状态以独立现场记录为准。
+- The private build passed 6,508 unit tests, 21,192 audit checks and strict checks of 4,475 field locations. All 6 fog-of-war comparisons were byte-identical. The checks rejected every deliberately introduced leak. Verification also covered 36 frames from 8 historical records.
+- Both audit versions examined the same 6 archives covering 660 orders. Execution and target verdicts stayed unchanged. The count with both target evidence and specific feedback rose from 593 to 594 after verification of a notice line in an earlier combat receipt. One additional read-only preview with a turn count matched, without confirming engagement.
+- Separate follow-up evidence records the first visible main armies after 6 approach attacks, two diplomatic notices and one report for the player's own side. These entries leave historical totals unchanged. Gaps in the original records and unresolved strict checks remain. R288 completed offline acceptance only. No live sample was available for this revision.
+
+## R289 changes
+
+R289 keeps protocol 0.6.20. A military inspection can resolve an unambiguous `army:<id>` selector for a currently owned formation. The receipt binds both the issued selector and the roster entry. A movement rejection distinguishes missing path information from a confirmed failure. The Bridge verifies the selected defender and destination, rejects contradictory aliases and checks that stationary orders carry no movement options.
+
+A mandatory battle decision takes precedence over passive waiting. The runner rechecks each seat after it enters the concurrency window. Expiry before the first request spends no response or wake opportunity. Negotiation choices are reviewed against the current buttons before dispatch. Construction and culture menus distinguish current availability, prices and requirements.
+
+The desktop tools and development guides use English. The public mirror also updates the synthetic checks for the English broadcast and price labels. Those two test-only corrections follow the private package. Stored multilingual inputs remain valid. The local Chinese spectator and its generated maps were kept separate from this release.
+
+### R289 verification
+
+- The private candidate passed 6,547 unit checks, 21,201 transfer controls, 47 scenario checks, 46 observer checks and 65 native checks. The native executable was reused after verifying all 59 source files against the previous release. The managed components were rebuilt.
+- Strict fallback review covered 4,482 sites with no unresolved or stale exceptions. Six fog-of-war comparisons covered 24 seat trials and rejected the deliberately altered controls. The historical check passed 36 frames from eight older runs. Historical replay gives no same-version live credit.
+- All five release checks passed before installation and again with the installed components. A named checkpoint was loaded into a new process at the same turn. Four empire summaries, 16 territory records, eight armies and seven settlements agreed across the handoff. The new load started with separate model memory.
+- The first two complete turns after the upgrade recorded 105 provider responses and 52 applied game actions, with no rejected or pending game actions in that interval. The two opening comparisons covered 144 selected values and 1,332 player-visible or previously explored tile records. These are cross-checks of player views against the observer and overview. No independent native sample was attached to those turns.
+- Recovery guidance for display labels, gift drafts and changing reserve permissions still requires separate checks. This sample does not establish end-game coverage or a project-wide completion percentage. The formal research gate remains closed.
+
+The public release checker runs in Node.js and verifies the index and reachable history. The public checkout omits local build inputs, active providers, saved games, telemetry and test records. A new checkout needs its own build and runtime checks.
+
+## Import policy
+
+- Both initial versions received the same treatment. The import kept all C# and C++ source and project files, web sources, player manuals, native tools, necessary static audit tables and credential-free examples. A few generated tables had irregular line endings normalized.
+- Placeholders or relative paths replaced the relay domain and machine-specific directories. The import removed a CLI lookup branch tied to a particular drive. Redaction tests use synthetic values to check credential masking. File types, simulated paths and historical assertions in tests contain no save data.
+- The import excludes live settings, scenario plans, live streams, original handoff material, automatic deployment scripts and process control scripts. Some historical integration tests still reference external inputs. Mark them as unrun if the prerequisites are missing.
+- The repository also includes the project guard, an independent build task, release scope checks and maintenance documentation. Tags support source comparisons. Original archive verification still requires checking the package bytes, and a fresh checkout still needs its own full build verification.
+
+`FormalResearchGate=false`. This document covers imported sources and their provenance. Separate live records determine the state of an ongoing match.

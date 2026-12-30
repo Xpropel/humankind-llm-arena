@@ -30,8 +30,9 @@ public sealed partial class EmpireTurnToolSession
         if (view.Meta.MandatoryTurnBlockers != null &&
             view.Meta.MandatoryTurnBlockers.Any(b => b != null && !string.Equals(b.Category, "ActiveBattle", StringComparison.OrdinalIgnoreCase)))
             return false;
-        var wakeItems = MandatoryDecisionService.EvaluateSameTurnWakeUpItems(view);
-        if (wakeItems.Any(w => !string.Equals(w.Category, "ActiveBattle", StringComparison.OrdinalIgnoreCase)))
+        // A raw ActiveBattle marker can mean waiting on an opponent. A viewer
+        // decision still takes priority, even on a second battle with AI tactics.
+        if (MandatoryDecisionService.EvaluateSameTurnWakeUpItems(view).Count != 0)
             return false;
         var battles = view.Military?.ActiveBattles;
         if (battles == null || battles.Count == 0)

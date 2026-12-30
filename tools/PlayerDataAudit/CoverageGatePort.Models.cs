@@ -249,11 +249,15 @@ public static partial class CoverageGatePort
         throw new InvalidDataException("unterminated JSON array");
     }
 
-    internal static List<Dictionary<string, string>> ParseCsvWithHeader(string csvText)
+    internal static List<Dictionary<string, string>> ParseCsvWithHeader(string csvText) =>
+        ParseHeaderRows(csvText, fieldReport: false, out _);
+
+    private static List<Dictionary<string, string>> ParseHeaderRows(string csvText, bool fieldReport, out bool archived)
     {
         var rows = ParseCsvRows(StripBom(csvText));
         Require(rows.Count >= 1, "empty CSV");
         var header = rows[0];
+        archived = fieldReport && AuditReportLabels.NormalizeColumns(header);
         var result = new List<Dictionary<string, string>>(Math.Max(0, rows.Count - 1));
         for (int r = 1; r < rows.Count; r++)
         {

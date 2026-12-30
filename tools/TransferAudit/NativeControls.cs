@@ -92,6 +92,16 @@ internal sealed partial class Trial
             "MP=`3.0/4.0` (`75%`), Str=`10`, Upkeep=`0/t`, CanWater=`False`, AutoExplore=`False`, Locked=`False`";
         checks.Clear();CheckPlayerArmyPage(card,summary,null);
         verify(checks.Count>=11 && checks.All(c=>c.Status=="Match"),"21.bound-army-page");
+        var focused=Change(card,n=>n["ArgumentsJson"]=JsonSerializer.Serialize(new{tab="military",targetId="army:821"}));
+        checks.Clear();CheckPlayerArmyPage(focused,summary,null);
+        verify(checks.Count>=11 && checks.All(c=>c.Status=="Match"),"R289.own-army-card");
+        checks.Clear();CheckPlayerArmyPage(Change(focused,n=>n["Delivery"]!["ArmyPanel"]!["Rows"]![0]!["Id"]=822),summary,null);
+        verify(checks.Single().Status=="Mismatch","R289.issued-army-mismatch");
+        foreach(var invalid in new[]{"822","army:822","army:0821","army:821:1","army:0","army:"}){
+            var wrong=Change(card,n=>n["ArgumentsJson"]=JsonSerializer.Serialize(new{tab="military",targetId=invalid}));
+            checks.Clear();CheckPlayerArmyPage(wrong,summary,null);
+            verify(checks.Single().Status=="Mismatch","R289.invalid-army-card-"+invalid);
+        }
         checks.Clear();CheckPlayerArmyPage(Change(card,n=>n["Delivery"]!["ArmyPanel"]!["Viewer"]=3),summary,null);
         verify(checks.Single().Status=="Mismatch","21.foreign-panel");
         checks.Clear();CheckPlayerArmyPage(card,summary.Replace("3.0/4.0","4.0/4.0").Replace("75%","100%"),null);

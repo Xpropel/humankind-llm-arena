@@ -103,5 +103,23 @@ namespace HumankindArena.PlayerScope
             foreach (var key in keys) if (p.ContainsKey(key))
                 throw new PlayerInputError($"'{key}' does not apply to the selected order.");
         }
+
+        // The caller has already required targetGuid. Older selections can also
+        // name that defender or pin its tile. Neither field can redirect an attack.
+        internal static int? AttackTile(IDictionary<string,string> p,ulong targetGuid,int? selected)
+        {
+            if (p.TryGetValue("targetArmyGuid",out var other) && Guid(other,"targetArmyGuid")!=targetGuid)
+                throw new PlayerInputError("Conflicting defender IDs. No order sent.");
+            if (!p.ContainsKey("targetTileIndex"))return selected;
+            int tile=NonNegative(p,"targetTileIndex");
+            if (selected.HasValue && selected.Value!=tile)
+                throw new PlayerInputError("Conflicting target tiles. No order sent.");
+            return tile;
+        }
+
+        // Explicit false is also a path choice. A stationary order never queries a path.
+        internal static void ForbidRoute(IDictionary<string,string> p) =>
+            Forbid(p,"maxTurns","forcedPenultimateTile","acceptFriendlyAtDestination","acceptHostileAtDestination",
+                "oneStepBeforeDestinationMustBeStoppable","lastTransitionShouldNotEmbarkOrDisembark","acceptDirectTransition");
     }
 }

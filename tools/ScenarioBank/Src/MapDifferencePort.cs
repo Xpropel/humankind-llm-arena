@@ -265,7 +265,7 @@ public static class MapDifferencePort
         Check(SeedHidden(new JsonObject { ["WorldSeed"] = 0, ["BridgeVersion"] = "0.6.16" }), "legacy 0.6.16 zero seed allowed");
         Check(!SeedHidden(new JsonObject { ["BridgeVersion"] = "0.6.20" }), "missing WorldSeed rejected");
         Check(!SeedHidden(new JsonObject { ["WorldSeed"] = 0, ["BridgeVersion"] = "0.6.16\n" }), "trailing newline version rejected");
-        string ascii = EnsureAsciiJson(new JsonArray(new JsonObject { ["DistrictName"] = "a<>&+'中文", ["n"] = 1 }));
+        string ascii = EnsureAsciiJson(new JsonArray(new JsonObject { ["DistrictName"] = "a<>&+'\u4e2d\u6587", ["n"] = 1 }));
         Check(ascii == "[{\"DistrictName\":\"a<>&+'\\u4e2d\\u6587\",\"n\":1}]", "EnsureAsciiJson Python parity: " + ascii);
         Check(IsTruthyNode(JsonValue.Create("army")) && IsTruthyNode(JsonValue.Create(true)) && !IsTruthyNode(JsonValue.Create(0)), "IsTruthyNode parity");
         Console.WriteLine("[PASS] MapDifferencePort self-test: 8 checks passed");

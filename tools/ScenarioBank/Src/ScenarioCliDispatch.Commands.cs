@@ -337,7 +337,7 @@ public static partial class ScenarioCliDispatch
     private static int RunStudio(string[] args, string repoRoot)
     {
         string? indexPath = null, outPath = null, presets = null, watchFile = null;
-        string name = "原局";
+        string name = "Original";
         var branches = new List<(string Label, string IndexPath)>();
         for (int i = 0; i < args.Length; i++)
         {

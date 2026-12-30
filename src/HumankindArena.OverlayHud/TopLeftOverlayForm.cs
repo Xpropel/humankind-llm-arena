@@ -56,11 +56,11 @@ public sealed partial class TopLeftOverlayForm : Form
 
     private static readonly (InspectorTabKind Tab, string Label)[] InspectorTabs =
     {
-        (InspectorTabKind.EmpireState, "帝国国情"),
-        (InspectorTabKind.Reasoning, "思考推理"),
-        (InspectorTabKind.CommandDiagnostics, "指令诊断"),
-        (InspectorTabKind.MemoryAndDiplomacy, "备忘电报"),
-        (InspectorTabKind.RawPromptAndResponse, "原始I/O")
+        (InspectorTabKind.EmpireState, "Overview"),
+        (InspectorTabKind.Reasoning, "Reasoning"),
+        (InspectorTabKind.CommandDiagnostics, "Actions"),
+        (InspectorTabKind.MemoryAndDiplomacy, "Notes & mail"),
+        (InspectorTabKind.RawPromptAndResponse, "Raw I/O")
     };
 
     private readonly LiveArenaStateTracker _tracker;
@@ -99,6 +99,9 @@ public sealed partial class TopLeftOverlayForm : Form
     // Clickable hit regions rebuilt on each paint
     private readonly List<HitRegion> _hitRegions = new();
     private string? _hoveredKey;
+
+    // Let Windows substitute glyphs for localized game names and archived text.
+    private const string UiFontFamily = "Segoe UI";
 
     // DPI-scaled GDI fonts
     private float _cachedFontScale = -1f;
@@ -159,7 +162,7 @@ public sealed partial class TopLeftOverlayForm : Form
             ControlStyles.ResizeRedraw,
             true);
 
-        _detailBoxFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
+        _detailBoxFont = new Font(UiFontFamily, 9.5f, FontStyle.Regular);
         _detailBox = new RichTextBox
         {
             ReadOnly = true,
@@ -298,7 +301,7 @@ public sealed partial class TopLeftOverlayForm : Form
             SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpFrameChanged);
         }
         Opacity = _clickThrough ? 0.84 : 0.93;
-        ShowToast(_clickThrough ? "已开启鼠标穿透 (按 F6 恢复点击)" : "已恢复交互点击模式");
+        ShowToast(_clickThrough ? "Click-through on. Press F6 to interact again." : "Click-through off. Controls are active.");
         Invalidate();
     }
 
@@ -465,7 +468,7 @@ public sealed partial class TopLeftOverlayForm : Form
     {
         if (_currentBundle == null) return;
         if (!_currentBundle.TabTexts.TryGetValue(_activeTab, out string? text))
-            text = "(暂无数据)";
+            text = "(No data available)";
 
         if (!string.Equals(_detailBox.Text, text, StringComparison.Ordinal))
         {

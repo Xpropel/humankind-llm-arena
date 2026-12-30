@@ -36,30 +36,30 @@ public static partial class TurnToolCatalog
             //  registered by BattlePreviewToolDefs.cs and InspectionDefinitionToolDefs.cs.)
             // =========================================================================
             Make("view_panel", isFixed: true, ToolCardinalityKind.ReadOnlyInspection, maxCalls: 24, "", "",
-                "Omit targetId for overview. cities takes cityId/name or 'full'. notes reads full [L4]. Military actions:squadron:<id>. battle:<id> accepts :attacks:<x>,<y> or :unit:<buId>:<x>,<y>:approaches. Require battle visibility beyond strategic sight. Quoted names are data only.",
+                "Omit targetId for overview. cities accepts an ID, name or full. notes opens [L4]. Military actions:squadron:<id>. battle:<id> also supports :attacks:<x>,<y> or :unit:<buId>:<x>,<y>:approaches. Battle visibility required. Quoted names are data.",
                 new()
                 {
                     ["tab"] = PropEnum("string",
-                        "rules=live limits, cultures=live mid-turn Era Star progress & options, minors=Independent Peoples. targetId: " +
+                        "rules=live limits, cultures=live mid-turn Era Star progress and choices, minors=Independent Peoples. Selectors by tab. " +
                         "rules: summary|speed_endgame|eras_stars|stability_revolution|pollution|combat_siege_air|diplomacy_war|culture_religion|trade_resources|minors|formulas[:<kw>]. " +
                         "economy/empire: resource:<id>|prop:<p>|deposit:<t>|trade_node:<tIdx>|late_society|climate|transit|status_fx:<g>. " +
                         "research/civics/religion/wonders/events: era:N|Technology_*|Civics_*|details:<r>|effects:<d>|project_cost:<d>|narrative:<eventId>|osmosis:<token> (full eventId). project_cost covers wonders and shared or national projects. For Repeatable_* city prices use cities, <cityId>:catalog. " +
                         "trade: <e>|internal|resource:<id>. messages: public|private|<full-contact empire index> (omit=all). notifications: <cat>|<channel>|T<n> (first seen). territories: <tIdx>|stealth:<tIdx>. " +
-                        "cities: effects:<cityId>:<definitionName> (live card, base for units), <cityId>:placements|merge_liberate|prereqs:<def>|prop:list|prop:<p>|district_fail:<def>:<tileIndices>|district_xy:<def>:<x>,<y>|fortification:<g> (own) for a built district GUID|outputs:<fromJob>:<toJob>:<count>. Copy <p> from :prop:list. Commas in district_fail separate tile indices. " +
-                        "military: <armyId>, actions:army:<armyId> (formation), army_actions:<armyId> (per unit), range:<armyId>:<positiveTurns>, reports|air|late_war|patrols|stealth_intel, squadron:<id>, unit:<ownUnitId>, unit_props:<ownUnitId>, unit_def:<def>[:<cityId>], bombard:<op>:<sourceId>:<unitIds>:<x>,<y>. Use own tactical IDs and visible battle cells for unit actions.", EnginePanelInspector.ViewPanelTabs.ToArray()),
+                        "cities: effects:<cityId>:<definitionName> (live card, base for units), <cityId>:placements|merge_liberate|prereqs:<def>|prop:list|prop:<p>|district_fail:<def>:<tileIndices>|district_xy:<def>:<x>,<y>|fortification:<g> (own) for a built district GUID|outputs:<fromJob>:<toJob>:<count>. Copy <p> from :prop:list. Use comma-separated tile indices. " +
+                        "military: <armyId> (own roster, digits), actions:army:<armyId> (formation), army_actions:<armyId> (per unit), range:<armyId>:<positiveTurns>, reports|air|late_war|patrols|stealth_intel, squadron:<id>, unit:<ownUnitId>, unit_props:<ownUnitId>, unit_def:<def>[:<cityId>], bombard:<op>:<sourceId>:<unitIds>:<x>,<y>. Use own tactical IDs and battle-visible cells.", EnginePanelInspector.ViewPanelTabs.ToArray()),
                     ["targetId"] = Prop("string",
-                        "cities: cityId|full|'cityId:catalog|infra|districts|units|projects|queue|overview|workforce|buyout|sites|damage|actions'. Add :compact for catalogs. catalog_effects:<cityId>:<definitionName> expands (+N more). Use exact current catalog keys and numeric city IDs. " +
+                        "cities: cityId|full|'cityId:catalog|infra|districts|units|projects|queue|overview|workforce|buyout|sites|damage|actions'. Add :compact for catalogs. catalog_effects:<cityId>:<definitionName> expands (+N more). Use current keys and numeric city IDs. " +
                         DiplomaticTargets.Template +
-                        " cultures: 'stars' | 'options', effects:<Faction>. military: wait for ContenderRound and your side's input before unit attack previews. During ContenderRoundAcknowledge read the roster. operations|previews, veterancy:<strategicUnitId> (live bridge; XP/Veterancy snapshot on unit:<id>), battle:<id>[:targets|:roster|:terrain|:support|:retreat|:instant[:assault|:sortie]|:unit:<buId>[:around|:targets|:<x>:<y>[:via:<x>:<y>]]]."),
-                    ["page"] = Prop("integer", "Omit for new tab/targetId. Follow next page=N only for the same panel. Army IDs and actions:army:<id> page separately.")
+                        " cultures: 'stars' | 'options', effects:<Faction>. military: preview attacks on your side's ContenderRound. Read the roster on ContenderRoundAcknowledge. operations|previews, veterancy:<strategicUnitId> (live bridge; XP/Veterancy snapshot on unit:<id>), battle:<id>[:targets|:roster|:terrain|:support|:retreat|:instant[:assault|:sortie]|:unit:<buId>[:around|:targets|:<x>:<y>[:via:<x>:<y>]]]."),
+                    ["page"] = Prop("integer", "Omit on a new target. Follow next page=N on the same tab and targetId.")
                 },
                 required: new[] { "tab" }),
 
             Make("read_manual", isFixed: true, ToolCardinalityKind.ReadOnlyInspection, maxCalls: 6, "", "",
-                "Read rules chapter 00..06 (pass full canonical ID, e.g. '06_action_tools_and_protocol_reference', not '06'; 00 = full charter). Pass page only when indicated.",
+                "Use the full chapter ID, e.g. '06_action_tools_and_protocol_reference', not '06'. Chapter 00 is the charter. Follow page hints.",
                 new()
                 {
-                    ["topic"] = PropEnum("string", "Full canonical chapter ID (e.g. '06_action_tools_and_protocol_reference', not '06').", ManualRepository.CanonicalTopics.ToArray()),
+                    ["topic"] = PropEnum("string", "Use '06_action_tools_and_protocol_reference', not '06'.", ManualRepository.CanonicalTopics.ToArray()),
                     ["page"] = Prop("integer", "1-based page.")
                 },
                 required: new[] { "topic" }),

@@ -18,16 +18,16 @@ public static class ReviewNativeRoutesPort
 {
     public static readonly string[] Header =
     {
-        "类型", "原生类", "静态证据", "桥构造", "同方法存在发单调用（非回执）", "桥引用", "玩家界面构造",
-        "光标或表现层构造", "调试或编辑器构造", "内置AI构造", "其他构造", "界面或光标引用", "原生校验",
-        "原生处理", "原生评估", "编辑器订单", "仅上帝模式可达的界面构造点", "带调试标记的方法构造点",
-        "其他界面构造点（待核非权限）", "效果提示异步构造点"
+        "Kind", "NativeClass", "StaticEvidence", "BridgeConstructors", "PostInSameMethodNotAReceipt", "BridgeReferences",
+        "UIConstructors", "CursorOrPresentationConstructors", "DebugOrEditorConstructors", "BuiltInAIConstructors", "OtherConstructors",
+        "UIOrCursorReferences", "NativeValidation", "NativeProcessing", "NativeEvaluation", "EditorOrder",
+        "GodModeOnlyUISites", "DebugMethodSites", "OtherUISitesForReview", "AsyncEffectPreviewSites"
     };
 
     public static readonly IReadOnlyDictionary<string, int> Expected =
         new Dictionary<string, int>(StringComparer.Ordinal) { ["Order"] = 313, ["Request"] = 98 };
 
-    public const string RuleHash = "14393281959fe4d8e4abe26e9b24dcd747fc22379029f225b7e02bc6ad0dcc90";
+    public const string RuleHash = "a1c2051feef99602ee7afb241e69b0e346aa5a379e78e0fcf273646de5f35993";
     public const string LegacyPythonRuleHash = "2b7a89447e943a5bf5b70dccf30ae4f20879b24c70ea591da704a207c6090da4";
     public const string LegacyPythonReviewCodeSha256 = "401d14139f1fa899928e6a722d4dce5fbbf67e2769eb1e6e9c5574d858b30495";
     public const string ManifestHash = "058a5a57914f6e9e932c8e2d79fe63eb22cdf2c802ed5063564e117e86afddcf";
@@ -99,7 +99,7 @@ public static class ReviewNativeRoutesPort
     public static string[] Origin(IReadOnlyDictionary<string, string> row)
     {
         var list = new List<string>();
-        foreach (string p in Labels(row["桥构造"]))
+        foreach (string p in Labels(row["BridgeConstructors"]))
         {
             int idx = p.LastIndexOf("@IL_", StringComparison.Ordinal);
             list.Add(idx >= 0 ? p.Substring(0, idx) : p);
@@ -154,7 +154,8 @@ public static class ReviewNativeRoutesPort
         byte[] raw = File.ReadAllBytes(path);
         Check(raw.Length > 0 && raw.Length <= 16 * 1024 * 1024, "unexpected_input_size");
         var parsed = ReviewFieldsPort.ReadCsvStrict(StrictUtf8.GetString(raw));
-        Check(parsed.Count > 0 && parsed[0].SequenceEqual(Header, StringComparer.Ordinal), "unexpected_header");
+        Check(parsed.Count > 0 && (parsed[0].SequenceEqual(Header, StringComparer.Ordinal) ||
+            parsed[0].SequenceEqual(AuditReportLabels.LegacyNative, StringComparer.Ordinal)), "unexpected_header");
         var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var kindCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int r = 1; r < parsed.Count; r++)
@@ -165,12 +166,12 @@ public static class ReviewNativeRoutesPort
                 Check(v.Length <= 32766 && !ControlCharRegex.IsMatch(v) && !IsUnsafeCell(v), "unsafe_or_multiline_cell");
             var row = new Dictionary<string, string>(Header.Length, StringComparer.Ordinal);
             for (int c = 0; c < Header.Length; c++) row[Header[c]] = data[c];
-            string name = row["原生类"], kind = row["类型"];
+            string name = row["NativeClass"], kind = row["Kind"];
             Check(!result.ContainsKey(name) && table.Types.ContainsKey(name) && Expected.ContainsKey(kind), "unknown_or_duplicate_type");
             Check(table.Types[name].Stamp == Stamp(row), "native_callers_changed");
-            string ed = row["编辑器订单"];
+            string ed = row["EditorOrder"];
             Check((ed == "False" || ed == "True") && (ed == "True") == name.StartsWith("EditorOrder", StringComparison.Ordinal), "invalid_editor_flag");
-            foreach (string key in new[] { "桥构造" }.Concat(Header.Skip(6).Take(5)).Concat(Header.Skip(16)))
+            foreach (string key in new[] { "BridgeConstructors" }.Concat(Header.Skip(6).Take(5)).Concat(Header.Skip(16)))
             {
                 string rawSites = row[key];
                 if (string.IsNullOrEmpty(rawSites)) continue;
@@ -178,100 +179,100 @@ public static class ReviewNativeRoutesPort
                 var set = new HashSet<string>(parts, StringComparer.Ordinal);
                 Check(set.Count == parts.Length && set.All(s => SiteRegex.IsMatch(s)), "invalid_constructor_site");
             }
-            Check(string.IsNullOrEmpty(row[Header[4]]) || !string.IsNullOrEmpty(row["桥构造"]), "post_without_constructor");
+            Check(string.IsNullOrEmpty(row[Header[4]]) || !string.IsNullOrEmpty(row["BridgeConstructors"]), "post_without_constructor");
             result[name] = row;
             kindCounts[kind] = kindCounts.TryGetValue(kind, out int kc) ? kc + 1 : 1;
         }
         Check(result.Count == table.Types.Count && Expected.All(kv => kindCounts.TryGetValue(kv.Key, out int kc) && kc == kv.Value), "type_set_changed");
-        return (result.Values.OrderBy(x => x["类型"], StringComparer.Ordinal).ThenBy(x => x["原生类"], StringComparer.Ordinal).ToList(), Sha256Hex(raw));
+        return (result.Values.OrderBy(x => x["Kind"], StringComparer.Ordinal).ThenBy(x => x["NativeClass"], StringComparer.Ordinal).ToList(), Sha256Hex(raw));
     }
 
     public static SourcePartition Source(IReadOnlyDictionary<string, string> row)
     {
-        string name = row["原生类"];
-        var ui = Labels(row["玩家界面构造"]);
-        ui.UnionWith(Labels(row["光标或表现层构造"]));
+        string name = row["NativeClass"];
+        var ui = Labels(row["UIConstructors"]);
+        ui.UnionWith(Labels(row["CursorOrPresentationConstructors"]));
         var god = Labels(row[Header[16]]);
         var debug = Labels(row[Header[17]]);
-        bool editor = row["编辑器订单"] == "True";
+        bool editor = row["EditorOrder"] == "True";
         var rem = new HashSet<string>(ui, StringComparer.Ordinal);
         rem.ExceptWith(god);
         rem.ExceptWith(debug);
         var expectedRem = editor ? new HashSet<string>(StringComparer.Ordinal) : rem;
         Check(god.IsSubsetOf(ui) && debug.IsSubsetOf(ui) && Labels(row[Header[18]]).SetEquals(expectedRem), "conflicting_site_partition");
-        string group = editor ? "编辑器" : ui.Count > 0 && god.SetEquals(ui) ? "全界面直接上帝" : god.Count > 0 ? "混合入口" : ui.Count > 0 ? "其他UI或光标" : "非UI";
-        if (group == "全界面直接上帝") Check(NativeRouteRulesPort.GodOnly.Contains(name), "unexpected_exclusive_site");
-        if (group == "混合入口") Check(NativeRouteRulesPort.Mixed.ContainsKey(name), "unexpected_mixed_site");
+        string group = editor ? "Editor" : ui.Count > 0 && god.SetEquals(ui) ? "All UI sites require GodMode" : god.Count > 0 ? "Mixed access" : ui.Count > 0 ? "Other UI or cursor" : "No UI or cursor";
+        if (group == "All UI sites require GodMode") Check(NativeRouteRulesPort.GodOnly.Contains(name), "unexpected_exclusive_site");
+        if (group == "Mixed access") Check(NativeRouteRulesPort.Mixed.ContainsKey(name), "unexpected_mixed_site");
         return new SourcePartition(ui, god, debug, group);
     }
 
     public static (string Tag, string Path, string Why) Decision(IReadOnlyDictionary<string, string> row, string group, bool originallyBuilt)
     {
-        string name = row["原生类"];
-        if (row["类型"] == "Request")
+        string name = row["NativeClass"];
+        if (row["Kind"] == "Request")
         {
             if (name == "RequestSimulationEventEffectsMultipleEvaluations" &&
                 (!originallyBuilt || !Origin(row).SequenceEqual(new[] { "HumankindLLMBridge.OrderExecutor.InspectCurrentLegacyTooltip" }, StringComparer.Ordinal)))
-                return ("求值路径待核", "禁止通用求值", "必须核对本席已获传承菜单及完整顺序。");
+                return ("Evaluation requires review", "No general evaluation", "Verify the acting seat's entire menu of earned legacy traits and its order.");
             if (name == "StealthTerritoryDetectionDetailsRequest" &&
                 (!originallyBuilt || !OwnerCountsEqual(Owners(Origin(row)), Owners(new[] { "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass95_0.<InspectTerritoryStealthPreview>b__0" }))))
-                return ("地针路径待核", "禁止通用求值", "必须核对本席可用的领土地针。");
+                return ("Territory pin requires review", "No general evaluation", "Verify the territory pin available to this seat.");
             if (NativeRouteRulesPort.Requests.TryGetValue(name, out var rq)) return rq;
             Check(originallyBuilt, "request_missing_review");
-            return ("请求构造待验", "按本席入口复核", "桥有构造。不能仅凭 Request、处理器或求值函数认定只读、可见、安全或已开放。");
+            return ("Request constructor requires review", "Check this seat's entry point", "The bridge constructs this request. A request, handler or evaluator alone cannot establish visibility, safety, read-only behavior or permission.");
         }
-        if (group == "编辑器") return ("编辑器", "禁止开放", "编辑器原生类型。调试和编辑工具不属于实验席。");
-        if (group == "全界面直接上帝")
-            return ("上帝模式", "禁止开放", "所有已见界面构造均需上帝模式。" + (name == "OrderBattleInstantResolve" ? "普通 instant 为个人偏好 OrderBattleSetInstantResolve。" : string.Empty));
-        if (NativeRouteRulesPort.Restricted.TryGetValue(name, out var rWhy)) return ("调试或教学", "禁止开放", rWhy);
-        if (NativeRouteRulesPort.Auto.TryGetValue(name, out var aWhy)) return ("自动回执或同步", "原生自动处理", aWhy);
-        if (NativeRouteRulesPort.Session.TryGetValue(name, out var sWhy)) return ("主持或会话", "玩家工具不开放", sWhy);
+        if (group == "Editor") return ("Editor", "Access prohibited", "This native type belongs to the editor. Research seats cannot use debug or editing tools.");
+        if (group == "All UI sites require GodMode")
+            return ("GodMode", "Access prohibited", "All observed UI constructor sites require GodMode." + (name == "OrderBattleInstantResolve" ? " The normal instant option records a personal preference via OrderBattleSetInstantResolve." : string.Empty));
+        if (NativeRouteRulesPort.Restricted.TryGetValue(name, out var rWhy)) return ("Debug or tutorial", "Access prohibited", rWhy);
+        if (NativeRouteRulesPort.Auto.TryGetValue(name, out var aWhy)) return ("Automatic acknowledgement or sync", "Handled by the game", aWhy);
+        if (NativeRouteRulesPort.Session.TryGetValue(name, out var sWhy)) return ("Host or session", "Unavailable to player tools", sWhy);
         if (name == "OrderChangeNotificationStatus")
         {
             if (originallyBuilt && Origin(row).SequenceEqual(new[] { "HumankindLLMBridge.OrderExecutor.DismissBattlePin" }, StringComparer.Ordinal))
-                return ("受限战报收起", "acknowledge_report", "只允许本席收到的战后图钉。核对完整通知、唯一战斗和本席的临时报告凭证，原生仅写 Dismissed。无通用状态、已读、叙事、标志或其他玩家的选项。");
-            return ("手动与自动通知", "禁止直接写状态", "手动收起、标为已读及自动事件共用状态写入。校验仅核通知编号存在，不能代替 resolve_event 或报告确认。");
+                return ("Dismiss a specific battle report", "acknowledge_report", "Only the recipient can dismiss a battle report pin. Verify the full notification, unique battle and temporary report token for this seat. Only Dismissed may be written. General status, read flags, narrative events and other seats are excluded.");
+            return ("Manual and automatic notifications", "Direct status writes prohibited", "Dismissal, marking as read and automatic events share a status write. Validation checks only that the notification ID exists. It cannot replace resolve_event or report acknowledgement.");
         }
-        if (NativeRouteRulesPort.Equivalents.TryGetValue(name, out var eq)) return ("另有显式路径", eq.Path, eq.Why);
+        if (NativeRouteRulesPort.Equivalents.TryGetValue(name, out var eq)) return ("Explicit alternative", eq.Path, eq.Why);
         if (name == "OrderGoToAndSettle")
-            return ("已定位玩家路径", "goto_and_settle", "原可见地格路径与 PostRememberedSettlement 互斥。后者要求本席已探索、当前不可见、完整属军和原生组合光标。无法确认时不发单，不返回隐藏地格的路径或原因。");
+            return ("Player route identified", "goto_and_settle", "The visible-tile route and PostRememberedSettlement are mutually exclusive. The latter requires an explored tile outside current vision, a complete owned army and the native combined cursor. If unconfirmed, send no order and reveal no hidden route or reason.");
         if (name == "OrderBattleContinueSiege")
-            return ("间接界面时机待核", "siege_command continue", "开关只退出战斗游标。Unbind 0045–0069 在等待围攻方首次行动时构造。校验通过不代表随时可提交。");
+            return ("Indirect UI timing requires review", "siege_command continue", "The toggle exits the battle cursor. Unbind 0045–0069 constructs the order while awaiting the besieger's first action. Successful validation does not authorize submission at other times.");
         if (NativeRouteRulesPort.Receipts.TryGetValue(name, out var rcWhy))
-            return ("已有受限回执", "原生展示回调优先", rcWhy + " 已有构造不证明需要玩家输入。");
-        if (NativeRouteRulesPort.Mixed.TryGetValue(name, out var mx)) return ("已定位玩家路径", mx.Path, mx.Why);
-        if (NativeRouteRulesPort.Manual.TryGetValue(name, out var mn)) return ("已定位玩家路径", mn.Path, mn.Why);
-        if (originallyBuilt) return ("桥与界面构造待验", "静态候选", "需核具体调用方、参战或所有权、同帧目标和原生回执。");
-        Check(group == "非UI", "missing_ui_review");
-        if (NativeRouteRulesPort.SystemInternal.Contains(name)) return ("引擎生命周期", "原生自动处理", "内部 AI、服务器或回合同步，无新增的玩家输入。");
-        if (!string.IsNullOrEmpty(row["调试或编辑器构造"]) || row["其他构造"].Contains("Automation.", StringComparison.Ordinal))
-            return ("非UI调试或测试", "禁止开放", "存在开发工具或测试构造，无普通触发证据。");
-        if (!string.IsNullOrEmpty(row["内置AI构造"])) return ("内置 AI", "不开放", "AI 专用调用不能作为普通玩家权限的依据。");
-        if (!string.IsNullOrEmpty(row["其他构造"])) return ("互操作待核", "不开放", "未见实际玩家调用，不能凭通用辅助方法开放。");
-        return ("无直接构造", "需复核", "当前程序集未见构造点，不排除反射或外部绑定。");
+            return ("Restricted acknowledgement", "Prefer the native presentation callback", rcWhy + " Construction alone does not establish a need for player input.");
+        if (NativeRouteRulesPort.Mixed.TryGetValue(name, out var mx)) return ("Player route identified", mx.Path, mx.Why);
+        if (NativeRouteRulesPort.Manual.TryGetValue(name, out var mn)) return ("Player route identified", mn.Path, mn.Why);
+        if (originallyBuilt) return ("Bridge and UI constructors require review", "Static candidate", "Verify the caller, participation or ownership, target in the same frame and native receipt.");
+        Check(group == "No UI or cursor", "missing_ui_review");
+        if (NativeRouteRulesPort.SystemInternal.Contains(name)) return ("Engine lifecycle", "Handled by the game", "Internal AI, server or turn synchronization requires no additional player input.");
+        if (!string.IsNullOrEmpty(row["DebugOrEditorConstructors"]) || row["OtherConstructors"].Contains("Automation.", StringComparison.Ordinal))
+            return ("Debug or test outside the UI", "Access prohibited", "Developer tools or tests construct this order. No evidence of an ordinary player trigger.");
+        if (!string.IsNullOrEmpty(row["BuiltInAIConstructors"])) return ("Built-in AI", "Unavailable", "An AI-only call cannot establish player permission.");
+        if (!string.IsNullOrEmpty(row["OtherConstructors"])) return ("Interop requires review", "Unavailable", "No player invocation found. A generic helper cannot authorize access.");
+        return ("No direct constructor", "Review required", "No constructor site found in the current assemblies. Reflection or external bindings remain possible.");
     }
 
     public static string ClassifySite(string name, string point, string group, HashSet<string> god, HashSet<string> debug, string kind)
     {
-        if (group == "编辑器") return "编辑器";
-        if (god.Contains(point)) return "直接上帝门控";
-        if (debug.Contains(point)) return "调试标记";
-        if (NativeRouteRulesPort.Restricted.ContainsKey(name) || point.Contains("Presentation.DefaultCursor.SpawnArmy@", StringComparison.Ordinal)) return "上级受限或教程";
-        if (NativeRouteRulesPort.Auto.ContainsKey(name) || NativeRouteRulesPort.Receipts.ContainsKey(name)) return "原生同步或展示";
-        if (NativeRouteRulesPort.Session.ContainsKey(name)) return "主持或会话";
-        if (name == "OrderBattleContinueSiege") return "关闭窗口触发，投票时机待核";
-        if (name == "OrderCancelChangeFaction" && point.Contains("FindInitiallyFocusedCardIndex", StringComparison.Ordinal)) return "界面初始化回调";
+        if (group == "Editor") return "Editor";
+        if (god.Contains(point)) return "Direct GodMode check";
+        if (debug.Contains(point)) return "Debug flag";
+        if (NativeRouteRulesPort.Restricted.ContainsKey(name) || point.Contains("Presentation.DefaultCursor.SpawnArmy@", StringComparison.Ordinal)) return "Upstream restriction or tutorial";
+        if (NativeRouteRulesPort.Auto.ContainsKey(name) || NativeRouteRulesPort.Receipts.ContainsKey(name)) return "Native sync or presentation";
+        if (NativeRouteRulesPort.Session.ContainsKey(name)) return "Host or session";
+        if (name == "OrderBattleContinueSiege") return "Window close triggers the action. Verify vote timing.";
+        if (name == "OrderCancelChangeFaction" && point.Contains("FindInitiallyFocusedCardIndex", StringComparison.Ordinal)) return "UI initialization callback";
         if (name == "OrderChangeNotificationStatus")
         {
-            if (point.Contains("UI.BattleAftermathPinsSubset.DismissBattleAftermath@", StringComparison.Ordinal)) return "本席战报图钉收起按钮";
-            if (point.Contains("Dismiss", StringComparison.Ordinal) || point.Contains("MarkAsRead", StringComparison.Ordinal)) return "收起或已读，禁止裸写";
-            return "关联界面状态，禁止裸写";
+            if (point.Contains("UI.BattleAftermathPinsSubset.DismissBattleAftermath@", StringComparison.Ordinal)) return "Dismiss button for this seat's report pin";
+            if (point.Contains("Dismiss", StringComparison.Ordinal) || point.Contains("MarkAsRead", StringComparison.Ordinal)) return "Dismiss or mark as read. Direct writes prohibited.";
+            return "Linked UI state. Direct writes prohibited.";
         }
-        if (name == "OrderEmpireReady" && point.Contains("UponCompletion", StringComparison.Ordinal)) return "原生完成回调";
-        if (NativeRouteRulesPort.Mixed.ContainsKey(name) || NativeRouteRulesPort.Manual.ContainsKey(name)) return "已定位普通路径";
-        if (name == "OrderDeclareAnyWar") return "隐式选择，保留显式替代";
-        if (kind == "Request") return NativeRouteRulesPort.Requests.TryGetValue(name, out var rq) ? rq.Tag : "请求构造待验";
-        return "构造待核";
+        if (name == "OrderEmpireReady" && point.Contains("UponCompletion", StringComparison.Ordinal)) return "Native completion callback";
+        if (NativeRouteRulesPort.Mixed.ContainsKey(name) || NativeRouteRulesPort.Manual.ContainsKey(name)) return "Ordinary player route identified";
+        if (name == "OrderDeclareAnyWar") return "Implicit choice. Keep explicit alternatives.";
+        if (kind == "Request") return NativeRouteRulesPort.Requests.TryGetValue(name, out var rq) ? rq.Tag : "Request constructor requires review";
+        return "Constructor requires review";
     }
 
     private static void Inc(Dictionary<string, int> d, string k) => d[k] = d.TryGetValue(k, out int v) ? v + 1 : 1;
@@ -288,52 +289,52 @@ public static class ReviewNativeRoutesPort
         var renumbered = new List<string>();
         foreach (var q in rows)
         {
-            string name = q["原生类"], kind = q["类型"];
-            bool built = !string.IsNullOrEmpty(q["桥构造"]);
+            string name = q["NativeClass"], kind = q["Kind"];
+            bool built = !string.IsNullOrEmpty(q["BridgeConstructors"]);
             var part = Source(q);
             var refEntry = table.Types[name];
             var (tag, path, why) = Decision(q, part.Group, refEntry.Built);
             bool drift = built != refEntry.Built;
             if (drift) veto.Add(name);
-            string status = drift ? "桥构造变化，原结论需复核" : "构造来源与审定版一致";
+            string status = drift ? "Bridge constructor added or removed. Review required." : "Constructor origins match the reviewed reference";
             string[] current = Origin(q);
             if (!drift && !current.SequenceEqual(refEntry.Owners, StringComparer.Ordinal))
             {
-                if (OwnerCountsEqual(Owners(current), Owners(refEntry.Owners))) { status = "仅闭包外层方法编号变化"; renumbered.Add(name); }
-                else { status = "桥构造方法或数量变化，需复核"; moved.Add(name); }
+                if (OwnerCountsEqual(Owners(current), Owners(refEntry.Owners))) { status = "Only enclosing method numbers changed"; renumbered.Add(name); }
+                else { status = "Bridge constructor callers or counts changed. Review required."; moved.Add(name); }
             }
-            string rawBuild = built ? "有桥构造" : "无桥构造";
+            string rawBuild = built ? "Bridge constructor present" : "No bridge constructor";
             var st = stats[kind];
             Inc(st.Groups, part.Group); Inc(st.Decisions, tag); Inc(st.ByBuild, rawBuild);
             (string Key, bool On)[] flags =
             {
-                ("原生类", true), ("有桥构造", built), ("同方法共现", !string.IsNullOrEmpty(q[Header[4]])), ("有UI或光标", part.Ui.Count > 0),
-                ("编辑器", part.Group == "编辑器"), ("含上帝构造点", part.God.Count > 0), ("全界面直接上帝", part.Group == "全界面直接上帝"),
-                ("编辑器含上帝标记", part.Group == "编辑器" && part.God.Count > 0), ("混合入口", part.Group == "混合入口"),
-                ("有调试方法标记", part.Debug.Count > 0), ("有异步映射", !string.IsNullOrEmpty(q[Header[19]])),
-                ("未构造非编辑器界面", !built && part.Ui.Count > 0 && part.Group != "编辑器"),
-                ("无界面且无桥构造", !built && part.Ui.Count == 0), ("有桥无UI", built && part.Ui.Count == 0)
+                ("NativeClass", true), ("Bridge constructor present", built), ("Post in the same method", !string.IsNullOrEmpty(q[Header[4]])), ("UI or cursor site", part.Ui.Count > 0),
+                ("Editor", part.Group == "Editor"), ("Has a GodMode site", part.God.Count > 0), ("All UI sites require GodMode", part.Group == "All UI sites require GodMode"),
+                ("Editor with a GodMode site", part.Group == "Editor" && part.God.Count > 0), ("Mixed access", part.Group == "Mixed access"),
+                ("Has a debug method", part.Debug.Count > 0), ("Has asynchronous effect mapping", !string.IsNullOrEmpty(q[Header[19]])),
+                ("Non-editor UI with no bridge constructor", !built && part.Ui.Count > 0 && part.Group != "Editor"),
+                ("No UI or bridge constructor", !built && part.Ui.Count == 0), ("Bridge constructor without UI", built && part.Ui.Count == 0)
             };
             foreach (var f in flags) if (f.On) Inc(st.CrossTags, f.Key);
-            var uiLabels = Labels(q["玩家界面构造"]);
+            var uiLabels = Labels(q["UIConstructors"]);
             var bySite = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string pt in part.Ui.OrderBy(x => x, StringComparer.Ordinal))
             {
                 string tr = ClassifySite(name, pt, part.Group, part.God, part.Debug, kind);
                 Inc(bySite, tr);
-                sites.Add(new[] { kind, name, part.Group, uiLabels.Contains(pt) ? "UI" : "光标或表现层", pt, part.God.Contains(pt) ? "1" : "0", part.Debug.Contains(pt) ? "1" : "0", tr });
+                sites.Add(new[] { kind, name, part.Group, uiLabels.Contains(pt) ? "UI" : "Cursor or presentation", pt, part.God.Contains(pt) ? "1" : "0", part.Debug.Contains(pt) ? "1" : "0", tr });
             }
             string linkage = string.Join(" | ", Header.Skip(6).Take(5).Select(k => q[k]).Where(v => !string.IsNullOrEmpty(v)));
-            if (string.IsNullOrEmpty(linkage)) linkage = "未见";
-            annotated.Add(new[] { kind, name, part.Group, rawBuild, status, tag, path, why, linkage, q["桥构造"], q[Header[4]], q["原生校验"], q["原生处理"], q["原生评估"], q["界面或光标引用"], q[Header[19]] });
-            if (part.Group == "混合入口")
-                mixed.Add(new[] { name, rawBuild, GetCount(bySite, "直接上帝门控").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "上级受限或教程").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "原生完成回调").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "已定位普通路径").ToString(CultureInfo.InvariantCulture), tag, path, why });
+            if (string.IsNullOrEmpty(linkage)) linkage = "None found";
+            annotated.Add(new[] { kind, name, part.Group, rawBuild, status, tag, path, why, linkage, q["BridgeConstructors"], q[Header[4]], q["NativeValidation"], q["NativeProcessing"], q["NativeEvaluation"], q["UIOrCursorReferences"], q[Header[19]] });
+            if (part.Group == "Mixed access")
+                mixed.Add(new[] { name, rawBuild, GetCount(bySite, "Direct GodMode check").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "Upstream restriction or tutorial").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "Native completion callback").ToString(CultureInfo.InvariantCulture), GetCount(bySite, "Ordinary player route identified").ToString(CultureInfo.InvariantCulture), tag, path, why });
         }
         foreach (var kv in Expected)
         {
             var st = stats[kv.Key];
             Check(st.Groups.Values.Sum() == kv.Value && st.Decisions.Values.Sum() == kv.Value && st.ByBuild.Values.Sum() == kv.Value, "double_counted_type");
-            Check(GetCount(st.CrossTags, "编辑器含上帝标记") + GetCount(st.CrossTags, "全界面直接上帝") + GetCount(st.CrossTags, "混合入口") == GetCount(st.CrossTags, "含上帝构造点"), "double_counted_god");
+            Check(GetCount(st.CrossTags, "Editor with a GodMode site") + GetCount(st.CrossTags, "All UI sites require GodMode") + GetCount(st.CrossTags, "Mixed access") == GetCount(st.CrossTags, "Has a GodMode site"), "double_counted_god");
         }
         Check(mixed.Select(r => r[0]).ToHashSet(StringComparer.Ordinal).SetEquals(NativeRouteRulesPort.Mixed.Keys), "mixed_set");
         return new RowsetResult(annotated, sites, mixed, stats, veto, moved, renumbered);
@@ -363,13 +364,13 @@ public static class ReviewNativeRoutesPort
         var rs = Rowset(rows, table);
         var missing = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var r in rs.Annotated)
-            if (r[0] == "Order" && r[3] == "无桥构造" && r[2] != "非UI" && r[2] != "编辑器") Inc(missing, r[5]);
-        Check(missing.Values.Sum() == GetCount(rs.Stats["Order"].CrossTags, "未构造非编辑器界面"), "ui_gap_partition");
+            if (r[0] == "Order" && r[3] == "No bridge constructor" && r[2] != "No UI or cursor" && r[2] != "Editor") Inc(missing, r[5]);
+        Check(missing.Values.Sum() == GetCount(rs.Stats["Order"].CrossTags, "Non-editor UI with no bridge constructor"), "ui_gap_partition");
         if (Directory.Exists(destDir)) throw new IOException("destination_exists");
         Directory.CreateDirectory(destDir);
-        WriteSafeCsv(Path.Combine(destDir, "reviewed.csv"), "类型,原生类,互斥分组,构造证据,与基线比较,原生用途,操作边界或对应入口,依据和限制,原生构造位置,桥构造位置,同方法出现发单调用（不证明发单）,原生校验,原生处理,原生评估,界面或光标引用,异步映射", rs.Annotated);
-        WriteSafeCsv(Path.Combine(destDir, "ui-sites.csv"), "类型,原生类,互斥分组,来源,构造点标签,直接上帝,方法带调试标记,使用依据", rs.Sites);
-        WriteSafeCsv(Path.Combine(destDir, "mixed.csv"), "原生类,桥构造,直接上帝标签,上游受限标签,原生完成回调标签,普通路径标签,原生用途,对应入口,依据和限制", rs.Mixed);
+        WriteSafeCsv(Path.Combine(destDir, "reviewed.csv"), "Kind,NativeClass,SourceGroup,BridgeEvidence,BaselineComparison,NativePurpose,EntryPointOrRestriction,EvidenceAndLimits,NativeConstructionSites,BridgeConstructionSites,PostInSameMethodOnly,NativeValidation,NativeProcessing,NativeEvaluation,UIOrCursorReferences,AsyncEffectMapping", rs.Annotated);
+        WriteSafeCsv(Path.Combine(destDir, "ui-sites.csv"), "Kind,NativeClass,SourceGroup,Source,SiteLabel,DirectGodModeCheck,DebugMethod,UsageEvidence", rs.Sites);
+        WriteSafeCsv(Path.Combine(destDir, "mixed.csv"), "NativeClass,BridgeEvidence,DirectGodModeLabels,UpstreamRestrictionLabels,NativeCompletionLabels,OrdinaryRouteLabels,NativePurpose,EntryPoint,EvidenceAndLimits", rs.Mixed);
         var outSha = Directory.GetFiles(destDir, "*.csv").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal).ToDictionary(f => Path.GetFileName(f), f => Sha256Hex(File.ReadAllBytes(f)), StringComparer.Ordinal);
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms, PrettyRaw))
@@ -382,8 +383,8 @@ public static class ReviewNativeRoutesPort
             foreach (var kv in rs.Stats.OrderBy(x => x.Key, StringComparer.Ordinal))
             {
                 w.WritePropertyName(kv.Key); w.WriteStartObject();
-                WriteSortedDict(w, "处理结论", kv.Value.Decisions); WriteSortedDict(w, "按构造", kv.Value.ByBuild);
-                WriteSortedDict(w, "标签交叉", kv.Value.CrossTags); WriteSortedDict(w, "类型分组", kv.Value.Groups);
+                WriteSortedDict(w, "ByBuild", kv.Value.ByBuild); WriteSortedDict(w, "CrossTags", kv.Value.CrossTags);
+                WriteSortedDict(w, "Decisions", kv.Value.Decisions); WriteSortedDict(w, "Groups", kv.Value.Groups);
                 w.WriteEndObject();
             }
             w.WriteEndObject();
@@ -431,10 +432,10 @@ public static class ReviewNativeRoutesPort
         static Dictionary<string, string> Syn(string name, string kind = "Order", string ui = "UI.Panel.Action@IL_0004", string god = "", string debug = "", string bridge = "")
         {
             var r = Header.ToDictionary(h => h, _ => string.Empty, StringComparer.Ordinal);
-            r["类型"] = kind; r["原生类"] = name; r["玩家界面构造"] = ui; r["桥构造"] = bridge;
-            r["编辑器订单"] = name.StartsWith("EditorOrder", StringComparison.Ordinal) ? "True" : "False";
+            r["Kind"] = kind; r["NativeClass"] = name; r["UIConstructors"] = ui; r["BridgeConstructors"] = bridge;
+            r["EditorOrder"] = name.StartsWith("EditorOrder", StringComparison.Ordinal) ? "True" : "False";
             r[Header[16]] = god; r[Header[17]] = debug;
-            if (r["编辑器订单"] == "False")
+            if (r["EditorOrder"] == "False")
             {
                 var rem = Labels(ui); rem.ExceptWith(Labels(god)); rem.ExceptWith(Labels(debug));
                 r[Header[18]] = string.Join(" | ", rem);
@@ -457,12 +458,12 @@ public static class ReviewNativeRoutesPort
         Assert(!NativeRouteRulesPort.Auto.Keys.Any(NativeRouteRulesPort.Manual.ContainsKey), "auto disjoint manual");
         Assert(NativeRouteRulesPort.Auto.Keys.Concat(NativeRouteRulesPort.Restricted.Keys).Concat(NativeRouteRulesPort.GodOnly).All(x => !table.Types[x].Built), "unbuilt rules");
         Assert(NativeRouteRulesPort.Manual.Keys.Concat(NativeRouteRulesPort.Receipts.Keys).All(x => table.Types[x].Built), "built rules");
-        Assert(Decision(Syn("RequestBattleReload", "Request"), "其他UI或光标", false).Tag == "系统重载有写入", "reload denied");
+        Assert(Decision(Syn("RequestBattleReload", "Request"), "Other UI or cursor", false).Tag == "Reload changes game state", "reload denied");
         bool unseenFail = false;
-        try { Decision(Syn("RequestUnseen", "Request"), "非UI", false); } catch (InvalidDataException) { unseenFail = true; }
+        try { Decision(Syn("RequestUnseen", "Request"), "No UI or cursor", false); } catch (InvalidDataException) { unseenFail = true; }
         Assert(unseenFail, "unseen request must fail");
-        Assert(Decision(Syn("OrderChangeNotificationStatus", bridge: "HumankindLLMBridge.OrderExecutor.DismissBattlePin@IL_0079"), "其他UI或光标", true).Path == "acknowledge_report", "pin route");
-        Assert(Decision(Syn("OrderChangeNotificationStatus", bridge: "Other.Unsafe@IL_0001"), "其他UI或光标", true).Path == "禁止直接写状态", "pin unsafe");
+        Assert(Decision(Syn("OrderChangeNotificationStatus", bridge: "HumankindLLMBridge.OrderExecutor.DismissBattlePin@IL_0079"), "Other UI or cursor", true).Path == "acknowledge_report", "pin route");
+        Assert(Decision(Syn("OrderChangeNotificationStatus", bridge: "Other.Unsafe@IL_0001"), "Other UI or cursor", true).Path == "Direct status writes prohibited", "pin unsafe");
         string fn = "HumankindLLMBridge.OrderExecutor/<>c__DisplayClass311_1.<ExecutePlayerBattleOrder>b__4";
         string lf = "HumankindLLMBridge.OrderExecutor.<Run>g__Check|12_0";
         Assert(OwnerCountsEqual(Owners(new[] { fn }), Owners(new[] { fn.Replace("311", "313", StringComparison.Ordinal) })), "closure renumber");
@@ -474,10 +475,11 @@ public static class ReviewNativeRoutesPort
         Directory.CreateDirectory(dir);
         try
         {
+            AuditReportChecks.CheckNativeHeaders(dir);
             var row = Syn("OrderOne");
             var mini = new ManifestTable(1, "test", "0", new() { ["Order"] = 1, ["Request"] = 0 }, new() { ["OrderOne"] = new(Stamp(row), false, Array.Empty<string>()) });
             string bad = Path.Combine(dir, "bad.csv");
-            row["静态证据"] = "=BAD()";
+            row["StaticEvidence"] = "=BAD()";
             ReviewFieldsPort.WriteCsvFile(bad, Header, new[] { Header.Select(h => row[h]).ToArray() }, false);
             bool badCell = false;
             try { ReadCsv(bad, mini); } catch (InvalidDataException ex) { badCell = ex.Message == "unsafe_or_multiline_cell"; }

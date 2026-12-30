@@ -121,7 +121,7 @@ html, body {
 
 .brand-cluster { display: flex; align-items: center; gap: 10px; }
 .brand-mark {
-  width: 27px; height: 27px; border-radius: 6px;
+  min-width: 27px; height: 27px; padding-inline: 8px; border-radius: 6px;
   background: var(--ink-strong); color: #f5ebd6;
   font-family: var(--font-serif); font-weight: 800; font-size: 12.5px;
   display: flex; align-items: center; justify-content: center;
@@ -235,7 +235,7 @@ html, body {
 }
 .turn-eta-label { font-size: 11px; color: var(--ink-secondary); white-space: nowrap; }
 
-.nav-cluster { display: flex; align-items: center; gap: 5px; }
+.nav-cluster { display: flex; align-items: center; gap: 5px; max-width: 100%; overflow-x: auto; }
 .hud-btn, .hud-select {
   font-family: var(--font-sans); font-size: 12px; font-weight: 600;
   color: var(--ink-primary); background: var(--surface-muted);
@@ -260,6 +260,7 @@ html, body {
 }
 
 .dynasty-card {
+  container-type: inline-size;
   background: var(--surface-hud);
   backdrop-filter: blur(12px);
   border: 1px solid var(--line-strong);
@@ -289,9 +290,12 @@ html, body {
   display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
   padding-top: 4px; border-top: 1px solid var(--line-subtle);
 }
-.dm-col { display: flex; flex-direction: column; }
+.dm-col { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .dm-k { font-size: 10px; color: var(--ink-tertiary); line-height: 1.15; }
-.dm-v { font-size: 11.8px; font-weight: 700; white-space: nowrap; }
+.dm-v { font-size: 11.8px; font-weight: 700; }
+@container (max-width: 500px) {
+  .dc-metrics-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+}
 .dm-net { font-size: 10px; font-weight: 600; color: var(--ok); }
 .dm-net.neg { color: var(--err); }
 
@@ -299,6 +303,7 @@ html, body {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   background: var(--surface-muted); border-radius: 5px; padding: 3px 7px; font-size: 11px;
 }
+.dc-live-left > span { overflow: hidden; text-overflow: ellipsis; }
 .dc-live-left {
   display: flex; align-items: center; gap: 5px; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600;
@@ -317,6 +322,8 @@ html, body {
   align-items: center;
   gap: 5px;
   flex-wrap: nowrap;
+  max-width: calc(100vw - 28px);
+  overflow-x: auto;
 }
 
 .map-control-pill {

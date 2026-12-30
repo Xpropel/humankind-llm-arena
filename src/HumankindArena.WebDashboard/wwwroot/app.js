@@ -43,7 +43,7 @@
     const liveName = (liveEmp?.currentFactionLocalizedName || liveEmp?.empireName || '').trim();
     return {
       idx,
-      short: liveName || `阵营#${idx}`,
+      short: liveName || `Empire #${idx}`,
       persona: liveEmp?.personaName || '',
       eraIndex: liveEmp?.eraIndex ?? null,
       rawHex,
@@ -117,96 +117,96 @@
     return Array.from(ids).sort((a, b) => a - b);
   }
 
-  const AFFINITY_ZH = {
-    Scientist: '科研', Merchant: '商业', Builder: '建造', Farmer: '农业',
-    Agrarian: '农业', Expansionist: '扩张', Aesthete: '美学', Cultural: '美学',
-    Militarist: '军事', Warmonger: '军事', Diplomat: '外交'
+  const AFFINITY_LABELS = {
+    Scientist: 'Scientist', Merchant: 'Merchant', Builder: 'Builder', Farmer: 'Agrarian',
+    Agrarian: 'Agrarian', Expansionist: 'Expansionist', Aesthete: 'Aesthete', Cultural: 'Aesthete',
+    Militarist: 'Militarist', Warmonger: 'Militarist', Diplomat: 'Diplomat'
   };
 
-  const TERRAIN_ZH = {
-    forest: '森林', woodland: '林地', prairie: '肥沃草原', drygrass: '干草台原',
-    rockyfield: '丘陵岩地', stonefield: '砾石丘陵', rockyforest: '山地岩林',
-    desert: '荒漠', sand: '沙丘', sterile: '贫瘠戈壁', wasteland: '荒原',
-    mountain: '崇山峻岭', mountains: '高山山脉',
-    coastalwater: '近岸浅海', ocean: '深海大洋', lake: '内陆湖泊', arctic: '极地冰原',
-    unexploredsea: '未知海域', unexploredland: '未知陆地'
+  const TERRAIN_LABELS = {
+    forest: 'Forest', woodland: 'Woodland', prairie: 'Prairie', drygrass: 'Dry grass',
+    rockyfield: 'Rocky field', stonefield: 'Stone field', rockyforest: 'Rocky forest',
+    desert: 'Desert', sand: 'Sand dunes', sterile: 'Barren land', wasteland: 'Wasteland',
+    mountain: 'Mountain', mountains: 'Mountains',
+    coastalwater: 'Coastal water', ocean: 'Ocean', lake: 'Lake', arctic: 'Arctic',
+    unexploredsea: 'Unexplored sea', unexploredland: 'Unexplored land'
   };
 
-  const FALLBACK_RES_ZH = {
-    Strategic01: '马匹', Strategic02: '铜', Strategic03: '铁', Strategic04: '煤',
-    Strategic05: '硝石', Strategic06: '石油', Strategic07: '铝', Strategic08: '铀',
-    Resource01: '马匹', Resource02: '铜', Resource03: '铁', Resource04: '煤',
-    Resource05: '硝石', Resource06: '石油', Resource07: '铝', Resource08: '铀',
-    Luxury01: '珍珠', Luxury02: '龙涎香',
-    Luxury11: '盐', Luxury12: '鼠尾草', Luxury13: '咖啡', Luxury14: '茶',
-    Luxury15: '藏红花', Luxury16: '染料', Luxury17: '黑檀木', Luxury18: '大理石',
-    Luxury19: '黑曜石', Luxury20: '丝绸', Luxury21: '熏香', Luxury22: '瓷器',
-    Luxury23: '珍珠', Luxury24: '黄金', Luxury25: '宝石', Luxury26: '龙涎香',
-    Luxury27: '莎草纸', Luxury28: '铅', Luxury29: '水银', Luxury30: '白银',
-    Luxury31: '武器', Luxury32: '药剂学', Luxury33: '咸牛肉', Luxury34: '纸张'
+  const RESOURCE_NAMES = {
+    Strategic01: 'Horses', Strategic02: 'Copper', Strategic03: 'Iron', Strategic04: 'Coal',
+    Strategic05: 'Saltpeter', Strategic06: 'Oil', Strategic07: 'Aluminum', Strategic08: 'Uranium',
+    Resource01: 'Horses', Resource02: 'Copper', Resource03: 'Iron', Resource04: 'Coal',
+    Resource05: 'Saltpeter', Resource06: 'Oil', Resource07: 'Aluminum', Resource08: 'Uranium',
+    Luxury01: 'Pearls', Luxury02: 'Ambergris',
+    Luxury11: 'Salt', Luxury12: 'Sage', Luxury13: 'Coffee', Luxury14: 'Tea',
+    Luxury15: 'Saffron', Luxury16: 'Dye', Luxury17: 'Ebony', Luxury18: 'Marble',
+    Luxury19: 'Obsidian', Luxury20: 'Silk', Luxury21: 'Incense', Luxury22: 'Porcelain',
+    Luxury23: 'Pearls', Luxury24: 'Gold', Luxury25: 'Gemstones', Luxury26: 'Ambergris',
+    Luxury27: 'Papyrus', Luxury28: 'Lead', Luxury29: 'Mercury', Luxury30: 'Silver',
+    Luxury31: 'Weapons', Luxury32: 'Pharmaceuticals', Luxury33: 'Salted beef', Luxury34: 'Paper'
   };
 
-  const CONSTRUCTIBLE_FALLBACK_ZH = {
-    Extension_Base_Food: '农民区(农业)',
-    Extension_Base_Industry: '制造区(工业)',
-    Extension_Base_Money: '市场区(经济)',
-    Extension_Base_Science: '科研区(学院)',
-    Extension_Base_PublicOrder: '公共区(稳定)',
-    Extension_Base_Military: '驻防要塞',
-    Extension_Base_Luxury: '工艺区(奢侈开发)',
-    Extension_Base_Strategic01: '牧马场',
-    Extension_Base_Strategic02: '铜矿场',
-    Extension_Base_Strategic03: '铁矿场',
-    Extension_Base_Strategic04: '煤矿场',
-    Extension_Base_Strategic05: '硝石场',
-    Extension_Base_Strategic06: '油井',
-    Extension_Base_Strategic07: '铝矿场',
-    Extension_Base_Strategic08: '铀矿场',
-    Extension_Era1_Babylon: '天文台(特色区)',
-    Extension_Era1_EgyptianKingdom: '埃及金字塔(特色区)',
-    Extension_Era1_Nubia: '麦罗埃金字塔(特色区)',
-    Extension_Era1_HarappanCivilization: '运河网(特色区)'
+  const CONSTRUCTIBLE_NAMES = {
+    Extension_Base_Food: 'Farmers Quarter (Food)',
+    Extension_Base_Industry: 'Makers Quarter (Industry)',
+    Extension_Base_Money: 'Market Quarter (Money)',
+    Extension_Base_Science: 'Research Quarter (Science)',
+    Extension_Base_PublicOrder: 'Commons Quarter (Stability)',
+    Extension_Base_Military: 'Garrison',
+    Extension_Base_Luxury: 'Artisans Quarter (luxury)',
+    Extension_Base_Strategic01: 'Horse ranch',
+    Extension_Base_Strategic02: 'Copper mine',
+    Extension_Base_Strategic03: 'Iron mine',
+    Extension_Base_Strategic04: 'Coal mine',
+    Extension_Base_Strategic05: 'Saltpeter mine',
+    Extension_Base_Strategic06: 'Oil well',
+    Extension_Base_Strategic07: 'Aluminum mine',
+    Extension_Base_Strategic08: 'Uranium mine',
+    Extension_Era1_Babylon: 'Astronomy House (emblematic)',
+    Extension_Era1_EgyptianKingdom: 'Egyptian Pyramid (emblematic)',
+    Extension_Era1_Nubia: 'Meroë Pyramid (emblematic)',
+    Extension_Era1_HarappanCivilization: 'Canal Network (emblematic)'
   };
 
   // Bespoke Editorial Visual Profiles for All 32 HUMANKIND Strategic & Luxury Resources
   const RESOURCE_PROFILES = {
     // ---- 8 Strategic Resources ----
-    Strategic01: { glyph: 'res_horse',     tag: '牧马',   wildTag: '马匹', fill: '#f5e4cf', stroke: '#b87333', ink: '#6b3a0e', hatch: 'diagR' },
-    Strategic02: { glyph: 'res_pickaxe',   tag: '铜矿',   wildTag: '铜',   fill: '#f7e1d3', stroke: '#c46a3b', ink: '#7c3412', hatch: 'diagL' },
-    Strategic03: { glyph: 'res_anvil',     tag: '铁矿',   wildTag: '铁',   fill: '#e2e8f0', stroke: '#60748a', ink: '#263547', hatch: 'diagL' },
-    Strategic04: { glyph: 'res_coal',      tag: '煤矿',   wildTag: '煤',   fill: '#e6e4e1', stroke: '#6e6a63', ink: '#2b2926', hatch: 'diagL' },
-    Strategic05: { glyph: 'res_saltpeter', tag: '硝石',   wildTag: '硝石', fill: '#f7efd6', stroke: '#bfa042', ink: '#6e560e', hatch: 'dots'  },
-    Strategic06: { glyph: 'res_oil',       tag: '油井',   wildTag: '石油', fill: '#dce9ed', stroke: '#467a8a', ink: '#1a4552', hatch: 'diagR' },
-    Strategic07: { glyph: 'res_aluminum',  tag: '铝矿',   wildTag: '铝',   fill: '#e6eff6', stroke: '#688da8', ink: '#284861', hatch: 'grid'  },
-    Strategic08: { glyph: 'res_uranium',   tag: '铀矿',   wildTag: '铀',   fill: '#e3f2db', stroke: '#5a9c36', ink: '#25590b', hatch: 'ring'  },
+    Strategic01: { glyph: 'res_horse',     tag: 'Horses',   wildTag: 'Horses', fill: '#f5e4cf', stroke: '#b87333', ink: '#6b3a0e', hatch: 'diagR' },
+    Strategic02: { glyph: 'res_pickaxe',   tag: 'Copper',   wildTag: 'Copper',   fill: '#f7e1d3', stroke: '#c46a3b', ink: '#7c3412', hatch: 'diagL' },
+    Strategic03: { glyph: 'res_anvil',     tag: 'Iron',   wildTag: 'Iron',   fill: '#e2e8f0', stroke: '#60748a', ink: '#263547', hatch: 'diagL' },
+    Strategic04: { glyph: 'res_coal',      tag: 'Coal',   wildTag: 'Coal',   fill: '#e6e4e1', stroke: '#6e6a63', ink: '#2b2926', hatch: 'diagL' },
+    Strategic05: { glyph: 'res_saltpeter', tag: 'Saltpeter',   wildTag: 'Saltpeter', fill: '#f7efd6', stroke: '#bfa042', ink: '#6e560e', hatch: 'dots'  },
+    Strategic06: { glyph: 'res_oil',       tag: 'Oil',   wildTag: 'Oil', fill: '#dce9ed', stroke: '#467a8a', ink: '#1a4552', hatch: 'diagR' },
+    Strategic07: { glyph: 'res_aluminum',  tag: 'Aluminum',   wildTag: 'Aluminum',   fill: '#e6eff6', stroke: '#688da8', ink: '#284861', hatch: 'grid'  },
+    Strategic08: { glyph: 'res_uranium',   tag: 'Uranium',   wildTag: 'Uranium',   fill: '#e3f2db', stroke: '#5a9c36', ink: '#25590b', hatch: 'ring'  },
 
     // ---- 24 Luxury Resources ----
-    Luxury01:    { glyph: 'res_pearl',     tag: '珍珠',   wildTag: '珍珠',   fill: '#dff4f2', stroke: '#45a199', ink: '#135c55', hatch: 'dots'  },
-    Luxury02:    { glyph: 'res_ambergris', tag: '龙涎香', wildTag: '龙涎香', fill: '#dff0f6', stroke: '#4a90b0', ink: '#164e68', hatch: 'none'  },
-    Luxury11:    { glyph: 'res_salt',      tag: '盐场',   wildTag: '盐',     fill: '#edf4f7', stroke: '#7aa0b3', ink: '#335566', hatch: 'dots'  },
-    Luxury12:    { glyph: 'res_herb',      tag: '鼠尾草', wildTag: '鼠尾草', fill: '#dff0e2', stroke: '#549e67', ink: '#1c5e2f', hatch: 'diagL' },
-    Luxury13:    { glyph: 'res_coffee',    tag: '咖啡',   wildTag: '咖啡',   fill: '#f2e4d7', stroke: '#9e663b', ink: '#593315', hatch: 'dots'  },
-    Luxury14:    { glyph: 'res_tea',       tag: '茶园',   wildTag: '茶',     fill: '#ddf0dc', stroke: '#589e54', ink: '#1f5c1c', hatch: 'diagL' },
-    Luxury15:    { glyph: 'res_blossom',   tag: '藏红花', wildTag: '藏红花', fill: '#fde3d7', stroke: '#d9653b', ink: '#8c2f0e', hatch: 'dots'  },
-    Luxury16:    { glyph: 'res_dye',       tag: '染坊',   wildTag: '染料',   fill: '#ece1fa', stroke: '#875ac9', ink: '#482082', hatch: 'dots'  },
-    Luxury17:    { glyph: 'res_timber',    tag: '黑檀',   wildTag: '黑檀木', fill: '#ebe1d6', stroke: '#8c6645', ink: '#4a301a', hatch: 'diagR' },
-    Luxury18:    { glyph: 'res_marble',    tag: '大理石', wildTag: '大理石', fill: '#f1ede6', stroke: '#948675', ink: '#4d4235', hatch: 'grid'  },
-    Luxury19:    { glyph: 'res_obsidian',  tag: '黑曜石', wildTag: '黑曜石', fill: '#e4e4ec', stroke: '#63637d', ink: '#26263b', hatch: 'diagL' },
-    Luxury20:    { glyph: 'res_silk',      tag: '丝绸',   wildTag: '丝绸',   fill: '#fae0ee', stroke: '#c75894', ink: '#7d1c51', hatch: 'diagR' },
-    Luxury21:    { glyph: 'res_incense',   tag: '熏香',   wildTag: '熏香',   fill: '#faead7', stroke: '#c97e3a', ink: '#7c400b', hatch: 'dots'  },
-    Luxury22:    { glyph: 'res_porcelain', tag: '瓷器',   wildTag: '瓷器',   fill: '#dff0f7', stroke: '#4993b8', ink: '#145373', hatch: 'ring'  },
-    Luxury23:    { glyph: 'res_pearl',     tag: '珍珠',   wildTag: '珍珠',   fill: '#dff4f2', stroke: '#45a199', ink: '#135c55', hatch: 'dots'  },
-    Luxury24:    { glyph: 'res_bullion',   tag: '黄金',   wildTag: '黄金',   fill: '#fcf0c2', stroke: '#cfa01e', ink: '#785304', hatch: 'ring'  },
-    Luxury25:    { glyph: 'res_gem',       tag: '宝石',   wildTag: '宝石',   fill: '#fadce6', stroke: '#cf537c', ink: '#881337', hatch: 'ring'  },
-    Luxury26:    { glyph: 'res_ambergris', tag: '龙涎香', wildTag: '龙涎香', fill: '#dff0f6', stroke: '#4a90b0', ink: '#164e68', hatch: 'none'  },
-    Luxury27:    { glyph: 'res_papyrus',   tag: '莎草纸', wildTag: '莎草纸', fill: '#f5efd9', stroke: '#b39a54', ink: '#665218', hatch: 'grid'  },
-    Luxury28:    { glyph: 'res_lead',      tag: '铅矿',   wildTag: '铅',     fill: '#e5e8ec', stroke: '#6c7a89', ink: '#2e3a46', hatch: 'diagL' },
-    Luxury29:    { glyph: 'res_mercury',   tag: '水银',   wildTag: '水银',   fill: '#eae5f7', stroke: '#7b6cb8', ink: '#3c2e78', hatch: 'ring'  },
-    Luxury30:    { glyph: 'res_bullion',   tag: '白银',   wildTag: '白银',   fill: '#eceff3', stroke: '#7e8c9c', ink: '#374151', hatch: 'ring'  },
-    Luxury31:    { glyph: 'military',      tag: '军械',   wildTag: '武器',   fill: '#e2e8f0', stroke: '#64748b', ink: '#334155', hatch: 'diagL' },
-    Luxury32:    { glyph: 'res_herb',      tag: '药剂',   wildTag: '药剂学', fill: '#dff2ec', stroke: '#4a9c82', ink: '#165944', hatch: 'dots'  },
-    Luxury33:    { glyph: 'res_salt',      tag: '肉坊',   wildTag: '咸牛肉', fill: '#fae5dc', stroke: '#c76746', ink: '#7a2c12', hatch: 'dots'  },
-    Luxury34:    { glyph: 'res_papyrus',   tag: '造纸',   wildTag: '纸张',   fill: '#f5f0e1', stroke: '#a89464', ink: '#594820', hatch: 'grid'  }
+    Luxury01:    { glyph: 'res_pearl',     tag: 'Pearls',   wildTag: 'Pearls',   fill: '#dff4f2', stroke: '#45a199', ink: '#135c55', hatch: 'dots'  },
+    Luxury02:    { glyph: 'res_ambergris', tag: 'Ambergris', wildTag: 'Ambergris', fill: '#dff0f6', stroke: '#4a90b0', ink: '#164e68', hatch: 'none'  },
+    Luxury11:    { glyph: 'res_salt',      tag: 'Salt',   wildTag: 'Salt',     fill: '#edf4f7', stroke: '#7aa0b3', ink: '#335566', hatch: 'dots'  },
+    Luxury12:    { glyph: 'res_herb',      tag: 'Sage', wildTag: 'Sage', fill: '#dff0e2', stroke: '#549e67', ink: '#1c5e2f', hatch: 'diagL' },
+    Luxury13:    { glyph: 'res_coffee',    tag: 'Coffee',   wildTag: 'Coffee',   fill: '#f2e4d7', stroke: '#9e663b', ink: '#593315', hatch: 'dots'  },
+    Luxury14:    { glyph: 'res_tea',       tag: 'Tea',   wildTag: 'Tea',     fill: '#ddf0dc', stroke: '#589e54', ink: '#1f5c1c', hatch: 'diagL' },
+    Luxury15:    { glyph: 'res_blossom',   tag: 'Saffron', wildTag: 'Saffron', fill: '#fde3d7', stroke: '#d9653b', ink: '#8c2f0e', hatch: 'dots'  },
+    Luxury16:    { glyph: 'res_dye',       tag: 'Dye',   wildTag: 'Dye',   fill: '#ece1fa', stroke: '#875ac9', ink: '#482082', hatch: 'dots'  },
+    Luxury17:    { glyph: 'res_timber',    tag: 'Ebony',   wildTag: 'Ebony', fill: '#ebe1d6', stroke: '#8c6645', ink: '#4a301a', hatch: 'diagR' },
+    Luxury18:    { glyph: 'res_marble',    tag: 'Marble', wildTag: 'Marble', fill: '#f1ede6', stroke: '#948675', ink: '#4d4235', hatch: 'grid'  },
+    Luxury19:    { glyph: 'res_obsidian',  tag: 'Obsidian', wildTag: 'Obsidian', fill: '#e4e4ec', stroke: '#63637d', ink: '#26263b', hatch: 'diagL' },
+    Luxury20:    { glyph: 'res_silk',      tag: 'Silk',   wildTag: 'Silk',   fill: '#fae0ee', stroke: '#c75894', ink: '#7d1c51', hatch: 'diagR' },
+    Luxury21:    { glyph: 'res_incense',   tag: 'Incense',   wildTag: 'Incense',   fill: '#faead7', stroke: '#c97e3a', ink: '#7c400b', hatch: 'dots'  },
+    Luxury22:    { glyph: 'res_porcelain', tag: 'Porcelain',   wildTag: 'Porcelain',   fill: '#dff0f7', stroke: '#4993b8', ink: '#145373', hatch: 'ring'  },
+    Luxury23:    { glyph: 'res_pearl',     tag: 'Pearls',   wildTag: 'Pearls',   fill: '#dff4f2', stroke: '#45a199', ink: '#135c55', hatch: 'dots'  },
+    Luxury24:    { glyph: 'res_bullion',   tag: 'Gold',   wildTag: 'Gold',   fill: '#fcf0c2', stroke: '#cfa01e', ink: '#785304', hatch: 'ring'  },
+    Luxury25:    { glyph: 'res_gem',       tag: 'Gemstones',   wildTag: 'Gemstones',   fill: '#fadce6', stroke: '#cf537c', ink: '#881337', hatch: 'ring'  },
+    Luxury26:    { glyph: 'res_ambergris', tag: 'Ambergris', wildTag: 'Ambergris', fill: '#dff0f6', stroke: '#4a90b0', ink: '#164e68', hatch: 'none'  },
+    Luxury27:    { glyph: 'res_papyrus',   tag: 'Papyrus', wildTag: 'Papyrus', fill: '#f5efd9', stroke: '#b39a54', ink: '#665218', hatch: 'grid'  },
+    Luxury28:    { glyph: 'res_lead',      tag: 'Lead',   wildTag: 'Lead',     fill: '#e5e8ec', stroke: '#6c7a89', ink: '#2e3a46', hatch: 'diagL' },
+    Luxury29:    { glyph: 'res_mercury',   tag: 'Mercury',   wildTag: 'Mercury',   fill: '#eae5f7', stroke: '#7b6cb8', ink: '#3c2e78', hatch: 'ring'  },
+    Luxury30:    { glyph: 'res_bullion',   tag: 'Silver',   wildTag: 'Silver',   fill: '#eceff3', stroke: '#7e8c9c', ink: '#374151', hatch: 'ring'  },
+    Luxury31:    { glyph: 'military',      tag: 'Weapons',   wildTag: 'Weapons',   fill: '#e2e8f0', stroke: '#64748b', ink: '#334155', hatch: 'diagL' },
+    Luxury32:    { glyph: 'res_herb',      tag: 'Pharma',   wildTag: 'Pharmaceuticals', fill: '#dff2ec', stroke: '#4a9c82', ink: '#165944', hatch: 'dots'  },
+    Luxury33:    { glyph: 'res_salt',      tag: 'Beef',   wildTag: 'Salted beef', fill: '#fae5dc', stroke: '#c76746', ink: '#7a2c12', hatch: 'dots'  },
+    Luxury34:    { glyph: 'res_papyrus',   tag: 'Paper',   wildTag: 'Paper',   fill: '#f5f0e1', stroke: '#a89464', ink: '#594820', hatch: 'grid'  }
   };
 
   function getResourceProfile(resCodeOrDef) {
@@ -227,45 +227,45 @@
   }
 
   const TOOLS = {
-    move_army:        { glyph: 'move',    label: '行军机动', short: '行军', core: true },
-    auto_explore:     { glyph: 'compass', label: '自动勘探', short: '探索', core: true },
-    attack:           { glyph: 'sword',   label: '发起进攻', short: '进攻', core: true },
-    battle_command:   { glyph: 'shield',  label: '战场指挥', short: '战术', core: true },
-    siege_command:    { glyph: 'shield',  label: '围城指令', short: '围城', core: true },
-    army_transfer:    { glyph: 'flag',    label: '部队编组', short: '编队', core: true },
-    army_upkeep:      { glyph: 'camp',    label: '驻扎休整', short: '休整', core: true },
-    city_queue:       { glyph: 'build',   label: '城市营建', short: '营建', core: true },
-    city_buyout:      { glyph: 'coin',    label: '金钱买断', short: '买断', core: true },
-    city_workers:     { glyph: 'grain',   label: '劳工调配', short: '劳工', core: true },
-    develop_deposit:  { glyph: 'pick',    label: '矿藏开发', short: '开采', core: true },
-    found_outpost:    { glyph: 'flag',    label: '建立哨站', short: '建营', core: true },
-    upgrade_outpost:  { glyph: 'crown',   label: '哨站升城', short: '升城', core: true },
-    attach_outpost:   { glyph: 'link',    label: '并入领土', short: '并领', core: true },
-    detach_territory: { glyph: 'link',    label: '分离领土', short: '分领', core: true },
-    research_queue:   { glyph: 'book',    label: '科技研习', short: '科研', core: true },
-    enact_civic:      { glyph: 'scale',   label: '颁布市政', short: '颁政', core: true },
-    repeal_civic:     { glyph: 'scale',   label: '废除市政', short: '废政', core: true },
-    pick_tenet:       { glyph: 'star',    label: '确立教义', short: '立教', core: true },
-    adopt_religion:   { glyph: 'star',    label: '改奉国教', short: '改宗', core: true },
-    use_affinity:     { glyph: 'spark',   label: '亲和禀赋', short: '禀赋', core: true },
-    advance_era:      { glyph: 'crown',   label: '时代演进', short: '演进', core: true },
-    claim_wonder:     { glyph: 'crown',   label: '认领奇观', short: '奇观', core: true },
-    resolve_event:    { glyph: 'scroll',  label: '事件抉择', short: '事件', core: true },
-    diplomacy:        { glyph: 'diplo',   label: '外交条约', short: '外交', core: true },
-    send_message:     { glyph: 'mail',    label: '遣使修书', short: '国书', core: true },
-    trade_buy:        { glyph: 'coin',    label: '跨国贸易', short: '贸易', core: true },
-    grievance:        { glyph: 'alert',   label: '外交申诉', short: '申诉', core: true },
-    minor_action:     { glyph: 'diplo',   label: '独立城邦', short: '城邦', core: true },
-    save_notes:       { glyph: 'quill',   label: '更新史册', short: '记策', core: true },
-    end_turn:         { glyph: 'check',   label: '定策结回', short: '结回', core: true },
-    send_feedback:    { glyph: 'alert',   label: '规则反馈', short: '反馈', core: true },
-    view_panel:       { glyph: 'eye',     label: '审阅面板', short: '面板', core: false },
-    map_hex:          { glyph: 'eye',     label: '勘察地块', short: '勘格', core: false },
-    map_city:         { glyph: 'eye',     label: '选址预估', short: '选址', core: false },
-    map_route:        { glyph: 'compass', label: '路径测算', short: '测路', core: false },
-    map_pins:         { glyph: 'eye',     label: '检索信标', short: '信标', core: false },
-    map_atlas:        { glyph: 'eye',     label: '全局舆图', short: '舆图', core: false },
-    read_manual:      { glyph: 'book',    label: '查阅典籍', short: '典籍', core: false }
+    move_army:        { glyph: 'move',    label: 'Move army', short: 'Move', core: true },
+    auto_explore:     { glyph: 'compass', label: 'Auto-explore', short: 'Explore', core: true },
+    attack:           { glyph: 'sword',   label: 'Attack', short: 'Attack', core: true },
+    battle_command:   { glyph: 'shield',  label: 'Battle order', short: 'Battle', core: true },
+    siege_command:    { glyph: 'shield',  label: 'Siege order', short: 'Siege', core: true },
+    army_transfer:    { glyph: 'flag',    label: 'Transfer units', short: 'Transfer', core: true },
+    army_upkeep:      { glyph: 'camp',    label: 'Army upkeep', short: 'Upkeep', core: true },
+    city_queue:       { glyph: 'build',   label: 'City queue', short: 'Build', core: true },
+    city_buyout:      { glyph: 'coin',    label: 'City buyout', short: 'Buyout', core: true },
+    city_workers:     { glyph: 'grain',   label: 'Assign workers', short: 'Workers', core: true },
+    develop_deposit:  { glyph: 'pick',    label: 'Develop deposit', short: 'Extract', core: true },
+    found_outpost:    { glyph: 'flag',    label: 'Found outpost', short: 'Settle', core: true },
+    upgrade_outpost:  { glyph: 'crown',   label: 'Upgrade outpost', short: 'Upgrade', core: true },
+    attach_outpost:   { glyph: 'link',    label: 'Attach outpost', short: 'Attach', core: true },
+    detach_territory: { glyph: 'link',    label: 'Detach territory', short: 'Detach', core: true },
+    research_queue:   { glyph: 'book',    label: 'Research queue', short: 'Research', core: true },
+    enact_civic:      { glyph: 'scale',   label: 'Enact civic', short: 'Enact', core: true },
+    repeal_civic:     { glyph: 'scale',   label: 'Repeal civic', short: 'Repeal', core: true },
+    pick_tenet:       { glyph: 'star',    label: 'Choose tenet', short: 'Tenet', core: true },
+    adopt_religion:   { glyph: 'star',    label: 'Adopt religion', short: 'Convert', core: true },
+    use_affinity:     { glyph: 'spark',   label: 'Use affinity', short: 'Affinity', core: true },
+    advance_era:      { glyph: 'crown',   label: 'Advance era', short: 'Advance', core: true },
+    claim_wonder:     { glyph: 'crown',   label: 'Claim wonder', short: 'Wonder', core: true },
+    resolve_event:    { glyph: 'scroll',  label: 'Resolve event', short: 'Event', core: true },
+    diplomacy:        { glyph: 'diplo',   label: 'Diplomacy', short: 'Talks', core: true },
+    send_message:     { glyph: 'mail',    label: 'Send message', short: 'Message', core: true },
+    trade_buy:        { glyph: 'coin',    label: 'Trade purchase', short: 'Trade', core: true },
+    grievance:        { glyph: 'alert',   label: 'Manage grievances', short: 'Grievance', core: true },
+    minor_action:     { glyph: 'diplo',   label: 'Independent people', short: 'Minor', core: true },
+    save_notes:       { glyph: 'quill',   label: 'Save notes', short: 'Notes', core: true },
+    end_turn:         { glyph: 'check',   label: 'End turn', short: 'End', core: true },
+    send_feedback:    { glyph: 'alert',   label: 'Send feedback', short: 'Feedback', core: true },
+    view_panel:       { glyph: 'eye',     label: 'View panel', short: 'Panel', core: false },
+    map_hex:          { glyph: 'eye',     label: 'Inspect hex', short: 'Hex', core: false },
+    map_city:         { glyph: 'eye',     label: 'Preview sites', short: 'Sites', core: false },
+    map_route:        { glyph: 'compass', label: 'Check route', short: 'Route', core: false },
+    map_pins:         { glyph: 'eye',     label: 'Find map pins', short: 'Pins', core: false },
+    map_atlas:        { glyph: 'eye',     label: 'View atlas', short: 'Atlas', core: false },
+    read_manual:      { glyph: 'book',    label: 'Read manual', short: 'Manual', core: false }
   };
 
   function empStyle(idx) {
@@ -275,11 +275,11 @@
   }
 
   function toolMeta(name) {
-    return TOOLS[name] || { glyph: 'spark', label: name || '操作', short: (name || '操作').slice(0, 4), core: true };
+    return TOOLS[name] || { glyph: 'spark', label: name || 'Action', short: (name || 'Action').slice(0, 4), core: true };
   }
 
   function compactDistrictTag(rawName, fallback) {
-    const s = (rawName || fallback || '').trim().replace(/区$/, '');
+    const s = (rawName || fallback || '').trim().replace(/\u533a$/, '');
     if (!s) return '';
     // Keep concise CJK (<=3) or compact English abbreviation (<=6) so text always fits gracefully inside a hex
     if (/[\u4e00-\u9fa5]/.test(s)) return s.slice(0, 3);
@@ -291,42 +291,42 @@
   function classifyDistrict(d) {
     if (!d) return null;
     if (d.isExploitation) {
-      return { kind: 'exploitation', glyph: null, catLabel: '辐射开发区', short: '采', fill: null, stroke: 'rgba(100, 116, 139, 0.24)', ink: '#64748b' };
+      return { kind: 'exploitation', glyph: null, catLabel: 'Exploitation', short: 'Land', fill: null, stroke: 'rgba(100, 116, 139, 0.24)', ink: '#64748b' };
     }
     const def = (d.definitionName || '').toLowerCase();
     const nm = (d.name || '').toLowerCase();
     if (def === 'ruin' || (d.type || '').toLowerCase() === 'ruin') {
-      return { kind: 'ruin', glyph: 'ruin', catLabel: '历史遗迹', short: '遗迹', mapTag: '遗迹', fill: '#eae7e1', stroke: '#9c9488', ink: '#575148', hatch: 'none' };
+      return { kind: 'ruin', glyph: 'ruin', catLabel: 'Ruins', short: 'Ruins', mapTag: 'Ruins', fill: '#eae7e1', stroke: '#9c9488', ink: '#575148', hatch: 'none' };
     }
     if (def.includes('artificialwonder') || def.includes('wonder')) {
-      return { kind: 'wonder', glyph: 'wonder', catLabel: '世界奇观', short: '奇观', mapTag: compactDistrictTag(d.name, '奇观'), fill: '#fdf2cc', stroke: '#c9921a', ink: '#734b04', hatch: 'ring' };
+      return { kind: 'wonder', glyph: 'wonder', catLabel: 'World Wonder', short: 'Wonder', mapTag: compactDistrictTag(d.name, 'Wonder'), fill: '#fdf2cc', stroke: '#c9921a', ink: '#734b04', hatch: 'ring' };
     }
     if (def.includes('holysite')) {
-      return { kind: 'holysite', glyph: 'holysite', catLabel: '宗教圣地', short: '圣地', mapTag: '圣地', fill: '#e8e6fc', stroke: '#6b65cc', ink: '#322c85', hatch: 'ring' };
+      return { kind: 'holysite', glyph: 'holysite', catLabel: 'Holy Site', short: 'Holy', mapTag: 'Holy', fill: '#e8e6fc', stroke: '#6b65cc', ink: '#322c85', hatch: 'ring' };
     }
     if (def.includes('citycenter')) {
-      return { kind: 'citycenter', glyph: 'citycenter', catLabel: '城市主广场', short: '主城', mapTag: '', fill: '#f6ebd2', stroke: '#b8892d', ink: '#6e4b0c', hatch: 'ring' };
+      return { kind: 'citycenter', glyph: 'citycenter', catLabel: 'City center', short: 'City', mapTag: '', fill: '#f6ebd2', stroke: '#b8892d', ink: '#6e4b0c', hatch: 'ring' };
     }
     if (def.includes('administrative') || d.isAdministrative) {
-      return { kind: 'admin', glyph: 'admin', catLabel: '领地行政中心', short: '行政', mapTag: '行政', fill: '#eeeae0', stroke: '#9c8e7b', ink: '#574c3f', hatch: 'none' };
+      return { kind: 'admin', glyph: 'admin', catLabel: 'Administrative center', short: 'Admin', mapTag: 'Admin', fill: '#eeeae0', stroke: '#9c8e7b', ink: '#574c3f', hatch: 'none' };
     }
     if (def.includes('harbour') || def.includes('harbor')) {
-      return { kind: 'harbor', glyph: 'harbor', catLabel: '港口码头', short: '港口', mapTag: '港口', fill: '#d7eff5', stroke: '#3b8ead', ink: '#11506b', hatch: 'none' };
+      return { kind: 'harbor', glyph: 'harbor', catLabel: 'Harbor', short: 'Port', mapTag: 'Port', fill: '#d7eff5', stroke: '#3b8ead', ink: '#11506b', hatch: 'none' };
     }
     if (def.includes('villagecenter') || def.includes('hamlet')) {
-      return { kind: 'hamlet', glyph: 'hamlet', catLabel: '乡村镇点', short: '村镇', mapTag: '村镇', fill: '#f4ebd9', stroke: '#a88246', ink: '#5e4518', hatch: 'dots' };
+      return { kind: 'hamlet', glyph: 'hamlet', catLabel: 'Hamlet', short: 'Hamlet', mapTag: 'Hamlet', fill: '#f4ebd9', stroke: '#a88246', ink: '#5e4518', hatch: 'dots' };
     }
     if (def.includes('base_food')) {
-      return { kind: 'food', glyph: 'food', catLabel: '农业区', short: '农业', mapTag: '农民', fill: '#dcefd6', stroke: '#6ab05a', ink: '#23631b', hatch: 'diagL' };
+      return { kind: 'food', glyph: 'food', catLabel: 'Farmers Quarter', short: 'Food', mapTag: 'Farm', fill: '#dcefd6', stroke: '#6ab05a', ink: '#23631b', hatch: 'diagL' };
     }
     if (def.includes('base_industry')) {
-      return { kind: 'industry', glyph: 'industry', catLabel: '工业制造区', short: '制造', mapTag: '制造', fill: '#fbe2d0', stroke: '#db793b', ink: '#8c380a', hatch: 'diagR' };
+      return { kind: 'industry', glyph: 'industry', catLabel: 'Makers Quarter', short: 'Industry', mapTag: 'Ind.', fill: '#fbe2d0', stroke: '#db793b', ink: '#8c380a', hatch: 'diagR' };
     }
     if (def.includes('base_money')) {
-      return { kind: 'money', glyph: 'money', catLabel: '商业经济区', short: '商业', mapTag: '商业', fill: '#fbf0c9', stroke: '#d6a72c', ink: '#7d5605', hatch: 'dots' };
+      return { kind: 'money', glyph: 'money', catLabel: 'Market Quarter', short: 'Market', mapTag: 'Trade', fill: '#fbf0c9', stroke: '#d6a72c', ink: '#7d5605', hatch: 'dots' };
     }
     if (def.includes('base_science')) {
-      return { kind: 'science', glyph: 'science', catLabel: '科研学院区', short: '科研', mapTag: '科研', fill: '#d8eefb', stroke: '#459fd6', ink: '#0b5582', hatch: 'grid' };
+      return { kind: 'science', glyph: 'science', catLabel: 'Research Quarter', short: 'Science', mapTag: 'Sci.', fill: '#d8eefb', stroke: '#459fd6', ink: '#0b5582', hatch: 'grid' };
     }
     if (def.includes('strategic') || def.includes('luxury')) {
       const isStrat = def.includes('strategic');
@@ -336,7 +336,7 @@
         return {
           kind: 'extractor',
           glyph: prof.glyph,
-          catLabel: isStrat ? `战略产区 · ${prof.tag}` : `奢侈产区 · ${prof.tag}`,
+          catLabel: isStrat ? `Strategic resource · ${prof.tag}` : `Luxury resource · ${prof.tag}`,
           short: prof.tag,
           mapTag: prof.tag,
           fill: prof.fill,
@@ -348,9 +348,9 @@
       return {
         kind: 'extractor',
         glyph: isStrat ? 'res_pickaxe' : 'res_gem',
-        catLabel: isStrat ? '战略矿产开发区' : '奢侈品工坊区',
-        short: isStrat ? '矿场' : '工坊',
-        mapTag: isStrat ? '矿场' : '工艺',
+        catLabel: isStrat ? 'Strategic resource district' : 'Artisans Quarter',
+        short: isStrat ? 'Mine' : 'Workshop',
+        mapTag: isStrat ? 'Mine' : 'Craft',
         fill: isStrat ? '#fadad6' : '#fadce4',
         stroke: isStrat ? '#d46159' : '#d45d79',
         ink: isStrat ? '#881b1b' : '#881337',
@@ -358,28 +358,28 @@
       };
     }
     if (def.includes('military') || def.includes('garrison') || def.includes('airfield') || def.includes('airport')) {
-      return { kind: 'military', glyph: 'military', catLabel: '军事驻防区', short: '驻防', mapTag: '驻防', fill: '#e2e8f0', stroke: '#7689a1', ink: '#334155', hatch: 'none' };
+      return { kind: 'military', glyph: 'military', catLabel: 'Garrison', short: 'Fort', mapTag: 'Fort', fill: '#e2e8f0', stroke: '#7689a1', ink: '#334155', hatch: 'none' };
     }
     if (def.includes('publicorder')) {
-      return { kind: 'commons', glyph: 'commons', catLabel: '公共文化区', short: '公共', mapTag: '公共', fill: '#ede3fc', stroke: '#9466de', ink: '#512296', hatch: 'ring' };
+      return { kind: 'commons', glyph: 'commons', catLabel: 'Commons Quarter', short: 'Civic', mapTag: 'Civic', fill: '#ede3fc', stroke: '#9466de', ink: '#512296', hatch: 'ring' };
     }
     // Bespoke Civilization Emblematic Quarters across All Eras (1..6)
     let embGlyph = 'emblematic';
-    if (def.includes('babylon') || nm.includes('天文') || nm.includes('astronomy')) embGlyph = 'emb_observatory';
-    else if (def.includes('harappa') || def.includes('khmer') || nm.includes('运河') || nm.includes('baray')) embGlyph = 'emb_canal';
+    if (def.includes('babylon') || nm.includes('\u5929\u6587') || nm.includes('astronomy')) embGlyph = 'emb_observatory';
+    else if (def.includes('harappa') || def.includes('khmer') || nm.includes('\u8fd0\u6cb3') || nm.includes('baray')) embGlyph = 'emb_canal';
     else if (def.includes('carthage') || def.includes('phoenicia') || def.includes('norsemen') || nm.includes('cothon')) embGlyph = 'harbor';
     else if (def.includes('holland') || def.includes('ghana') || nm.includes('warehouse') || nm.includes('market')) embGlyph = 'money';
     else if (def.includes('ming') || nm.includes('teahouse')) embGlyph = 'res_tea';
     else if (def.includes('mughal') || def.includes('ottoman') || def.includes('umayyad') || nm.includes('masjid')) embGlyph = 'emb_dome';
     else if (def.includes('england') || def.includes('stronghold') || def.includes('teuton')) embGlyph = 'military';
     else if (def.includes('celtic') || nm.includes('nemeton')) embGlyph = 'res_herb';
-    else if (def.includes('egypt') || def.includes('nubia') || def.includes('maya') || def.includes('aztec') || nm.includes('金字塔')) embGlyph = 'emb_pyramid';
+    else if (def.includes('egypt') || def.includes('nubia') || def.includes('maya') || def.includes('aztec') || nm.includes('\u91d1\u5b57\u5854')) embGlyph = 'emb_pyramid';
 
-    const cleanShort = compactDistrictTag(d.name, '特色');
+    const cleanShort = compactDistrictTag(d.name, 'Unique');
     return {
       kind: 'emblematic',
       glyph: embGlyph,
-      catLabel: '文明特色城区',
+      catLabel: 'Emblematic district',
       short: cleanShort,
       mapTag: cleanShort,
       fill: '#eae0fb',
@@ -393,15 +393,15 @@
     if (!resCode) return '';
     const code = typeof resCode === 'string' ? resCode : (resCode.ResourceName || resCode.ResourceId || '');
     const dict = state.dashboard?.worldEntities?.resourceNames || {};
-    return dict[code] || FALLBACK_RES_ZH[code] || code;
+    return dict[code] || RESOURCE_NAMES[code] || code;
   }
 
   function resolveConstructibleName(defName) {
     if (!defName) return '';
-    if (CONSTRUCTIBLE_FALLBACK_ZH[defName]) return CONSTRUCTIBLE_FALLBACK_ZH[defName];
-    if (defName.startsWith('Infrastructure_')) return '城市基础设施 (' + defName.split('_').slice(-2).join('_') + ')';
-    if (defName.includes('Unit_')) return '军事单位 (' + defName.split('_').pop() + ')';
-    if (defName.startsWith('Technology_')) return '科技 (' + defName.split('_').pop() + ')';
+    if (CONSTRUCTIBLE_NAMES[defName]) return CONSTRUCTIBLE_NAMES[defName];
+    if (defName.startsWith('Infrastructure_')) return 'City infrastructure (' + defName.split('_').slice(-2).join('_') + ')';
+    if (defName.includes('Unit_')) return 'Unit (' + defName.split('_').pop() + ')';
+    if (defName.startsWith('Technology_')) return 'Technology (' + defName.split('_').pop() + ')';
     return defName;
   }
 
@@ -1234,7 +1234,7 @@
     return clusters;
   }
 
-  // Seamless 45-Degree Empire-Colored Diagonal Dashed Pattern (斜虚线) for Occupied Territories Without a City Yet
+  // Seamless 45-Degree Empire-Colored Diagonal Dashed Pattern for Occupied Territories Without a City Yet
   function getOutpostDashPattern(ctx, st) {
     const key = `${st.idx}|${st.border}`;
     let pat = state.outpostPatterns.get(key);
@@ -1993,7 +1993,7 @@
 
       // ==================== 8 BESPOKE STRATEGIC RESOURCE SYMBOLS ====================
       case 'res_horse': {
-        // Equestrian Chess-Knight Horse-Head Profile (马匹 / 牧马场)
+        // Equestrian Chess-Knight Horse-Head Profile
         ctx.beginPath();
         ctx.moveTo(-s * 0.56, s * 0.82);
         ctx.lineTo(s * 0.34, s * 0.82);
@@ -2013,7 +2013,7 @@
       }
 
       case 'res_pickaxe': {
-        // Curved Double-Pointed Mining Pickaxe (铜 / 铜矿)
+        // Curved Double-Pointed Mining Pickaxe
         ctx.beginPath();
         ctx.moveTo(-s * 0.68, s * 0.72);
         ctx.lineTo(s * 0.40, -s * 0.36);
@@ -2024,7 +2024,7 @@
       }
 
       case 'res_anvil': {
-        // Forged Blacksmith Anvil Silhouette (铁 / 铁矿)
+        // Forged Blacksmith Anvil Silhouette
         ctx.beginPath();
         ctx.moveTo(-s * 0.88, -s * 0.30); // horn point
         ctx.lineTo(-s * 0.30, -s * 0.52);
@@ -2039,7 +2039,7 @@
       }
 
       case 'res_coal': {
-        // Clean Monoline Flame & Inner Tongue (煤 / 煤矿)
+        // Clean Monoline Flame & Inner Tongue
         ctx.beginPath();
         ctx.moveTo(0, -s * 0.88);
         ctx.bezierCurveTo(s * 0.68, -s * 0.22, s * 0.70, s * 0.48, 0, s * 0.84);
@@ -2052,7 +2052,7 @@
       }
 
       case 'res_saltpeter': {
-        // 8-Ray Alchemical Gunpowder Starburst (硝石)
+        // 8-Ray Alchemical Gunpowder Starburst
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
@@ -2068,7 +2068,7 @@
       }
 
       case 'res_oil': {
-        // Lattice Oil Derrick Tower (石油 / 油井)
+        // Lattice Oil Derrick Tower
         ctx.beginPath();
         ctx.moveTo(-s * 0.56, s * 0.84);
         ctx.lineTo(-s * 0.18, -s * 0.64);
@@ -2086,7 +2086,7 @@
       }
 
       case 'res_aluminum': {
-        // Twin Swept Aerodynamic Wing Chevrons (铝 / 铝矿)
+        // Twin Swept Aerodynamic Wing Chevrons
         ctx.beginPath();
         ctx.moveTo(-s * 0.78, -s * 0.06); ctx.lineTo(0, -s * 0.64); ctx.lineTo(s * 0.78, -s * 0.06);
         ctx.moveTo(-s * 0.78, s * 0.48);  ctx.lineTo(0, -s * 0.10); ctx.lineTo(s * 0.78, s * 0.48);
@@ -2095,7 +2095,7 @@
       }
 
       case 'res_uranium': {
-        // Radiation Trefoil & Nucleus (铀 / 铀矿)
+        // Radiation Trefoil & Nucleus
         ctx.beginPath();
         ctx.arc(0, 0, s * 0.20, 0, Math.PI * 2);
         ctx.fill();
@@ -2113,7 +2113,7 @@
 
       // ==================== BESPOKE LUXURY RESOURCE SYMBOLS ====================
       case 'res_herb': {
-        // Botanical Herb Sprig with Alternating Lanceolate Leaves (鼠尾草 / 药剂)
+        // Botanical Herb Sprig with Alternating Lanceolate Leaves
         ctx.beginPath();
         ctx.moveTo(-s * 0.32, s * 0.86);
         ctx.quadraticCurveTo(-s * 0.04, 0, s * 0.34, -s * 0.82);
@@ -2129,7 +2129,7 @@
       }
 
       case 'res_coffee': {
-        // Tilted Roasted Coffee Bean + S-Crease (咖啡)
+        // Tilted Roasted Coffee Bean + S-Crease
         ctx.save();
         ctx.rotate(0.38);
         ctx.beginPath();
@@ -2142,7 +2142,7 @@
       }
 
       case 'res_tea': {
-        // Twin Symmetric Tea Leaves & Central Bud (茶 / 茶园)
+        // Twin Symmetric Tea Leaves & Central Bud
         ctx.beginPath();
         ctx.moveTo(0, s * 0.84); ctx.lineTo(0, -s * 0.72);
         ctx.moveTo(0, s * 0.34);
@@ -2156,7 +2156,7 @@
       }
 
       case 'res_blossom': {
-        // 3-Petal Saffron Crocus Blossom Chalice (藏红花)
+        // 3-Petal Saffron Crocus Blossom Chalice
         ctx.beginPath();
         ctx.moveTo(0, s * 0.86); ctx.lineTo(0, s * 0.52);
         // Center petal
@@ -2175,7 +2175,7 @@
       }
 
       case 'res_dye': {
-        // Pigment Mortar Bowl & Angled Pestle (染料 / 染坊)
+        // Pigment Mortar Bowl & Angled Pestle
         ctx.beginPath();
         ctx.moveTo(-s * 0.76, s * 0.08); ctx.lineTo(s * 0.76, s * 0.08);
         ctx.arc(0, s * 0.08, s * 0.66, 0, Math.PI, false);
@@ -2186,7 +2186,7 @@
       }
 
       case 'res_timber': {
-        // Isometric Cylindrical Hardwood Log & End-Grain (黑檀木)
+        // Isometric Cylindrical Hardwood Log & End-Grain
         ctx.beginPath();
         ctx.arc(-s * 0.34, s * 0.24, s * 0.42, 0, Math.PI * 2);
         ctx.stroke();
@@ -2202,7 +2202,7 @@
       }
 
       case 'res_marble': {
-        // Classical Ionic Column Capital & Fluted Shaft (大理石)
+        // Classical Ionic Column Capital & Fluted Shaft
         ctx.beginPath();
         ctx.moveTo(-s * 0.76, -s * 0.74); ctx.lineTo(s * 0.76, -s * 0.74);
         ctx.arc(-s * 0.54, -s * 0.48, s * 0.20, 0, Math.PI * 2);
@@ -2217,7 +2217,7 @@
       }
 
       case 'res_obsidian': {
-        // Flaked Volcanic Spearhead (黑曜石)
+        // Flaked Volcanic Spearhead
         ctx.beginPath();
         ctx.moveTo(0, -s * 0.90);
         ctx.lineTo(s * 0.56, s * 0.26);
@@ -2233,7 +2233,7 @@
       }
 
       case 'res_silk': {
-        // Flowing Woven Silk Sash Ribbon (丝绸)
+        // Flowing Woven Silk Sash Ribbon
         ctx.beginPath();
         ctx.moveTo(-s * 0.78, -s * 0.32);
         ctx.bezierCurveTo(-s * 0.24, -s * 0.78, s * 0.24, s * 0.14, s * 0.78, -s * 0.32);
@@ -2245,7 +2245,7 @@
       }
 
       case 'res_incense': {
-        // Footed Censer Bowl & Twin Rising Smoke Wisps (熏香)
+        // Footed Censer Bowl & Twin Rising Smoke Wisps
         ctx.beginPath();
         ctx.moveTo(-s * 0.66, s * 0.26); ctx.lineTo(s * 0.66, s * 0.26);
         ctx.arc(0, s * 0.26, s * 0.56, 0, Math.PI, false);
@@ -2260,7 +2260,7 @@
       }
 
       case 'res_porcelain': {
-        // Classical Slender-Neck Ceramic Vase (瓷器)
+        // Classical Slender-Neck Ceramic Vase
         ctx.beginPath();
         ctx.moveTo(-s * 0.32, -s * 0.82); ctx.lineTo(s * 0.32, -s * 0.82);
         ctx.moveTo(-s * 0.24, -s * 0.82);
@@ -2274,7 +2274,7 @@
       }
 
       case 'res_pearl': {
-        // Scallop Seashell Fan & Center Pearl (珍珠)
+        // Scallop Seashell Fan & Center Pearl
         ctx.beginPath();
         ctx.arc(0, s * 0.24, s * 0.76, Math.PI * 1.08, Math.PI * 1.92, false);
         ctx.lineTo(s * 0.36, s * 0.72);
@@ -2288,7 +2288,7 @@
       }
 
       case 'res_ambergris': {
-        // Diverging Whale Tail Fluke (龙涎香)
+        // Diverging Whale Tail Fluke
         ctx.beginPath();
         ctx.moveTo(0, s * 0.82); ctx.lineTo(0, s * 0.10);
         ctx.quadraticCurveTo(-s * 0.24, -s * 0.54, -s * 0.84, -s * 0.44);
@@ -2300,7 +2300,7 @@
       }
 
       case 'res_salt': {
-        // Isometric Halite Crystal Cube (盐)
+        // Isometric Halite Crystal Cube
         ctx.beginPath();
         for (let i = 0; i < 6; i++) {
           const a = (Math.PI / 180) * (60 * i - 90);
@@ -2316,7 +2316,7 @@
       }
 
       case 'res_bullion': {
-        // Stacked Trapezoid Treasury Bullion Ingots (黄金 / 白银)
+        // Stacked Trapezoid Treasury Bullion Ingots
         const bar = (cxB, yB, wTop, wBot, hB) => {
           ctx.moveTo(cxB - wTop, yB);
           ctx.lineTo(cxB + wTop, yB);
@@ -2333,7 +2333,7 @@
       }
 
       case 'res_papyrus': {
-        // Rolled Parchment Scroll (莎草纸 / 纸张)
+        // Rolled Parchment Scroll
         ctx.beginPath();
         ctx.rect(-s * 0.52, -s * 0.56, s * 1.04, s * 1.18);
         ctx.moveTo(-s * 0.68, -s * 0.56); ctx.lineTo(s * 0.68, -s * 0.56);
@@ -2345,7 +2345,7 @@
       }
 
       case 'res_lead': {
-        // Mason's Plumb-Bob Weight (铅 — Plumbum)
+        // Mason's Plumb-Bob Weight
         ctx.beginPath();
         ctx.moveTo(0, -s * 0.88); ctx.lineTo(0, -s * 0.36);
         ctx.moveTo(-s * 0.46, -s * 0.36);
@@ -2359,7 +2359,7 @@
       }
 
       case 'res_mercury': {
-        // Classical Alchemical Quicksilver Symbol ☿ (水银)
+        // Classical Alchemical Quicksilver Symbol ☿
         ctx.beginPath();
         ctx.arc(0, -s * 0.06, s * 0.35, 0, Math.PI * 2);
         ctx.stroke();
@@ -2373,7 +2373,7 @@
 
       case 'res_gem':
       case 'extractor': {
-        // Brilliant-Cut Faceted Gemstone (宝石)
+        // Brilliant-Cut Faceted Gemstone
         ctx.beginPath();
         ctx.moveTo(-s * 0.46, -s * 0.70);
         ctx.lineTo(s * 0.46, -s * 0.70);
@@ -2391,7 +2391,7 @@
       }
 
       default: {
-        // Minimalist Hairline Shield (驻防 / 军械)
+        // Minimalist Hairline Shield
         ctx.beginPath();
         ctx.moveTo(0, -s * 0.82);
         ctx.lineTo(s * 0.70, -s * 0.50);
@@ -2639,7 +2639,7 @@
 
       // Keep the zoom-mode toggle button caption synced automatically with live zoom state
       if (zoomModeToggleBtn) {
-        const wantLabel = macroMix > 0.5 ? '切至精细' : '切至宏观';
+        const wantLabel = macroMix > 0.5 ? 'Tile view' : 'Territory view';
         if (zoomModeToggleBtn.textContent !== wantLabel) zoomModeToggleBtn.textContent = wantLabel;
       }
 
@@ -2648,7 +2648,7 @@
 
       // 2. Live 60FPS Zoom-Adaptive Empire Political Territory Shading:
       //    - City-controlled territories: solid empire color fill + inward border ribbon
-      //    - Outpost/Unbuilt-City territories: airy pale wash + empire-colored 45° diagonal dashed lines (斜虚线)!
+      //    - Outpost/Unbuilt-City territories: airy pale wash + empire-colored 45° diagonal dashed lines!
       const fillAlpha = 0.17 + 0.43 * macroMix;
       const bandAlpha = 0.28 + 0.18 * macroMix;
       const bandWorldW = 7.2 + 4.8 * macroMix;
@@ -2774,7 +2774,7 @@
             ctx.fillText(labelTxt, sp.x, sp.y - (hasSub ? 6 : 0));
 
             if (hasSub) {
-              const subTxt = `#${metaRank.rank} · 名望 ${metaRank.fame.toLocaleString()}`;
+              const subTxt = `#${metaRank.rank} · Fame ${metaRank.fame.toLocaleString('en-US')}`;
               ctx.font = `700 ${Math.max(9.2, fontPx * 0.44).toFixed(1)}px "Inter", "PingFang SC", sans-serif`;
               ctx.lineWidth = 3.0;
               ctx.strokeText(subTxt, sp.x, sp.y + fontPx * 0.56);
@@ -3039,7 +3039,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Airy, unboxed editorial micro-typography inside colored district hexes (shows exact resource like 牧马/宝石/大理石/熏香 instead of generic 工艺!)
+    // Show the specific resource inside each district hex.
     if (rScreen >= 23) {
       for (const d of getActiveDistricts()) {
         if (d.isExploitation) continue;
@@ -3050,12 +3050,12 @@
         const cls = classifyDistrict(d);
         if (!cls || cls.kind === 'citycenter') continue;
 
-        const shortTag = cls.mapTag || (d.name || cls.short).replace(/区$/, '').slice(0, 3);
+        const shortTag = cls.mapTag || (d.name || cls.short).replace(/\u533a$/, '').slice(0, 3);
         if (!shortTag) continue;
         ctx.font = '600 8.1px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
         ctx.fillStyle = cls.ink;
         ctx.globalAlpha = 0.88;
-        ctx.fillText(shortTag, sp.x, sp.y + rScreen * 0.54);
+        ctx.fillText(shortTag, sp.x, sp.y + rScreen * 0.54, rScreen * 1.35);
         ctx.globalAlpha = 1.0;
       }
     }
@@ -3076,9 +3076,9 @@
         const ty = sp.y + Math.max(9.5, rScreen * 0.48);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
         ctx.lineWidth = 2.4;
-        ctx.strokeText(rName, sp.x, ty);
+        ctx.strokeText(rName, sp.x, ty, rScreen * 1.5);
         ctx.fillStyle = prof ? prof.ink : '#57534e';
-        ctx.fillText(rName, sp.x, ty);
+        ctx.fillText(rName, sp.x, ty, rScreen * 1.5);
       }
     }
   }
@@ -3174,11 +3174,11 @@
         drawMinimalMonolineDistrictSymbol(ctx, sp.x, sp.y, bpGlyph, '#92400e', Math.max(4.5, Math.min(8.2, rScreen * 0.34)), 1.15);
 
         if (showCallouts) {
-          let cleanName = (c.name || '工程').replace(/\(.*\)$/, '');
-          if (bpCls?.kind === 'extractor' && bpCls.mapTag && (cleanName === '工艺区' || cleanName === 'Artisans Quarter')) {
-            cleanName = `${bpCls.mapTag}工坊`;
+          let cleanName = (c.name || 'Project').replace(/\s*\(.*\)$/, '');
+          if (bpCls?.kind === 'extractor' && bpCls.mapTag && (cleanName === '\u5de5\u827a\u533a' || cleanName === 'Artisans Quarter')) {
+            cleanName = `${bpCls.mapTag} workshop`;
           }
-          const tagText = `在建 · ${cleanName} ${c.pct}%`;
+          const tagText = `Building · ${cleanName} ${c.pct}%`;
           ctx.font = '600 9.8px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
           const tw = ctx.measureText(tagText).width + 13;
           const th = 17;
@@ -3570,9 +3570,9 @@
       hoverCard.innerHTML = `
         <div style="display:flex; justify-content:space-between; gap:10px; font-weight:700; margin-bottom:3px;">
           <span style="color:${st.color};">${esc(st.short)} · ${esc(m.label)}</span>
-          <span style="color:${tc.succeeded ? '#15803d' : '#dc2626'};">${tc.succeeded ? '✓ 成功' : '✕ 驳回'}</span>
+          <span style="color:${tc.succeeded ? '#15803d' : '#dc2626'};">${tc.succeeded ? '✓ Success' : '✕ Rejected'}</span>
         </div>
-        <div style="font-size:10.8px; color:#64748b;">回合 T${numText(tc.turn)}·R${numText(tc.round)} · 地块 (${numText(tc.mapX)}, ${numText(tc.mapY)}) · 点击查看完整卡片</div>
+        <div style="font-size:10.8px; color:#64748b;">Turn T${numText(tc.turn)}·R${numText(tc.round)} · Tile (${numText(tc.mapX)}, ${numText(tc.mapY)}) · Click for details</div>
         <div style="margin-top:4px; font-size:11.3px; color:#1e293b;">${esc(parsed.headline)}</div>
       `;
       placeHoverCard(sx, sy);
@@ -3607,18 +3607,18 @@
     const cons = state.replayMode ? null : state.constructionsByHex.get(hk);
     const army = state.armiesByHex.get(hk);
     const terr = state.territories.get(hex.terr);
-    const tName = terr ? `${terr.Name || '领地'} (#${hex.terr})` : `领地 #${hex.terr}`;
+    const tName = terr ? `${terr.Name || 'Territory'} (#${hex.terr})` : `Territory #${hex.terr}`;
     const ownerTxt = hex.owner >= 0
-      ? (hex.isCityOwned ? `${empStyle(hex.owner).short} 城市管辖领地` : `${empStyle(hex.owner).short} 哨站拓荒领地（未建城）`)
-      : (hex.isWater ? '公海 / 水域' : '无主之地');
-    const terrainZh = TERRAIN_ZH[(hex.terrain || '').toLowerCase()] || hex.terrain;
+      ? (hex.isCityOwned ? `${empStyle(hex.owner).short} city territory` : `${empStyle(hex.owner).short} outpost territory (no city)`)
+      : (hex.isWater ? 'Open sea / Water' : 'Unclaimed land');
+    const terrainLabel = TERRAIN_LABELS[(hex.terrain || '').toLowerCase()] || hex.terrain;
 
-    let tileRoleHtml = `<span style="color:#475569">${esc(terrainZh)}</span>`;
+    let tileRoleHtml = `<span style="color:#475569">${esc(terrainLabel)}</span>`;
     if (dist) {
       const cls = classifyDistrict(dist);
       const settSuffix = dist.settlementName ? ` (${esc(dist.settlementName)})` : '';
       if (dist.isExploitation) {
-        tileRoleHtml = `<span style="color:#15803d; font-weight:700;">辐射采集格${dist.settlementName ? ` (${esc(dist.settlementName)} 开发利用)` : ''}</span>`;
+        tileRoleHtml = `<span style="color:#15803d; font-weight:700;">Exploitation${dist.settlementName ? ` (worked by ${esc(dist.settlementName)})` : ''}</span>`;
       } else {
         tileRoleHtml = `<span style="color:${cls.ink}; font-weight:800;">${esc(dist.name)} · ${esc(cls.catLabel)}${settSuffix}</span>`;
       }
@@ -3626,21 +3626,21 @@
 
     let consHtml = '';
     if (cons) {
-      const label = cons.queueIndex === 0 ? `正在施工 (${numText(cons.pct, '0')}% · 剩${numText(cons.turns)}回)` : `建造队列 #${numText((cons.queueIndex ?? 0) + 1)} (预计${numText(cons.turns)}回)`;
-      consHtml = `<div style="margin-top:5px; padding:3px 7px; border-radius:4px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-weight:700; font-size:11px;">在建 · ${esc(cons.cityName)} ${label}：${esc(cons.name)} (${numText(cons.invested, '0')}/${numText(cons.cost, '0')} 产能)</div>`;
+      const label = cons.queueIndex === 0 ? `Building (${numText(cons.pct, '0')}% · Turns left: ${numText(cons.turns)})` : `Queue #${numText((cons.queueIndex ?? 0) + 1)} (est. ${numText(cons.turns)} turns)`;
+      consHtml = `<div style="margin-top:5px; padding:3px 7px; border-radius:4px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-weight:700; font-size:11px;">Construction · ${esc(cons.cityName)} ${label} · ${esc(cons.name)} (${numText(cons.invested, '0')}/${numText(cons.cost, '0')} Industry)</div>`;
     }
 
     let depHtml = '';
     if (hex.deposit) {
       const rName = resolveResourceName(hex.deposit);
       const developed = dist && !dist.isExploitation;
-      depHtml = `<div style="margin-top:3px; color:#92400e; font-size:11px; font-weight:700;">◆ 矿藏资源：${esc(rName)} (${developed ? '已建开采设施' : '尚未开发'})</div>`;
+      depHtml = `<div style="margin-top:3px; color:#92400e; font-size:11px; font-weight:700;">◆ Deposit: ${esc(rName)} (${developed ? 'Developed' : 'Undeveloped'})</div>`;
     }
 
     let armyHtml = '';
     if (army) {
       const guidTag = army.guid ? ` #${army.guid}` : '';
-      armyHtml = `<div style="margin-top:3px; color:#1e293b; font-size:11px; font-weight:600;">⚔ 驻军：${esc(empStyle(army.empireIndex).short)} 部队${esc(guidTag)} (${esc(army.unitCount ?? "—")}队 · 战力 ${esc(army.strength)})</div>`;
+      armyHtml = `<div style="margin-top:3px; color:#1e293b; font-size:11px; font-weight:600;">⚔ ${esc(empStyle(army.empireIndex).short)} army${esc(guidTag)} (${esc(army.unitCount ?? "—")} units · Strength ${esc(army.strength)})</div>`;
     }
 
     const srcY = dist || hex.baseFims;
@@ -3652,21 +3652,21 @@
       const s = srcY.science ?? srcY.Science ?? 0;
       const inf = srcY.influence ?? srcY.Influence ?? 0;
       const pills = [];
-      if (f > 0) pills.push(`<span class="mhc-pill" style="background:#dcfce7;color:#166534">粮 +${numText(f)}</span>`);
-      if (i > 0) pills.push(`<span class="mhc-pill" style="background:#ffedd5;color:#9a3412">产 +${numText(i)}</span>`);
-      if (m > 0) pills.push(`<span class="mhc-pill" style="background:#fef3c7;color:#92400e">金 +${numText(m)}</span>`);
-      if (s > 0) pills.push(`<span class="mhc-pill" style="background:#e0f2fe;color:#075985">科 +${numText(s)}</span>`);
-      if (inf > 0) pills.push(`<span class="mhc-pill" style="background:#f3e8ff;color:#6b21a8">影 +${numText(inf)}</span>`);
+      if (f > 0) pills.push(`<span class="mhc-pill" style="background:#dcfce7;color:#166534">Food +${numText(f)}</span>`);
+      if (i > 0) pills.push(`<span class="mhc-pill" style="background:#ffedd5;color:#9a3412">Industry +${numText(i)}</span>`);
+      if (m > 0) pills.push(`<span class="mhc-pill" style="background:#fef3c7;color:#92400e">Money +${numText(m)}</span>`);
+      if (s > 0) pills.push(`<span class="mhc-pill" style="background:#e0f2fe;color:#075985">Science +${numText(s)}</span>`);
+      if (inf > 0) pills.push(`<span class="mhc-pill" style="background:#f3e8ff;color:#6b21a8">Influence +${numText(inf)}</span>`);
       if (pills.length > 0) fimsHtml = `<div class="mhc-fims">${pills.join('')}</div>`;
     }
 
     hoverCard.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
-        <span style="font-weight:800; color:#0f172a;">单元格 (${numText(hex.col)}, ${numText(hex.row)}) · ${esc(tName)}</span>
+        <span style="font-weight:800; color:#0f172a;">Tile (${numText(hex.col)}, ${numText(hex.row)}) · ${esc(tName)}</span>
         <span style="font-size:10.5px; font-weight:600; color:${hex.owner >= 0 ? empStyle(hex.owner).color : '#64748b'};">${esc(ownerTxt)}</span>
       </div>
       <div style="margin-top:2px;">${tileRoleHtml}</div>
-      <div style="font-size:10.8px; color:#64748b;">${hex.explored ? `地形: ${esc(terrainZh)} · 海拔 ${numText(hex.elev)}${hex.river ? ' · 沿格河道' : ''}` : '未知疆域 (迷雾未揭开)'}</div>
+      <div style="font-size:10.8px; color:#64748b;">${hex.explored ? `Terrain: ${esc(terrainLabel)} · Elevation ${numText(hex.elev)}${hex.river ? ' · River' : ''}` : 'Unexplored territory (fog of war)'}</div>
       ${fimsHtml}
       ${consHtml}
       ${depHtml}
@@ -3684,8 +3684,8 @@
   function openPinDetailModal(tc, sx, sy) {
     pinModal.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <strong style="font-size:13px;">地块操作详情</strong>
-        <button class="seg-btn" id="closePinModalBtn">关闭 ✕</button>
+        <strong style="font-size:13px;">Tile actions</strong>
+        <button class="seg-btn" id="closePinModalBtn">Close ✕</button>
       </div>
       ${renderVisualOperationCardHtml(tc, -1, true)}
     `;
@@ -3720,24 +3720,24 @@
     if (args) {
       switch (tc.toolName) {
         case 'end_turn': {
-          chips.push({ text: '定策完结本回合', cls: 'accent' });
+          chips.push({ text: 'End turn', cls: 'accent' });
           headline = args.summary || cleanEngineDiff(diff);
           break;
         }
         case 'save_notes': {
           const updated = [];
-          if (args.strategy) updated.push('宏观战略');
-          if (args.cityPlan) updated.push('城市规划');
-          if (args.techAndSociety) updated.push('科研市政');
-          if (args.diplomacy) updated.push('外交军事');
-          if (args.pinMilestone) updated.push('钉选里程碑');
+          if (args.strategy) updated.push('Strategy');
+          if (args.cityPlan) updated.push('City plan');
+          if (args.techAndSociety) updated.push('Technology and civics');
+          if (args.diplomacy) updated.push('Diplomacy and military');
+          if (args.pinMilestone) updated.push('Pinned milestone');
           updated.forEach(u => chips.push({ text: `✓ ${u}`, cls: 'accent' }));
-          headline = args.note || args.pinMilestone || '已更新王朝战略史册笔记本';
+          headline = args.note || args.pinMilestone || 'Update strategy notes';
           break;
         }
         case 'city_queue': {
-          const opMap = { add: '追加营建', replace: '重建队列', top: '插队优先', move: '调整顺序', remove: '移除项目', clear: '清空队列' };
-          chips.push({ text: opMap[args.op] || `队列:${args.op || '营建'}`, cls: 'accent' });
+          const opMap = { add: 'Append', replace: 'Replace queue', top: 'Move to front', move: 'Reorder', remove: 'Remove', clear: 'Clear queue' };
+          chips.push({ text: opMap[args.op] || `Queue:${args.op || 'Build'}`, cls: 'accent' });
           if (Array.isArray(args.items)) {
             for (const it of args.items.slice(0, 4)) {
               const nm = resolveConstructibleName(it.item);
@@ -3750,9 +3750,9 @@
                 : { text: `${nm}`, cls: '' });
             }
           } else if (args.from !== undefined && args.to !== undefined) {
-            chips.push({ text: `位置 #${args.from} ➔ #${args.to}` });
+            chips.push({ text: `Move #${args.from} ➔ #${args.to}` });
           } else if (args.index !== undefined) {
-            chips.push({ text: `槽位 #${args.index}` });
+            chips.push({ text: `Slot #${args.index}` });
           }
           headline = cleanEngineDiff(diff);
           break;
@@ -3760,8 +3760,8 @@
         case 'city_buyout': {
           const mode = String(args.mode || '').trim().toLowerCase();
           const modeLabel = (mode === 'pop' || mode === 'population')
-            ? '人口买断'
-            : (mode === 'influence' ? '影响力买断' : '金钱买断');
+            ? 'Population buyout'
+            : (mode === 'influence' ? 'Influence buyout' : 'Money buyout');
           chips.push({ text: modeLabel, cls: 'accent' });
           headline = cleanEngineDiff(diff);
           break;
@@ -3769,59 +3769,59 @@
         case 'city_workers': {
           const jobLabel = j => {
             const k = String(j || '').trim().toLowerCase();
-            if (k === 'food' || k === 'farmer' || k === 'farmers') return '农夫';
-            if (k === 'industry' || k === 'worker' || k === 'workers') return '工人';
-            if (k === 'money' || k === 'trader' || k === 'traders' || k === 'merchant' || k === 'merchants') return '商人';
-            if (k === 'science' || k === 'scientist' || k === 'scientists' || k === 'researcher' || k === 'researchers') return '学者';
+            if (k === 'food' || k === 'farmer' || k === 'farmers') return 'Farmers';
+            if (k === 'industry' || k === 'worker' || k === 'workers') return 'Workers';
+            if (k === 'money' || k === 'trader' || k === 'traders' || k === 'merchant' || k === 'merchants') return 'Traders';
+            if (k === 'science' || k === 'scientist' || k === 'scientists' || k === 'researcher' || k === 'researchers') return 'Researchers';
             return String(j || '');
           };
           if (args.job !== undefined && args.toJob !== undefined) {
             const deltaStr = args.delta !== undefined ? ` ×${args.delta}` : '';
             chips.push({ text: `${jobLabel(args.job)} ➔ ${jobLabel(args.toJob)}${deltaStr}`, cls: 'accent' });
           } else {
-            if (args.food !== undefined) chips.push({ text: `农夫 ${args.food}` });
-            if (args.industry !== undefined) chips.push({ text: `工人 ${args.industry}` });
-            if (args.money !== undefined) chips.push({ text: `商人 ${args.money}` });
-            if (args.science !== undefined) chips.push({ text: `学者 ${args.science}` });
+            if (args.food !== undefined) chips.push({ text: `Farmers ${args.food}` });
+            if (args.industry !== undefined) chips.push({ text: `Workers ${args.industry}` });
+            if (args.money !== undefined) chips.push({ text: `Traders ${args.money}` });
+            if (args.science !== undefined) chips.push({ text: `Researchers ${args.science}` });
           }
           headline = cleanEngineDiff(diff);
           break;
         }
         case 'move_army':
         case 'map_route': {
-          if (args.armyId) chips.push({ text: `部队 #${args.armyId}`, cls: 'accent' });
+          if (args.armyId) chips.push({ text: `Army #${args.armyId}`, cls: 'accent' });
           const ax = parseFiniteIntCoord(args.x);
           const ay = parseFiniteIntCoord(args.y);
           if (ax !== null && ay !== null) {
             const fx = parseFiniteIntCoord(tc.fromX);
             const fy = parseFiniteIntCoord(tc.fromY);
-            const fromTxt = (fx !== null && fy !== null && (fx !== ax || fy !== ay)) ? `(${fx},${fy}) ➔ ` : '目标 ';
+            const fromTxt = (fx !== null && fy !== null && (fx !== ax || fy !== ay)) ? `(${fx},${fy}) ➔ ` : 'Target ';
             chips.push({ text: `${fromTxt}(${ax},${ay})`, cls: 'coord', x: ax, y: ay });
           }
           headline = cleanEngineDiff(diff);
           break;
         }
         case 'research_queue': {
-          const opMap = { add: '追加科技', replace: '重排科技路线', top: '优先研发', remove: '移除科技', clear: '清空队列' };
-          chips.push({ text: opMap[args.op] || '科技规划', cls: 'accent' });
+          const opMap = { add: 'Add technology', replace: 'Replace research queue', top: 'Prioritize', remove: 'Remove technology', clear: 'Clear queue' };
+          chips.push({ text: opMap[args.op] || 'Research plan', cls: 'accent' });
           const list = Array.isArray(args.techs) ? args.techs : (args.tech ? [args.tech] : []);
           list.slice(0, 4).forEach(t => chips.push({ text: resolveConstructibleName(t) }));
           headline = cleanEngineDiff(diff);
           break;
         }
         case 'resolve_event': {
-          if (args.eventId !== undefined) chips.push({ text: `事件 #${args.eventId}`, cls: 'accent' });
-          if (args.choice !== undefined) chips.push({ text: `抉择: ${args.choice}` });
+          if (args.eventId !== undefined) chips.push({ text: `Event #${args.eventId}`, cls: 'accent' });
+          if (args.choice !== undefined) chips.push({ text: `Choice: ${args.choice}` });
           headline = cleanEngineDiff(diff);
           break;
         }
         case 'send_message': {
-          if (args.empireId !== undefined) chips.push({ text: `致 ${empStyle(args.empireId).short}`, cls: 'accent' });
-          headline = args.subject ? `《${args.subject}》` : cleanEngineDiff(diff);
+          if (args.empireId !== undefined) chips.push({ text: `To ${empStyle(args.empireId).short}`, cls: 'accent' });
+          headline = args.subject ? `“${args.subject}”` : cleanEngineDiff(diff);
           break;
         }
         case 'diplomacy': {
-          if (args.empireId !== undefined) chips.push({ text: `对 ${empStyle(args.empireId).short}`, cls: 'accent' });
+          if (args.empireId !== undefined) chips.push({ text: `With ${empStyle(args.empireId).short}`, cls: 'accent' });
           if (args.action) chips.push({ text: args.action });
           headline = cleanEngineDiff(diff);
           break;
@@ -3831,15 +3831,15 @@
           const ax = parseFiniteIntCoord(args.x);
           const ay = parseFiniteIntCoord(args.y);
           if (ax !== null && ay !== null) {
-            chips.push({ text: `地块 (${ax},${ay})`, cls: 'coord', x: ax, y: ay });
+            chips.push({ text: `Tile (${ax},${ay})`, cls: 'coord', x: ax, y: ay });
           }
           headline = cleanEngineDiff(diff);
           break;
         }
         case 'view_panel': {
-          const tabMap = { cities: '城市总览', military: '军事面板', research: '科技树', diplomacy: '外交关系', economy: '经济账本', civics: '市政法典', religion: '宗教信仰', cultures: '时代文化', wonders: '世界奇观' };
-          chips.push({ text: tabMap[args.tab] || `查阅:${args.tab || '面板'}` });
-          headline = '审阅帝国实时政务数据';
+          const tabMap = { cities: 'Cities', military: 'Military', research: 'Tech tree', diplomacy: 'Diplomacy', economy: 'Economy', civics: 'Civics', religion: 'Religion', cultures: 'Cultures', wonders: 'World Wonders' };
+          chips.push({ text: tabMap[args.tab] || `View:${args.tab || 'Panel'}` });
+          headline = 'Review current empire data';
           break;
         }
         case 'map_hex':
@@ -3848,11 +3848,11 @@
         case 'map_atlas': {
           const ax = parseFiniteIntCoord(args.x);
           const ay = parseFiniteIntCoord(args.y);
-          if (ax !== null && ay !== null) chips.push({ text: `中心 (${ax},${ay})`, cls: 'coord', x: ax, y: ay });
-          if (args.radius) chips.push({ text: `半径 ${args.radius} 格` });
-          if (args.previewItem) chips.push({ text: `选址: ${resolveConstructibleName(args.previewItem)}`, cls: 'accent' });
-          if (args.type) chips.push({ text: `检索: ${args.type}` });
-          headline = '勘测周边地理与产出';
+          if (ax !== null && ay !== null) chips.push({ text: `Center (${ax},${ay})`, cls: 'coord', x: ax, y: ay });
+          if (args.radius) chips.push({ text: `Radius ${args.radius} tiles` });
+          if (args.previewItem) chips.push({ text: `Site: ${resolveConstructibleName(args.previewItem)}`, cls: 'accent' });
+          if (args.type) chips.push({ text: `Search: ${args.type}` });
+          headline = 'Inspect nearby tiles and yields';
           break;
         }
         default: {
@@ -3887,8 +3887,8 @@
     const m = toolMeta(tc.toolName);
     const { chips, headline } = summarizeToolOperation(tc);
     const statusBadge = tc.succeeded
-      ? `<span class="tag-ok">✓ 成功</span>`
-      : `<span class="tag-err">✕ ${esc(tc.errorCode || '驳回')}</span>`;
+      ? `<span class="tag-ok">✓ Success</span>`
+      : `<span class="tag-err">✕ ${esc(tc.errorCode || 'Rejected')}</span>`;
     const mx = parseFiniteIntCoord(tc.mapX);
     const my = parseFiniteIntCoord(tc.mapY);
     const posChip = (mx !== null && my !== null)
@@ -3906,7 +3906,7 @@
 
     const bodyHtml = tc.succeeded
       ? (headline ? `<div class="voc-summary">${formatInlineHighlights(headline)}</div>` : '')
-      : `<div class="voc-err-banner">${formatInlineHighlights(cleanEngineDiff(tc.stateDiffSummary) || '操作未通过引擎校验')}</div>`;
+      : `<div class="voc-err-banner">${formatInlineHighlights(cleanEngineDiff(tc.stateDiffSummary) || 'Action did not pass validation')}</div>`;
 
     return `
       <div class="vis-op-card" style="--op-c:${tc.succeeded ? st.color : 'var(--err)'}" ${dataIdx >= 0 ? `data-opidx="${dataIdx}"` : ''}>
@@ -3941,7 +3941,7 @@
 
   function formatStrategicDocHtml(rawText) {
     if (!rawText || !rawText.trim()) {
-      return `<div class="sdoc-para" style="color:var(--ink-tertiary)">暂无记录</div>`;
+      return `<div class="sdoc-para" style="color:var(--ink-tertiary)">No records</div>`;
     }
 
     // Split dense paragraphs on numbered roadmap markers (a), (b), (1), (2) or newlines for crisp visual cards!
@@ -3999,7 +3999,7 @@
         b.disabled = !b.checked && checkedCount >= MAX_UI_COMPARE_RUNS;
       });
       const cntEl = document.getElementById('compareSelectedCount');
-      if (cntEl) cntEl.textContent = `已选 ${checkedCount}/${MAX_UI_COMPARE_RUNS} 局`;
+      if (cntEl) cntEl.textContent = `Selected ${checkedCount}/${MAX_UI_COMPARE_RUNS}`;
     }
     const cmpLink = document.getElementById('compareApiLink');
     if (cmpLink) {
@@ -4052,22 +4052,22 @@
     const box = document.getElementById('compareRunsResult');
     if (!box) return;
     const ids = getSelectedCompareRunIds();
-    if (!ids.length) { box.textContent = '请先选择对局。'; return; }
+    if (!ids.length) { box.textContent = 'Select a match first.'; return; }
     const url = `/api/compare?runs=${ids.map(encodeURIComponent).join(',')}`;
     const cmpLink = document.getElementById('compareApiLink');
     if (cmpLink) cmpLink.setAttribute('href', url);
-    box.textContent = '正在对比...';
+    box.textContent = 'Comparing matches...';
     try {
       const r = await fetch(url);
       const data = await r.json();
       if (!r.ok) { box.textContent = data?.error || `HTTP ${r.status}`; return; }
-      const buildBadge = data.sameBuild === true ? '同构建 ✓' : data.sameBuild === false ? '跨构建 ⚠' : '构建未知';
+      const buildBadge = data.sameBuild === true ? 'Same build ✓' : data.sameBuild === false ? 'Different builds ⚠' : 'Build unknown';
       const xo = data.crossover;
       let xoHtml = '';
       if (xo && xo.detected) {
         const xoBadge = xo.strictComparable
-          ? `交叉换席 ✓ (${esc(xo.mode || 'crossover')})`
-          : `交叉换席 ⚠ (${esc(xo.mode || 'crossover')} · 非严格可比)`;
+          ? `Seat crossover ✓ (${esc(xo.mode || 'crossover')})`
+          : `Seat crossover ⚠ (${esc(xo.mode || 'crossover')} · limited comparability)`;
         const pairedRows = Array.isArray(xo.pairedModelSummary) ? xo.pairedModelSummary.map(m => {
           const seatsStr = Array.isArray(m.seatsPlayed) ? m.seatsPlayed.map(s => 'E' + numText(s, '?')).join(',') : '-';
           const adjVal = Number.isFinite(m.meanSeatAdjustedDelta) ? `${m.meanSeatAdjustedDelta >= 0 ? '+' : ''}${numText(m.meanSeatAdjustedDelta)}` : '-';
@@ -4079,7 +4079,7 @@
           : '';
         xoHtml = `<div style="margin:6px 0; padding:6px 8px; border:1px solid rgba(56,189,248,.35); border-radius:6px; background:rgba(15,23,42,.45);">
           <div style="font-weight:600; margin-bottom:4px;">${xoBadge}</div>
-          ${pairedRows ? `<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr><th style="text-align:left;">模型</th><th style="text-align:left;">席位</th><th style="text-align:left;">胜场</th><th style="text-align:left;">均名望</th><th style="text-align:left;">席位去偏Δ</th><th style="text-align:left;">配对净胜Δ</th><th style="text-align:left;">均排名</th></tr></thead><tbody>${pairedRows}</tbody></table>` : ''}
+          ${pairedRows ? `<table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr><th style="text-align:left;">Model</th><th style="text-align:left;">Seat</th><th style="text-align:left;">Wins</th><th style="text-align:left;">Avg. Fame</th><th style="text-align:left;">Seat-adjusted Δ</th><th style="text-align:left;">Paired win Δ</th><th style="text-align:left;">Avg. rank</th></tr></thead><tbody>${pairedRows}</tbody></table>` : ''}
           ${warnText}
         </div>`;
       }
@@ -4089,11 +4089,11 @@
         const seatList = Array.isArray(x.seats) && x.seats.length
           ? x.seats.map(s => `E${numText(s.empireIndex, '?')}${s.winner ? '★' : ''}${s.rank ? '#' + numText(s.rank) : ''}(${esc(s.model || 'AI')}:${numText(s.fame, '-')})`).join(' ')
           : Object.entries(x.seatModels || {}).map(([k, v]) => `E${esc(k)}:${esc(v)}`).join(' ');
-        return `<div style="padding:4px 0; border-top:1px solid rgba(100,116,139,.18);"><strong>${esc(x.runId)}</strong> · ${esc(x.status)} · ${numText(x.turnCount, '0')}回合 · Calls=${numText(tok.llmCalls, '0')} (Retry=${numText(tok.retries, '0')}) · Tools=${numText(ord.toolCalls, '0')} (GateRej=${numText(ord.gateRejections, '0')}) · ${seatList}</div>`;
+        return `<div style="padding:4px 0; border-top:1px solid rgba(100,116,139,.18);"><strong>${esc(x.runId)}</strong> · ${esc(x.status)} · ${numText(x.turnCount, '0')} turns · Calls: ${numText(tok.llmCalls, '0')} (retries: ${numText(tok.retries, '0')}) · Tools: ${numText(ord.toolCalls, '0')} (gate rejections: ${numText(ord.gateRejections, '0')}) · ${seatList}</div>`;
       }).join('');
-      box.innerHTML = `<div style="margin-bottom:4px;"><strong>${numText(data.runCount, '0')} 局对比</strong> · ${buildBadge}</div>${xoHtml}${rows}`;
+      box.innerHTML = `<div style="margin-bottom:4px;"><strong>${numText(data.runCount, '0')} matches compared</strong> · ${buildBadge}</div>${xoHtml}${rows}`;
     } catch {
-      box.textContent = '对比请求失败。';
+      box.textContent = 'Comparison request failed.';
     }
   }
 
@@ -4122,7 +4122,7 @@
     }
     if (clearResult) {
       const box = document.getElementById('parityResultBox');
-      if (box) box.textContent = runId ? '已切换对局，点击“运行 Parity 审计”重新校验。' : '请先选择对局。';
+      if (box) box.textContent = runId ? 'Match changed. Select Run audit to check again.' : 'Select a match first.';
     }
   }
 
@@ -4130,9 +4130,9 @@
     const box = document.getElementById('parityResultBox');
     if (!box) return;
     const url = buildParityUrl();
-    if (!url) { box.textContent = '请先选择对局。'; return; }
+    if (!url) { box.textContent = 'Select a match first.'; return; }
     syncParityControls();
-    box.textContent = '正在运行数据一致性与迷雾隔离审计...';
+    box.textContent = 'Checking data parity and fog of war...';
     try {
       const r = await fetch(url);
       let data = null;
@@ -4147,7 +4147,7 @@
         : '<span style="display:inline-block; padding:1px 7px; border-radius:4px; background:#fee2e2; color:#991b1b; font-weight:700;">FAIL ✕</span>';
       const kpiHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;">
         <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">Turns: <strong>${numText(data.turnsInspected, '0')}</strong></span>
-        <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">GodView: <strong>${numText(data.turnsWithGodView, '0')}</strong></span>
+        <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">World view: <strong>${numText(data.turnsWithGodView, '0')}</strong></span>
         <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">Seats: <strong>${numText(data.seatsInspected, '0')}</strong></span>
         <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">FrameΔ: <strong>${numText(data.frameMismatchCount, '0')}</strong></span>
         <span style="padding:2px 6px; border-radius:4px; border:1px solid rgba(100,116,139,.25);">YieldΔ: <strong>${numText(data.yieldMismatchCount, '0')}</strong></span>
@@ -4180,14 +4180,14 @@
           </div>`;
         }).join('');
         return `<details${openAttr} style="margin-top:5px; padding:4px 6px; border:1px solid rgba(100,116,139,.22); border-radius:4px;">
-          <summary style="cursor:pointer;">T${numText(t.turn)} (${esc(t.turnDir || '')}) · ${tBadge} · God=${esc(t.godSource || 'none')} · Frame=${numText(t.frameMismatchCount, '0')} · Yield=${numText(t.yieldMismatchCount, '0')} · FoW=${numText(t.fowViolationCount, '0')}</summary>
-          ${tIssuesHtml}${seatsHtml || '<div style="margin-top:3px; color:var(--ink-tertiary);">无席位快照</div>'}
+          <summary style="cursor:pointer;">T${numText(t.turn)} (${esc(t.turnDir || '')}) · ${tBadge} · World=${esc(t.godSource || 'none')} · Frame=${numText(t.frameMismatchCount, '0')} · Yield=${numText(t.yieldMismatchCount, '0')} · FoW=${numText(t.fowViolationCount, '0')}</summary>
+          ${tIssuesHtml}${seatsHtml || '<div style="margin-top:3px; color:var(--ink-tertiary);">No seat snapshots</div>'}
         </details>`;
       }).join('');
-      const noTurnsHint = turns.length === 0 ? '<div style="color:var(--ink-tertiary);">当前筛选条件下无可审计回合快照。</div>' : '';
+      const noTurnsHint = turns.length === 0 ? '<div style="color:var(--ink-tertiary);">No turn snapshots match these filters.</div>' : '';
       box.innerHTML = `<div>${badge} <strong style="margin-left:4px;">${esc(data.runId)}</strong></div>${kpiHtml}${noTurnsHint}${turnRows}`;
     } catch {
-      box.textContent = 'Parity 审计请求失败。';
+      box.textContent = 'Parity Audit request failed.';
     }
   }
 
@@ -4199,7 +4199,7 @@
       const runs = await r.json();
       const sel = document.getElementById('runSelect');
       sel.innerHTML = runs.map(x => {
-        const tag = x.status === 'Running' ? '● 实时' : '○ 归档';
+        const tag = x.status === 'Running' ? '● Live' : '○ Archived';
         const name = (x.runName && String(x.runName).trim()) ? String(x.runName).trim() : String(x.runId || '');
         const idSuffix = (x.runName && x.runId && !String(x.runName).includes(String(x.runId)))
           ? ` [${String(x.runId).slice(-12)}]`
@@ -4603,23 +4603,23 @@
     }
 
     if (state.replayMode) {
-      if (numLbl) numLbl.textContent = `演化 T${displayTurn} / ${liveTurn}`;
+      if (numLbl) numLbl.textContent = `Replay T${displayTurn} / ${liveTurn}`;
       if (returnBtn) returnBtn.style.display = 'inline-flex';
       if (etaLbl) etaLbl.style.display = 'none';
       if (pill) pill.classList.add('replay-mode');
-      if (pillTxt) pillTxt.textContent = state.replayPlaying ? `演化回放 · ${state.replaySpeed}×` : `历史演化 · T${displayTurn}`;
+      if (pillTxt) pillTxt.textContent = state.replayPlaying ? `Replay · ${state.replaySpeed}×` : `Replay · T${displayTurn}`;
     } else {
       const pct = Math.min(100, Math.round((liveTurn / maxTurns) * 1000) / 10);
-      if (numLbl) numLbl.textContent = `第 ${liveTurn} / ${maxTurns} 回合 (${pct}%)`;
+      if (numLbl) numLbl.textContent = `Turn ${liveTurn} / ${maxTurns} (${pct}%)`;
       if (returnBtn) returnBtn.style.display = 'none';
       if (etaLbl) {
         etaLbl.style.display = '';
         const etaM = d.kpis.etaMinutes;
-        const etaTxt = etaM >= 60 ? `预计余 ${(etaM / 60).toFixed(1)}h` : `预计余 ${Math.round(etaM)}m`;
-        etaLbl.textContent = d.status === 'Running' ? `${d.kpis.recentPaceSeconds}s/回 · ${etaTxt}` : d.status;
+        const etaTxt = etaM >= 60 ? `Remaining: ${(etaM / 60).toFixed(1)}h` : `Remaining: ${Math.round(etaM)}m`;
+        etaLbl.textContent = d.status === 'Running' ? `${d.kpis.recentPaceSeconds}s/turn · ${etaTxt}` : d.status;
       }
       if (pill) pill.classList.remove('replay-mode');
-      if (pillTxt) pillTxt.textContent = d.status === 'Running' ? '实时推演中' : d.status;
+      if (pillTxt) pillTxt.textContent = d.status === 'Running' ? 'Live' : d.status;
     }
   }
 
@@ -4671,7 +4671,7 @@
     state.diploRowHitboxes = [];
     document.getElementById('diplomacyList')?.replaceChildren();
     const title = document.getElementById('diploTelegramTitle');
-    if (title) title.textContent = '已核验国书';
+    if (title) title.textContent = 'Verified messages';
     const canvas = document.getElementById('diploGanttCanvas');
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   }
@@ -4769,7 +4769,7 @@
       // Keep active run dropdown label live-synced with liveTurn / maxTurns (never frozen at old 200!)
       const sel = document.getElementById('runSelect');
       if (sel && sel.selectedOptions?.[0] && sel.value === dash.runId) {
-        const liveOptTxt = `${dash.status === 'Running' ? '● 实时' : '○ 归档'} T${dash.liveTurn}/${dash.maxTurns}`;
+        const liveOptTxt = `${dash.status === 'Running' ? '● Live' : '○ Archived'} T${dash.liveTurn}/${dash.maxTurns}`;
         if (sel.selectedOptions[0].textContent !== liveOptTxt) sel.selectedOptions[0].textContent = liveOptTxt;
       }
 
@@ -4880,8 +4880,8 @@
       const badge = document.getElementById('analyticsStatusBadge');
       if (badge) {
         badge.textContent = data.indexing
-          ? `归因索引中 ${data.readyCount}/${data.totalCount}…`
-          : `已关联 ${data.readyCount} 回合因果事件`;
+          ? `Indexing events ${data.readyCount}/${data.totalCount}…`
+          : `Linked events for ${data.readyCount} turns`;
       }
 
       if (data.indexing) {
@@ -4926,7 +4926,7 @@
     const empCount = activeEmpires.length;
     const brandHeading = document.getElementById('brandHeading');
     if (brandHeading && empCount > 0) {
-      brandHeading.textContent = `${empCount} 阵营实时战略舆图`;
+      brandHeading.textContent = `Live map · ${empCount} empires`;
     }
 
     const sig = JSON.stringify([state.replayMode, state.replayTurn, activeEmpires.map(e => [e.empireIndex, e.currentFactionLocalizedName, e.empireName, e.primaryColor, e.eraIndex, e.fame, e.fameDelta, e.fameRank, e.eraStarsCount, e.eraStarsRequired, e.cityCount, e.cityCap, e.territoryCount, e.moneyStock, e.moneyNet, e.influenceStock, e.influenceNet, e.researchNet, e.combatStrength, e.stability, e.activity, state.selectedEmp, state.activePane])]);
@@ -4942,16 +4942,16 @@
       const act = e.activity || {};
       const m = act.lastToolName ? toolMeta(act.lastToolName) : null;
 
-      let liveHtml = `<span style="color:var(--ink-tertiary)">待命推演</span>`;
+      let liveHtml = `<span style="color:var(--ink-tertiary)">Standby</span>`;
       if (state.replayMode) {
         const cTerr = numText(e.cityTerrCount, '0');
         const oTerr = e.outpostTerrCount ?? 0;
-        liveHtml = `<span style="color:#b45309; font-weight:600;">历史演化 T${numText(state.replayTurn)} · 城领 ${cTerr}${oTerr > 0 ? ` · 哨站 ${numText(oTerr, '0')}` : ''}</span>`;
+        liveHtml = `<span style="color:#b45309; font-weight:600;">Replay T${numText(state.replayTurn)} · City territories ${cTerr}${oTerr > 0 ? ` · Outposts ${numText(oTerr, '0')}` : ''}</span>`;
       } else if (act.endedTurn) {
-        liveHtml = `<span style="color:var(--ok)">✓ 本回合已完结 (${numText(act.turnToolCalls, '0')}步)</span>`;
+        liveHtml = `<span style="color:var(--ok)">✓ Turn complete (${numText(act.turnToolCalls, '0')} calls)</span>`;
       } else if (act.round > 0) {
         const mark = act.lastToolSucceeded == null ? '<span style="color:var(--ink-tertiary)">—</span>' : (act.lastToolSucceeded ? '<span style="color:var(--ok)">✓</span>' : '<span style="color:var(--err)">✕</span>');
-        liveHtml = `<span>第${numText(act.round)}轮 · ${m ? esc(m.label) : '思考中'} ${mark}</span>`;
+        liveHtml = `<span>Round ${numText(act.round)} · ${m ? esc(m.label) : 'Thinking'} ${mark}</span>`;
       }
 
       const starLabel = `${numText(e.eraStarsCount)}/${numText(e.eraStarsRequired)}`;
@@ -4967,8 +4967,8 @@
             <div class="dc-title-group">
               <span class="dc-rank">#${rankLabel(e)}</span>
               <span class="dc-dynasty-name">${esc(e.currentFactionLocalizedName || st.short)} · ${esc(e.personaName)}</span>
-              <span class="dc-era-badge" title="第 ${numText(e.eraIndex)} 时代">E${numText(e.eraIndex)}</span>
-              <span class="dc-affinity">${esc(AFFINITY_ZH[e.affinityOrientation] || e.affinityOrientation)}</span>
+              <span class="dc-era-badge" title="Era ${numText(e.eraIndex)}">E${numText(e.eraIndex)}</span>
+              <span class="dc-affinity">${esc(AFFINITY_LABELS[e.affinityOrientation] || e.affinityOrientation)}</span>
             </div>
             <div class="dc-fame-group">
               ${e.fameDelta > 0 ? `<span class="dc-fame-delta">+${numText(Math.round(e.fameDelta))}</span>` : ''}
@@ -4977,17 +4977,17 @@
           </div>
 
           <div class="dc-metrics-strip">
-            <div class="dm-col"><span class="dm-k">城/领地</span><span class="dm-v">${numText(e.cityCount)}/${numText(e.cityCap)} · ${numText(e.territoryCount)}</span></div>
-            <div class="dm-col"><span class="dm-k">国库(净)</span><span class="dm-v">${reading(e.moneyStock)} <small class="dm-net ${e.moneyNet < 0 ? 'neg' : ''}">${signed(e.moneyNet)}</small></span></div>
-            <div class="dm-col"><span class="dm-k">影响力</span><span class="dm-v">${reading(e.influenceStock)} <small class="dm-net ${e.influenceNet < 0 ? 'neg' : ''}">${signed(e.influenceNet)}</small></span></div>
-            <div class="dm-col"><span class="dm-k">科研/回</span><span class="dm-v">${signed(e.researchNet)}</span></div>
-            <div class="dm-col"><span class="dm-k">军力(${numText(e.armyCount, '0')})</span><span class="dm-v">${reading(e.combatStrength)}</span></div>
-            <div class="dm-col"><span class="dm-k">稳定度</span><span class="dm-v">${reading(e.stability, '%')}</span></div>
+            <div class="dm-col"><span class="dm-k">Cities / territory</span><span class="dm-v">${numText(e.cityCount)}/${numText(e.cityCap)} · ${numText(e.territoryCount)}</span></div>
+            <div class="dm-col"><span class="dm-k">Treasury (net)</span><span class="dm-v">${reading(e.moneyStock)} <small class="dm-net ${e.moneyNet < 0 ? 'neg' : ''}">${signed(e.moneyNet)}</small></span></div>
+            <div class="dm-col"><span class="dm-k">Influence</span><span class="dm-v">${reading(e.influenceStock)} <small class="dm-net ${e.influenceNet < 0 ? 'neg' : ''}">${signed(e.influenceNet)}</small></span></div>
+            <div class="dm-col"><span class="dm-k">Science/turn</span><span class="dm-v">${signed(e.researchNet)}</span></div>
+            <div class="dm-col"><span class="dm-k">Strength (${numText(e.armyCount, '0')})</span><span class="dm-v">${reading(e.combatStrength)}</span></div>
+            <div class="dm-col"><span class="dm-k">Stability</span><span class="dm-v">${reading(e.stability, '%')}</span></div>
           </div>
 
           <div class="dc-live-bar">
             <div class="dc-live-left">${liveHtml}</div>
-            <div class="dc-stars-pips" title="时代星 ${starLabel}">${pips}</div>
+            <div class="dc-stars-pips" title="Era Stars ${starLabel}">${pips}</div>
           </div>
         </div>
       `;
@@ -5066,24 +5066,24 @@
     if (sig !== state.sigTelemetry) {
       state.sigTelemetry = sig;
       document.getElementById('telemetryGrid').innerHTML = `
-        <div class="tel-box"><div class="tel-k">LLM 推理调用</div><div class="tel-v">${Number.isFinite(Number(k.totalLlmCalls)) ? Number(k.totalLlmCalls).toLocaleString() : numText(k.totalLlmCalls, '0')}</div><div class="tel-s">均耗时 ${numText(k.avgLlmLatencySec, '0')}s</div></div>
-        <div class="tel-box"><div class="tel-k">工具执行成功率</div><div class="tel-v">${numText(k.toolSuccessRatePct, '0')}%</div><div class="tel-s">成功 ${numText(k.succeededToolCalls, '0')} / ${numText(k.totalToolCalls, '0')}</div></div>
-        <div class="tel-box"><div class="tel-k">输入 Token & 缓存</div><div class="tel-v">${compactNum(k.totalPromptTokens)}</div><div class="tel-s">KV 命中率 ${numText(k.cacheHitRatePct, '0')}%</div></div>
-        <div class="tel-box"><div class="tel-k">深度思考 Token</div><div class="tel-v">${compactNum(k.totalReasoningTokens)}</div><div class="tel-s">总输出 ${compactNum(k.totalCompletionTokens)}</div></div>
-        <div class="tel-box"><div class="tel-k">回合推进节拍</div><div class="tel-v">${numText(k.recentPaceSeconds, '0')}s</div><div class="tel-s">已完结 ${numText(k.totalTurnsCompleted, '0')} 回合</div></div>
-        <div class="tel-box"><div class="tel-k">已核验国书 / 规则反馈</div><div class="tel-v">${telegramScopeKey(d) ? numText(k.totalTelegrams, '0') : '—'} / ${numText(k.totalFeedbacks, '0')}</div><div class="tel-s">门禁拦截 ${numText(k.totalGateRejections, '0')} 次</div></div>
+        <div class="tel-box"><div class="tel-k">LLM calls</div><div class="tel-v">${Number.isFinite(Number(k.totalLlmCalls)) ? Number(k.totalLlmCalls).toLocaleString('en-US') : numText(k.totalLlmCalls, '0')}</div><div class="tel-s">Avg. ${numText(k.avgLlmLatencySec, '0')}s</div></div>
+        <div class="tel-box"><div class="tel-k">Tool success</div><div class="tel-v">${numText(k.toolSuccessRatePct, '0')}%</div><div class="tel-s">Successful ${numText(k.succeededToolCalls, '0')} / ${numText(k.totalToolCalls, '0')}</div></div>
+        <div class="tel-box"><div class="tel-k">Input tokens</div><div class="tel-v">${compactNum(k.totalPromptTokens)}</div><div class="tel-s">KV hit rate ${numText(k.cacheHitRatePct, '0')}%</div></div>
+        <div class="tel-box"><div class="tel-k">Reasoning tokens</div><div class="tel-v">${compactNum(k.totalReasoningTokens)}</div><div class="tel-s">Total output ${compactNum(k.totalCompletionTokens)}</div></div>
+        <div class="tel-box"><div class="tel-k">Turn time</div><div class="tel-v">${numText(k.recentPaceSeconds, '0')}s</div><div class="tel-s">Completed ${numText(k.totalTurnsCompleted, '0')} turns</div></div>
+        <div class="tel-box"><div class="tel-k">Verified mail / feedback</div><div class="tel-v">${telegramScopeKey(d) ? numText(k.totalTelegrams, '0') : '—'} / ${numText(k.totalFeedbacks, '0')}</div><div class="tel-s">Gate rejections: ${numText(k.totalGateRejections, '0')}</div></div>
       `;
 
       const tools = d.toolLeaderboard || [];
       const maxC = tools.length > 0 ? Math.max(1, Number(tools[0].calls) || 1) : 1;
-      document.getElementById('toolQuickSummary').textContent = `共 ${tools.length} 类活跃工具`;
+      document.getElementById('toolQuickSummary').textContent = `Active tools: ${tools.length}`;
       document.getElementById('overviewToolBars').innerHTML = tools.slice(0, 10).map(t => {
         const m = toolMeta(t.toolName);
         return `
           <div class="stat-bar-item">
             <div class="sbi-top">
               <span><b>${esc(m.label)}</b> <code style="font-size:10.5px; color:var(--ink-tertiary)">${esc(t.toolName)}</code></span>
-              <span><b>${numText(t.calls, '0')}</b> 次 · <span style="color:var(--ok)">${numText(t.successRate, '0')}%</span></span>
+              <span><b>${numText(t.calls, '0')}</b> calls · <span style="color:var(--ok)">${numText(t.successRate, '0')}%</span></span>
             </div>
             <div class="sbi-track">
               <div class="sbi-ok" style="width:${pctNum((Number(t.succeeded) / maxC) * 100)}%"></div>
@@ -5187,16 +5187,16 @@
   }
 
   const METRIC_META = {
-    moneyStock:     { label: '国库存量', unit: '金',  signed: false },
-    moneyNet:       { label: '金钱净收', unit: '/回', signed: true  },
-    scienceNet:     { label: '科研产出', unit: '/回', signed: true  },
-    stability:      { label: '稳定度',   unit: '%',   signed: false },
-    influenceStock: { label: '影响力存量', unit: '影', signed: false },
-    influenceNet:   { label: '影响力净收', unit: '/回', signed: true  },
-    fame:           { label: '文明名望', unit: '',    signed: false },
-    faith:          { label: '信仰产出', unit: '/回', signed: false },
-    combatStrength: { label: '军事战力', unit: '',    signed: false },
-    turnElapsed:    { label: '回合耗时', unit: 's',   signed: false }
+    moneyStock:     { label: 'Treasury', unit: ' Money',  signed: false },
+    moneyNet:       { label: 'Net income', unit: '/turn', signed: true  },
+    scienceNet:     { label: 'Science', unit: '/turn', signed: true  },
+    stability:      { label: 'Stability',   unit: '%',   signed: false },
+    influenceStock: { label: 'Influence stock', unit: ' Influence', signed: false },
+    influenceNet:   { label: 'Net influence', unit: '/turn', signed: true  },
+    fame:           { label: 'Fame', unit: '',    signed: false },
+    faith:          { label: 'Faith', unit: '/turn', signed: false },
+    combatStrength: { label: 'Combat strength', unit: '',    signed: false },
+    turnElapsed:    { label: 'Turn duration', unit: 's',   signed: false }
   };
 
   function getUnifiedChartHistory(metric) {
@@ -5433,9 +5433,9 @@
       }
     }
 
-    document.getElementById('crTurnLabel').textContent = `${isAmberPlayhead ? '节点 ' : ''}第 ${hRow.turn} 回合`;
+    document.getElementById('crTurnLabel').textContent = `${isAmberPlayhead ? 'Event · ' : ''}Turn ${hRow.turn}`;
     if (m === 'turnElapsed') {
-      document.getElementById('crValuesRow').innerHTML = `<span>总耗时 <b>${numText(hRow.elapsedSec, '0')}s</b> · 输入 ${compactNum(hRow.promptTokens)} · 思考 ${compactNum(hRow.reasoningTokens)}</span>`;
+      document.getElementById('crValuesRow').innerHTML = `<span>Total time <b>${numText(hRow.elapsedSec, '0')}s</b> · Input ${compactNum(hRow.promptTokens)} · Reasoning ${compactNum(hRow.reasoningTokens)}</span>`;
     } else {
       const orderedIds = getActiveEmpires().map(e => e.empireIndex).filter(id => visibleEmpIds.includes(id));
       const showIds = orderedIds.length > 0 ? orderedIds : visibleEmpIds;
@@ -5532,8 +5532,8 @@
     if (wfLbl) {
       const mm = METRIC_META[m]?.label || m;
       wfLbl.textContent = singleEmp
-        ? `${empStyle(visibleEmpIds[0]).short} · ${mm}单回合净变动 Δ（绿增 / 红减）`
-        : `${mm} · 阵营单回合最大异动脉冲 Δ（柱色=对应帝国）`;
+        ? `${empStyle(visibleEmpIds[0]).short} · ${mm} per-turn change (green gains, red losses)`
+        : `${mm} · Largest change per turn by empire color`
     }
   }
 
@@ -5541,7 +5541,7 @@
     const box = document.getElementById('chartCausalInspector');
     if (!box || !hist[activeIdx]) return;
     if (m === 'turnElapsed') {
-      box.innerHTML = `<div class="cd-empty">耗时模式展示每回合 4 阵营 LLM 推理总耗时与 Token 消耗；切换至国库/金钱/科研/安定度/影响/名望查看具体因果归因。</div>`;
+      box.innerHTML = `<div class="cd-empty">Turn time shows model latency and token use across all four seats. Select Treasury, Income, Science, Stability, Influence or Fame to explore the changes.</div>`;
       return;
     }
 
@@ -5579,10 +5579,10 @@
     const rowsHtml = showRows.map(r => {
       const st = empStyle(r.id);
       const dCls = r.delta > 0.05 ? 'pos' : (r.delta < -0.05 ? 'neg' : 'flat');
-      const dTxt = r.delta == null ? '无可比数据' : r.delta > 0.05 ? `▲ +${r.delta}${mm.unit}` : (r.delta < -0.05 ? `▼ ${r.delta}${mm.unit}` : '持平');
+      const dTxt = r.delta == null ? 'No comparison' : r.delta > 0.05 ? `▲ +${r.delta}${mm.unit}` : (r.delta < -0.05 ? `▼ ${r.delta}${mm.unit}` : 'Unchanged');
       const chipsHtml = r.delta == null ? '' : r.badges.length > 0
         ? r.badges.map(b => `<span class="cause-chip ${esc(b.kind)}" title="${esc(b.detail || b.label)}">${esc(b.label)}</span>`).join('')
-        : `<span style="font-size:10.3px; color:var(--ink-tertiary);">自然产出累计 / 既有城区与贸易维持</span>`;
+        : `<span style="font-size:10.3px; color:var(--ink-tertiary);">Recurring output / Existing districts and trade</span>`;
 
       return `
         <div class="cd-emp-row" style="--emp-c:${st.rawHex}">
@@ -5595,11 +5595,11 @@
       `;
     }).join('');
 
-    const lockTxt = state.chartLockedTurn === t ? ' <span style="color:#b45309; font-size:10.2px;">(已锁定)</span>' : '';
+    const lockTxt = state.chartLockedTurn === t ? ' <span style="color:#b45309; font-size:10.2px;">(Locked)</span>' : '';
     box.innerHTML = `
       <div class="cd-top">
-        <span class="cd-turn-badge">⏱ 第 ${numText(t)} 回合 · ${esc(mm.label)}变动归因${lockTxt}</span>
-        <button class="cd-jump-btn" data-hk-jump="${numText(t, '')}">🗺 查该回合地图</button>
+        <span class="cd-turn-badge">⏱ Turn ${numText(t)} · ${esc(mm.label)} change breakdown${lockTxt}</span>
+        <button class="cd-jump-btn" data-hk-jump="${numText(t, '')}">🗺 View turn map</button>
       </div>
       ${rowsHtml}
     `;
@@ -5611,10 +5611,10 @@
     if (!listBox) return;
 
     const mm = METRIC_META[m] || { label: m, unit: '' };
-    if (titleEl) titleEl.textContent = `${mm.label} · 编号因果账单（与曲线圆标 ①–${plottedPins?.length || 0} 一一对应）`;
+    if (titleEl) titleEl.textContent = `${mm.label} · Events numbered to match the chart (${plottedPins?.length || 0})`;
 
     if (m === 'turnElapsed' || !plottedPins || plottedPins.length === 0) {
-      listBox.innerHTML = `<div class="cd-empty">${state.analytics?.indexing ? '正在提取全对局因果异动节点…' : '当前指标暂无显著异动节点'}</div>`;
+      listBox.innerHTML = `<div class="cd-empty">${state.analytics?.indexing ? 'Indexing events across the match…' : 'No major changes for this metric'}</div>`;
       return;
     }
 
@@ -5625,7 +5625,7 @@
       const dStr = `${isPos ? '+' : ''}${numText(n.delta)}${esc(mm.unit)}`;
       const causeChips = (n.causes && n.causes.length > 0)
         ? n.causes.map(c => `<span class="cause-chip ${esc(c.kind)}" style="padding:0.5px 5px; font-size:10px;">${esc(c.label)}</span>`).join(' ')
-        : `<span style="color:var(--ink-tertiary); font-size:10.2px;">${isPos ? '周期产出跃升 / 净收结算' : '当回合资源消耗或维护支出'}</span>`;
+        : `<span style="color:var(--ink-tertiary); font-size:10.2px;">${isPos ? 'Output increase / Net settlement' : 'Resource use or upkeep this turn'}</span>`;
       const isAct = state.chartLockedTurn === n.t;
       return `
         <div class="inflection-row ${isAct ? 'active' : ''}" style="--emp-c:${st.rawHex}" data-infturn="${numText(n.t, '')}" data-infemp="${numText(n.emp, '')}">
@@ -5640,7 +5640,7 @@
           </div>
           <div class="ir-right">
             <span class="cd-delta-pill ${dCls}">${dStr}</span>
-            <button class="cd-jump-btn" style="padding:1px 5px; font-size:9.8px;" data-hk-jump="${numText(n.t, '')}" data-hk-stop="1">🗺 看图</button>
+            <button class="cd-jump-btn" style="padding:1px 5px; font-size:9.8px;" data-hk-jump="${numText(n.t, '')}" data-hk-stop="1">🗺 Map</button>
           </div>
         </div>
       `;
@@ -5719,17 +5719,17 @@
       state.sigDynastyVisuals = visSig;
       const box = document.getElementById('dynastyCitiesVisualList');
       if (!detail) {
-        box.innerHTML = `<div style="font-size:11.5px; color:var(--ink-tertiary)">暂无实时城市队列快照</div>`;
+        box.innerHTML = `<div style="font-size:11.5px; color:var(--ink-tertiary)">No live city queue snapshot</div>`;
       } else {
         const citiesHtml = (detail.settlements || []).map(s => {
           const isCity = s.status === 'City';
-          const modeTag = s.scienceMode ? '<span class="fims-chip fc-sci">集体思维(产转科)</span>'
-                        : (s.industryMode ? '<span class="fims-chip fc-ind">举国营造(科转产)</span>' : '');
+          const modeTag = s.scienceMode ? '<span class="fims-chip fc-sci">Collective Minds (Industry to Science)</span>'
+                        : (s.industryMode ? '<span class="fims-chip fc-ind">Land Raiser (Science to Industry)</span>' : '');
           const q = s.queue || [];
           let buildHtml = '';
           if (q.length > 0) {
             const top = q[0];
-            const xyStr = top.targetCol >= 0 ? ` @(${numText(top.targetCol)},${numText(top.targetRow)})` : ' (城内设施/单位)';
+            const xyStr = top.targetCol >= 0 ? ` @(${numText(top.targetCol)},${numText(top.targetRow)})` : ' (Infrastructure/unit)';
             const flyCol = numText(top.targetCol >= 0 ? top.targetCol : s.col, '');
             const flyRow = numText(top.targetRow >= 0 ? top.targetRow : s.row, '');
             const restPills = q.slice(1, 5).map(item => {
@@ -5742,30 +5742,30 @@
             buildHtml = `
               <div class="build-progress-box" data-hk-fly="${flyCol},${flyRow}">
                 <div class="bpb-row">
-                  <span><b style="color:var(--accent-gold)">🔨 在建：${esc(top.name)}</b><small style="color:var(--ink-secondary)">${xyStr}</small></span>
-                  <span><b>${numText(top.invested, '0')}/${numText(top.cost, '0')}</b> (${numText(top.pct, '0')}% · 剩${numText(top.turns)}回)</span>
+                  <span><b style="color:var(--accent-gold)">🔨 Building: ${esc(top.name)}</b><small style="color:var(--ink-secondary)">${xyStr}</small></span>
+                  <span><b>${numText(top.invested, '0')}/${numText(top.cost, '0')}</b> (${numText(top.pct, '0')}% · Turns left: ${numText(top.turns)})</span>
                 </div>
                 <div class="bpb-bar"><div class="bpb-fill" style="width:${pctNum(top.pct)}%"></div></div>
               </div>
-              ${restPills ? `<div class="queue-flow-row"><span style="color:var(--ink-tertiary)">后续规划:</span>${restPills}</div>` : ''}
+              ${restPills ? `<div class="queue-flow-row"><span style="color:var(--ink-tertiary)">Up next:</span>${restPills}</div>` : ''}
             `;
           } else if (isCity) {
-            buildHtml = `<div style="font-size:11px; color:var(--ink-tertiary);">当前建造队列为空</div>`;
+            buildHtml = `<div style="font-size:11px; color:var(--ink-tertiary);">Queue empty</div>`;
           }
 
           return `
             <div class="city-visual-card" style="--emp-c:${st.color}">
               <div class="cvc-top">
-                <span class="cvc-name" data-hk-fly="${numText(s.col, '')},${numText(s.row, '')}">${s.isCapital ? '★ ' : (isCity ? '🏛 ' : '▲ ')}${esc(s.name)} <small style="font-weight:600; color:var(--ink-secondary)">(${isCity ? `人口 ${numText(s.population)}/${numText(s.populationLimit)}` : '哨站营地'} · 📍${numText(s.col)},${numText(s.row)})</small></span>
+                <span class="cvc-name" data-hk-fly="${numText(s.col, '')},${numText(s.row, '')}">${s.isCapital ? '★ ' : (isCity ? '🏛 ' : '▲ ')}${esc(s.name)} <small style="font-weight:600; color:var(--ink-secondary)">(${isCity ? `Population ${numText(s.population)}/${numText(s.populationLimit)}` : 'Outpost'} · 📍${numText(s.col)},${numText(s.row)})</small></span>
                 ${modeTag}
               </div>
               ${isCity ? `
                 <div class="fims-chip-row">
-                  <span class="fims-chip fc-food">粮净 ${signedDec(s.growthNet)}</span>
-                  <span class="fims-chip fc-ind">产能 +${numText(s.industryNet, '0')}</span>
-                  <span class="fims-chip fc-mon">金钱 ${signedDec(s.moneyNet)}</span>
-                  <span class="fims-chip fc-sci">科研 +${numText(s.scienceNet, '0')}</span>
-                  <span class="fims-chip fc-stab">稳定 ${reading(s.stability, '%')}</span>
+                  <span class="fims-chip fc-food">Net Food ${signedDec(s.growthNet)}</span>
+                  <span class="fims-chip fc-ind">Industry +${numText(s.industryNet, '0')}</span>
+                  <span class="fims-chip fc-mon">Money ${signedDec(s.moneyNet)}</span>
+                  <span class="fims-chip fc-sci">Science +${numText(s.scienceNet, '0')}</span>
+                  <span class="fims-chip fc-stab">Stability ${reading(s.stability, '%')}</span>
                 </div>
               ` : ''}
               ${buildHtml}
@@ -5782,11 +5782,11 @@
           techHtml = `
             <div class="build-progress-box" style="border-color:rgba(2,132,199,0.35); cursor:default;">
               <div class="bpb-row">
-                <span><b style="color:#0369a1">🔬 正在研发：${esc(t0.name)}</b> <small style="color:var(--ink-tertiary)">(已掌握 ${numText(detail.completedTechs, '0')} 项)</small></span>
-                <span><b>${numText(t0.invested, '0')}/${numText(t0.cost, '0')}</b> (${numText(t0.pct, '0')}% · 剩${numText(t0.turns)}回)</span>
+                <span><b style="color:#0369a1">🔬 Researching: ${esc(t0.name)}</b> <small style="color:var(--ink-tertiary)">(Completed: ${numText(detail.completedTechs, '0')})</small></span>
+                <span><b>${numText(t0.invested, '0')}/${numText(t0.cost, '0')}</b> (${numText(t0.pct, '0')}% · Turns left: ${numText(t0.turns)})</span>
               </div>
               <div class="bpb-bar"><div class="bpb-fill sci" style="width:${pctNum(t0.pct)}%"></div></div>
-              ${nextTechs ? `<div class="queue-flow-row" style="margin-top:2px;"><span style="color:var(--ink-tertiary)">后续路线:</span>${nextTechs}</div>` : ''}
+              ${nextTechs ? `<div class="queue-flow-row" style="margin-top:2px;"><span style="color:var(--ink-tertiary)">Up next:</span>${nextTechs}</div>` : ''}
             </div>
           `;
         }
@@ -5799,12 +5799,12 @@
               const starStr = Number.isInteger(es.level) && es.level >= 0 && es.level <= es.maxLevel && es.maxLevel > 0 && es.maxLevel <= 32
                 ? '★'.repeat(es.level) + '☆'.repeat(es.maxLevel - es.level)
                 : `${numText(es.level)}/${numText(es.maxLevel)}`;
-              const zh = AFFINITY_ZH[es.orientation] || es.orientation;
+              const affinityLabel = AFFINITY_LABELS[es.orientation] || es.orientation;
               return `
                 <div class="es-mini-cell">
                   <div style="display:flex; justify-content:space-between;">
-                    <span><b>${esc(zh)}星</b> <span style="color:var(--accent-brass)">${starStr}</span></span>
-                    <span style="color:var(--ink-secondary)">${es.maxed ? '已满级' : numText(es.score) + '/' + numText(es.threshold)}</span>
+                    <span><b>${esc(affinityLabel)} Stars</b> <span style="color:var(--accent-brass)">${starStr}</span></span>
+                    <span style="color:var(--ink-secondary)">${es.maxed ? 'Max tier' : numText(es.score) + '/' + numText(es.threshold)}</span>
                   </div>
                   ${Number.isFinite(es.pct) ? `<div class="bpb-bar" style="height:3.5px;"><div class="bpb-fill" style="width:${pctNum(es.pct)}%"></div></div>` : ''}
                 </div>
@@ -5828,10 +5828,10 @@
     const sig = `${emp}|${state.empOpFilter}|${ops.map(o => o.seq).join(',')}`;
     if (sig !== state.sigDynastyOps) {
       state.sigDynastyOps = sig;
-      document.getElementById('dynastyOpsTitle').innerHTML = `<span style="color:${st.color}">${esc(st.short)} (E${emp})</span> 结构化操作流水 (${ops.length})`;
+      document.getElementById('dynastyOpsTitle').innerHTML = `<span style="color:${st.color}">${esc(st.short)} (E${emp})</span> Action log (${ops.length})`;
       const box = document.getElementById('dynastyOpsContainer');
       box.innerHTML = ops.length === 0
-        ? `<div style="font-size:12px; color:var(--ink-tertiary);">暂无符合筛选条件的操作记录</div>`
+        ? `<div style="font-size:12px; color:var(--ink-tertiary);">No actions match these filters</div>`
         : ops.map((tc, i) => renderVisualOperationCardHtml(tc, i, false)).join('');
 
       box.querySelectorAll('[data-opidx]').forEach(el => {
@@ -6011,8 +6011,8 @@
         const tiLabel = useEnd ? turns.length - 1 : peakTi;
         const lx = useEnd ? (W - padR - 4) : Math.max(padL + 36, Math.min(W - padR - 36, topPts[tiLabel].x));
         const ly = (topPts[tiLabel].y + botPts[tiLabel].y) * 0.5;
-        const cleanNm = rel.name.replace(/\s*\(已消散\)/, '');
-        const lbl = useEnd ? `${cleanNm} ${lastVal}人` : `${cleanNm} (峰${peakVal})`;
+        const cleanNm = rel.name.replace(/\s*\((?:dissolved|\u5df2\u6d88\u6563)\)/, '');
+        const lbl = useEnd ? `${cleanNm} ${lastVal} followers` : `${cleanNm} (peak ${peakVal})`;
 
         ctx.save();
         ctx.font = '700 9.8px "Inter", "PingFang SC", sans-serif';
@@ -6078,20 +6078,20 @@
       const adoptersHtml = (r.adopters || []).length > 0
         ? r.adopters.map(id => {
             const st = empStyle(id);
-            return `<span class="v-chip" style="border-color:${st.rawHex}; color:${st.color};">当前国教：${esc(st.short)}</span>`;
+            return `<span class="v-chip" style="border-color:${st.rawHex}; color:${st.color};">State religion of ${esc(st.short)}</span>`;
           }).join('')
-        : `<span style="font-size:10px; color:var(--ink-tertiary);">${r.dissolved ? '原主导教派（已转国家无神论）' : '暂无国教追随国'}</span>`;
+        : `<span style="font-size:10px; color:var(--ink-tertiary);">${r.dissolved ? 'Former state religion (replaced by State Atheism)' : 'No empire has adopted this faith'}</span>`;
 
       const tenetsHtml = (r.tenets || []).length > 0
         ? r.tenets.map(tn => `<span class="tenet-pill">${esc(tn.label)}${tn.turn > 0 ? `<small>T${numText(tn.turn)}</small>` : ''}</span>`).join('')
-        : `<span style="font-size:10.4px; color:var(--ink-tertiary);">历史峰值 ${numText(r.peakFollowers, '0')} 名信徒 · 遗留圣地 ${numText(r.holySites, '0')} 座</span>`;
+        : `<span style="font-size:10.4px; color:var(--ink-tertiary);">Peak ${numText(r.peakFollowers, '0')} followers · Remaining Holy Sites ${numText(r.holySites, '0')}</span>`;
 
       return `
         <div class="rel-card ${r.dissolved ? 'dissolved' : ''}" style="--rel-c:${col.hex}">
           <div class="rel-card-head">
             <span style="font-weight:800; font-size:12px; color:${col.ink};">${r.isAtheism ? '⚛ ' : '✦ '}${esc(r.name)}</span>
             <span style="font-size:10.6px; font-weight:700; color:var(--ink-secondary);">
-              现存 <b>${numText(r.followers, '0')}</b> 人 (${pctNum(sharePct)}%) · 峰值 ${numText(r.peakFollowers, '0')} · 圣地 ${numText(r.holySites, '0')}
+              Current <b>${numText(r.followers, '0')}</b> followers (${pctNum(sharePct)}%) · Peak ${numText(r.peakFollowers, '0')} · Holy Sites ${numText(r.holySites, '0')}
             </span>
           </div>
           <div class="rel-share-bar"><div class="rel-share-fill" style="width:${pctNum(sharePct)}%; background:${col.hex};"></div></div>
@@ -6120,7 +6120,7 @@
           <div class="ideo-emp-card" style="--emp-c:${st.rawHex}">
             <div style="display:flex; justify-content:space-between; font-weight:800;">
               <span style="color:${st.color}">${esc(st.short)}</span>
-              <span style="color:var(--ink-tertiary); font-weight:600;">${numText(item.enactedCount, '0')} 项法典</span>
+              <span style="color:var(--ink-tertiary); font-weight:600;">${numText(item.enactedCount, '0')} civics</span>
             </div>
             <div class="ideo-axis-tags">${tags}</div>
           </div>
@@ -6130,7 +6130,7 @@
 
     const rows = state.analytics.civicsMatrix || [];
     if (rows.length === 0) {
-      wrap.innerHTML = `<div class="cd-empty" style="padding:10px;">暂无法典颁布记录</div>`;
+      wrap.innerHTML = `<div class="cd-empty" style="padding:10px;">No enacted civics recorded</div>`;
       return;
     }
 
@@ -6151,7 +6151,7 @@
 
     wrap.innerHTML = `
       <table class="civics-matrix-table">
-        <thead><tr><th class="cm-topic">法典议题</th>${headCols}</tr></thead>
+        <thead><tr><th class="cm-topic">Civic</th>${headCols}</tr></thead>
         <tbody>${bodyRows}</tbody>
       </table>
     `;
@@ -6163,8 +6163,8 @@
       linBox.innerHTML = state.analytics.eraLineage.map(el => {
         const st = empStyle(el.empireIndex);
         const stepsHtml = (el.steps || []).map(s => {
-          const aff = AFFINITY_ZH[s.affinity] || '';
-          return `<span class="era-step-chip"><small>T${numText(s.t)}·E${numText(s.era)}</small>${esc(s.name)}${aff ? `(${esc(aff)})` : ''}</span>`;
+          const aff = AFFINITY_LABELS[s.affinity] || '';
+          return `<span class="era-step-chip"><small>T${numText(s.t)}·E${numText(s.era)}</small>${esc(s.name)}${aff ? ` (${esc(aff)})` : ''}</span>`;
         }).join('<span style="color:var(--ink-tertiary); font-size:10px;">➔</span>');
         return `
           <div class="era-lineage-row" style="--emp-c:${st.rawHex}">
@@ -6179,16 +6179,16 @@
     const badge = document.getElementById('wondersCountBadge');
     if (!box || !state.analytics?.wonders) return;
     const wonders = state.analytics.wonders || [];
-    if (badge) badge.textContent = `共 ${wonders.length} 座奇观`;
+    if (badge) badge.textContent = `Wonders: ${wonders.length}`;
     if (wonders.length === 0) {
-      box.innerHTML = `<div class="cd-empty">尚未有帝国认领世界奇观</div>`;
+      box.innerHTML = `<div class="cd-empty">No empire has claimed a World Wonder</div>`;
       return;
     }
     box.innerHTML = wonders.map(w => {
-      const st = w.empireIndex >= 0 ? empStyle(w.empireIndex) : { short: '未知', rawHex: '#c9921a', color: '#854d0e' };
+      const st = w.empireIndex >= 0 ? empStyle(w.empireIndex) : { short: 'Unknown', rawHex: '#c9921a', color: '#854d0e' };
       const statusNorm = (w.status || '').toLowerCase();
       const isBuilt = statusNorm === 'built';
-      const statusLabel = isBuilt ? '建成' : (statusNorm === 'claimed' ? '已认领' : '在建');
+      const statusLabel = isBuilt ? 'Built' : (statusNorm === 'claimed' ? 'Claimed' : 'In progress');
       return `
         <div class="wonder-card" style="--emp-c:${st.rawHex}">
           <div style="display:flex; justify-content:space-between; gap:4px; align-items:center;">
@@ -6196,7 +6196,7 @@
             <span class="${isBuilt ? 'tag-ok' : 'v-chip'}">${statusLabel}</span>
           </div>
           <div style="font-size:10.4px; color:var(--ink-secondary);">
-            <i class="emp-dot-swatch" style="background:${st.rawHex}"></i><b style="color:${st.color}">${esc(st.short)}</b> · 第${numText(w.era)}时代 · +${numText(w.fame, '0')}名望
+            <i class="emp-dot-swatch" style="background:${st.rawHex}"></i><b style="color:${st.color}">${esc(st.short)}</b> · Era ${numText(w.era)} · +${numText(w.fame, '0')} Fame
           </div>
         </div>
       `;
@@ -6303,7 +6303,7 @@
           ctx.fillStyle = '#ffffff';
           ctx.font = '700 9px "Inter", "PingFang SC", sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(`T${sp.s} 结盟`, ax, cy + 0.4);
+          ctx.fillText(`T${sp.s} Alliance`, ax, cy + 0.4);
           ctx.restore();
         }
       }
@@ -6331,7 +6331,7 @@
 
     const pairs = state.analytics?.diplomacyPairs || [];
     if (pairs.length === 0) {
-      box.innerHTML = `<div class="cd-empty">正在构建双边外交与贸易矩阵…</div>`;
+      box.innerHTML = `<div class="cd-empty">Building the diplomacy and trade matrix…</div>`;
       return;
     }
 
@@ -6342,22 +6342,22 @@
     box.innerHTML = showPairs.map(p => {
       const sA = empStyle(p.empireA), sB = empStyle(p.empireB);
       const isSel = state.selectedDiploPair === p.pairKey;
-      const evts = (p.events || []).filter(e => e.kind !== 'agreement' || e.label.includes('自由') || e.label.includes('科研') || e.label.includes('文化') || e.label.includes('全面'));
+      const evts = (p.events || []).filter(e => e.kind !== 'agreement' || /Free trade|Scientific agreement|Cultural agreement|All-resource trade|\u81ea\u7531|\u79d1\u7814|\u6587\u5316|\u5168\u9762/.test(e.label));
       const railHtml = evts.length > 0
         ? evts.slice(0, 7).map(ev => `<span class="diplo-node-pill ${esc(ev.kind)}">T${numText(ev.t)} ${esc(ev.label)}</span>`).join('<span style="color:var(--ink-tertiary); font-size:9.5px;">➔</span>')
         : `<span class="diplo-node-pill">${esc(p.stateZh)}${p.sinceTurn == null ? '' : ' (T' + numText(p.sinceTurn) + ')'}</span>`;
 
       const totalTrades = (p.tradesAtoB || 0) + (p.tradesBtoA || 0);
       const tradeStr = totalTrades > 0
-        ? `跨国购资 ${totalTrades} 笔 (${sA.short}买${p.tradesAtoB}/${sB.short}买${p.tradesBtoA})${p.tradeRes?.length ? ` · ${p.tradeRes.slice(0, 3).join('/')}` : ''}`
-        : '尚无跨国资源交易';
-      const grievStr = p.grievances > 0 ? ` · <span style="color:#b91c1c;">申诉 ${numText(p.grievances, '0')} 次</span>` : '';
+        ? `Resource purchases: ${totalTrades} (${sA.short}: ${p.tradesAtoB} / ${sB.short}: ${p.tradesBtoA})${p.tradeRes?.length ? ` · ${p.tradeRes.slice(0, 3).join('/')}` : ''}`
+        : 'No international resource trades';
+      const grievStr = p.grievances > 0 ? ` · <span style="color:#b91c1c;">Grievances: ${numText(p.grievances, '0')}</span>` : '';
 
       return `
         <div class="diplo-pair-card ${isSel ? 'selected' : ''}" data-pairkey="${esc(p.pairKey)}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <span><b style="color:${sA.color}">${esc(sA.short)}</b> ↔ <b style="color:${sB.color}">${esc(sB.short)}</b></span>
-            <span style="font-size:10.3px; color:var(--ink-secondary); font-weight:700;">${esc(p.stateZh)} · 战意 ${numText(p.warSupportA)}/${numText(p.warSupportB)}</span>
+            <span style="font-size:10.3px; color:var(--ink-secondary); font-weight:700;">${esc(p.stateZh)} · War support ${numText(p.warSupportA)}/${numText(p.warSupportB)}</span>
           </div>
           <div style="font-size:10.2px; color:var(--ink-secondary);">📦 ${esc(tradeStr)}${grievStr}</div>
           <div class="diplo-timeline-rail">${railHtml}</div>
@@ -6428,8 +6428,8 @@
     const titleEl = document.getElementById('diploTelegramTitle');
     if (titleEl) {
       titleEl.textContent = (pairA >= 0 && pairB >= 0)
-        ? `${empStyle(pairA).short} ↔ ${empStyle(pairB).short} 往来国书 (${list.length})`
-        : state.telegramKey ? `已核验国书 (${list.length})` : '国书身份未核验';
+        ? `${empStyle(pairA).short} ↔ ${empStyle(pairB).short} messages (${list.length})`
+        : state.telegramKey ? `Verified messages (${list.length})` : 'Message identity unverified';
     }
 
     const pageKey = JSON.stringify([state.telegramKey, state.diploEmpFilter, state.selectedDiploPair]);
@@ -6447,18 +6447,18 @@
 
     const el = document.getElementById('diplomacyList');
     el.innerHTML = list.length === 0
-      ? `<div class="cd-empty">${!state.telegramKey ? '无法确认对局和本次载入，国书已隐藏' :
-          state.loadedTelegramCount < 0 ? '正在读取国书…' : '此筛选下暂无已核验国书'}</div>`
+      ? `<div class="cd-empty">${!state.telegramKey ? 'Messages hidden. Match and load could not be verified.' :
+          state.loadedTelegramCount < 0 ? 'Loading messages…' : 'No verified messages match these filters'}</div>`
       : list.slice(start, start + pageSize).map((t, i) => {
           const s = empStyle(t.senderEmpireIndex);
-          const r = t.recipientEmpireIndex >= 0 ? empStyle(t.recipientEmpireIndex) : { short: '诸邦公告', color: '#8f6b2e' };
+          const r = t.recipientEmpireIndex >= 0 ? empStyle(t.recipientEmpireIndex) : { short: 'Public announcement', color: '#8f6b2e' };
           return `
             <div class="diplomacy-letter" data-didx="${start + i}">
               <div class="dl-meta">
                 <span><b style="color:${s.color}">${esc(s.short)}</b> ➔ <b style="color:${r.color}">${esc(r.short)}</b></span>
-                <span>第 ${esc(t.turn ?? '—')} 回合 · #${esc(t.telegramId ?? '')}</span>
+                <span>Turn ${esc(t.turn ?? '—')} · #${esc(t.telegramId ?? '')}</span>
               </div>
-              <div class="dl-subj">${esc(t.subject || '无题国书')}</div>
+              <div class="dl-subj">${esc(t.subject || 'Untitled message')}</div>
               <div class="dl-body">${formatInlineHighlights(t.message || '')}</div>
             </div>
           `;
@@ -6466,9 +6466,9 @@
 
     if (pages > 1) {
       el.insertAdjacentHTML('afterbegin', `<div class="seg-group">
-        <button type="button" class="seg-btn" data-mail-step="-1" ${state.telegramPage===0 ? 'disabled' : ''}>较新</button>
-        <span>第 ${state.telegramPage + 1} / ${pages} 页</span>
-        <button type="button" class="seg-btn" data-mail-step="1" ${state.telegramPage+1>=pages ? 'disabled' : ''}>较早</button>
+        <button type="button" class="seg-btn" data-mail-step="-1" ${state.telegramPage===0 ? 'disabled' : ''}>Newer</button>
+        <span>Page ${state.telegramPage + 1} / ${pages}</span>
+        <button type="button" class="seg-btn" data-mail-step="1" ${state.telegramPage+1>=pages ? 'disabled' : ''}>Older</button>
       </div>`);
       el.querySelectorAll('[data-mail-step]').forEach(button => {
         button.onclick = () => {
@@ -6503,7 +6503,7 @@
     if (sig === state.sigFeedback) return;
     state.sigFeedback = sig;
 
-    document.getElementById('feedbackCountBadge').textContent = `共 ${fbs.length} 条`;
+    document.getElementById('feedbackCountBadge').textContent = `Reports: ${fbs.length}`;
     document.getElementById('feedbackCardsList').innerHTML = fbs.map(f => {
       const st = empStyle(f.empireIndex);
       return `
@@ -6516,8 +6516,8 @@
             </div>
             <span class="${f.severity === 'high' ? 'tag-err' : 'tag-ok'}">${esc((f.severity || '').toUpperCase())}</span>
           </div>
-          <div class="voc-summary"><b>反馈现象：</b>${formatInlineHighlights(f.issue)}</div>
-          <div class="voc-summary" style="color:var(--ink-secondary);"><b>模型诉求：</b>${formatInlineHighlights(f.suggestion)}</div>
+          <div class="voc-summary"><b>Issue: </b>${formatInlineHighlights(f.issue)}</div>
+          <div class="voc-summary" style="color:var(--ink-secondary);"><b>Suggestion: </b>${formatInlineHighlights(f.suggestion)}</div>
         </div>
       `;
     }).join('');
@@ -6525,7 +6525,7 @@
     const maxE = errs.length > 0 ? Math.max(1, Number(errs[0].count) || 1) : 1;
     document.getElementById('errorCodesList').innerHTML = errs.map(e => `
       <div class="stat-bar-item">
-        <div class="sbi-top"><code>${esc(e.errorCode)}</code><b>${numText(e.count, '0')} 次</b></div>
+        <div class="sbi-top"><code>${esc(e.errorCode)}</code><b>${numText(e.count, '0')}</b></div>
         <div class="sbi-track"><div class="sbi-err" style="width:${pctNum((Number(e.count) / maxE) * 100)}%"></div></div>
       </div>
     `).join('');
@@ -6614,7 +6614,7 @@
   function setDockOpen(open) {
     state.dockOpen = open;
     rightDock.classList.toggle('collapsed', !open);
-    document.getElementById('toggleDockLabel').textContent = open ? '收起' : '展开';
+    document.getElementById('toggleDockLabel').textContent = open ? 'Hide' : 'Show';
     document.querySelectorAll('[data-pane]').forEach(b => b.classList.toggle('active', open && b.dataset.pane === state.activePane));
     fitInhabitedWorld(false);
     if (open) setTimeout(redrawActiveAnalyticalCanvases, 90);
@@ -6623,13 +6623,13 @@
   function switchPane(paneId) {
     state.activePane = paneId;
     const titles = {
-      paneOverview: '数值演化与因果归因分析台',
-      paneInstitutions: '制度演化 · 宗教全史、法典对照与文明奇观',
-      paneDynasty: '阵营城市营建、结构化操作与战略脉络',
-      paneDiplomacy: '外交格局 · 双边演化色带、贸易流与国书',
-      paneAudit: '模型规则反馈与拦截统计'
+      paneOverview: 'Trends and contributing events',
+      paneInstitutions: 'Institutions · Religion, civics and wonders',
+      paneDynasty: 'City production, actions and strategy',
+      paneDiplomacy: 'Diplomacy · Relations, trade and messages',
+      paneAudit: 'Model feedback and rejections'
     };
-    document.getElementById('dockTitle').textContent = titles[paneId] || '数据面板';
+    document.getElementById('dockTitle').textContent = titles[paneId] || 'Data panel';
     document.querySelectorAll('.dock-pane').forEach(p => p.classList.toggle('active', p.id === paneId));
     setDockOpen(true);
     if (paneId === 'paneOverview') {
@@ -6660,7 +6660,7 @@
 
     const scopeBox = document.getElementById('chartEmpireScopeBtns');
     if (scopeBox) {
-      scopeBox.innerHTML = `<button class="seg-btn ${state.chartEmpireScope === 'all' ? 'active' : ''}" data-scope="all">全阵营对比</button>` +
+      scopeBox.innerHTML = `<button class="seg-btn ${state.chartEmpireScope === 'all' ? 'active' : ''}" data-scope="all">All empires</button>` +
         emps.map(e => {
           const st = empStyle(e.empireIndex);
           return `<button class="seg-btn ${String(state.chartEmpireScope) === String(e.empireIndex) ? 'active' : ''}" data-scope="${numText(e.empireIndex, '')}"><i class="emp-dot-swatch" style="background:${st.rawHex}"></i>${esc(st.short)}</button>`;
@@ -6695,7 +6695,7 @@
 
     const dipBox = document.getElementById('diploEmpBtns');
     if (dipBox) {
-      dipBox.innerHTML = `<button class="seg-btn ${state.diploEmpFilter === 'all' ? 'active' : ''}" data-emp="all">全部往来</button>` +
+      dipBox.innerHTML = `<button class="seg-btn ${state.diploEmpFilter === 'all' ? 'active' : ''}" data-emp="all">All messages</button>` +
         emps.map(e => {
           const st = empStyle(e.empireIndex);
           return `<button class="seg-btn ${String(state.diploEmpFilter) === String(e.empireIndex) ? 'active' : ''}" data-emp="${numText(e.empireIndex, '')}"><i class="emp-dot-swatch" style="background:${st.rawHex}"></i>${esc(st.short)}</button>`;
@@ -6796,9 +6796,9 @@
       const clampedPct = Math.min(100, (info.clampedTurn / info.maxTurns) * 100);
       scrubTooltip.style.left = `${clampedPct}%`;
       if (state.timeline?.indexing && (!state.timeline.frames || state.timeline.frames.length < 3)) {
-        scrubTooltip.textContent = `索引中 ${state.timeline.readyCount}/${state.timeline.totalCount}`;
+        scrubTooltip.textContent = `Indexing ${state.timeline.readyCount}/${state.timeline.totalCount}`;
       } else if (info.rawTurn >= info.liveTurn) {
-        scrubTooltip.textContent = `实时 T${info.liveTurn}`;
+        scrubTooltip.textContent = `Live T${info.liveTurn}`;
       } else {
         scrubTooltip.textContent = `T${info.clampedTurn}`;
       }
@@ -6830,11 +6830,11 @@
         const pct = Math.min(100, (info.clampedTurn / info.maxTurns) * 100);
         scrubTooltip.style.left = `${pct}%`;
         if (state.timeline?.indexing && (!state.timeline.frames || state.timeline.frames.length < 3)) {
-          scrubTooltip.textContent = `索引中 ${state.timeline.readyCount}/${state.timeline.totalCount}`;
+          scrubTooltip.textContent = `Indexing ${state.timeline.readyCount}/${state.timeline.totalCount}`;
         } else if (info.rawTurn >= info.liveTurn) {
-          scrubTooltip.textContent = `实时 T${info.liveTurn}`;
+          scrubTooltip.textContent = `Live T${info.liveTurn}`;
         } else {
-          scrubTooltip.textContent = `回放 T${info.clampedTurn}`;
+          scrubTooltip.textContent = `Replay T${info.clampedTurn}`;
         }
       }
     });
@@ -6886,7 +6886,7 @@
   document.getElementById('toggleSyncBtn').onclick = e => {
     state.autoSync = !state.autoSync;
     e.currentTarget.classList.toggle('active', state.autoSync);
-    e.currentTarget.textContent = state.autoSync ? '同步' : '已暂停';
+    e.currentTarget.textContent = state.autoSync ? 'Sync' : 'Paused';
   };
 
   document.getElementById('runSelect').onchange = e => {

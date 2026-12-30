@@ -1,75 +1,75 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>交接实验室 · HUMANKIND</title>
+<title>Scenario Lab · HUMANKIND</title>
 <style>/* LAB_STYLE */</style>
 </head>
 <body>
 <header><div class="wrap mast">
-    <div class="identity"><span class="seal" aria-hidden="true">H</span><div><div class="eyebrow">HUMANKIND &nbsp;/&nbsp; ARENA</div><h1>交接实验室</h1></div></div>
-    <div class="priv"><strong>本地实验配置</strong><span>仅供操作者 · 离线模式</span></div>
+    <div class="identity"><span class="seal" aria-hidden="true">H</span><div><div class="eyebrow">HUMANKIND &nbsp;/&nbsp; ARENA</div><h1>Scenario Lab</h1></div></div>
+    <div class="priv"><strong>Local experiment</strong><span>Operator only · Offline</span></div>
 </div></header>
 <main class="wrap">
-<div class="hero"><div><h2>选择实验起点</h2><p id="summary" role="status">正在读取本地存档目录…</p></div><label class="preset"><span>载入预设</span><select id="preset" aria-label="载入预设"></select></label></div>
-<section aria-label="筛选存档" class="box">
+<div class="hero"><div><h2>Choose a starting point</h2><p id="summary" role="status">Reading local saves…</p></div><label class="preset"><span>Load preset</span><select id="preset" aria-label="Load preset"></select></label></div>
+<section aria-label="Filter saves" class="box">
     <div class="timelines" id="branches" hidden>
-        <label>存档分支<select id="branch" aria-label="选择存档分支"></select></label>
+        <label>Save branch<select id="branch" aria-label="Choose a save branch"></select></label>
         <p id="branchNote"></p>
     </div>
-    <details id="goals"><summary>按交接目标配局</summary>
-        <p>按席位指定时代、文化和资源使用权。系统在本分支已复核的存档里寻找最接近的起点。先加一项，再选其他席位或资源。</p>
+    <details id="goals"><summary>Find a start by handoff goals</summary>
+        <p>Set an era, culture or resource target for a seat. Add more seats or resources as needed. The search uses verified saves from this branch.</p>
         <div class="row">
-            <label>目标交接回合<input id="goalTurn" type="number" min="1" max="2147483646" step="1" value="300"></label>
-            <label>目标席位<select id="goalSeat"></select></label>
-            <label>时代<select id="goalEra"></select></label>
-            <label>文化<select id="goalCulture"></select></label>
+            <label>Handoff turn<input id="goalTurn" type="number" min="1" max="2147483646" step="1" value="300"></label>
+            <label>Seat<select id="goalSeat"></select></label>
+            <label>Era<select id="goalEra"></select></label>
+            <label>Culture<select id="goalCulture"></select></label>
         </div>
         <div class="row">
-            <label>资源<select id="goalResource"></select></label>
-            <label>使用权<select id="goalRule"><option value="MinimumAccess">至少</option><option value="ExactAccess">恰好</option></select></label>
-            <label>份数<input id="goalQty" type="number" min="0" step="1" value="1"></label>
-            <button id="addGoal" class="small">添加或更新目标</button>
-            <button id="resetGoals" class="ghost">清空目标</button>
+            <label>Resource<select id="goalResource"></select></label>
+            <label>Access<select id="goalRule"><option value="MinimumAccess">At least</option><option value="ExactAccess">Exactly</option></select></label>
+            <label>Copies<input id="goalQty" type="number" min="0" step="1" value="1"></label>
+            <button id="addGoal" class="small">Add or update goal</button>
+            <button id="resetGoals" class="ghost">Clear goals</button>
         </div>
         <div id="goalTags" class="choices"></div>
-        <label class="inline"><input type="checkbox" checked id="allowOrders">允许提出读档当回合立即确认的文化晋级及增减进口许可方案</label>
+        <label class="inline"><input type="checkbox" checked id="allowOrders">Allow plans that confirm a culture choice on the load turn or adjust import licenses</label>
         <p id="goalInfo" role="status"></p>
         <div id="goalResults"></div>
-        <p>套用会替换下方编辑，默认勾选存活席位。请再选模型席位、运行时长、金钱与影响力。晋级会推进一回合，增购会扣费，减少进口不会退还原费用。资格、报价和验收条件均在实机交接前核对。</p>
+        <p>Applying a plan replaces your edits and selects all living seats. Review model seats, duration, Money and Influence. Advancing takes at least one turn. Purchases cost Money and reductions give no refunds. The game checks eligibility, prices and requirements before handoff.</p>
     </details>
     <div class="filters">
-        <label>席位<select id="who"></select></label>
-        <label>所处时代<select id="epoch"></select></label>
-        <label>当前文化<select id="culture"></select></label>
-        <label>局势<select id="situation"><option value="">不限</option><option value="Wars">与大国交战</option><option value="Battles">参与战斗</option><option value="Sieges">参与围城</option><option value="Aircraft">拥有飞机</option><option value="Choices">可选新文化</option><option value="Trade">有贸易报价</option><option value="Declarations">可主动宣战</option><option value="Skirmish">未宣战的交战</option><option value="MultiBattle">同时参与多场战斗</option><option value="DirectWars">作为交战主体</option><option value="LinkedWars">附庸关联冲突</option><option value="Occupied">自己的城市被占领</option><option value="Captured">占领了别国城市</option><option value="DebtChoices">接受索赔可导致负债</option><option value="IncomingSurrenders">收到投降条款</option><option value="PeaceOffers">可见投降条款</option><option value="PeaceDrafts">本席可编辑投降条款</option><option value="Developments">可开发或投资矿点</option><option value="MultipleWars">多线战争</option><option value="IncomingDemands">收到外交要求</option><option value="IncomingProposals">收到条约或协议</option><option value="Osmosis">文化渗透</option><option value="Narrative">待选叙事事件</option><option value="CampRequests">收到前哨请求</option><option value="Contracts">已签雇佣合同</option><option value="PublicDebt">国库为负</option></select></label>
-        <label class="inline"><input type="checkbox" id="onlyHeld">只看已复核</label>
-        <button id="clear" class="ghost">清除筛选</button>
+        <label>Seat<select id="who"></select></label>
+        <label>Era<select id="epoch"></select></label>
+        <label>Culture<select id="culture"></select></label>
+        <label>Situation<select id="situation"><option value="">Any</option><option value="Wars">At war with a major empire</option><option value="Battles">In battle</option><option value="Sieges">In a siege</option><option value="Aircraft">Has aircraft</option><option value="Choices">Can choose a culture</option><option value="Trade">Has a trade offer</option><option value="Declarations">Can declare war</option><option value="Skirmish">Skirmishing without war</option><option value="MultiBattle">Multiple battles</option><option value="DirectWars">Directly at war</option><option value="LinkedWars">Liege or vassal conflict</option><option value="Occupied">Own city under occupation</option><option value="Captured">Occupying a foreign city</option><option value="DebtChoices">Accepting a demand could cause debt</option><option value="IncomingSurrenders">Incoming surrender terms</option><option value="PeaceOffers">Visible surrender terms</option><option value="PeaceDrafts">Editable surrender terms</option><option value="Developments">Deposit to develop or invest in</option><option value="MultipleWars">Multiple wars</option><option value="IncomingDemands">Incoming demands</option><option value="IncomingProposals">Incoming treaty or agreement</option><option value="Osmosis">Cultural osmosis</option><option value="Narrative">Pending narrative event</option><option value="CampRequests">Incoming outpost request</option><option value="Contracts">Mercenary contract</option><option value="PublicDebt">Negative treasury</option></select></label>
+        <label class="inline"><input type="checkbox" id="onlyHeld">Verified only</label>
+        <button id="clear" class="ghost">Clear filters</button>
     </div>
     <div class="focusRows">
-        <label>已有资源<select id="findRes"></select></label>
-        <label>使用权至少<input id="findQty" type="number" min="0" step="1" value="1"></label>
-        <label>对手席位<select id="findPeer"></select></label>
-        <label>双边状态<select id="findState"><option value="">已接触</option><option value="War">战争</option><option value="Peace">和平</option><option value="Alliance">同盟</option><option value="VassalToLiege">宗主与附庸</option></select></label>
+        <label>Resource held<select id="findRes"></select></label>
+        <label>Minimum access<input id="findQty" type="number" min="0" step="1" value="1"></label>
+        <label>Other seat<select id="findPeer"></select></label>
+        <label>Relationship<select id="findState"><option value="">In contact</option><option value="War">War</option><option value="Peace">Peace</option><option value="Alliance">Alliance</option><option value="VassalToLiege">Liege and vassal</option></select></label>
     </div>
     <div class="savedFilters">
-        <label id="repControl" hidden>读档复现
+        <label id="repControl" hidden>Reload results
             <select id="repFilter">
-                <option value="">全部记录</option>
-                <option value="same">多次读档一致</option>
-                <option value="varied">曾有差异</option>
-                <option value="single">仅一次读档</option>
+                <option value="">All records</option>
+                <option value="same">Matching reloads</option>
+                <option value="varied">Differences observed</option>
+                <option value="single">One load only</option>
             </select>
         </label>
-        <button type="button" id="keepFilter" class="ghost">保留条件，再选一席</button>
+        <button type="button" id="keepFilter" class="ghost">Keep filters and add a seat</button>
         <div id="constraints" class="tags" aria-live="polite"></div>
         <p id="filterHint"></p>
     </div>
     <div class="nav">
-        <div class="turnNumber"><span>读档回合</span><div><button id="prev" aria-label="上一个匹配项">−</button><select id="source" aria-label="读档回合"></select><button id="next" aria-label="下一个匹配项">+</button></div></div>
-        <div class="time"><input type="range" id="turnBar" aria-label="在匹配回合中选择"><div class="ticks"><span id="lo"></span><span id="matches"></span><span id="hi"></span></div></div>
+        <div class="turnNumber"><span>Load turn</span><div><button id="prev" aria-label="Previous match">−</button><select id="source" aria-label="Load turn"></select><button id="next" aria-label="Next match">+</button></div></div>
+        <div class="time"><input type="range" id="turnBar" aria-label="Choose a matching turn"><div class="ticks"><span id="lo"></span><span id="matches"></span><span id="hi"></span></div></div>
         <div id="qualification" class="state" aria-live="polite"></div>
     </div>
 </section>
@@ -77,126 +77,126 @@
 <div class="grid">
 <div class="selection">
 <section class="box">
-    <div class="heading"><div><h3>参与者与库存</h3><p>勾选模型接手的席位，其他席位由原生 AI 控制。库存留空即沿用游戏读数。</p></div><button class="ghost" id="selectAll">全选存活席位</button></div>
+    <div class="heading"><div><h3>Seats and starting balances</h3><p>Select seats for model control. The game controls the others. Leave a balance blank to use the game value.</p></div><button class="ghost" id="selectAll">Select living seats</button></div>
     <div class="openings"><p class="note" id="origin"></p>
-        <a id="watchTie" target="_blank" rel="noopener noreferrer" hidden>观看读档回合 ↗</a></div>
+        <a id="watchTie" target="_blank" rel="noopener noreferrer" hidden>Watch the load turn ↗</a></div>
     <div id="repNotice" role="status" hidden></div>
-    <div class="scroll"><table><thead><tr><th>LLM</th><th>席位与文化</th><th>局势</th><th>金钱初值</th><th>影响力初值</th></tr></thead><tbody id="seats"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>LLM</th><th>Seat and culture</th><th>Situation</th><th>Starting Money</th><th>Starting Influence</th></tr></thead><tbody id="seats"></tbody></table></div>
     <div class="pair">
-        <label class="inline"><input type="checkbox" id="lockCulture">要求交接时各席时代、文化与表中相同</label>
-        <button class="ghost" id="clearStock">还原库存</button>
+        <label class="inline"><input type="checkbox" id="lockCulture">Require every seat to keep the era and culture shown at handoff</label>
+        <button class="ghost" id="clearStock">Reset balances</button>
     </div>
 </section>
 <section class="box">
-    <div class="heading"><h3>单席条件与准备动作</h3><label><select id="active" aria-label="当前编辑席位"></select></label></div>
+    <div class="heading"><h3>Seat requirements and setup</h3><label><select id="active" aria-label="Seat to edit"></select></label></div>
     <div id="history" class="line"></div>
     <div class="row">
-        <label>交接时代<select id="requireEra"></select></label>
-        <label>交接文化<select id="requireCulture"></select></label>
-        <label>局势要求<select id="requireState"><option value="">不限</option><option value="CanAcceptDemandIntoDebt">有可接受的致负债索赔</option><option value="UnderSiege">被围城</option><option value="Besieging">正在围城</option><option value="InBattle">战斗中</option><option value="ActingInBattle">正在战术操作</option><option value="MinAircraft">拥有飞机</option></select></label>
+        <label>Required era<select id="requireEra"></select></label>
+        <label>Required culture<select id="requireCulture"></select></label>
+        <label>Required situation<select id="requireState"><option value="">Any</option><option value="CanAcceptDemandIntoDebt">Can accept a demand that creates debt</option><option value="UnderSiege">Under siege</option><option value="Besieging">Besieging</option><option value="InBattle">In battle</option><option value="ActingInBattle">Taking tactical actions</option><option value="MinAircraft">Has aircraft</option></select></label>
     </div>
     <div id="seatFacts" class="factLine"></div>
-    <details id="strategy"><summary>外交、政策与资源开发</summary>
-        <p>这里列出本席在读档时能看到的选择。操作会改变局势，游戏会在执行时重新检查资格和费用。</p>
+    <details id="strategy"><summary>Diplomacy, civics and resources</summary>
+        <p>These choices were visible to this seat at load time. Actions can change the situation. The game rechecks eligibility and cost at execution.</p>
         <div id="contacts" class="contacts"></div>
         <div class="row">
-            <label>与哪一席<select id="peer"></select></label>
-            <label>交接时的关系<select id="peerState"><option value="">只检查战争支持度</option><option value="War">战争</option><option value="Peace">和平</option><option value="Alliance">同盟</option><option value="VassalToLiege">宗主与附庸</option></select></label>
-            <label>我方战争支持度至少<input type="number" min="0" step="0.001" id="support" placeholder="不限"></label>
-            <button id="addPeer" class="small">添加条件</button>
+            <label>Other seat<select id="peer"></select></label>
+            <label>Relationship at handoff<select id="peerState"><option value="">Only check war support</option><option value="War">War</option><option value="Peace">Peace</option><option value="Alliance">Alliance</option><option value="VassalToLiege">Liege and vassal</option></select></label>
+            <label>Minimum own war support<input type="number" min="0" step="0.001" id="support" placeholder="Any"></label>
+            <button id="addPeer" class="small">Add requirement</button>
         </div>
         <div id="peerChecks" class="choices"></div>
         <div class="row strategic">
-            <label>操作类别<select id="opKind"></select></label>
-            <label>可参考的选择<select id="opValue"></select></label>
+            <label>Action type<select id="opKind"></select></label>
+            <label>Available choices<select id="opValue"></select></label>
         </div>
         <div class="row">
-            <label>执行时机<select id="opWhen"><option value="opening">交接当回合</option><option value="prior">刚读档时，再推进</option></select></label>
-            <button class="small" id="addOp">加入准备动作</button>
+            <label>When to act<select id="opWhen"><option value="opening">At handoff</option><option value="prior">On load, before advancing</option></select></label>
+            <button class="small" id="addOp">Add action</button>
         </div>
         <p id="opHint" role="status"></p>
         <div class="row">
-            <label>交接指标<select id="metric"></select></label>
-            <label id="metricLabel">至少<input id="metricCount" type="number" min="1" step="1" value="1"></label>
-            <button class="small" id="addMetric">添加数量要求</button>
+            <label>Handoff metric<select id="metric"></select></label>
+            <label id="metricLabel">At least<input id="metricCount" type="number" min="1" step="1" value="1"></label>
+            <button class="small" id="addMetric">Add requirement</button>
         </div>
         <div id="metricChecks" class="choices"></div>
     </details>
-    <details open><summary>战略与奢侈资源</summary>
-        <p>数字是资源使用权数量。贸易使用实际报价，交接时复核数量。自动减购只采用已确认全额到货的许可。短供或缺少到货记录时，可手动安排减购，再核验效果。</p>
-        <div id="resources" aria-label="资源使用权"></div>
+    <details open><summary>Strategic and luxury resources</summary>
+        <p>Counts represent resource access. Trades use live quotes. The game verifies quantities at handoff. Automatic reductions require full delivery. For partial or unknown deliveries, schedule reductions manually and verify the result.</p>
+        <div id="resources" aria-label="Resource access"></div>
         <div class="row resourceControls">
-        <label>资源<select id="resource"></select></label>
-        <label>条件<select id="relation"><option value="MinimumAccess">至少</option><option value="ExactAccess">恰好</option></select></label>
-        <label>数量<input id="quantity" type="number" min="0" step="1" value="1"></label>
-        <button id="addCheck" class="small">添加条件</button></div>
+        <label>Resource<select id="resource"></select></label>
+        <label>Condition<select id="relation"><option value="MinimumAccess">At least</option><option value="ExactAccess">Exactly</option></select></label>
+        <label>Copies<input id="quantity" type="number" min="0" step="1" value="1"></label>
+        <button id="addCheck" class="small">Add requirement</button></div>
         <div class="row trades">
-            <label>可参考的贸易报价<select id="trade"></select></label>
-            <label>新增份数<input type="number" min="1" step="1" id="pieces"></label>
-            <button id="addTrade" class="small">加入购买</button>
+            <label>Trade offer<select id="trade"></select></label>
+            <label>Copies to add<input type="number" min="1" step="1" id="pieces"></label>
+            <button id="addTrade" class="small">Add purchase</button>
         </div>
         <p id="tradeHint" role="status"></p>
         <div id="reduceBox" hidden>
             <div class="row trades">
-                <label>可减少的进口许可<select id="cutTrade"></select></label>
-                <label>保留份数<input type="number" min="0" step="1" id="keepPieces"></label>
-                <button id="cutOrder" class="small">加入减购</button>
+                <label>Import license to reduce<select id="cutTrade"></select></label>
+                <label>Copies to keep<input type="number" min="0" step="1" id="keepPieces"></label>
+                <button id="cutOrder" class="small">Add reduction</button>
             </div>
             <p id="cutHint" role="status"></p>
         </div>
         <div id="checks" class="choices" aria-live="polite"></div>
     </details>
-    <details><summary>时代推进与预定操作</summary>
-        <p>从游戏提供的选项中选择下一文化，或明确延续当前文化。执行方案时会在读档当回合立即确认（defer=false），至少推进一回合后再交接。交接条件未满足时将停止。</p>
-        <div class="row evolve"><label>读档时的文化选择<select id="advance"></select></label>
-        <button class="small" id="addCulture">安排当回合确认</button></div>
-        <p>准备动作按回合排序。每项都要填写 Seat、Tool 和 Args，提前操作还要填写 Turn。长 ID 请用双引号包住。库存调整在交接回合的开局动作前生效。</p>
-        <p>移动和进攻只能写在交接当回合，须指定军团和坐标。移动要填写 maxTurns，进攻要填写 targetId 和 mode。direct 需要明确 useInstantResolve，move 需要填写 maxTurns。买断矿点时须指定聚落、项目与币种。资格、价格和视野由游戏复核。</p>
-        <label>交接回合之前 · BeforeHandoff<textarea id="prior" rows="4" spellcheck="false">[]</textarea></label>
-        <label>交接当回合 · AtHandoff<textarea id="opening" rows="4" spellcheck="false">[]</textarea></label>
-        <label>补充验收条件 · Require<textarea id="extra" rows="3" spellcheck="false">[]</textarea></label>
-        <p>补充条件采用每席一条的 JSON 数组。与上方条件重复且取值冲突时会停止导出。</p>
+    <details><summary>Era advancement and scheduled actions</summary>
+        <p>Choose an available culture or keep the current one. Plans confirm this choice on the load turn (defer=false) and advance at least one turn before handoff. Unmet requirements stop the handoff.</p>
+        <div class="row evolve"><label>Culture on load<select id="advance"></select></label>
+        <button class="small" id="addCulture">Confirm on load</button></div>
+        <p>List actions in turn order. Each needs Seat, Tool and Args. Earlier actions also need Turn. Quote long IDs. Balance changes apply before opening actions on the handoff turn.</p>
+        <p>Moves and attacks are allowed only at handoff. Supply the army and coordinates. For moves, set maxTurns. Attacks need targetId and mode. For direct, specify useInstantResolve. For move, set maxTurns. A deposit buyout needs the settlement, item and currency. The game rechecks eligibility, prices and visibility.</p>
+        <label>Before handoff · BeforeHandoff<textarea id="prior" rows="4" spellcheck="false">[]</textarea></label>
+        <label>At handoff · AtHandoff<textarea id="opening" rows="4" spellcheck="false">[]</textarea></label>
+        <label>Additional requirements · Require<textarea id="extra" rows="3" spellcheck="false">[]</textarea></label>
+        <p>Use a JSON array with one entry per seat. Conflicts with the requirements above block export.</p>
     </details>
 </section>
 </div>
 <aside class="box">
-    <div class="heading"><h3>交接设置</h3><button id="reset" class="ghost">重置</button></div>
-    <div class="timing"><label>目标回合<input type="number" step="1" min="1" id="target"></label>
-        <label>模型运行回合数<input type="number" step="1" min="1" id="duration" value="1"></label>
+    <div class="heading"><h3>Handoff settings</h3><button id="reset" class="ghost">Reset</button></div>
+    <div class="timing"><label>Target turn<input type="number" step="1" min="1" id="target"></label>
+        <label>Model turns<input type="number" step="1" min="1" id="duration" value="1"></label>
     </div>
     <p id="schedule"></p>
-    <label class="inline"><input type="checkbox" id="manual">要求模型亲自指挥战斗</label>
-    <label class="inline"><input type="checkbox" id="pin">锁定已复核的起点指纹</label>
+    <label class="inline"><input type="checkbox" id="manual">Require manual battle control by the model</label>
+    <label class="inline"><input type="checkbox" id="pin">Pin the verified opening fingerprint</label>
     <div class="hash" id="fingerprint"></div>
     <div id="steps" class="steps" hidden></div>
-    <label>新建命名存档（选填）<input id="checkpoint" maxlength="64" placeholder="留空可重复运行" autocomplete="off"></label>
+    <label>New save name (optional)<input id="checkpoint" maxlength="64" placeholder="Leave blank for repeat runs" autocomplete="off"></label>
     <div class="review">
-        <h4>本次配置</h4>
+        <h4>Plan summary</h4>
         <div id="outcome"></div>
     </div>
     <div id="tradeBudget" role="status" hidden></div>
     <div id="error" role="alert" hidden></div>
-    <button class="download" id="export">导出实验方案</button>
-    <button class="secondary" id="baseline">导出原始对照组</button>
-    <p>下载只生成 JSON。把方案交给本机脚本后，才会启动准备或模型运行。页面不读取密钥。</p>
-    <details><summary>查看导出内容</summary><pre id="preview"></pre></details>
+    <button class="download" id="export">Export plan</button>
+    <button class="secondary" id="baseline">Export baseline</button>
+    <p>Downloads contain JSON only. The local runner handles setup and model play. This page reads no credentials.</p>
+    <details><summary>Preview export</summary><pre id="preview"></pre></details>
 </aside>
 </div>
-<section id="how" class="box"><h3>从方案到对局</h3>
-<p>在 Mac 上，可双击「导入实验方案.command」并选择下载的方案。在 Windows 项目目录，可以用 <code>scripts\Case.cmd import &lt; "plan.json"</code> 导入并取得实验编号，随后运行 <code>scripts\Case.cmd prepare 编号</code> 停在交接点。以下是直接按文件操作的方法。</p><ol>
-<li><b>先验证</b><span>在服务器项目目录执行。将文件路径换为刚才下载的方案。</span><code>scripts\Scenario.cmd -Spec "plan.json" -Validate</code></li>
-<li><b>准备并停住</b><span>游戏主菜单就绪后运行。需要记录推演时附加 <code>-RecordNative "推演目录"</code>，记录交接快照可用 <code>-RecordOpening "起点目录"</code>。每组使用新目录，无需模型费用。</span><code>scripts\Scenario.cmd -Spec "plan.json"</code></li>
-<li><b>在已验证起点接手</b><span>使用上一步报告的完整路径。此步调用模型并产生费用。</span><code>scripts\Scenario.cmd -Handoff "报告.operator.json" -Play</code></li>
+<section id="how" class="box"><h3>Run the plan</h3>
+  <p>On macOS, open the plan import launcher and select the downloaded file. On Windows, run <code>scripts\Case.cmd import &lt; "plan.json"</code> in the project folder to get the case ID. Then run <code>scripts\Case.cmd prepare CASE_ID</code> to stop at handoff. You can also run a plan by file.</p><ol>
+<li><b>Validate</b><span>Run in the server project folder. Use your downloaded plan path.</span><code>scripts\Scenario.cmd -Spec "plan.json" -Validate</code></li>
+  <li><b>Prepare and pause</b><span>Start from the game menu. Use <code>-RecordNative "native-dir"</code> to record native play or <code>-RecordOpening "opening-dir"</code> for the handoff snapshot. Use a fresh folder for each run. This step makes no model calls.</span><code>scripts\Scenario.cmd -Spec "plan.json"</code></li>
+  <li><b>Play from the verified start</b><span>Use the full path to the previous report. This step makes paid model calls.</span><code>scripts\Scenario.cmd -Handoff "report.operator.json" -Play</code></li>
 </ol>
-<details id="pairs"><summary>对照实验</summary>
-<p>分别导出原始对照组和实验组。两组使用同一存档、席位、目标回合和战斗设置。将文件放在服务器项目目录，按下载文件名替换。命令从空闲主菜单依次准备两个起点，不调用模型。</p>
+<details id="pairs"><summary>Compare two runs</summary>
+<p>Export the baseline and experimental plans with the same save, seats, target turn and battle settings. Place both files in the server project folder and use their downloaded names below. Starting from the idle menu, the command prepares both openings without calling a model.</p>
 <p id="pairNote"></p><code id="pairCommand"></code>
-<p>使用新的输出目录。指定预期差异并通过验证后，可在 <code>pair-001\pinned</code> 找到锁定开局的方案和 <code>comparison.json</code>。重复实验可加 <code>--repeat 2</code> 交替加载顺序。多轮比较应先确认差异符合实验设计。</p>
-</details><p>一键从菜单交接可用 <code>scripts\Scenario.cmd -Spec "plan.json" -Play</code>。结束测试后执行 <code>scripts\Close-Scenario.cmd -PreparationId 准备编号</code> 返回主菜单。更换存档会重置本页编辑，请先导出。</p></section>
+  <p>Use a fresh output folder. After you specify and verify the expected differences, find the pinned plans in <code>pair-001\pinned</code> and review <code>comparison.json</code>. Use <code>--repeat 2</code> to alternate load order. Confirm that the differences match your design before comparing multiple runs.</p>
+  </details><p>To play directly from the menu, run <code>scripts\Scenario.cmd -Spec "plan.json" -Play</code>. When finished, run <code>scripts\Close-Scenario.cmd -PreparationId PREPARATION_ID</code> to return to the main menu. Export first. Changing saves resets your edits.</p></section>
 </div>
-<div id="none" class="box" hidden>没有符合条件的回合。修改筛选项目或选择其他预设。</div>
-<noscript>页面需要本地 JavaScript 来筛选和生成实验方案。</noscript>
-<footer>HUMANKIND &nbsp;/&nbsp; 策略实验 · 仅限本机 &nbsp;·&nbsp; 不向玩家提供其他席位的快照、计划或未来信息</footer>
+<div id="none" class="box" hidden>No matching turns. Adjust the filters or choose another preset.</div>
+<noscript>Enable JavaScript to filter saves and build plans offline.</noscript>
+<footer>HUMANKIND &nbsp;/&nbsp; Strategy experiments · Local only &nbsp;·&nbsp; Players cannot see other seats’ snapshots, plans or future information.</footer>
 </main>
 <script type="application/json" id="library"><!-- LAB_DATA --></script>
 <script>/* LAB_GOODS */

@@ -18,7 +18,7 @@ namespace HumankindArena.Orchestrator;
 /// </summary>
 public static class SR10WondersCultureTests
 {
-    private const string ExpectedRuleHash = "14393281959fe4d8e4abe26e9b24dcd747fc22379029f225b7e02bc6ad0dcc90";
+    private const string ExpectedRuleHash = "a1c2051feef99602ee7afb241e69b0e346aa5a379e78e0fcf273646de5f35993";
     private const string LegacyPythonRuleHash = "2b7a89447e943a5bf5b70dccf30ae4f20879b24c70ea591da704a207c6090da4";
     private const string ExpectedManifestHash = "058a5a57914f6e9e932c8e2d79fe63eb22cdf2c802ed5063564e117e86afddcf";
 
@@ -91,13 +91,13 @@ public static class SR10WondersCultureTests
 
             Assert(rfCs.Contains("public static int RunSelfTest(string repoRoot)", StringComparison.Ordinal) &&
                    rfCs.Contains("public static List<string[]> ReadCsvStrict(string text)", StringComparison.Ordinal) &&
-                   rfCs.Contains("非空标量取值种数下限（最多计二）", StringComparison.Ordinal) &&
-                   rfCs.Contains("玩家视图有意遮蔽", StringComparison.Ordinal) &&
+                   rfCs.Contains("DistinctNonNullScalarsCappedAt2", StringComparison.Ordinal) &&
+                   rfCs.Contains("Intentionally hidden in the player view", StringComparison.Ordinal) &&
                    rfCs.Contains("ParticipantSupport.cs", StringComparison.Ordinal) &&
                    rfCs.Contains("EndGameViewerProgress.cs", StringComparison.Ordinal) &&
                    rfCs.Contains("ActionNotReady", StringComparison.Ordinal) &&
-                   rfCs.Contains("实机观察到变化", StringComparison.Ordinal) &&
-                   rfCs.Contains("仅历史样本观察到变化", StringComparison.Ordinal),
+                   rfCs.Contains("Changed in live observations", StringComparison.Ordinal) &&
+                   rfCs.Contains("Changed only in historical samples", StringComparison.Ordinal),
                 "ReviewFieldsPort.cs missing required strict CSV, schema header, or Note branches.");
 
             Assert(rnrCs.Contains("UnsafeRelaxedJsonEscaping", StringComparison.Ordinal) &&

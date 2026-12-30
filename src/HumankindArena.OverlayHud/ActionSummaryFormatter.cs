@@ -19,143 +19,143 @@ public sealed record FormattedActionSummary(
 
 /// <summary>
 /// Translates all 7 HUMANKIND LLM Action Families, diplomatic telegrams, and execution
-/// errors into concise Chinese spectator summaries and detailed diagnostics.
+/// errors into concise spectator summaries and detailed diagnostics.
 /// </summary>
 public static class ActionSummaryFormatter
 {
     private static readonly Dictionary<string, string> KnownCultures = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DefaultTribe"] = "游牧部落",
-        ["Assyria"] = "亚述",
-        ["Babylon"] = "巴比伦",
-        ["Egypt"] = "古埃及",
-        ["EgyptianKingdom"] = "古埃及",
-        ["Harappans"] = "哈拉帕",
-        ["HarappanCivilization"] = "哈拉帕",
-        ["Hittites"] = "赫梯",
-        ["HittiteEmpire"] = "赫梯",
-        ["Mycenaeans"] = "迈锡尼",
-        ["MycenaeanCivilization"] = "迈锡尼",
-        ["Nubians"] = "努比亚",
-        ["Nubia"] = "努比亚",
-        ["Olmecs"] = "奥尔梅克",
-        ["OlmecCivilization"] = "奥尔梅克",
-        ["Phoenicians"] = "腓尼基",
-        ["Phoenicia"] = "腓尼基",
-        ["Zhou"] = "周朝",
-        ["ZhouChina"] = "周朝",
-        ["Aksumites"] = "阿克苏姆",
-        ["Carthaginians"] = "迦太基",
-        ["Celts"] = "凯尔特",
-        ["Goths"] = "哥特",
-        ["Greeks"] = "希腊",
-        ["Huns"] = "匈人",
-        ["Mauryans"] = "孔雀王朝",
-        ["Maya"] = "玛雅",
-        ["Persians"] = "波斯",
-        ["Romans"] = "罗马",
-        ["Aztecs"] = "阿兹特克",
-        ["Byzantines"] = "拜占庭",
-        ["English"] = "英格兰",
-        ["Franks"] = "法兰克",
-        ["Ghanaians"] = "加纳",
-        ["Khmer"] = "高棉",
-        ["Mongols"] = "蒙古",
-        ["Norsemen"] = "诺斯",
-        ["Teutons"] = "条顿",
-        ["Umayyads"] = "倭马亚",
-        ["Dutch"] = "荷兰",
-        ["EdoJapanese"] = "江户日本",
-        ["Haudenosaunee"] = "易洛魁",
-        ["Joseon"] = "朝鲜",
-        ["Ming"] = "明朝",
-        ["Mughals"] = "莫卧儿",
-        ["Ottomans"] = "奥斯曼",
-        ["Poles"] = "波兰",
-        ["Spanish"] = "西班牙",
-        ["Venetians"] = "威尼斯",
-        ["AustroHungarians"] = "奥匈",
-        ["British"] = "大英",
-        ["French"] = "法兰西",
-        ["Germans"] = "德意志",
-        ["Italians"] = "意大利",
-        ["Mexicans"] = "墨西哥",
-        ["PersiansIndustrial"] = "波斯",
-        ["Russians"] = "俄罗斯",
-        ["Siamese"] = "暹罗",
-        ["Zulu"] = "祖鲁",
-        ["Americans"] = "美国",
-        ["Australians"] = "澳大利亚",
-        ["Brazilians"] = "巴西",
-        ["Chinese"] = "中国",
-        ["EgyptiansContemporary"] = "现代埃及",
-        ["Indians"] = "印度",
-        ["Japanese"] = "日本",
-        ["Soviets"] = "苏联",
-        ["Swedes"] = "瑞典",
-        ["Turks"] = "土耳其"
+        ["DefaultTribe"] = "Nomadic Tribe",
+        ["Assyria"] = "Assyrians",
+        ["Babylon"] = "Babylonians",
+        ["Egypt"] = "Egyptians",
+        ["EgyptianKingdom"] = "Egyptians",
+        ["Harappans"] = "Harappans",
+        ["HarappanCivilization"] = "Harappans",
+        ["Hittites"] = "Hittites",
+        ["HittiteEmpire"] = "Hittites",
+        ["Mycenaeans"] = "Mycenaeans",
+        ["MycenaeanCivilization"] = "Mycenaeans",
+        ["Nubians"] = "Nubians",
+        ["Nubia"] = "Nubians",
+        ["Olmecs"] = "Olmecs",
+        ["OlmecCivilization"] = "Olmecs",
+        ["Phoenicians"] = "Phoenicians",
+        ["Phoenicia"] = "Phoenicians",
+        ["Zhou"] = "Zhou",
+        ["ZhouChina"] = "Zhou",
+        ["Aksumites"] = "Aksumites",
+        ["Carthaginians"] = "Carthaginians",
+        ["Celts"] = "Celts",
+        ["Goths"] = "Goths",
+        ["Greeks"] = "Greeks",
+        ["Huns"] = "Huns",
+        ["Mauryans"] = "Mauryans",
+        ["Maya"] = "Maya",
+        ["Persians"] = "Persians",
+        ["Romans"] = "Romans",
+        ["Aztecs"] = "Aztecs",
+        ["Byzantines"] = "Byzantines",
+        ["English"] = "English",
+        ["Franks"] = "Franks",
+        ["Ghanaians"] = "Ghanaians",
+        ["Khmer"] = "Khmer",
+        ["Mongols"] = "Mongols",
+        ["Norsemen"] = "Norsemen",
+        ["Teutons"] = "Teutons",
+        ["Umayyads"] = "Umayyads",
+        ["Dutch"] = "Dutch",
+        ["EdoJapanese"] = "Edo Japanese",
+        ["Haudenosaunee"] = "Haudenosaunee",
+        ["Joseon"] = "Joseon",
+        ["Ming"] = "Ming",
+        ["Mughals"] = "Mughals",
+        ["Ottomans"] = "Ottomans",
+        ["Poles"] = "Poles",
+        ["Spanish"] = "Spanish",
+        ["Venetians"] = "Venetians",
+        ["AustroHungarians"] = "Austro-Hungarians",
+        ["British"] = "British",
+        ["French"] = "French",
+        ["Germans"] = "Germans",
+        ["Italians"] = "Italians",
+        ["Mexicans"] = "Mexicans",
+        ["PersiansIndustrial"] = "Persians",
+        ["Russians"] = "Russians",
+        ["Siamese"] = "Siamese",
+        ["Zulu"] = "Zulu",
+        ["Americans"] = "Americans",
+        ["Australians"] = "Australians",
+        ["Brazilians"] = "Brazilians",
+        ["Chinese"] = "Chinese",
+        ["EgyptiansContemporary"] = "Contemporary Egyptians",
+        ["Indians"] = "Indians",
+        ["Japanese"] = "Japanese",
+        ["Soviets"] = "Soviets",
+        ["Swedes"] = "Swedes",
+        ["Turks"] = "Turks"
     };
 
     private static readonly Dictionary<string, string> KnownTechs = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Domestication"] = "驯化",
-        ["Carpentry"] = "木工",
-        ["Calendar"] = "历法",
-        ["Fishing"] = "捕鱼",
-        ["Pottery"] = "制陶",
-        ["CityDefense"] = "城防",
-        ["BronzeWorking"] = "青铜锻造",
-        ["Sailing"] = "航海",
-        ["Masonry"] = "石工",
-        ["Irrigation"] = "灌溉",
-        ["Writing"] = "文字",
-        ["Wheel"] = "车轮",
-        ["Astrology"] = "占星",
-        ["TradeExpeditions"] = "贸易远征",
-        ["HorsebackRiding"] = "骑术",
-        ["StandingArmy"] = "常备军",
-        ["Philosophy"] = "哲学",
-        ["OrganizedWarfare"] = "建制战争",
-        ["IronWorking"] = "铁器锻造",
-        ["Fortifications"] = "防御工事"
+        ["Domestication"] = "Domestication",
+        ["Carpentry"] = "Carpentry",
+        ["Calendar"] = "Calendar",
+        ["Fishing"] = "Fishing",
+        ["Pottery"] = "Pottery",
+        ["CityDefense"] = "City Defense",
+        ["BronzeWorking"] = "Bronze Working",
+        ["Sailing"] = "Sailing",
+        ["Masonry"] = "Masonry",
+        ["Irrigation"] = "Irrigation",
+        ["Writing"] = "Writing",
+        ["Wheel"] = "The Wheel",
+        ["Astrology"] = "Astrology",
+        ["TradeExpeditions"] = "Trade Expeditions",
+        ["HorsebackRiding"] = "Horseback Riding",
+        ["StandingArmy"] = "Standing Army",
+        ["Philosophy"] = "Philosophy",
+        ["OrganizedWarfare"] = "Organized Warfare",
+        ["IronWorking"] = "Iron Working",
+        ["Fortifications"] = "Fortifications"
     };
 
     private static readonly Dictionary<string, string> KnownConstructibles = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Food"] = "农耕区",
-        ["Industry"] = "制造区",
-        ["Money"] = "商业区",
-        ["Science"] = "科研区",
-        ["Common_Tribesmen"] = "部落民",
-        ["LandUnit_Era0_Common_Tribesmen"] = "部落民",
-        ["ConstructibleAction_CampRelocationCenter"] = "迁营中心"
+        ["Food"] = "Farmers Quarter",
+        ["Industry"] = "Makers Quarter",
+        ["Money"] = "Market Quarter",
+        ["Science"] = "Research Quarter",
+        ["Common_Tribesmen"] = "Tribesmen",
+        ["LandUnit_Era0_Common_Tribesmen"] = "Tribesmen",
+        ["ConstructibleAction_CampRelocationCenter"] = "Outpost Relocation"
     };
 
     private static readonly Dictionary<string, string> KnownDiplomaticActions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DeclareSurpriseWar"] = "发动突袭战争",
-        ["DeclareFormalWar"] = "正式宣战",
-        ["ProposeWhitePeace"] = "提议无条件和平",
-        ["AcceptWhitePeace"] = "接受白和平",
-        ["RefuseWhitePeace"] = "拒绝白和平",
-        ["ProposeToSurrender"] = "提出投降条款",
-        ["AcceptSurrender"] = "接受投降",
-        ["RefuseSurrender"] = "拒绝投降",
-        ["ProposeNonAggressionPact"] = "提议互不侵犯",
-        ["AcceptNonAggressionPact"] = "签署互不侵犯",
-        ["ProposeAlliance"] = "提议结盟",
-        ["AcceptAlliance"] = "缔结同盟",
-        ["BreakAlliance"] = "解除同盟",
-        ["ProposeOpenBorders"] = "提议开放边境",
-        ["AcceptOpenBorders"] = "同意开放边境",
-        ["ProposeTradeAllResources"] = "提议全面通商",
-        ["AcceptTradeAllResources"] = "签署全面通商",
-        ["ProposeTradeLuxuries"] = "提议奢侈品贸易",
-        ["ProposeTradeStrategics"] = "提议战略资源贸易",
-        ["ProposeSharedMaps"] = "提议共享地图",
-        ["OfferGift"] = "赠送外交礼物",
-        ["Insult"] = "外交羞辱",
-        ["Praise"] = "外交赞美"
+        ["DeclareSurpriseWar"] = "Declare surprise war",
+        ["DeclareFormalWar"] = "Declare formal war",
+        ["ProposeWhitePeace"] = "Propose white peace",
+        ["AcceptWhitePeace"] = "Accept white peace",
+        ["RefuseWhitePeace"] = "Refuse white peace",
+        ["ProposeToSurrender"] = "Propose surrender terms",
+        ["AcceptSurrender"] = "Accept surrender",
+        ["RefuseSurrender"] = "Refuse surrender",
+        ["ProposeNonAggressionPact"] = "Propose a non-aggression pact",
+        ["AcceptNonAggressionPact"] = "Accept a non-aggression pact",
+        ["ProposeAlliance"] = "Propose an alliance",
+        ["AcceptAlliance"] = "Accept an alliance",
+        ["BreakAlliance"] = "Break the alliance",
+        ["ProposeOpenBorders"] = "Propose open borders",
+        ["AcceptOpenBorders"] = "Accept open borders",
+        ["ProposeTradeAllResources"] = "Propose trade in all resources",
+        ["AcceptTradeAllResources"] = "Accept trade in all resources",
+        ["ProposeTradeLuxuries"] = "Propose luxury trade",
+        ["ProposeTradeStrategics"] = "Propose strategic resource trade",
+        ["ProposeSharedMaps"] = "Propose map sharing",
+        ["OfferGift"] = "Offer a gift",
+        ["Insult"] = "Insult",
+        ["Praise"] = "Praise"
     };
 
     private static readonly Regex PrefixRegex = new(
@@ -164,6 +164,7 @@ public static class ActionSummaryFormatter
 
     public static string FormatFactionDisplay(string? factionName, string? localizedName, int? eraIndex)
     {
+        // Game-localized labels and names supplied by older saves take precedence.
         if (!string.IsNullOrWhiteSpace(localizedName) &&
             !localizedName.StartsWith("%", StringComparison.Ordinal) &&
             !localizedName.Contains("Civilization_", StringComparison.OrdinalIgnoreCase))
@@ -172,11 +173,11 @@ public static class ActionSummaryFormatter
         }
 
         if (string.IsNullOrWhiteSpace(factionName))
-            return eraIndex is >=0 ? $"时代 {eraIndex} · 文化未显示" : "文化未显示";
+            return eraIndex is >= 0 ? $"Era {eraIndex} · Unknown culture" : "Unknown culture";
 
         string shortKey = PrefixRegex.Replace(factionName.Trim(), string.Empty);
-        if (KnownCultures.TryGetValue(shortKey, out string? cn))
-            return cn;
+        if (KnownCultures.TryGetValue(shortKey, out string? name))
+            return name;
 
         return CleanIdentifier(shortKey);
     }
@@ -185,16 +186,16 @@ public static class ActionSummaryFormatter
     {
         if (string.IsNullOrWhiteSpace(raw)) return "?";
         string trimmed = raw.Trim();
-        if (KnownConstructibles.TryGetValue(trimmed, out string? cnFull))
-            return cnFull;
+        if (KnownConstructibles.TryGetValue(trimmed, out string? fullName))
+            return fullName;
 
         string shortKey = PrefixRegex.Replace(trimmed, string.Empty);
-        if (KnownCultures.TryGetValue(shortKey, out string? cnCulture))
-            return $"{cnCulture}({shortKey})";
-        if (KnownTechs.TryGetValue(shortKey, out string? cnTech))
-            return $"{cnTech}({shortKey})";
-        if (KnownConstructibles.TryGetValue(shortKey, out string? cnItem))
-            return $"{cnItem}({shortKey})";
+        if (KnownCultures.TryGetValue(shortKey, out string? culture))
+            return culture;
+        if (KnownTechs.TryGetValue(shortKey, out string? tech))
+            return tech;
+        if (KnownConstructibles.TryGetValue(shortKey, out string? item))
+            return $"{item} ({shortKey})";
 
         return CleanIdentifier(shortKey);
     }
@@ -228,380 +229,380 @@ public static class ActionSummaryFormatter
         {
             // Family 1: Events
             case "choose_narrative_event":
-                tag = "事件";
+                tag = "Event";
                 color = Color.FromArgb(206, 147, 216);
-                desc = $"叙事抉择 事件#{GetAny(p, "eventGuid", "narrativeEventGuid", "guid")} → 选项{GetAny(p, "choiceIndex", "choice", "optionIndex")}";
+                desc = $"Event #{GetAny(p, "eventGuid", "narrativeEventGuid", "guid")} → choice {GetAny(p, "choiceIndex", "choice", "optionIndex")}";
                 break;
 
             case "resolve_osmosis_event":
-                tag = "渗透";
+                tag = "Osmosis";
                 color = Color.FromArgb(206, 147, 216);
-                desc = $"文化渗透 #{Get(p, "eventIndex")} ({Get(p, "decision", "purchase")})";
+                desc = $"Cultural osmosis #{Get(p, "eventIndex")} ({Get(p, "decision", "purchase")})";
                 break;
 
             // Family 2: Culture, Tech, Civics, Religion, Wonders
             case "evolve_culture":
-                tag = "文化";
+                tag = "Culture";
                 color = Color.FromArgb(255, 213, 79);
                 string cult = GetAny(p, "factionName", "cultureName", "nextFactionName", "culture");
-                desc = $"演进文化 → {FormatEntityName(cult)}";
+                desc = $"Evolve into {FormatEntityName(cult)}";
                 break;
 
             case "transcend_culture":
-                tag = "文化";
+                tag = "Culture";
                 color = Color.FromArgb(255, 213, 79);
-                desc = "文化超越 (保留当前文明进入新时代)";
+                desc = "Transcend and keep the current culture";
                 break;
 
             case "adopt_culture":
-                tag = "文化";
+                tag = "Culture";
                 color = Color.FromArgb(255, 213, 79);
                 string adoptCult = GetAny(p, "factionName", "cultureName", "nextFactionName", "culture");
-                desc = $"暂选文化 → {FormatEntityName(adoptCult)}";
+                desc = $"Select {FormatEntityName(adoptCult)}";
                 break;
 
             case "confirm_culture_change":
-                tag = "文化";
+                tag = "Culture";
                 color = Color.FromArgb(255, 213, 79);
-                desc = "确认文化演进";
+                desc = "Confirm culture change";
                 break;
 
             case "cancel_culture_change":
-                tag = "文化";
+                tag = "Culture";
                 color = Color.FromArgb(255, 213, 79);
-                desc = $"取消文化演进 ({FormatEntityName(Get(p, "expectedCulture"))})";
+                desc = $"Cancel culture change ({FormatEntityName(Get(p, "expectedCulture"))})";
                 break;
 
             case "enqueue_technology":
-                tag = "科技";
+                tag = "Research";
                 color = Color.FromArgb(79, 195, 247);
-                desc = $"研发科技 → {FormatEntityName(GetAny(p, "technologyName", "techName", "technology"))}";
+                desc = $"Queue {FormatEntityName(GetAny(p, "technologyName", "techName", "technology"))}";
                 break;
 
             case "remove_technology":
-                tag = "科技";
+                tag = "Research";
                 color = Color.FromArgb(79, 195, 247);
-                desc = $"取消科技 → {FormatEntityName(GetAny(p, "technologyName", "techName"))}";
+                desc = $"Remove {FormatEntityName(GetAny(p, "technologyName", "techName"))} from research";
                 break;
 
             case "activate_civic":
-                tag = "政体";
+                tag = "Civic";
                 color = Color.FromArgb(179, 157, 219);
-                desc = $"颁布政体 {FormatEntityName(GetAny(p, "civicName", "civic"))} (选项{GetAny(p, "choiceIndex", "choice")})";
+                desc = $"Enact {FormatEntityName(GetAny(p, "civicName", "civic"))} (choice {GetAny(p, "choiceIndex", "choice")})";
                 break;
 
             case "cancel_civic":
-                tag = "政体";
+                tag = "Civic";
                 color = Color.FromArgb(179, 157, 219);
-                desc = $"取消政体 {FormatEntityName(GetAny(p, "civicName", "civic"))}";
+                desc = $"Cancel {FormatEntityName(GetAny(p, "civicName", "civic"))}";
                 break;
 
             case "choose_religious_tenet":
-                tag = "宗教";
+                tag = "Religion";
                 color = Color.FromArgb(255, 224, 130);
-                desc = $"选择教义 → {FormatEntityName(Get(p, "tenetName"))}";
+                desc = $"Choose tenet {FormatEntityName(Get(p, "tenetName"))}";
                 break;
 
             case "change_state_religion":
-                tag = "宗教";
+                tag = "Religion";
                 color = Color.FromArgb(255, 224, 130);
-                desc = $"切换国教 → 宗教#{Get(p, "religionIndex")}";
+                desc = $"Adopt state religion #{Get(p, "religionIndex")}";
                 break;
 
             case "claim_wonder":
-                tag = "奇观";
+                tag = "Wonder";
                 color = Color.FromArgb(255, 183, 77);
-                desc = $"宣称奇观 → {FormatEntityName(Get(p, "wonderName"))}";
+                desc = $"Claim {FormatEntityName(Get(p, "wonderName"))}";
                 break;
 
             case "use_affinity_ability":
-                tag = "特性";
+                tag = "Affinity";
                 color = Color.FromArgb(255, 213, 79);
-                desc = $"释放文化特性技能 ({Get(p, "ability")})";
+                desc = $"Use {Get(p, "ability")}";
                 break;
 
             // Family 3: Settlements & Economy
             case "found_outpost":
-                tag = "前哨";
+                tag = "Outpost";
                 color = Color.FromArgb(129, 199, 132);
                 string tileSuffix = FormatTileSuffix(p);
                 string armyStr = GetAny(p, "armyGuid", "unitArmyGuid");
                 string terrHint = GetAny(p, "territoryIndex", "territoryId");
                 string whereHint = !string.IsNullOrEmpty(tileSuffix)
                     ? tileSuffix
-                    : (terrHint != "?" ? $" 领土#{terrHint}" : string.Empty);
+                    : (terrHint != "?" ? $" in territory #{terrHint}" : string.Empty);
                 bool asCity = Get(p, "convertIntoCity", "false").Equals("true", StringComparison.OrdinalIgnoreCase);
                 desc = asCity
-                    ? $"建城 军#{armyStr}{whereHint}"
-                    : $"建立前哨 军#{armyStr}{whereHint}";
+                    ? $"Found city · Army #{armyStr}{whereHint}"
+                    : $"Found outpost · Army #{armyStr}{whereHint}";
                 break;
 
             case "evolve_outpost_to_city":
-                tag = "建城";
+                tag = "City";
                 color = Color.FromArgb(102, 187, 106);
-                desc = $"前哨升格为城市 据点#{Get(p, "settlementGuid")}";
+                desc = $"Upgrade outpost #{Get(p, "settlementGuid")} to a city";
                 break;
 
             case "attach_territory_to_city":
-                tag = "领土";
+                tag = "Territory";
                 color = Color.FromArgb(129, 199, 132);
                 string campId = GetAny(p, "campSettlementGuid", "outpostGuid");
                 string cityId = GetAny(p, "citySettlementGuid", "settlementGuid", "cityGuid");
                 desc = campId != "?"
-                    ? $"并入领土 前哨#{campId} → 城#{cityId}"
-                    : $"并入领土#{GetAny(p, "territoryIndex", "territoryId")} → 城#{cityId}";
+                    ? $"Attach outpost #{campId} to city #{cityId}"
+                    : $"Attach territory #{GetAny(p, "territoryIndex", "territoryId")} to city #{cityId}";
                 break;
 
             case "detach_territory_from_city":
-                tag = "领土";
+                tag = "Territory";
                 color = Color.FromArgb(129, 199, 132);
-                desc = $"剥离领土#{Get(p, "territoryIndex")} (城#{GetAny(p, "citySettlementGuid", "settlementGuid")})";
+                desc = $"Detach territory #{Get(p, "territoryIndex")} from city #{GetAny(p, "citySettlementGuid", "settlementGuid")}";
                 break;
 
             case "enqueue_construction":
-                tag = "建造";
+                tag = "Build";
                 color = Color.FromArgb(255, 171, 145);
                 string item = GetAny(p, "constructibleName", "constructionName", "itemName", "buildingName", "unitName");
                 string cityRef = GetAny(p, "settlementGuid", "citySettlementGuid", "cityGuid");
-                desc = $"建造 {FormatEntityName(item)} (城#{cityRef}{FormatTileSuffix(p)})";
+                desc = $"City #{cityRef} · Queue {FormatEntityName(item)}{FormatTileSuffix(p)}";
                 break;
 
             case "leave_shared_project":
-                tag = "工程";
+                tag = "Project";
                 color = Color.FromArgb(255, 171, 145);
-                desc = $"退出参建 {FormatEntityName(Get(p, "constructibleName"))} (城#{Get(p, "settlementGuid")})";
+                desc = $"City #{Get(p, "settlementGuid")} · Leave {FormatEntityName(Get(p, "constructibleName"))}";
                 break;
 
             case "participate_shared_project":
-                tag = "工程";
+                tag = "Project";
                 color = Color.FromArgb(255, 171, 145);
-                desc = $"参与联合工程 {FormatEntityName(GetAny(p, "constructibleName", "constructionName"))} (城#{Get(p, "settlementGuid")})";
+                desc = $"City #{Get(p, "settlementGuid")} · Join {FormatEntityName(GetAny(p, "constructibleName", "constructionName"))}";
                 break;
 
             case "rename_simulation_entity":
-                tag = "改名";
+                tag = "Rename";
                 color = Color.FromArgb(255, 171, 145);
-                desc = $"修改实体 #{Get(p, "entityGuid")} 的名称";
+                desc = $"Rename entity #{Get(p, "entityGuid")}";
                 break;
 
             case "remove_settlement_improvement":
-                tag = "城市";
+                tag = "City";
                 color = Color.FromArgb(255, 171, 145);
-                desc = $"拆除 {FormatEntityName(Get(p, "improvementName"))} (城#{Get(p, "settlementGuid")})";
+                desc = $"City #{Get(p, "settlementGuid")} · Remove {FormatEntityName(Get(p, "improvementName"))}";
                 break;
 
             case "remove_construction":
-                tag = "建造";
+                tag = "Build";
                 color = Color.FromArgb(255, 171, 145);
-                desc = $"取消队列#{Get(p, "constructionIndex")} (城#{Get(p, "settlementGuid")})";
+                desc = $"City #{Get(p, "settlementGuid")} · Remove queue entry #{Get(p, "constructionIndex")}";
                 break;
 
             case "buyout_construction":
-                tag = "买断";
+                tag = "Buyout";
                 color = Color.FromArgb(255, 213, 79);
-                desc = $"买断建造 城#{Get(p, "settlementGuid")} ({Get(p, "currency", "Money")})";
+                desc = $"City #{Get(p, "settlementGuid")} · Buy out construction ({Get(p, "currency", "Money")})";
                 break;
 
             case "adjust_workplace_population":
-                tag = "人口";
+                tag = "Workers";
                 color = Color.FromArgb(165, 214, 167);
-                desc = $"调整岗位 {GetAny(p, "workplace", "domain")} ({GetAny(p, "delta", "quantity")}) 城#{Get(p, "settlementGuid")}";
+                desc = $"City #{Get(p, "settlementGuid")} · Adjust {GetAny(p, "workplace", "domain")} ({GetAny(p, "delta", "quantity")})";
                 break;
 
             case "invest_resource_deposit":
-                tag = "资源";
+                tag = "Resource";
                 color = Color.FromArgb(165, 214, 167);
-                desc = $"开发资源点#{Get(p, "depositIndex")}";
+                desc = $"Invest in deposit #{Get(p, "depositIndex")}";
                 break;
 
             case "buyout_available_construction":
-                tag = "前哨";
+                tag = "Buyout";
                 color = Color.FromArgb(165, 214, 167);
-                desc = $"前哨影响力买断 {Get(p, "constructibleName")} 聚落#{Get(p, "settlementGuid")}";
+                desc = $"Settlement #{Get(p, "settlementGuid")} · Buy {Get(p, "constructibleName")} ({Get(p, "currency")})";
                 break;
 
             // Family 4: Movement & Armies
             case "move_army":
-                tag = "行军";
+                tag = "Move";
                 color = Color.FromArgb(128, 222, 234);
                 string dest = FormatTileOnly(p);
-                desc = $"行军 军#{Get(p, "armyGuid")} → {(string.IsNullOrEmpty(dest) ? "?" : dest)}";
+                desc = $"Army #{Get(p, "armyGuid")} → {(string.IsNullOrEmpty(dest) ? "?" : dest)}";
                 break;
 
             case "toggle_auto_explore":
-                tag = "探索";
+                tag = "Explore";
                 color = Color.FromArgb(77, 208, 225);
                 bool on = !Get(p, "enabled", "true").Equals("false", StringComparison.OrdinalIgnoreCase);
-                desc = $"军#{Get(p, "armyGuid")} {(on ? "开启" : "关闭")}自动探索";
+                desc = $"Army #{Get(p, "armyGuid")} · Auto-explore {(on ? "on" : "off")}";
                 break;
 
             case "cancel_army_movement":
-                tag = "行军";
+                tag = "Move";
                 color = Color.FromArgb(128, 222, 234);
-                desc = $"停止行军 军#{Get(p, "armyGuid")}";
+                desc = $"Cancel movement for army #{Get(p, "armyGuid")}";
                 break;
 
             case "ransack_tile":
-                tag = "劫掠";
+                tag = "Ransack";
                 color = Color.FromArgb(255, 138, 101);
-                desc = $"劫掠地块 军#{Get(p, "armyGuid")}{FormatTileSuffix(p)}";
+                desc = $"Army #{Get(p, "armyGuid")} · Ransack{FormatTileSuffix(p)}";
                 break;
 
             case "split_army":
-                tag = "编组";
+                tag = "Split";
                 color = Color.FromArgb(128, 222, 234);
-                desc = $"拆分军#{Get(p, "armyGuid")} → {FormatTileOnly(p)}";
+                desc = $"Split army #{Get(p, "armyGuid")} → {FormatTileOnly(p)}";
                 break;
 
             case "transfer_units":
-                tag = "调兵";
+                tag = "Transfer";
                 color = Color.FromArgb(128, 222, 234);
-                desc = $"调遣单位 军#{Get(p, "sourceArmyGuid")} → 军#{Get(p, "targetArmyGuid")}";
+                desc = $"Move units from army #{Get(p, "sourceArmyGuid")} to army #{Get(p, "targetArmyGuid")}";
                 break;
 
             case "upgrade_units":
-                tag = "升级";
+                tag = "Upgrade";
                 color = Color.FromArgb(128, 222, 234);
-                desc = $"升级单位 实体#{Get(p, "entityGuid")}";
+                desc = $"Upgrade units in #{Get(p, "entityGuid")}";
                 break;
 
             case "heal_units":
-                tag = "休整";
+                tag = "Heal";
                 color = Color.FromArgb(129, 199, 132);
-                desc = $"休整治疗 实体#{Get(p, "entityGuid")}";
+                desc = $"Heal units in #{Get(p, "entityGuid")}";
                 break;
 
             case "disband_army":
-                tag = "解散";
+                tag = "Disband";
                 color = Color.FromArgb(189, 189, 189);
-                desc = $"解散军队 军#{Get(p, "armyGuid")}";
+                desc = $"Disband army #{Get(p, "armyGuid")}";
                 break;
 
             // Family 5: Option A Combat
             case "attack_target":
-                tag = "进攻";
+                tag = "Attack";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"发起进攻 军#{GetAny(p, "attackerArmyGuid", "armyGuid")} → 目标#{GetAny(p, "targetGuid", "defenderGuid")}";
+                desc = $"Army #{GetAny(p, "attackerArmyGuid", "armyGuid")} → target #{GetAny(p, "targetGuid", "defenderGuid")}";
                 break;
 
             case "reinforce_battle":
-                tag = "增援";
+                tag = "Support";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"增援战场 军#{Get(p, "armyGuid")} → 战#{Get(p, "battleGuid")}";
+                desc = $"Army #{Get(p, "armyGuid")} · Reinforce battle #{Get(p, "battleGuid")}";
                 break;
 
             case "confirm_battle":
-                tag = "开战";
+                tag = "Battle";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"确认进入战场 战#{Get(p, "battleGuid")}";
+                desc = $"Confirm battle #{Get(p, "battleGuid")}";
                 break;
 
             case "instant_resolve_battle":
-                tag = "决战";
+                tag = "Resolve";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"即时决算战斗 战#{Get(p, "battleGuid")}";
+                desc = $"Instantly resolve battle #{Get(p, "battleGuid")}";
                 break;
 
             case "set_battle_ai_control":
-                tag = "委派";
+                tag = "Control";
                 color = Color.FromArgb(255, 112, 67);
-                desc = $"设置战场 AI 托管 ({Get(p, "enabled")}) 战#{Get(p, "battleGuid")}";
+                desc = $"Battle #{Get(p, "battleGuid")} · AI control {Get(p, "enabled")}";
                 break;
 
             case "retreat_battle":
-                tag = "撤退";
+                tag = "Retreat";
                 color = Color.FromArgb(255, 167, 38);
-                desc = $"战场撤退 战#{Get(p, "battleGuid")}";
+                desc = $"Retreat from battle #{Get(p, "battleGuid")}";
                 break;
 
             case "manage_siege":
-                tag = "围城";
+                tag = "Siege";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"围城决策 ({Get(p, "decision")}) 战#{Get(p, "battleGuid")}";
+                desc = $"Battle #{Get(p, "battleGuid")} · {Get(p, "decision")}";
                 break;
 
             case "acknowledge_battle_result":
-                tag = "战果";
+                tag = "Result";
                 color = Color.FromArgb(255, 138, 128);
-                desc = $"确认战果 战#{Get(p, "battleGuid")}";
+                desc = $"Acknowledge battle #{Get(p, "battleGuid")}";
                 break;
 
             case "missile_strike":
-                tag = "导弹";
+                tag = "Missile";
                 color = Color.FromArgb(255, 112, 67);
-                desc = $"导弹打击 编队#{Get(p, "squadronGuid")} 单位#{Get(p, "unitGuid")}{FormatTileSuffix(p)}";
+                desc = $"Missile strike · Squadron #{Get(p, "squadronGuid")}, unit #{Get(p, "unitGuid")}{FormatTileSuffix(p)}";
                 break;
 
             case "nuclear_strike":
-                tag = "核打击";
+                tag = "Nuclear";
                 color = Color.FromArgb(239, 83, 80);
-                desc = $"核打击 编队#{Get(p, "squadronGuid")} 单位#{Get(p, "unitGuid")}{FormatTileSuffix(p)}";
+                desc = $"Nuclear strike · Squadron #{Get(p, "squadronGuid")}, unit #{Get(p, "unitGuid")}{FormatTileSuffix(p)}";
                 break;
 
             // Family 6: Diplomacy
             case "diplomatic_action":
-                tag = "外交";
+                tag = "Diplomacy";
                 color = Color.FromArgb(244, 143, 177);
                 string dipAct = Get(p, "action");
-                string cnDip = KnownDiplomaticActions.TryGetValue(dipAct, out string? mapped) ? mapped : dipAct;
-                desc = $"对 E{GetAny(p, "otherEmpireIndex", "targetEmpireIndex")} {cnDip}";
+                string dipLabel = KnownDiplomaticActions.TryGetValue(dipAct, out string? mapped) ? mapped : dipAct;
+                desc = $"E{GetAny(p, "otherEmpireIndex", "targetEmpireIndex")} · {dipLabel}";
                 break;
 
             case "grievance_action":
-                tag = "宿怨";
+                tag = "Grievance";
                 color = Color.FromArgb(244, 143, 177);
-                desc = $"对 E{Get(p, "otherEmpireIndex")} 宿怨行动 ({Get(p, "action")})";
+                desc = $"E{Get(p, "otherEmpireIndex")} · {Get(p, "action")}";
                 break;
 
             case "grievance_action_batch":
-                tag = "宿怨";
+                tag = "Grievance";
                 color = Color.FromArgb(244, 143, 177);
-                desc = $"对 E{Get(p, "otherEmpireIndex")} 批量宿怨 ({Get(p, "action")}) [{Get(p, "grievanceIds")}]";
+                desc = $"E{Get(p, "otherEmpireIndex")} · {Get(p, "action")} [{Get(p, "grievanceIds")}]";
                 break;
 
             case "configure_surrender_terms":
-                tag = "和谈";
+                tag = "Terms";
                 color = Color.FromArgb(244, 143, 177);
-                desc = $"向 E{Get(p, "otherEmpireIndex")} 拟定投降条款";
+                desc = $"Draft surrender terms for E{Get(p, "otherEmpireIndex")}";
                 break;
 
             case "trade_resource":
-                tag = "贸易";
+                tag = "Trade";
                 color = Color.FromArgb(255, 213, 79);
                 string resName = p.ContainsKey("buyAllCategory") ? Get(p, "buyAllCategory") : Get(p, "resourceType");
-                desc = $"与 E{Get(p, "otherEmpireIndex")} 交易 {resName}";
+                desc = $"Trade {resName} with E{Get(p, "otherEmpireIndex")}";
                 break;
 
             case "patronize_minor":
-                tag = "城邦";
+                tag = "Minor";
                 color = Color.FromArgb(144, 202, 249);
-                desc = $"资助独立城邦#{Get(p, "minorEmpireIndex")} ({Get(p, "currency")})";
+                desc = $"Patronize Independent People #{Get(p, "minorEmpireIndex")} ({Get(p, "currency")})";
                 break;
 
             case "minor_treaty":
-                tag = "城邦";
+                tag = "Minor";
                 color = Color.FromArgb(144, 202, 249);
-                desc = $"城邦#{Get(p, "minorEmpireIndex")} 签约 {Get(p, "treaty")}";
+                desc = $"Independent People #{Get(p, "minorEmpireIndex")} · {Get(p, "treaty")}";
                 break;
 
             case "rent_mercenary_army":
-                tag = "佣兵";
+                tag = "Hire";
                 color = Color.FromArgb(255, 138, 101);
-                desc = $"雇佣独立军团 军#{Get(p, "armyGuid")}";
+                desc = $"Hire mercenary army #{Get(p, "armyGuid")}";
                 break;
 
             case "vote_congress":
-                tag = "议会";
+                tag = "Congress";
                 color = Color.FromArgb(179, 157, 219);
-                desc = $"国际议会投票 ({Get(p, "action")})";
+                desc = $"Vote in the Congress of Humankind ({Get(p, "action")})";
                 break;
 
             // Family 7: Telegrams & Scratchpad
             case "send_diplomatic_telegram":
-                tag = "电报";
+                tag = "Telegram";
                 color = Color.FromArgb(255, 241, 118);
                 string rec = GetAny(p, "recipientEmpireIndex", "targetEmpireIndex");
-                string targetStr = rec is "-1" or "?" ? "全体广播" : $"致E{rec}";
+                string targetStr = rec is "-1" or "?" ? "Broadcast" : $"To E{rec}";
                 string subj = Get(p, "subject", string.Empty);
                 string body = Get(p, "message", string.Empty);
                 string preview = !string.IsNullOrEmpty(subj) ? subj : body;
@@ -609,23 +610,23 @@ public static class ActionSummaryFormatter
                 break;
 
             case "update_strategic_scratchpad":
-                tag = "备忘";
+                tag = "Notes";
                 color = Color.FromArgb(144, 164, 174);
                 string note = Get(p, "turnNote", string.Empty);
                 if (string.IsNullOrWhiteSpace(note)) note = Get(p, "strategicGoals", string.Empty);
                 desc = string.IsNullOrWhiteSpace(note)
-                    ? "更新长期战略备忘录"
-                    : $"记录战略备忘: {Truncate(note, 34)}";
+                    ? "Update strategic notes"
+                    : $"Save note · {Truncate(note, 34)}";
                 break;
 
             case "end_turn":
-                tag = "回合";
+                tag = "Turn";
                 color = Color.FromArgb(129, 199, 132);
-                desc = "提交结束回合";
+                desc = "End turn";
                 break;
 
             default:
-                tag = "指令";
+                tag = "Action";
                 color = Color.FromArgb(176, 190, 197);
                 desc = $"{actionType}";
                 break;
@@ -649,60 +650,60 @@ public static class ActionSummaryFormatter
         string? message)
     {
         if (succeeded)
-            return "已执行生效（引擎校验通过或桥接层写入成功）。";
+            return "The engine accepted the order or the bridge recorded the update.";
 
         string resp = (orderResponse ?? string.Empty).Trim();
         if (resp.Equals("Timeout", StringComparison.OrdinalIgnoreCase) ||
             resp.Equals("PendingUnverified", StringComparison.OrdinalIgnoreCase) ||
             resp.Equals("TimeoutPendingVerification", StringComparison.OrdinalIgnoreCase))
-            return "【待核验】等待桥接票据回执超时或结果未证实，无法仅凭超时确认指令是否已在游戏主线程生效；请以刷新后的真实状态核验为准，切勿自动重发。";
+            return "Unverified. The receipt timed out or the result is still unknown. Check the latest game state before acting. Do not resend automatically.";
 
         string msg = (message ?? string.Empty).Trim();
         if (msg.Contains("Missing required", StringComparison.OrdinalIgnoreCase))
         {
             string keysProvided = parameters != null && parameters.Count > 0
                 ? string.Join(", ", parameters.Keys)
-                : "(无参数)";
-            return $"【未执行】参数校验拦截：{msg}。模型实际传入键名: [{keysProvided}]（属于参数名猜错或遗漏必需键，该条指令未送入游戏沙盒）。";
+                : "(none)";
+            return $"Not executed. {msg} Supplied keys [{keysProvided}]. Check the required parameter names.";
         }
 
         if (msg.Contains("Pathfinding failed", StringComparison.OrdinalIgnoreCase))
-            return $"【未执行】游戏寻路引擎拒绝：{msg}（目标地块不可达、跨海未解锁或超出最大回合步数）。";
+            return $"Not executed. {msg} Check tile access, sea travel and the turn limit.";
 
         if (msg.Contains("not found", StringComparison.OrdinalIgnoreCase))
-            return $"【未执行】目标实体不存在：{msg}（可能单位已阵亡、合并或 GUID 过时）。";
+            return $"Not executed. {msg} The target may have merged, been destroyed or changed IDs.";
 
-        return $"【未执行】状态={resp} | 原因={msg}";
+        return $"Not executed. {resp} | {msg}";
     }
 
     public static FormattedActionSummary FormatTelegram(DiplomaticTelegramDto tg)
     {
         string targetStr = tg.IsPublicBroadcast || tg.RecipientEmpireIndex < 0
-            ? "全体广播"
-            : $"致E{tg.RecipientEmpireIndex}";
+            ? "Broadcast"
+            : $"To E{tg.RecipientEmpireIndex}";
         string text = !string.IsNullOrWhiteSpace(tg.Subject)
             ? $"{tg.Subject} - {tg.Message}"
             : tg.Message;
         return new FormattedActionSummary(
-            "电报",
+            "Telegram",
             Color.FromArgb(255, 241, 118),
             $"{targetStr}: {Truncate(text, 34)}",
             ActionOutcomeKind.Succeeded,
-            "✓已发");
+            "✓ Sent");
     }
 
     public static (ActionOutcomeKind, string) ClassifyOutcome(bool succeeded, string? orderResponse)
     {
         if (succeeded)
-            return (ActionOutcomeKind.Succeeded, "✓成功");
+            return (ActionOutcomeKind.Succeeded, "✓ Success");
 
         string resp = (orderResponse ?? string.Empty).Trim();
         if (resp.Equals("Timeout", StringComparison.OrdinalIgnoreCase) ||
             resp.Equals("PendingUnverified", StringComparison.OrdinalIgnoreCase) ||
             resp.Equals("TimeoutPendingVerification", StringComparison.OrdinalIgnoreCase))
-            return (ActionOutcomeKind.PendingVerification, "?待核验");
+            return (ActionOutcomeKind.PendingVerification, "? Unverified");
 
-        return (ActionOutcomeKind.Failed, "✗失败");
+        return (ActionOutcomeKind.Failed, "✗ Failed");
     }
 
     private static string ShortenError(string message)
@@ -714,18 +715,18 @@ public static class ActionSummaryFormatter
             int q1 = m.IndexOf('\'', idx);
             int q2 = q1 >= 0 ? m.IndexOf('\'', q1 + 1) : -1;
             if (q1 >= 0 && q2 > q1)
-                return $"缺参数{m.Substring(q1 + 1, q2 - q1 - 1)}";
-            return "缺必需参数";
+                return $"Missing {m.Substring(q1 + 1, q2 - q1 - 1)}";
+            return "Missing parameter";
         }
 
         if (m.Contains("Pathfinding failed", StringComparison.OrdinalIgnoreCase))
-            return "寻路不可达";
+            return "No path";
         if (m.Contains("not found", StringComparison.OrdinalIgnoreCase))
-            return "目标不存在";
+            return "Target not found";
         if (m.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
-            return "引擎拒绝";
+            return "Invalid order";
         if (m.Contains("Stale turn", StringComparison.OrdinalIgnoreCase))
-            return "回合已过期";
+            return "Turn expired";
 
         return Truncate(m, 18);
     }
@@ -733,7 +734,7 @@ public static class ActionSummaryFormatter
     private static string FormatTileSuffix(Dictionary<string, string> p)
     {
         string tile = FormatTileOnly(p);
-        return string.IsNullOrEmpty(tile) ? string.Empty : $" @{tile}";
+        return string.IsNullOrEmpty(tile) ? string.Empty : $" at {tile}";
     }
 
     private static string FormatTileOnly(Dictionary<string, string> p)
@@ -745,7 +746,7 @@ public static class ActionSummaryFormatter
             {
                 if (int.TryParse(t.Trim(), out int idx) && idx < 0)
                     continue;
-                return $"格#{t.Trim()}";
+                return $"tile #{t.Trim()}";
             }
         }
         if (p.TryGetValue("column", out string? c) && p.TryGetValue("row", out string? r))

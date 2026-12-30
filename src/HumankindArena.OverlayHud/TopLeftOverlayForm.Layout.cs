@@ -36,7 +36,7 @@ public sealed partial class TopLeftOverlayForm
             Invalidate();
         }
 
-        float dragBandH = Sf(_miniCollapsed ? LogicalMiniHeight : 32f, ScaleFactor);
+        float dragBandH = Sf(_miniCollapsed ? LogicalMiniHeight : 32f, SurfaceScale(ScaleFactor, ClientSize.Width));
         Cursor = hitKey != null
             ? Cursors.Hand
             : (e.Y <= dragBandH ? Cursors.SizeAll : Cursors.Default);
@@ -66,7 +66,7 @@ public sealed partial class TopLeftOverlayForm
             }
         }
 
-        float dragBandH = Sf(_miniCollapsed ? LogicalMiniHeight : 34f, ScaleFactor);
+        float dragBandH = Sf(_miniCollapsed ? LogicalMiniHeight : 34f, SurfaceScale(ScaleFactor, ClientSize.Width));
         if (e.Y <= dragBandH)
         {
             _isDragging = true;
@@ -82,8 +82,18 @@ public sealed partial class TopLeftOverlayForm
         _isDragging = false;
     }
 
+    // Keep space for five tabs and the turn controls when DPI scaling would
+    // otherwise leave only a sliver for the inspector on a narrow screen.
+    private float SurfaceScale(float scale, int availableWidth)
+    {
+        float minimum = _miniCollapsed ? LogicalMiniWidth :
+            LogicalLeftWidth + (_selectedEmpireIndex.HasValue ? 268f : 0f);
+        return Math.Min(scale, Math.Max(0.75f, availableWidth / minimum));
+    }
+
     public Size ComputeDesiredSize(OverlaySnapshot snap, float scale, int maxScreenW, int maxScreenH)
     {
+        scale = SurfaceScale(scale, maxScreenW);
         if (_miniCollapsed)
         {
             return new Size(Math.Min(maxScreenW, S(LogicalMiniWidth, scale)), S(LogicalMiniHeight, scale));
@@ -122,7 +132,7 @@ public sealed partial class TopLeftOverlayForm
             Size = desired;
         }
 
-        LayoutDetailTextBox(scale);
+        LayoutDetailTextBox(SurfaceScale(scale, ClientSize.Width));
     }
 
     private void LayoutDetailTextBox(float scale)
@@ -147,7 +157,7 @@ public sealed partial class TopLeftOverlayForm
         float fontSizePx = Sf(11.6f, scale);
         if (_detailBoxFont == null || Math.Abs(_detailBox.Font.Size - fontSizePx) > 0.3f || _detailBox.Font.Unit != GraphicsUnit.Pixel)
         {
-            var nextFont = new Font("Microsoft YaHei UI", fontSizePx, FontStyle.Regular, GraphicsUnit.Pixel);
+            var nextFont = new Font(UiFontFamily, fontSizePx, FontStyle.Regular, GraphicsUnit.Pixel);
             var oldFont = _detailBoxFont;
             _detailBoxFont = nextFont;
             _detailBox.Font = nextFont;
@@ -230,16 +240,16 @@ public sealed partial class TopLeftOverlayForm
         DisposeFonts();
         _cachedFontScale = scale;
 
-        _titleFont = new Font("Microsoft YaHei UI", Sf(13.2f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        _subFont = new Font("Microsoft YaHei UI", Sf(10.8f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
-        _sectionFont = new Font("Microsoft YaHei UI", Sf(11.2f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        _empNameFont = new Font("Microsoft YaHei UI", Sf(11.8f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        _empMetaFont = new Font("Consolas", Sf(10.8f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
-        _summaryFont = new Font("Microsoft YaHei UI", Sf(10.4f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
-        _opFont = new Font("Microsoft YaHei UI", Sf(10.8f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        _titleFont = new Font(UiFontFamily, Sf(13.2f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        _subFont = new Font(UiFontFamily, Sf(10.8f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        _sectionFont = new Font(UiFontFamily, Sf(11.2f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        _empNameFont = new Font(UiFontFamily, Sf(11.8f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        _empMetaFont = new Font(UiFontFamily, Sf(10.5f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        _summaryFont = new Font(UiFontFamily, Sf(10.4f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        _opFont = new Font(UiFontFamily, Sf(10.8f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
         _opMonoFont = new Font("Consolas", Sf(10.6f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        _btnFont = new Font("Microsoft YaHei UI", Sf(10.0f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        _footerFont = new Font("Microsoft YaHei UI", Sf(10.0f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        _btnFont = new Font(UiFontFamily, Sf(10.0f, scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        _footerFont = new Font(UiFontFamily, Sf(10.0f, scale), FontStyle.Regular, GraphicsUnit.Pixel);
     }
 
     private void DisposeFonts()
@@ -299,18 +309,18 @@ public sealed partial class TopLeftOverlayForm
 
     private static string FormatRenderMode(string raw) => raw.ToLowerInvariant() switch
     {
-        "normal" => "3D图形",
-        "zerorender" => "无渲染加速",
-        "puresandboxheadless" => "纯无头沙盒",
-        "offline" => "未连接",
+        "normal" => "3D",
+        "zerorender" => "Rendering off",
+        "puresandboxheadless" => "Headless",
+        "offline" => "Offline",
         _ => raw
     };
 
     private static string FormatVisionMode(string raw, int? empIdx) => raw.ToLowerInvariant() switch
     {
-        "omnivision" => "全图上帝视角",
-        "empire" => empIdx.HasValue ? $"帝国E{empIdx.Value}视角" : "帝国视角(未知)",
-        "default" => "默认视角",
+        "omnivision" => "Full map",
+        "empire" => empIdx.HasValue ? $"E{empIdx.Value} view" : "Empire unknown",
+        "default" => "Default view",
         _ => raw
     };
 

@@ -591,7 +591,7 @@ internal static partial class Native411MatrixBuilder
         {
             string nc = row["原生类"].Trim();
             if (!nativeByClass.TryAdd(nc, row))
-                throw new InvalidDataException($"Duplicate 原生类 in {Path.GetFileName(nativePath)}: {nc}");
+                throw new InvalidDataException($"Duplicate native class in {Path.GetFileName(nativePath)}: {nc}");
         }
 
         var proofClasses = new HashSet<string>(proofRows.Select(r => r["NativeClass"].Trim()), StringComparer.Ordinal);

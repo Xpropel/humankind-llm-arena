@@ -49,6 +49,10 @@ namespace HumankindArena.PlayerScope
             if (a.TotalSteps<=0 || !a.TurnsRequired.HasValue || a.Steps[a.TotalSteps-1]?.TurnIndex!=a.TurnsRequired)return false;
             for(int i=0;i<a.TotalSteps;i++)
                 if (!PublicStep(a.Steps[i]) || a.Steps[i].StepIndex!=i || a.Steps[i].TileIndex!=a.StepTileIndices[i])return false;
+            // The option echo describes the request. Check the actual approach used by the path.
+            if (q.Options.ForcedPenultimateTile is int via &&
+                (via<0 || q.ExpectedOriginTileIndex<0 || a.OriginTileIndex!=q.ExpectedOriginTileIndex ||
+                 (a.TotalSteps==1 ? a.OriginTileIndex : a.Steps[a.TotalSteps-2].TileIndex)!=via))return false;
             return true;
         }
     }

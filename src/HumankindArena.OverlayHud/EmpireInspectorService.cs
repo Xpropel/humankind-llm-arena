@@ -124,11 +124,11 @@ public sealed class EmpireInspectorService
 
         string cultureName = view != null
             ? ActionSummaryFormatter.FormatFactionDisplay(view.EraAndCulture.CurrentFactionName, view.EraAndCulture.CurrentFactionLocalizedName, view.EraAndCulture.CurrentEraIndex)
-            : (snap.Empires.FirstOrDefault(e => e.EmpireIndex == empireIndex)?.FactionDisplay ?? $"帝国E{empireIndex}");
+            : (snap.Empires.FirstOrDefault(e => e.EmpireIndex == empireIndex)?.FactionDisplay ?? "Unknown culture");
 
         int? era = view?.EraAndCulture.CurrentEraIndex
             ?? snap.Empires.FirstOrDefault(e => e.EmpireIndex == empireIndex)?.EraIndex;
-        string eraLabel = era is int e ? $"时代 E{e}" : "时代 未知";
+        string eraLabel = era is int e ? $"Era {e}" : "Era unknown";
 
         var tabs = new Dictionary<InspectorTabKind, string>
         {
@@ -143,7 +143,7 @@ public sealed class EmpireInspectorService
         {
             EmpireIndex = empireIndex,
             Turn = turn,
-            HeaderSubtitle = $"E{empireIndex} {cultureName} ({eraLabel}) · 第 {turn} 回合",
+            HeaderSubtitle = $"E{empireIndex} {cultureName} · {eraLabel} · Turn {turn}",
             TabTexts = tabs
         };
     }
@@ -226,12 +226,15 @@ public sealed class EmpireInspectorService
         if (view == null)
         {
             var row = snap.Empires.FirstOrDefault(e => e.EmpireIndex == empireIndex);
-            sb.AppendLine($"[提示] 第 {turn} 回合的完整帝国快照尚未归档或暂不可用，以下为概览数据：");
+            sb.AppendLine($"Full empire view unavailable for turn {turn}.");
             if (row != null)
             {
-                sb.AppendLine($"文明: E{row.EmpireIndex} {row.FactionDisplay} (时代 E{row.EraIndex}) | 名望: {row.Fame:F0} (#{row.FameRank})");
-                sb.AppendLine($"城市: {row.CityCount}/{row.CityCap} | 领土: {row.TerritoryCount} | 军队: {row.ArmyCount}");
-                sb.AppendLine($"国库: 金 {row.MoneyStock:F0} ({row.MoneyNet:+0.#;-0.#;0}/T) | 影响力 {row.InfluenceStock:F0} ({row.InfluenceNet:+0.#;-0.#;0}/T) | 科研 +{row.ResearchNet:F1}/T | 稳定度 {(row.Stability is float stability?$"{stability:F0}%":"未知")}");
+                string latest = snap.CurrentTurn > 0 ? $" (T{snap.CurrentTurn})" : string.Empty;
+                sb.AppendLine($"Latest overview{latest} · E{row.EmpireIndex} {row.FactionDisplay} · Era {row.EraIndex}");
+                sb.AppendLine($"  Fame {row.Fame?.ToString("F0") ?? "unknown"} | Rank {row.FameRank?.ToString() ?? "unknown"}");
+                sb.AppendLine($"  Cities {row.CityCount}/{row.CityCap} | Territories {row.TerritoryCount} | Armies {row.ArmyCount}");
+                sb.AppendLine($"  Money {row.MoneyStock?.ToString("F0") ?? "unknown"} ({row.MoneyNet?.ToString("+0.#;-0.#;0") ?? "?"}/turn) | Influence {row.InfluenceStock?.ToString("F0") ?? "unknown"} ({row.InfluenceNet?.ToString("+0.#;-0.#;0") ?? "?"}/turn)");
+                sb.AppendLine($"  Science {row.ResearchNet?.ToString("F1") ?? "?"}/turn | Stability {(row.Stability is float stability ? $"{stability:F0}%" : "unknown")}");
             }
             return sb.ToString();
         }
@@ -241,27 +244,30 @@ public sealed class EmpireInspectorService
         var eco = view.Economy;
         static string Amount(float? value,decimal? exact=null) =>
             exact?.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture) ??
-            (value is float n && float.IsFinite(n) ? n.ToString("R",System.Globalization.CultureInfo.InvariantCulture) : "未知");
-        static string Eta(float? t) => t is >=0 and <int.MaxValue ? Amount(t)+" 回合" : "工期未知";
+            (value is float n && float.IsFinite(n) ? n.ToString("R",System.Globalization.CultureInfo.InvariantCulture) : "unknown");
+        static string Eta(float? t) => t is >= 0 and < int.MaxValue
+            ? t == 1 ? "est. 1 turn" : $"est. {Amount(t)} turns"
+            : "ETA unknown";
         string faction = ActionSummaryFormatter.FormatFactionDisplay(era.CurrentFactionName, era.CurrentFactionLocalizedName, era.CurrentEraIndex);
 
-        sb.AppendLine($"■ 帝国总览 — E{empireIndex} {faction} ({era.AffinityOrientation}) | 第 {m.Turn} 回合");
-        sb.AppendLine($"  名望 {Amount(m.OwnFame,m.OwnFameExact)}（{(m.OwnFameRank>=0 ? $"第 {m.OwnFameRank + 1} 名" : "排名未知")}） | 时代 E{era.CurrentEraIndex} {era.CurrentEraName} | 时代星 ★{era.EraStarsEarned}/{era.EraStarsRequired} {(era.IsNextEraUnlocked==true ? "[已解锁下一时代]" : "")}");
-        sb.AppendLine($"  状态: {(m.IsAlive ? "存活" : "已淘汰")} | 交战中: {(m.IsInBattle==true ? "是" : m.IsInBattle==false ? "否" : "未知")} | 强制阻塞项(P0): {m.MandatoryTurnBlockers.Count}");
+        sb.AppendLine($"■ E{empireIndex} {faction} ({era.AffinityOrientation}) · Turn {m.Turn}");
+        string stars = era.EraStarsRequired > 0 ? $"{era.EraStarsEarned}/{era.EraStarsRequired}" : $"{era.EraStarsEarned}";
+        sb.AppendLine($"  Fame {Amount(m.OwnFame,m.OwnFameExact)} ({(m.OwnFameRank >= 0 ? $"rank {m.OwnFameRank + 1}" : "rank unknown")}) | Era {era.CurrentEraIndex} {era.CurrentEraName} | Era Stars ★{stars}{(era.IsNextEraUnlocked == true ? " [next era unlocked]" : "")}");
+        sb.AppendLine($"  {(m.IsAlive ? "Active" : "Eliminated")} | In battle: {(m.IsInBattle == true ? "yes" : m.IsInBattle == false ? "no" : "unknown")} | Turn blockers: {m.MandatoryTurnBlockers.Count}");
         sb.AppendLine();
 
-        sb.AppendLine("■ 财政、产出与人口");
-        sb.AppendLine($"  金钱 {Amount(eco.MoneyStock,eco.MoneyStockExact)}（净收入 {Amount(eco.MoneyNet,eco.MoneyNetExact)}/回合，军费 {Amount(eco.UnitCollectionUpkeep,eco.UnitCollectionUpkeepExact)}）");
-        sb.AppendLine($"  影响力 {Amount(eco.InfluenceStock,eco.InfluenceStockExact)}（每回合 {Amount(eco.InfluenceNet,eco.InfluenceNetExact)}）");
-        sb.AppendLine($"  每回合科研 {Amount(eco.ResearchNet,eco.ResearchNetExact)} | 信仰 {Amount(eco.FaithTotal,eco.FaithTotalExact)} | 稳定度 {(eco.Stability.HasValue ? Amount(eco.Stability)+"%" : "未知")} | 城市上限 {eco.CityCountingTowardCap}/{eco.CityCap}");
-        sb.AppendLine($"  人口: 城市 {eco.TotalCitiesPopulation} / 军队 {eco.TotalArmiesPopulation} | 战略资源 {eco.ExtractedStrategicsCount} / 奢侈品 {eco.ExtractedLuxuriesCount}");
+        sb.AppendLine("■ Economy and population");
+        sb.AppendLine($"  Money {Amount(eco.MoneyStock,eco.MoneyStockExact)} (net {Amount(eco.MoneyNet,eco.MoneyNetExact)}/turn, unit upkeep {Amount(eco.UnitCollectionUpkeep,eco.UnitCollectionUpkeepExact)})");
+        sb.AppendLine($"  Influence {Amount(eco.InfluenceStock,eco.InfluenceStockExact)} (net {Amount(eco.InfluenceNet,eco.InfluenceNetExact)}/turn)");
+        sb.AppendLine($"  Science {Amount(eco.ResearchNet,eco.ResearchNetExact)}/turn | Faith {Amount(eco.FaithTotal,eco.FaithTotalExact)} | Stability {(eco.Stability.HasValue ? Amount(eco.Stability)+"%" : "unknown")} | City cap {eco.CityCountingTowardCap}/{eco.CityCap}");
+        sb.AppendLine($"  Population in cities {eco.TotalCitiesPopulation} / in armies {eco.TotalArmiesPopulation} | Strategic resources {eco.ExtractedStrategicsCount} / luxuries {eco.ExtractedLuxuriesCount}");
         sb.AppendLine();
 
         var activeStars = era.EraStars;
-        sb.AppendLine("■ 时代星进度明细");
+        sb.AppendLine("■ Era Star progress");
         if (activeStars.Count == 0)
         {
-            sb.AppendLine("  (暂无时代星数据)");
+            sb.AppendLine("  No Era Star data available.");
         }
         else
         {
@@ -269,101 +275,102 @@ public sealed class EmpireInspectorService
             {
                 string name = !string.IsNullOrWhiteSpace(st.LocalizedName) ? st.LocalizedName : st.Orientation;
                 bool full=st.MaxLevel>0 && st.UnlockedLevel>=st.MaxLevel;
-                string next=full ? "已满级" :
-                    $"下阶 {Amount(st.NextThreshold,st.NextThresholdExact)}，奖励 {(st.FameRewardKnown==true ? Amount(st.FameReward,st.FameRewardExact)+" 名望" : "未知")}";
-                sb.AppendLine($"  · {name,-10} 等级 {st.UnlockedLevel}/{st.MaxLevel}  当前 {Amount(st.CurrentScore,st.CurrentScoreExact)}，{next}");
+                string next = full ? "max level" :
+                    $"next at {Amount(st.NextThreshold,st.NextThresholdExact)}, reward {(st.FameRewardKnown == true ? Amount(st.FameReward,st.FameRewardExact)+" Fame" : "unknown")}";
+                sb.AppendLine($"  · {name} | Level {st.UnlockedLevel}/{st.MaxLevel} | Score {Amount(st.CurrentScore,st.CurrentScoreExact)}, {next}");
             }
         }
         sb.AppendLine();
 
-        sb.AppendLine($"■ 城市与前哨据点 ({view.Settlements.Count})");
+        sb.AppendLine($"■ Cities and outposts ({view.Settlements.Count})");
         if (view.Settlements.Count == 0)
         {
-            sb.AppendLine("  (尚未建立城市或前哨)");
+            sb.AppendLine("  No cities or outposts listed.");
         }
         else
         {
             foreach (var s in view.Settlements)
             {
-                string capTag = s.IsCapital ? "[首都]" : "";
-                sb.AppendLine($"  · {s.Name} {capTag} ({s.Status}) GUID={s.SettlementGuid} | 领土#{s.MainTerritoryIndex} (附属领土:{s.AttachedTerritoryIndices.Count}) | 人口 {s.Population:F0}/{s.PopulationLimit:F0} | 稳定 {s.StabilityCurrent:F0}%→{s.StabilityTarget:F0}%");
-                sb.AppendLine($"    产出: 粮{s.Yields.Food:F0} 产{s.Yields.Industry:F0} 金{s.Yields.Money:F0} 科{s.Yields.Science:F0} 影{s.Yields.Influence:F0} | 区域:{s.Districts.Count} 设施:{s.BuiltInfrastructures.Count}");
+                string capTag = s.IsCapital ? " [Capital]" : "";
+                sb.AppendLine($"  · {s.Name}{capTag} ({s.Status}) GUID={s.SettlementGuid} | Territory #{s.MainTerritoryIndex} | Attached territories: {s.AttachedTerritoryIndices.Count}");
+                sb.AppendLine($"    Population {s.Population:F0}/{s.PopulationLimit:F0} | Stability {s.StabilityCurrent:F0}% → {s.StabilityTarget:F0}% | Districts {s.Districts.Count} | Infrastructure {s.BuiltInfrastructures.Count}");
+                sb.AppendLine($"    Food {s.Yields.Food:F0} · Industry {s.Yields.Industry:F0} · Money {s.Yields.Money:F0} · Science {s.Yields.Science:F0} · Influence {s.Yields.Influence:F0}");
                 if (s.ConstructionQueue.Count > 0)
                 {
                     var q0 = s.ConstructionQueue[0];
                     string qName = !string.IsNullOrWhiteSpace(q0.LocalizedName) ? q0.LocalizedName : ActionSummaryFormatter.FormatEntityName(q0.DefinitionName);
-                    sb.AppendLine($"    正在建造 {qName}（{Amount(q0.InvestedProduction,q0.InvestedProductionExact)}/{Amount(q0.ProductionCost,q0.ProductionCostExact)}，{Eta(q0.TurnsRemainingEstimate)}） | 队列共 {s.ConstructionQueue.Count} 项");
+                    sb.AppendLine($"    Queue head · {qName} ({Amount(q0.InvestedProduction,q0.InvestedProductionExact)}/{Amount(q0.ProductionCost,q0.ProductionCostExact)}, {Eta(q0.TurnsRemainingEstimate)}) | Queue length {s.ConstructionQueue.Count}");
                 }
                 else
                 {
-                    sb.AppendLine("    建造队列: [空闲]");
+                    sb.AppendLine("    Construction queue empty.");
                 }
             }
         }
         sb.AppendLine();
 
-        sb.AppendLine($"■ 科技研究（已完成 {view.Technology.CompletedCount} 项，当前科研 {Amount(eco.ResearchNet,eco.ResearchNetExact)}/回合）");
+        sb.AppendLine($"■ Research · {view.Technology.CompletedCount} completed | {Amount(eco.ResearchNet,eco.ResearchNetExact)} Science/turn");
         if (view.Technology.Queue.Count > 0)
         {
             foreach (var q in view.Technology.Queue.Take(3))
             {
                 string tName = !string.IsNullOrWhiteSpace(q.LocalizedName) ? q.LocalizedName : ActionSummaryFormatter.FormatEntityName(q.DefinitionName);
-                sb.AppendLine($"  · #{q.QueueIndex + 1} {tName}（{Amount(q.InvestedScience,q.InvestedScienceExact)}/{Amount(q.Cost,q.CostExact)}，{Eta(q.TurnsRemainingEstimate)}）");
+                sb.AppendLine($"  · #{q.QueueIndex + 1} {tName} ({Amount(q.InvestedScience,q.InvestedScienceExact)}/{Amount(q.Cost,q.CostExact)}, {Eta(q.TurnsRemainingEstimate)})");
             }
         }
         else
         {
-            sb.AppendLine("  · 科技队列: [空闲]");
+            sb.AppendLine("  Research queue empty.");
         }
         sb.AppendLine();
 
-        sb.AppendLine($"■ 军事兵团 ({view.Military.OwnArmies.Count} 支 | 总战力 {view.Military.TotalCombatStrength:F0})");
+        sb.AppendLine($"■ Armies ({view.Military.OwnArmies.Count}) | Total combat strength {view.Military.TotalCombatStrength:F0}");
         if (view.Military.OwnArmies.Count == 0)
         {
-            sb.AppendLine("  (无现役军队)");
+            sb.AppendLine("  No active armies listed.");
         }
         else
         {
             foreach (var a in view.Military.OwnArmies)
             {
-                string mode = a.IsAutoExplore == true ? "自动探索" : (a.GoToDestinationTileIndex >= 0 ? $"行军→格#{a.GoToDestinationTileIndex}" : a.IsAutoExplore == false ? "待命" : "状态未知");
+                string mode = a.IsAutoExplore == true ? "Auto-explore on" : (a.GoToDestinationTileIndex >= 0 ? $"Destination tile #{a.GoToDestinationTileIndex}" : a.IsAutoExplore == false ? "Auto-explore off" : "Status unknown");
                 string units = string.Join(", ", a.Units.Select(u => !string.IsNullOrWhiteSpace(u.LocalizedName) ? u.LocalizedName : ActionSummaryFormatter.FormatEntityName(u.DefinitionName)));
-                sb.AppendLine($"  · 军#{a.ArmyGuid} | 格#{a.TileIndex} (领土#{a.TerritoryIndex}) | 战力 {a.CombatStrength:F0} | 血量 {a.HealthRatio * 100:F0}% | {mode}");
+                sb.AppendLine($"  · Army #{a.ArmyGuid} | Tile #{a.TileIndex} (territory #{a.TerritoryIndex}) | Strength {a.CombatStrength:F0} | HP {a.HealthRatio * 100:F0}% | {mode}");
                 if (!string.IsNullOrEmpty(units))
-                    sb.AppendLine($"    编制({a.Units.Count}): {units}");
+                    sb.AppendLine($"    Units ({a.Units.Count}): {units}");
             }
         }
 
         if (view.Military.ActiveBattles.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine($"■ 进行中战场 ({view.Military.ActiveBattles.Count})");
+            sb.AppendLine($"■ Active battles ({view.Military.ActiveBattles.Count})");
             static string FormatBattleSide(int idx) => idx >= 0 ? $"E{idx}" : "?";
             foreach (var b in view.Military.ActiveBattles)
             {
-                sb.AppendLine($"  · 战场#{b.BattleGuid} ({b.BattleType}, {b.BattleState}) 攻{FormatBattleSide(b.AttackerEmpireIndex)} vs 守{FormatBattleSide(b.DefenderEmpireIndex)} | 第 {b.CurrentRound}/{b.MaximumRoundCount} 轮");
+                sb.AppendLine($"  · Battle #{b.BattleGuid} ({b.BattleType}, {b.BattleState}) | Attacker {FormatBattleSide(b.AttackerEmpireIndex)} vs. defender {FormatBattleSide(b.DefenderEmpireIndex)} | Round {b.CurrentRound}/{b.MaximumRoundCount}");
             }
         }
 
         sb.AppendLine();
-        sb.AppendLine($"■ 外交关系 (战争:{view.Diplomacy.NumberOfWars} / 同盟:{view.Diplomacy.NumberOfAlliances})");
+        sb.AppendLine($"■ Diplomacy | Wars {view.Diplomacy.NumberOfWars} · Alliances {view.Diplomacy.NumberOfAlliances}");
         if (view.Diplomacy.MajorRelations.Count == 0)
         {
-            sb.AppendLine("  (尚未与其他大帝国建交)");
+            sb.AppendLine("  No relations with major empires listed.");
         }
         else
         {
             foreach (var rel in view.Diplomacy.MajorRelations)
             {
                 string otherCult = ActionSummaryFormatter.FormatFactionDisplay(rel.OtherFactionName, rel.OtherEmpireName, rel.OtherEraIndex);
-                sb.AppendLine($"  · E{rel.OtherEmpireIndex} {otherCult}: {rel.DiplomaticState} | 战争支持 我方 {rel.MyWarSupport?.ToString("R") ?? "未知"} / 对方 {(rel.TheirWarSupportKnown==true ? rel.TheirWarSupport?.ToString("R") : null) ?? "未知"} | 条约: {rel.ActiveAgreements}");
+                sb.AppendLine($"  · E{rel.OtherEmpireIndex} {otherCult} · {rel.DiplomaticState} | War Support E{empireIndex} {rel.MyWarSupport?.ToString("R") ?? "unknown"} / E{rel.OtherEmpireIndex} {(rel.TheirWarSupportKnown == true ? rel.TheirWarSupport?.ToString("R") : null) ?? "unknown"} | Agreements: {rel.ActiveAgreements}");
             }
         }
 
         if (m.MandatoryTurnBlockers.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine($"■ 当前强制回合阻塞项 P0 ({m.MandatoryTurnBlockers.Count})");
+            sb.AppendLine($"■ Mandatory turn blockers (P0) · {m.MandatoryTurnBlockers.Count}");
             foreach (var bl in m.MandatoryTurnBlockers)
             {
                 sb.AppendLine($"  · [{bl.Category}] {bl.ReferenceId}: {bl.Description}");
@@ -378,43 +385,43 @@ public sealed class EmpireInspectorService
         var sb = new StringBuilder(4096);
         if (calls.Count == 0)
         {
-            sb.AppendLine($"第 {turn} 回合中，E{empireIndex} 尚未完成模型思考返回（可能正在深度推理中，或该回合未发起调用）。");
-            sb.AppendLine("可点击上方 [◀ 上一回合] 查看上一回合的完整深度思考过程。");
+            sb.AppendLine($"No response recorded for E{empireIndex} on turn {turn}. The model may still be thinking.");
+            sb.AppendLine("Select ◀ to check the previous turn.");
             return sb.ToString();
         }
 
         foreach (var call in calls)
         {
             sb.AppendLine($"══════════════════════════════════════════════");
-            sb.AppendLine($"■ 工具交互轮次 #{call.CallIndexWithinTurn} (阶段 {call.SubPhase}) | 模型: {call.RequestedModel} ({call.ReasoningEffort})");
-            sb.AppendLine($"  耗时: {call.TotalElapsedMs / 1000.0:F2}s | Prompt: {call.PromptTokens:N0} (缓存 {call.CachedTokens:N0}) | 输出: {call.CompletionTokens:N0} (思考 {call.ReasoningTokens:N0})");
+            sb.AppendLine($"■ Call #{call.CallIndexWithinTurn} (phase {call.SubPhase}) · {call.RequestedModel} ({call.ReasoningEffort})");
+            sb.AppendLine($"  {call.TotalElapsedMs / 1000.0:F2}s | Input {call.PromptTokens:N0} tokens ({call.CachedTokens:N0} cached) | Output {call.CompletionTokens:N0} ({call.ReasoningTokens:N0} reasoning)");
             if (call.EstimatedBasePromptTokens > 0)
             {
-                sb.AppendLine($"  主提示词四层 Token 分解: [L1 宪章={call.Layer1CharterTokens:N0} | L2 状态={call.Layer2StateAndFeedTokens:N0} | L3 外交={call.Layer3DiplomacyAndNotesTokens:N0} | L4 记忆={call.Layer4MemoryAndActionsTokens:N0}] (EstBase={call.EstimatedBasePromptTokens:N0})");
+                sb.AppendLine($"  Estimated prompt tokens · L1 rules {call.Layer1CharterTokens:N0} | L2 state and feed {call.Layer2StateAndFeedTokens:N0} | L3 diplomacy and notes {call.Layer3DiplomacyAndNotesTokens:N0} | L4 memory and actions {call.Layer4MemoryAndActionsTokens:N0} | Base {call.EstimatedBasePromptTokens:N0}");
             }
             if (call.ActiveToolCount > 0 || call.ActiveTools.Count > 0)
             {
                 int activeCount = call.ActiveToolCount > 0 ? call.ActiveToolCount : call.ActiveTools.Count;
-                sb.AppendLine($"  动态挂载工具面板 ({activeCount} 激活 / {call.ExcludedToolCount} 条件裁剪): {string.Join(", ", call.ActiveTools)}");
+                sb.AppendLine($"  Tools ({activeCount} active, {call.ExcludedToolCount} excluded): {string.Join(", ", call.ActiveTools)}");
             }
-            sb.AppendLine($"  协议解析: {(call.ParseSucceeded ? "成功" : $"失败({call.ParseError})")} | 本轮工具/指令数: {call.CommandCount}");
+            sb.AppendLine($"  Response parsing: {(call.ParseSucceeded ? "OK" : $"failed ({call.ParseError})")} | Commands: {call.CommandCount}");
             if (call.ConsultedTopics.Count > 0)
-                sb.AppendLine($"  主动查阅规则手册 (read_manual): {string.Join(", ", call.ConsultedTopics)}");
+                sb.AppendLine($"  Manual topics (read_manual): {string.Join(", ", call.ConsultedTopics)}");
             sb.AppendLine();
-            sb.AppendLine($"【回合决策摘要 (TurnSummary)】");
-            sb.AppendLine(string.IsNullOrWhiteSpace(call.TurnSummary) ? "(无摘要)" : call.TurnSummary);
+            sb.AppendLine("Turn summary (TurnSummary)");
+            sb.AppendLine(string.IsNullOrWhiteSpace(call.TurnSummary) ? "(No summary)" : call.TurnSummary);
             sb.AppendLine();
 
             string reasoningPath = ResolveSafeCallArtifactPath(runDir, empTurnDir, call.RelativeReasoningPath, $"call_{call.CallIndexWithinTurn:D2}_reasoning.md");
-            sb.AppendLine("【模型深度思考链路 (reasoning_content)】");
+            sb.AppendLine("Model reasoning (reasoning_content)");
             if (!string.IsNullOrEmpty(reasoningPath) && !string.IsNullOrEmpty(runDir) && IsSafeRegularFile(reasoningPath, runDir))
             {
                 string content = ReadAllTextSharedSafe(reasoningPath, runDir);
-                sb.AppendLine(string.IsNullOrWhiteSpace(content) ? "(本次调用未返回思考链路)" : content);
+                sb.AppendLine(string.IsNullOrWhiteSpace(content) ? "(No reasoning returned for this call)" : content);
             }
             else
             {
-                sb.AppendLine("(未找到本地 reasoning.md 文件)");
+                sb.AppendLine("(No local reasoning file available)");
             }
             sb.AppendLine();
         }
@@ -431,18 +438,18 @@ public sealed class EmpireInspectorService
         string runDir)
     {
         var sb = new StringBuilder(3072);
-        sb.AppendLine($"■ E{empireIndex} 全场沙盒动作执行统计（不含 end_turn / 只读查询工具）");
-        sb.AppendLine($"  总计: {stats.total} 条 | ✓明确成功: {stats.succeeded} | ?待核验: {stats.pendingVerification} | ✗失败未执行: {stats.failed}");
-        sb.AppendLine("  说明: [?待核验] 表示票据回执超时或结果未获证实，需以刷新后的沙盒状态核验；");
-        sb.AppendLine("        [✗失败] 表示该条指令被参数校验或引擎规则拦截，【未在该回合生效】。");
+        sb.AppendLine($"■ E{empireIndex} · Action history (excluding end_turn and read-only queries)");
+        sb.AppendLine($"  Total {stats.total} | ✓ Success {stats.succeeded} | ? Unverified {stats.pendingVerification} | ✗ Failed {stats.failed}");
+        sb.AppendLine("  Unverified actions may still have taken effect. Check the latest state before acting.");
+        sb.AppendLine("  Failed actions did not pass validation or game rules.");
         sb.AppendLine();
 
         AppendNativeToolCallsSection(sb, runDir, empireIndex, turn);
 
-        sb.AppendLine($"■ 第 {turn} 回合底层引擎指令明细 ({turnActions.Count} 条)");
+        sb.AppendLine($"■ Turn {turn} · Action records ({turnActions.Count})");
         if (turnActions.Count == 0)
         {
-            sb.AppendLine("  (本回合尚未记录已执行的动作批次，可能模型仍在思考中)");
+            sb.AppendLine("  No actions recorded for this turn.");
         }
         else
         {
@@ -451,9 +458,9 @@ public sealed class EmpireInspectorService
             {
                 string pJson = JsonSerializer.Serialize(a.Parameters);
                 sb.AppendLine($"  {idx++}. [{a.CategoryTag}] {a.FormattedDescription}   {a.OutcomeLabel}  ({a.DurationMs:F1}ms)");
-                sb.AppendLine($"     ActionType: {a.ActionType} | OrderType: {(string.IsNullOrEmpty(a.OrderType) ? "(未生成订单)" : a.OrderType)} | Response: {a.OrderResponse}");
-                sb.AppendLine($"     参数: {pJson}");
-                sb.AppendLine($"     诊断: {ActionSummaryFormatter.ExplainActionAuditDetail(a.ActionType, a.Parameters, a.Succeeded, a.OrderResponse, a.Message)}");
+                sb.AppendLine($"     ActionType: {a.ActionType} | OrderType: {(string.IsNullOrEmpty(a.OrderType) ? "(none)" : a.OrderType)} | Response: {a.OrderResponse}");
+                sb.AppendLine($"     Parameters: {pJson}");
+                sb.AppendLine($"     Details: {ActionSummaryFormatter.ExplainActionAuditDetail(a.ActionType, a.Parameters, a.Succeeded, a.OrderResponse, a.Message)}");
                 sb.AppendLine();
             }
         }
@@ -466,7 +473,7 @@ public sealed class EmpireInspectorService
 
         if (recentFails.Count > 0)
         {
-            sb.AppendLine($"■ E{empireIndex} 最近失败指令速查（最新 {recentFails.Count} 条）");
+            sb.AppendLine($"■ E{empireIndex} · Recent failures ({recentFails.Count})");
             foreach (var f in recentFails)
             {
                 sb.AppendLine($"  · T{f.Turn} [{f.ActionType}] {f.FormattedDescription}");
@@ -512,8 +519,8 @@ public sealed class EmpireInspectorService
                 if (args.Length > 140) args = args[..140] + "...";
 
                 string badge = ok
-                    ? (degraded ? "[✓软门禁降级放行]" : "[✓成功]")
-                    : $"[✗拒绝:{err}]";
+                    ? (degraded ? "[✓ Soft gate pass (degraded)]" : "[✓ Success]")
+                    : $"[✗ Rejected: {err}]";
                 matched.Add($"  · [R{round}] {tool} {badge} ({ms:F1}ms) args={args}{(string.IsNullOrWhiteSpace(diff) ? "" : $" | diff={diff}")}");
             }
         }
@@ -525,7 +532,7 @@ public sealed class EmpireInspectorService
 
         if (matched.Count > 0)
         {
-            sb.AppendLine($"■ 第 {turn} 回合原生 Tool Calls 轨迹 ({matched.Count} 次调用)");
+            sb.AppendLine($"■ Turn {turn} · Tool calls ({matched.Count})");
             foreach (string m in matched)
                 sb.AppendLine(m);
             sb.AppendLine();
@@ -540,7 +547,7 @@ public sealed class EmpireInspectorService
         string runDir)
     {
         var sb = new StringBuilder(4096);
-        sb.AppendLine($"■ E{empireIndex} 跨回合多章节战略笔记本 [L4.1–L4.6]（模型自我维护 · 第 {turn} 回合视图）");
+        sb.AppendLine($"■ E{empireIndex} · Strategic notebook [L4.1–L4.6] · Viewing turn {turn}");
 
         string notebookMdPath = !string.IsNullOrEmpty(runDir)
             ? Path.Combine(runDir, "memory", $"empire_{empireIndex}_memory.md")
@@ -553,7 +560,7 @@ public sealed class EmpireInspectorService
             {
                 sb.AppendLine(notebookMd.Trim());
                 sb.AppendLine();
-                sb.AppendLine($"■ 外交电报往来 ({telegrams.Count} 封)");
+                sb.AppendLine($"■ Telegrams · Showing {Math.Min(20, telegrams.Count)} of {telegrams.Count}");
                 AppendTelegramList(sb, telegrams);
                 return sb.ToString();
             }
@@ -562,19 +569,19 @@ public sealed class EmpireInspectorService
         var pad = view?.MemoryScratchpad;
         if (pad == null || (string.IsNullOrWhiteSpace(pad.StrategicGoals) && string.IsNullOrWhiteSpace(pad.GrudgeAndPromiseLedger) && pad.RecentTurnNotes.Count == 0))
         {
-            sb.AppendLine("  (当前尚无已归档的战略笔记本文件，开赛后模型通过 save_notes / end_turn 实时写入)");
+            sb.AppendLine("  No notebook available. The model can add notes with save_notes or end_turn.");
         }
         else
         {
-            sb.AppendLine($"  上次更新回合: T{pad.UpdatedTurn}");
+            sb.AppendLine($"  Last updated on turn {pad.UpdatedTurn}");
             sb.AppendLine();
-            sb.AppendLine("【长期战略目标 (StrategicGoals)】");
-            sb.AppendLine(string.IsNullOrWhiteSpace(pad.StrategicGoals) ? "  (空)" : pad.StrategicGoals);
+            sb.AppendLine("Long-term goals (StrategicGoals)");
+            sb.AppendLine(string.IsNullOrWhiteSpace(pad.StrategicGoals) ? "  (Empty)" : pad.StrategicGoals);
             sb.AppendLine();
-            sb.AppendLine("【外交恩怨与承诺账本 (GrudgeAndPromiseLedger)】");
-            sb.AppendLine(string.IsNullOrWhiteSpace(pad.GrudgeAndPromiseLedger) ? "  (空)" : pad.GrudgeAndPromiseLedger);
+            sb.AppendLine("Grievances and promises (GrudgeAndPromiseLedger)");
+            sb.AppendLine(string.IsNullOrWhiteSpace(pad.GrudgeAndPromiseLedger) ? "  (Empty)" : pad.GrudgeAndPromiseLedger);
             sb.AppendLine();
-            sb.AppendLine($"【近期回合笔记 ({pad.RecentTurnNotes.Count} 条)】");
+            sb.AppendLine($"Recent turn notes ({pad.RecentTurnNotes.Count})");
             foreach (string note in pad.RecentTurnNotes)
             {
                 sb.AppendLine($"  · {note}");
@@ -582,7 +589,7 @@ public sealed class EmpireInspectorService
         }
 
         sb.AppendLine();
-        sb.AppendLine($"■ 外交电报往来 ({telegrams.Count} 封)");
+                sb.AppendLine($"■ Telegrams · Showing {Math.Min(20, telegrams.Count)} of {telegrams.Count}");
         AppendTelegramList(sb, telegrams);
 
         return sb.ToString();
@@ -592,14 +599,14 @@ public sealed class EmpireInspectorService
     {
         if (telegrams.Count == 0)
         {
-            sb.AppendLine("  (目前尚未收到或发出外交电报——需在地图上接触其他大帝国后方可互通电报)");
+            sb.AppendLine("  No telegrams recorded.");
             return;
         }
 
         foreach (var tg in telegrams.Take(20))
         {
-            string to = tg.IsPublicBroadcast || tg.RecipientEmpireIndex < 0 ? "全体广播" : $"E{tg.RecipientEmpireIndex}";
-            sb.AppendLine($"  · [T{tg.Turn}] E{tg.SenderEmpireIndex} → {to} | 主题: {tg.Subject}");
+            string to = tg.IsPublicBroadcast || tg.RecipientEmpireIndex < 0 ? "Broadcast" : $"E{tg.RecipientEmpireIndex}";
+            sb.AppendLine($"  · [T{tg.Turn}] E{tg.SenderEmpireIndex} → {to} | Subject: {tg.Subject}");
             sb.AppendLine($"    {tg.Message}");
         }
     }
@@ -609,7 +616,7 @@ public sealed class EmpireInspectorService
         var sb = new StringBuilder(4096);
         if (calls.Count == 0 || string.IsNullOrEmpty(empTurnDir) || string.IsNullOrEmpty(runDir))
         {
-            sb.AppendLine($"第 {turn} 回合 E{empireIndex} 暂无归档的原始提示词/响应文件。");
+            sb.AppendLine($"No archived prompt or response for E{empireIndex} on turn {turn}.");
             return sb.ToString();
         }
 
@@ -619,20 +626,20 @@ public sealed class EmpireInspectorService
         string respName = !string.IsNullOrEmpty(respPath) ? Path.GetFileName(respPath) : $"call_{lastCall.CallIndexWithinTurn:D2}_response.txt";
         string promptName = !string.IsNullOrEmpty(promptPath) ? Path.GetFileName(promptPath) : $"call_{lastCall.CallIndexWithinTurn:D2}_prompt.md";
 
-        sb.AppendLine($"■ 原始 JSON 响应 ({respName})");
-        sb.AppendLine(IsSafeRegularFile(respPath, runDir) ? ReadAllTextSharedSafe(respPath, runDir) : "(文件不存在)");
+        sb.AppendLine($"■ Raw JSON response ({respName})");
+        sb.AppendLine(IsSafeRegularFile(respPath, runDir) ? ReadAllTextSharedSafe(respPath, runDir) : "(File unavailable)");
         sb.AppendLine();
         sb.AppendLine($"══════════════════════════════════════════════");
-        sb.AppendLine($"■ 输入提示词全文 ({promptName})");
+        sb.AppendLine($"■ Prompt ({promptName})");
         if (IsSafeRegularFile(promptPath, runDir))
         {
             string prompt = ReadAllTextSharedSafe(promptPath, runDir);
             // Keep UI super snappy even for huge prompts
-            sb.AppendLine(prompt.Length > 28000 ? prompt[..28000] + "\r\n... (提示词较长已截断显示，完整文件见本地 runs 目录)" : prompt);
+            sb.AppendLine(prompt.Length > 28000 ? prompt[..28000] + "\r\n… (Preview truncated. See the local runs folder for the full prompt.)" : prompt);
         }
         else
         {
-            sb.AppendLine("(文件不存在)");
+            sb.AppendLine("(File unavailable)");
         }
 
         return sb.ToString();
@@ -703,7 +710,7 @@ public sealed class EmpireInspectorService
     private static string ReadAllTextSharedSafe(string path, string? boundaryDir = null)
     {
         if (!IsSafeRegularFile(path, boundaryDir))
-            return "(已跳过不可用或符号链接文件)";
+            return "(Skipped an unavailable file or symbolic link)";
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -712,7 +719,7 @@ public sealed class EmpireInspectorService
         }
         catch (Exception ex)
         {
-            return $"(读取失败: {ex.Message})";
+            return $"(Read failed: {ex.Message})";
         }
     }
 }

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>交接前后 · 对局实验记录</title>
+<title>Scenario results · HUMANKIND</title>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#142c36;--soft:#526974;--line:#cbd5d4;--paper:#f6f6f1;--a:#126c76;--b:#a04b20;--c:#4f5d95;--d:#7c3f7a;--e:#2f7d4d;--f:#9b6a1f;--g:#1e6fa5;--h:#b5384b;--i:#4d7a2b;--j:#8c5432;--k:#3b6b7a;--l:#7a4e9d;--nav:#0d202b;--num:"SFMono-Regular",Consolas,monospace;font:15px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+:root{--ink:#142c36;--soft:#526974;--line:#cbd5d4;--paper:#f6f6f1;--a:#126c76;--b:#a04b20;--c:#4f5d95;--d:#7c3f7a;--e:#2f7d4d;--f:#9b6a1f;--g:#1e6fa5;--h:#b5384b;--i:#4d7a2b;--j:#8c5432;--k:#3b6b7a;--l:#7a4e9d;--nav:#0d202b;--num:"SFMono-Regular",Consolas,monospace;font:15px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif}
 body{margin:0;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
 header{background:var(--nav);color:#f5f5ed;border-bottom:4px solid #c8a260}
 header>div,main{max-width:1180px;margin:0 auto;padding:22px 34px}
@@ -72,28 +72,28 @@ footer{font-size:13px;margin:22px 0 40px;line-height:1.85}footer p{max-width:92c
 </style>
 </head>
 <body>
-<header><div><div><strong>对局实验记录</strong><span>HUMANKIND / ARENA</span></div><a hidden id="replay">查看观战台 ↗</a></div></header>
+<header><div><div><strong>Scenario results</strong><span>HUMANKIND / ARENA</span></div><a hidden id="replay">Open replay ↗</a></div></header>
 <main>
-<nav><label>实验<select id="study"></select></label><div id="seat" aria-label="查看席位"></div></nav>
+<nav><label>Experiment<select id="study"></select></label><div id="seat" aria-label="Select seat"></div></nav>
 <section class="lead">
 <div class="intro"><div class="kicker" id="time"></div><h1 id="name"></h1><p id="method"></p></div>
 <div class="metric">
-<div class="line"><label for="metric" class="dim">查看指标</label><select id="metric"></select></div>
+<div class="line"><label for="metric" class="dim">Metric</label><select id="metric"></select></div>
 <div id="graph" aria-live="polite"></div>
-<small>○ 起点　● 终点　各组共用同一刻度</small>
+<small>○ Start · ● End · Same scale for every run</small>
 <div id="contrast"></div>
 </div></section>
 <div id="checks"></div>
-<p id="swapNote" hidden>订单按当前席位的原生回执和变更证据统计。两组条形长度共用同一刻度，横线表示没有该类已确认的订单。一次工具调用可能涉及多笔订单，也可能只读面板。待核验和拒单单列，两者均未计入已生效订单。</p>
+<p id="swapNote" hidden>Order counts use native receipts and observed changes for this seat. Bars share a scale. A dash means no confirmed orders in that category. A tool call may place several orders or just read a panel. Pending and rejected orders are separate from applied orders.</p>
 <div class="heading"><h2 id="caption"></h2>
-<div class="actions"><label><input type="checkbox" id="changed">只看发生变化的指标</label><button id="csv">导出本实验全席 CSV ↓</button></div></div>
+<div class="actions"><label><input type="checkbox" id="changed">Changed metrics only</label><button id="csv">Export all seats to CSV ↓</button></div></div>
 <div class="sheet" tabindex="0"><table><thead id="labels"></thead><tbody id="rows"></tbody></table></div>
 <footer>
-<h2>如何读这些数字</h2>
-<p>每组只对应一次实际运行。回合区间从开始交接至停止点，终点为下一轮决策前的状态。一次对照无法分离模型采样、同时行动顺序和原生 AI 行为的影响。</p>
-<p>终点差为 B 组终点减 A 组终点。变化差先分别计算每组的终点减起点，再用 B 组变化减 A 组变化。负值表示数值减少。缺少读数用横线表示，空值不参与运算。</p>
-<p>工具失败可能来自不合法选择、状态变化或调用失败。待核验的操作不能计为已生效。城市统计区分常规管理、占领和被占状态。生产选项按城市求和，同一单位类型可能在多座城市计数。</p>
-<p>本页包含各席的汇总结果，仅供实验操作者复核。页面离线工作，不连接游戏，不调用模型。</p>
+<h2>Reading the results</h2>
+<p>Each run covers the interval from handoff to the pause before the next decision. A single comparison cannot separate model sampling, simultaneous actions and native AI behavior.</p>
+<p>The end gap is B’s final value minus A’s. The change gap is B’s change minus A’s, with each change measured from start to end. A negative change means a decrease. Dashes indicate missing values, which are excluded from calculations.</p>
+<p>Tool failures may reflect invalid choices, changed conditions or failed requests. Pending orders remain unconfirmed. City totals separate controlled, occupied and captured cities. Production options count each city separately, so the same unit type can count more than once.</p>
+<p>This offline summary is for the operator only. It makes no game connections or model calls.</p>
 </footer>
 </main>
 <script id="payload" type="application/json"><!-- REPORT --></script>
@@ -101,30 +101,30 @@ footer{font-size:13px;margin:22px 0 40px;line-height:1.85}footer p{max-width:92c
 "use strict";
 const $=id=>document.getElementById(id),{items,metrics,watch}=JSON.parse($("payload").textContent);
 const element=(tag,text,style="")=>{const x=document.createElement(tag);x.textContent=text;x.className=style;return x};
-const num=x=>x==null?"—":x.toLocaleString("zh-CN",{maximumFractionDigits:3}),delta=x=>x>0?"+"+num(x):num(x);
+const num=x=>x==null?"—":x.toLocaleString("en-US",{maximumFractionDigits:3}),delta=x=>x>0?"+"+num(x):num(x);
 const sub=(u,v)=>u==null||v==null?null:Math.round((u-v)*1000)/1000;
 const measures=xs=>{const per=xs.flatMap(([s,e])=>[s,e,sub(e,s)]);return xs.length===2?[...per,sub(xs[1][1],xs[0][1]),sub(per[5],per[2])]:per};
 const keys=Object.keys(metrics);
 let run,seat;
 if(watch){$("replay").href="./"+encodeURIComponent(watch);$("replay").hidden=false}
-items.forEach((x,i)=>$("study").add(new Option("T"+x.start+"　"+x.title,i)));
+items.forEach((x,i)=>$("study").add(new Option("T"+x.start+" · "+x.title,i)));
 keys.forEach(k=>$("metric").add(new Option(metrics[k],k)));
 const current=()=>run.data[seat],label=i=>String.fromCharCode(65+i),armCls=i=>String.fromCharCode(65+(i%12)),ids=()=>Object.keys(run.data).map(Number);
 const csvCell=v=>{if(v==null)return "";if(typeof v==="number")return Number.isFinite(v)?String(v):"";let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-const orderLabels={configure_surrender_terms:"投降条件",create_battle:"发起交战",diplomatic_action:"外交行动",
- enqueue_construction:"加入生产队列",manage_siege:"处理围城",move_army:"移动军团",activate_civic:"实施市政",
- cancel_civic:"废止市政",grievance_action:"处理申诉",battle_tactical:"战场操作",enqueue_technology:"加入科技队列",
- confirm_battle:"确认参战",trade_resource:"调整许可",buyout_available_construction:"目录买断",combat_retreat:"撤退"};
+const orderLabels={configure_surrender_terms:"Set surrender terms",create_battle:"Start battle",diplomatic_action:"Diplomacy",
+ enqueue_construction:"Queue construction",manage_siege:"Manage siege",move_army:"Move army",activate_civic:"Enact civic",
+ cancel_civic:"Repeal civic",grievance_action:"Handle grievance",battle_tactical:"Battle action",enqueue_technology:"Queue research",
+ confirm_battle:"Confirm battle",trade_resource:"Adjust trade",buyout_available_construction:"Catalog buyout",combat_retreat:"Retreat"};
 function armInfo(a,i){
  const t=label(i),box=element("div","","arm "+armCls(i));
  const cross=run.crossover,selected=cross?.[seat]?.[t];
  if(cross){
-  const title=element("div",t+" 组 · E"+seat+"　","runID");
-  title.append(element("strong",selected?.model||"原生 AI"));
+  const title=element("div",t+" · E"+seat+" ","runID");
+  title.append(element("strong",selected?.model||"Native AI"));
   box.append(title);
   if(selected){
    const s=selected.stats,ledger=element("div","","ledger");
-   for(const [key,name] of [["Calls","模型请求"],["AppliedOrders","已生效"],["PendingOrders","待核验"],["RejectedOrders","拒单"]]){
+   for(const [key,name] of [["Calls","Calls"],["AppliedOrders","Applied"],["PendingOrders","Pending"],["RejectedOrders","Rejected"]]){
     const cell=element("span","");cell.append(element("b",num(s[key])),element("small",name));ledger.append(cell);
    }
    box.append(ledger);
@@ -140,21 +140,21 @@ function armInfo(a,i){
     list.append(label,bar,element("b",n==null?"—":num(n)));
    }
    if(list.childElementCount)box.append(list);
-   else box.append(element("div","本席没有已核实的游戏订单。","dim"));
+   else box.append(element("div","No confirmed game orders for this seat.","dim"));
    const more=element("details","");
-   more.append(element("summary",num(s.Tools)+" 次工具调用 · "+num(s.Failures)+" 次失败 · 调用耗时"),
-    element("div","模型请求耗时中位数 "+num(s.MedianMs/1000)+" 秒，P95 为 "+num(s.P95Ms/1000)+" 秒。重试 "+
-     num(s.Retries)+" 次，回合内追加响应请求 "+num(s.TacticalReplyCalls)+" 次。","dim"));box.append(more);
-  }else box.append(element("div","本席由游戏控制。可比较起止局面，未采集模型订单。","dim"));
+   more.append(element("summary","Tool calls "+num(s.Tools)+" · Failures "+num(s.Failures)+" · Timing"),
+    element("div","Median model request "+num(s.MedianMs/1000)+" s · P95 "+num(s.P95Ms/1000)+" s · Retries "+
+     num(s.Retries)+" · Extra in-turn requests "+num(s.TacticalReplyCalls)+".","dim"));box.append(more);
+  }else box.append(element("div","The game controlled this seat. Compare its start and end values. No model orders were recorded.","dim"));
   return box;
  }
- box.append(element("strong",t+" 组　"+(a.seats.length?"模型接管 "+a.seats.map(x=>"E"+x).join("、"):"原生 AI 推进")));
+ box.append(element("strong",t+" · "+(a.seats.length?"Model seats "+a.seats.map(x=>"E"+x).join(", "):"Native AI")));
  const line=element("div","","dim"),c=a.counts;
- if(!a.seats.length)line.textContent="起点在原生运行中采样。该组没有模型调用。";
+ if(!a.seats.length)line.textContent="The opening was sampled during native play. This run made no model calls.";
  else {
-  line.textContent=(a.manual?"手动战斗":"可委托战斗")+"　工具失败 "+c.Failures+"　模型服务错误 "+c.ProviderErrors;
-  line.append(element("span","　待核验 "+c.Pending,c.Pending?"warning":""));
-  if(c.DegradedGate)line.append(element("span","　降级 "+c.DegradedGate,"warning"));
+  line.textContent=(a.manual?"Manual battles":"Battle delegation allowed")+" · Tool failures "+c.Failures+" · Provider errors "+c.ProviderErrors;
+  line.append(element("span"," · Pending "+c.Pending,c.Pending?"warning":""));
+  if(c.DegradedGate)line.append(element("span"," · Degraded checks "+c.DegradedGate,"warning"));
  }
  box.append(line);return box;
 }
@@ -164,7 +164,7 @@ function chart(){
  $("graph").replaceChildren();$("contrast").replaceChildren();
  xs.forEach(([a,b],i)=>{
   const t=label(i),c=armCls(i),row=element("div","","nums "+c);
-  row.append(element("strong",t),element("output",num(a)+" → "+num(b)),element("small","变化 "+delta(sub(b,a))));
+  row.append(element("strong",t),element("output",num(a)+" → "+num(b)),element("small","Change "+delta(sub(b,a))));
   const track=element("div","","track");
   if(a!=null&&b!=null){
    const mark=(v,cls)=>{const dot=element("b","",cls);dot.style.left=pos(v)+"%";track.append(dot)};
@@ -175,31 +175,31 @@ function chart(){
   const group=element("div","",c);group.append(row,track);$("graph").append(group);
  });
  const m=measures(xs);
- const contrastItems=xs.length===2?[["终点差 B − A",6],["变化差 B − A",7]]:xs.length===1?[["本席变化",2]]:xs.map((_,i)=>[label(i)+" 变化",i*3+2]);
+ const contrastItems=xs.length===2?[["End gap B − A",6],["Change gap B − A",7]]:xs.length===1?[["Seat change",2]]:xs.map((_,i)=>[label(i)+" change",i*3+2]);
  for(const [name,k] of contrastItems){
   const line=element("span",name);line.append(element("strong",delta(m[k])));$("contrast").append(line);
  }
 }
 function head(){
- const cols=["指标"];
- for(let i=0;i<run.arms.length;i++){const t=label(i);cols.push(t+" 起点",t+" 终点",t+" 变化");}
- if(run.arms.length===2)cols.push("终点差","变化差");
+ const cols=["Metric"];
+ for(let i=0;i<run.arms.length;i++){const t=label(i);cols.push(t+" start",t+" end",t+" change");}
+ if(run.arms.length===2)cols.push("End gap","Change gap");
  return cols;
 }
 function refresh(){
- $("time").textContent="T"+run.start+" → T"+run.end+"   /   "+(run.end-run.start)+" 回合    E"+seat;
+ $("time").textContent="T"+run.start+" → T"+run.end+"   /   Turns "+(run.end-run.start)+" · E"+seat;
  $("name").textContent=run.title;
  const a=run.change;
  const cross=run.crossover;
  $("swapNote").hidden=!cross?.[seat];
- const armCountText=run.arms.length===2?"两局":"共 "+run.arms.length+" 局";
+ const armCountText=run.arms.length===2?"Two runs":run.arms.length+" runs";
  $("method").textContent=cross?
-  armCountText+"从同一存档起步，"+run.arms[0].seats.map(x=>"E"+x).join("、")+" 轮换模型。开局指纹、程序版本和逐席首轮提示及工具清单全部一致。"+
-  (cross[seat]?"下方比较 E"+seat+" 在各局中发出的订单。":"所选席位在各局中均由原生 AI 控制。"):
-  a?.metric?"两组在同一存档接手，开局指纹中只有 E"+a.seat+" 的"+metrics[a.metric]+"不同。各席分别决策，未分配给模型的席位由原生 AI 接管。":
- a?"两组在同一存档接手，开局有 "+a.number+" 项预设差异。":
- run.arms.length===1?"这是一场单次运行。选择任意席位，可以比较交接前后的数值。":
- run.arms.some(x=>!x.seats.length)?"起点指纹相同。原生组在运行中采样，模型组暂停后交接。控制方式和战斗处理存在差异，结果仅供描述。":"本次对照中"+(run.arms.length===2?"两组":"各组")+"起点指纹一致。";
+  armCountText+" used the same save. Models rotated across "+run.arms[0].seats.map(x=>"E"+x).join(", ")+". Opening fingerprints, versions, first prompts and tool lists matched for each seat. "+
+  (cross[seat]?"Compare orders for E"+seat+" across runs.":"The game controlled this seat in every run."):
+  a?.metric?"Both runs used the same save. The opening fingerprints differed only for E"+a.seat+" · "+metrics[a.metric]+". Seats act independently. The game controls seats without a model.":
+ a?"Both runs used the same save. Planned opening differences · "+a.number+".":
+ run.arms.length===1?"Single run. Select any seat to compare its opening and final values.":
+ run.arms.some(x=>!x.seats.length)?"Opening fingerprints matched. The native run was sampled during play. The model run paused for handoff. Differences in control and battle handling limit this to a descriptive comparison.":(run.arms.length===2?"Both runs":"All runs")+" had matching opening fingerprints.";
  $("checks").replaceChildren(...run.arms.map(armInfo));
  $("seat").replaceChildren(...ids().map(i=>{
   const b=element("button","E"+i);b.setAttribute("aria-pressed",String(i===seat));b.onclick=()=>{seat=i;refresh()};return b;
@@ -225,7 +225,7 @@ function refresh(){
   });
   $("rows").append(row);
  }
- $("caption").textContent="E"+seat+" · "+$("rows").children.length+" 项指标";
+ $("caption").textContent="E"+seat+" · Metrics "+$("rows").children.length;
 }
 function choose(){
  run=items[Number($("study").value)];seat=run.change?.seat??run.arms.find(a=>a.seats.length)?.seats[0]??0;
@@ -233,7 +233,7 @@ function choose(){
 }
 $("study").onchange=choose;$("metric").onchange=$("changed").onchange=refresh;
 $("csv").onclick=()=>{
- const lines=[["席位","字段",...head()]];
+ const lines=[["Seat","Field",...head()]];
  for(const i of ids())for(const k of keys)lines.push(["E"+i,k,metrics[k],...measures(run.data[i][k])]);
  const href=URL.createObjectURL(new Blob(["\ufeff",lines.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
  const link=element("a","");link.href=href;link.download="T"+run.start+"-T"+run.end+"-results.csv";

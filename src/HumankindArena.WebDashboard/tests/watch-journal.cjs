@@ -13,7 +13,7 @@ assert.equal(api.watchActor(b),0);
 for(const state of ["WaitingSandboxTurnBegin","Observed","ContenderRoundAcknowledge","Deployment","Result"])
     assert.equal(api.watchActor({...b,state}),null);
 assert.equal(api.watchActor({...b,playing:null}),null);
-assert.equal(api.watchPhase(b,x=>x),"第 1 轮 / 6");
+assert.equal(api.watchPhase(b,x=>x),"Round 1 / 6");
 assert.equal(api.watchPhase({...b,round:null},x=>x),"ContenderRound");
 const legacy={...b,sides:b.sides.slice(0,1),units:[0,0,2].map((seat,i)=>({seat,at:i,unit:"Unknown",health:null}))};
 api.trimLegacyBattle(legacy,new Set([0]),3,0);
@@ -60,7 +60,7 @@ async function run(url){
         await p.goto(url.href);
         const matches=await p.locator("#source option").evaluateAll(xs=>xs.map(n=>[n.value,n.innerText]));
         let count=0;
-        for(const [selector,total] of [["出击",14],["Qwen",18]]){
+        for(const [selector,total] of [["\u51fa\u51fb",14],["Qwen",18]]){
             const src=matches.find(x=>x[1].includes(selector));
             assert(src,"T92 sample unavailable");
             await p.selectOption("#source",src[0]);
@@ -68,32 +68,32 @@ async function run(url){
                 await choose(scope);await open(total);count+=total;
                 const journal=await text("#journalList");
                 if(["e1","e3"].includes(scope)){
-                    assert.doesNotMatch(journal,/Sidon|可见部署|出城迎战|战术|围城指令|战场指令|进攻方/);
+                    assert.doesNotMatch(journal,/Sidon|Visible deployment|Sortie|tactical|Siege order|Battle order|Attacker|Atk E/);
                     assert.equal(await p.locator("#fieldBrief").textContent(),"");
                     await p.click('[data-topic="combat"]');
-                    assert.match(await text("#journalList"),/没有符合条件/);
+                    assert.match(await text("#journalList"),/No matching records/);
                 }
                 if(total===14&&scope==="god"){
-                    assert.match(journal,/E0 转为战术进攻方/);
-                    assert.match(journal,/可见部署 8 → 7/);
+                    assert.match(journal,/E0 became the tactical attacker/);
+                    assert.match(journal,/Visible deployment 8 → 7/);
                     await p.click('[data-topic="changes"]');
                     await jump(102,scope);
                     const msg=await text("#panel");
-                    assert.match(msg,/战术进攻 E0/);assert.match(msg,/攻 3\s*\/\s*守 4/);
-                    assert.match(msg,/围城 E2/);assert.match(msg,/守城 E0/);
+                    assert.match(msg,/Attacker E0/);assert.match(msg,/Atk 3\s*\/\s*Def 4/);
+                    assert.match(msg,/Besieger E2/);assert.match(msg,/Defender E0/);
                     await open(14);await jump(130,scope);
-                    assert.match(await text("#fieldBrief"),/等待下一回合/);
-                    assert.doesNotMatch(await text("#fieldBrief"),/E2 行动/);
+                    assert.match(await text("#fieldBrief"),/Waiting for next turn/);
+                    assert.doesNotMatch(await text("#fieldBrief"),/E2 to act/);
                     await open(14);
                 }
                 if(total===18&&["god","e0","e2"].includes(scope)){
                     await p.click('[data-topic="orders"]');
                     await jump(223,scope);
                     const ledger=await text(".ledger");
-                    if(scope!=="e0")assert.match(ledger,/围城指令 · 待核实/);
-                    else assert.doesNotMatch(ledger,/E2|围城指令/);
-                    if(scope!=="e2")assert.match(ledger,/预览交战 · 未通过/);
-                    else assert.doesNotMatch(ledger,/E0|预览交战/);
+                    if(scope!=="e0")assert.match(ledger,/Siege order · Unverified/);
+                    else assert.doesNotMatch(ledger,/E2|Siege order/);
+                    if(scope!=="e2")assert.match(ledger,/Preview battle · Blocked/);
+                    else assert.doesNotMatch(ledger,/E0|Preview battle/);
                     await open(18);
                 }
                 if(total===14&&scope==="e2"){

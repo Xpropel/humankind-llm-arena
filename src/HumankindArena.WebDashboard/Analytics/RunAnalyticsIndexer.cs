@@ -9,9 +9,9 @@ namespace HumankindArena.WebDashboard;
 /// <summary>
 /// High-precision streaming analytics & causal attribution engine.
 /// Produces:
-///  1. Per-turn multi-empire metrics + exact Chinese causal receipts (exact gold paid, exact built/bought items, trades, techs, civics, wonders)
+///  1. Per-turn multi-empire metrics + observed changes in purchases, construction, trade, technology, civics and wonders
 ///  2. Complete T1..Now Religion history (including #0 Animism & preserved historical founders even after State Atheism dissolution)
-///  3. Cross-empire Chinese Civics Comparison Matrix + 4-axis Ideology summary + Era Lineage
+///  3. Cross-empire civics comparison + 4-axis Ideology summary + Era Lineage
 ///  4. Clean Bilateral Diplomacy State-Span Gantt ribbons + Cross-Border Trade Flow & Grievance Matrix
 /// </summary>
 internal sealed partial class RunAnalyticsIndexer
@@ -57,198 +57,150 @@ internal sealed partial class RunAnalyticsIndexer
         "city_admin", "resolve_event", "develop_deposit", "attack", "siege_command"
     };
 
-    private static readonly Dictionary<string, string> TenetZh = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> TenetNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["ReligionTenet_Animist"] = "万物有灵(初始)",
-        ["ReligionTenet_Atheist"] = "国家无神论",
-        ["ReligionTenet_MinorFaction"] = "城邦信仰",
-        ["ReligionTenet_Tier0_Tenet01"] = "多神崇拜(T0)",
-        ["ReligionTenet_Tier0_Tenet02"] = "萨满祭祀(T0)",
-        ["ReligionTenet_Tier1_Tenet01"] = "丰饶之礼(T1)",
-        ["ReligionTenet_Tier1_Tenet02"] = "敬畏先祖(T1)",
-        ["ReligionTenet_Tier1_Tenet03"] = "苦行冥想(T1)",
-        ["ReligionTenet_Tier1_Tenet04"] = "圣地朝觐(T1)",
-        ["ReligionTenet_Tier1_Tenet05"] = "崇尚武勇(T1)",
-        ["ReligionTenet_Tier1_Tenet06"] = "崇文重教(T1)",
-        ["ReligionTenet_Tier1_Tenet07"] = "尊崇自然(T1)",
-        ["ReligionTenet_Tier1_Tenet08"] = "勤勉匠作(T1)",
-        ["ReligionTenet_Tier2_Tenet01"] = "布施济贫(T2)",
-        ["ReligionTenet_Tier2_Tenet02"] = "教阶严明(T2)",
-        ["ReligionTenet_Tier2_Tenet03"] = "神权统御(T2)",
-        ["ReligionTenet_Tier2_Tenet04"] = "律法明典(T2)",
-        ["ReligionTenet_Tier2_Tenet05"] = "格物致知(T2)",
-        ["ReligionTenet_Tier2_Tenet06"] = "海纳百川(T2)",
-        ["ReligionTenet_Tier2_Tenet07"] = "传教远行(T2)",
-        ["ReligionTenet_Tier2_Tenet08"] = "庄严礼乐(T2)",
-        ["ReligionTenet_Tier3_Tenet01"] = "普世济众(T3)",
-        ["ReligionTenet_Tier3_Tenet02"] = "启蒙思潮(T3)",
-        ["ReligionTenet_Tier3_Tenet03"] = "圣战热忱(T3)",
-        ["ReligionTenet_Tier3_Tenet04"] = "天命所归(T3)",
-        ["ReligionTenet_Tier3_Tenet05"] = "科学理性(T3)",
-        ["ReligionTenet_Tier3_Tenet06"] = "大兴土木(T3)",
-        ["ReligionTenet_Tier4_Tenet01"] = "至高启迪(T4)",
-        ["ReligionTenet_Tier4_Tenet02"] = "神圣荣光(T4)",
-        ["ReligionTenet_Tier4_Tenet03"] = "世界大同(T4)",
-        ["ReligionTenet_Tier4_Tenet04"] = "不朽圣典(T4)"
+        ["ReligionTenet_Animist"] = "Animism (initial)",
+        ["ReligionTenet_Atheist"] = "State Atheism",
+        ["ReligionTenet_MinorFaction"] = "City-state faith",
+        ["ReligionTenet_Tier0_Tenet01"] = "Polytheism (T0)",
+        ["ReligionTenet_Tier0_Tenet02"] = "Shamanism (T0)",
+        ["ReligionTenet_Tier1_Tenet01"] = "Rites of Plenty (T1)",
+        ["ReligionTenet_Tier1_Tenet02"] = "Honor the Ancestors (T1)",
+        ["ReligionTenet_Tier1_Tenet03"] = "Ascetic Meditation (T1)",
+        ["ReligionTenet_Tier1_Tenet04"] = "Pilgrimage (T1)",
+        ["ReligionTenet_Tier1_Tenet05"] = "Valor (T1)",
+        ["ReligionTenet_Tier1_Tenet06"] = "Learning (T1)",
+        ["ReligionTenet_Tier1_Tenet07"] = "Revere Nature (T1)",
+        ["ReligionTenet_Tier1_Tenet08"] = "Diligent Craft (T1)",
+        ["ReligionTenet_Tier2_Tenet01"] = "Charity (T2)",
+        ["ReligionTenet_Tier2_Tenet02"] = "Religious Hierarchy (T2)",
+        ["ReligionTenet_Tier2_Tenet03"] = "Divine Rule (T2)",
+        ["ReligionTenet_Tier2_Tenet04"] = "Codified Law (T2)",
+        ["ReligionTenet_Tier2_Tenet05"] = "Pursuit of Knowledge (T2)",
+        ["ReligionTenet_Tier2_Tenet06"] = "Inclusiveness (T2)",
+        ["ReligionTenet_Tier2_Tenet07"] = "Missions Abroad (T2)",
+        ["ReligionTenet_Tier2_Tenet08"] = "Sacred Rites (T2)",
+        ["ReligionTenet_Tier3_Tenet01"] = "Universal Charity (T3)",
+        ["ReligionTenet_Tier3_Tenet02"] = "Enlightenment (T3)",
+        ["ReligionTenet_Tier3_Tenet03"] = "Religious Zeal (T3)",
+        ["ReligionTenet_Tier3_Tenet04"] = "Divine Mandate (T3)",
+        ["ReligionTenet_Tier3_Tenet05"] = "Scientific Reason (T3)",
+        ["ReligionTenet_Tier3_Tenet06"] = "Great Works (T3)",
+        ["ReligionTenet_Tier4_Tenet01"] = "Supreme Enlightenment (T4)",
+        ["ReligionTenet_Tier4_Tenet02"] = "Divine Glory (T4)",
+        ["ReligionTenet_Tier4_Tenet03"] = "World Unity (T4)",
+        ["ReligionTenet_Tier4_Tenet04"] = "Eternal Scripture (T4)"
     };
 
-    private static readonly Dictionary<string, string> CivicTitleZh = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> CivicTitleNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Civics_Army01"] = "军队建制",
-        ["Civics_Army02"] = "独立城邦政策",
-        ["Civics_Culture01"] = "文化遗产",
-        ["Civics_Culture02"] = "语言文字",
-        ["Civics_Culture03"] = "艺术表达",
-        ["Civics_Culture04"] = "新闻出版",
-        ["Civics_Economy01"] = "核心价值观",
-        ["Civics_Economy02"] = "土地产权",
-        ["Civics_Economy03"] = "知识权威",
-        ["Civics_Economy04"] = "贸易政策",
-        ["Civics_Economy05"] = "劳工制度",
-        ["Civics_Government01"] = "立国神话",
-        ["Civics_Government02"] = "领导体制",
-        ["Civics_Government03"] = "中央集权",
-        ["Civics_Government04"] = "政治权柄",
-        ["Civics_Government05"] = "宪法政体",
-        ["Civics_Justice01"] = "法制基础",
-        ["Civics_Justice02"] = "刑罚制度",
-        ["Civics_Justice03"] = "司法独立",
-        ["Civics_Religion01"] = "宗教仪轨",
-        ["Civics_Religion02"] = "宗教宽容",
-        ["Civics_Religion03"] = "宗教传播",
-        ["Civics_Religion04"] = "少数教派",
-        ["Civics_Religion05"] = "科学观",
-        ["Civics_Religion06"] = "世俗与无神论",
-        ["Civics_Society01"] = "奴隶制度",
-        ["Civics_Society02"] = "殖民体制",
-        ["Civics_Society03"] = "公民身份",
-        ["Civics_Society04"] = "社会阶层"
+        ["Civics_Army01"] = "Army organization",
+        ["Civics_Army02"] = "Independent peoples",
+        ["Civics_Culture01"] = "Cultural heritage",
+        ["Civics_Culture02"] = "Language and writing",
+        ["Civics_Culture03"] = "Artistic expression",
+        ["Civics_Culture04"] = "The press",
+        ["Civics_Economy01"] = "Core values",
+        ["Civics_Economy02"] = "Land ownership",
+        ["Civics_Economy03"] = "Authority of knowledge",
+        ["Civics_Economy04"] = "Trade policy",
+        ["Civics_Economy05"] = "Labor",
+        ["Civics_Government01"] = "Founding myths",
+        ["Civics_Government02"] = "Leadership",
+        ["Civics_Government03"] = "Centralization",
+        ["Civics_Government04"] = "Political authority",
+        ["Civics_Government05"] = "Constitution",
+        ["Civics_Justice01"] = "Foundations of law",
+        ["Civics_Justice02"] = "Punishment",
+        ["Civics_Justice03"] = "Judicial independence",
+        ["Civics_Religion01"] = "Religious rites",
+        ["Civics_Religion02"] = "Religious tolerance",
+        ["Civics_Religion03"] = "Religious influence",
+        ["Civics_Religion04"] = "Religious minorities",
+        ["Civics_Religion05"] = "Views on science",
+        ["Civics_Religion06"] = "Secularism and atheism",
+        ["Civics_Society01"] = "Slavery",
+        ["Civics_Society02"] = "Colonial administration",
+        ["Civics_Society03"] = "Citizenship",
+        ["Civics_Society04"] = "Social classes"
     };
 
-    private static readonly Dictionary<string, string> CivicChoiceZh = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> CivicChoiceNames = new[]
     {
-        ["Conscripts"] = "义务征兵",
-        ["Professional Soldiers"] = "职业常备军",
-        ["Mercenary Armies"] = "雇佣兵制",
-        ["Fellow Peoples"] = "城邦友邦化",
-        ["Censored Arts"] = "艺术审查",
-        ["Free Arts"] = "艺术自由",
-        ["Freedom of Speech"] = "言论自由",
-        ["Propaganda"] = "国家宣传",
-        ["Public Security"] = "公共安全",
-        ["Public Happiness"] = "民众福祉",
-        ["Communal Land"] = "土地公有",
-        ["Inherited Land"] = "世袭地产",
-        ["Elders' Wisdom"] = "先贤传统",
-        ["Foreign Innovations"] = "广纳新学",
-        ["Natural Right"] = "天赋人权",
-        ["Divine Mandate"] = "君权神授",
-        ["Small Council"] = "贵族议会",
-        ["Autarch"] = "独裁君主",
-        ["Aristocracy"] = "贵族寡头",
-        ["Monarchy"] = "君主专制",
-        ["Customary Laws"] = "习惯法",
-        ["Codified Laws"] = "成文法典",
-        ["Physical Punishment"] = "肉刑威慑",
-        ["Forfeiture"] = "罚没充公",
-        ["Secularism"] = "政教分离",
-        ["State Atheism"] = "国家无神论",
-        ["Criminal Slaves"] = "罪犯奴役",
-        ["War Slaves"] = "战俘奴役",
-        ["Vassal Colonies"] = "附庸殖民",
-        ["Naturalized Colonies"] = "归化行省",
-        ["Communal Rites"] = "集体祭祀",
-        ["Personal Rites"] = "个人修持",
-        ["Open-Minded"] = "开放包容",
-        ["Religious Hostility"] = "排斥异端",
-        ["Taxed Minorities"] = "异教征税",
-        ["Untaxed Minorities"] = "异教免税",
-        ["Compatibilism"] = "神科调和",
-        ["Literalism"] = "经典原教旨"
+        "Conscripts", "Professional Soldiers", "Mercenary Armies", "Fellow Peoples",
+        "Censored Arts", "Free Arts", "Freedom of Speech", "Propaganda",
+        "Public Security", "Public Happiness", "Communal Land", "Inherited Land",
+        "Elders' Wisdom", "Foreign Innovations", "Natural Right", "Divine Mandate",
+        "Small Council", "Autarch", "Aristocracy", "Monarchy",
+        "Customary Laws", "Codified Laws", "Physical Punishment", "Forfeiture",
+        "Secularism", "State Atheism", "Criminal Slaves", "War Slaves",
+        "Vassal Colonies", "Naturalized Colonies", "Communal Rites", "Personal Rites",
+        "Open-Minded", "Religious Hostility", "Taxed Minorities", "Untaxed Minorities",
+        "Compatibilism", "Literalism",
+    }.ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<string, string> WonderNames = new[]
+    {
+        "Hanging Gardens of Babylon", "Pyramid of Giza", "Stonehenge", "Temple of Artemis",
+        "Colossus of Rhodes", "Church of Our Lady Mary of Zion", "Lighthouse of Alexandria", "Mausoleum at Halicarnassus",
+        "Statue of Zeus", "Angkor Wat", "Forbidden City", "Great Zimbabwe",
+        "Notre Dame", "Tōdai-Ji", "Todai-Ji", "Brussels Town Hall",
+        "Machu Picchu", "Saint Basil's Cathedral", "Santa Maria del Fiore", "Taj Mahal",
+        "Topkapi Palace", "Big Ben", "Eiffel Tower", "Statue of Liberty",
+        "Christ the Redeemer", "Empire State Building", "Sydney Opera House",
+    }.ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<string, string> ResourceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Strategic01"] = "Horses", ["Strategic02"] = "Copper", ["Strategic03"] = "Iron", ["Strategic04"] = "Coal",
+        ["Strategic05"] = "Saltpeter", ["Strategic06"] = "Oil", ["Strategic07"] = "Aluminum", ["Strategic08"] = "Uranium",
+        ["Resource01"] = "Horses", ["Resource02"] = "Copper", ["Resource03"] = "Iron", ["Resource04"] = "Coal",
+        ["Resource05"] = "Saltpeter", ["Resource06"] = "Oil", ["Resource07"] = "Aluminum", ["Resource08"] = "Uranium",
+        ["Horses"] = "Horses", ["Copper"] = "Copper", ["Iron"] = "Iron", ["Coal"] = "Coal", ["Saltpetre"] = "Saltpeter", ["Oil"] = "Oil", ["Aluminum"] = "Aluminum", ["Uranium"] = "Uranium",
+        ["Luxury01"] = "Pearls", ["Luxury02"] = "Ambergris", ["Luxury11"] = "Salt", ["Luxury12"] = "Sage",
+        ["Luxury13"] = "Coffee", ["Luxury14"] = "Tea", ["Luxury15"] = "Saffron", ["Luxury16"] = "Dye",
+        ["Luxury17"] = "Ebony", ["Luxury18"] = "Marble", ["Luxury19"] = "Obsidian", ["Luxury20"] = "Silk",
+        ["Luxury21"] = "Incense", ["Luxury22"] = "Porcelain", ["Luxury23"] = "Pearls", ["Luxury24"] = "Gold",
+        ["Luxury25"] = "Gemstones", ["Luxury26"] = "Ambergris", ["Luxury27"] = "Papyrus", ["Luxury28"] = "Lead",
+        ["Luxury29"] = "Mercury", ["Luxury30"] = "Silver",
+        ["Salt"] = "Salt", ["Sage"] = "Sage", ["Coffee"] = "Coffee", ["Tea"] = "Tea", ["Saffron"] = "Saffron",
+        ["Dye"] = "Dye", ["Ebony"] = "Ebony", ["Marble"] = "Marble", ["Obsidian"] = "Obsidian",
+        ["Silk"] = "Silk", ["Incense"] = "Incense", ["Porcelain"] = "Porcelain", ["Pearls"] = "Pearls",
+        ["Gold"] = "Gold", ["Gemstones"] = "Gemstones", ["Ambergris"] = "Ambergris", ["Papyrus"] = "Papyrus",
+        ["Lead"] = "Lead", ["Mercury"] = "Mercury", ["Silver"] = "Silver"
     };
 
-    private static readonly Dictionary<string, string> WonderZh = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> DiploStateNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Hanging Gardens of Babylon"] = "巴比伦空中花园",
-        ["Pyramid of Giza"] = "吉萨大金字塔",
-        ["Stonehenge"] = "巨石阵",
-        ["Temple of Artemis"] = "阿耳忒弥斯神庙",
-        ["Colossus of Rhodes"] = "罗德岛太阳神巨像",
-        ["Church of Our Lady Mary of Zion"] = "锡安圣母教堂",
-        ["Lighthouse of Alexandria"] = "亚历山大灯塔",
-        ["Mausoleum at Halicarnassus"] = "摩索拉斯陵墓",
-        ["Statue of Zeus"] = "宙斯神像",
-        ["Angkor Wat"] = "吴哥窟",
-        ["Forbidden City"] = "紫禁城",
-        ["Great Zimbabwe"] = "大津巴布韦",
-        ["Notre Dame"] = "巴黎圣母院",
-        ["Tōdai-Ji"] = "东大寺",
-        ["Todai-Ji"] = "东大寺",
-        ["Brussels Town Hall"] = "布鲁塞尔市政厅",
-        ["Machu Picchu"] = "马丘比丘",
-        ["Saint Basil's Cathedral"] = "圣瓦西里大教堂",
-        ["Santa Maria del Fiore"] = "圣母百花大教堂",
-        ["Taj Mahal"] = "泰姬陵",
-        ["Topkapi Palace"] = "托普卡帕宫",
-        ["Big Ben"] = "大本钟",
-        ["Eiffel Tower"] = "埃菲尔铁塔",
-        ["Statue of Liberty"] = "自由女神像",
-        ["Christ the Redeemer"] = "救世基督像",
-        ["Empire State Building"] = "帝国大厦",
-        ["Sydney Opera House"] = "悉尼歌剧院"
+        ["Unknown"] = "No contact",
+        ["PartialyKnown"] = "Partial contact",
+        ["PartiallyKnown"] = "Partial contact",
+        ["Peace"] = "Peace",
+        ["Peaceful"] = "Peace",
+        ["NonAggression"] = "Non-aggression",
+        ["Alliance"] = "Alliance",
+        ["War"] = "War",
+        ["Vassal"] = "Vassal",
+        ["Liege"] = "Liege"
     };
 
-    private static readonly Dictionary<string, string> ResourceZh = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> AgreementNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Strategic01"] = "马匹", ["Strategic02"] = "铜", ["Strategic03"] = "铁", ["Strategic04"] = "煤",
-        ["Strategic05"] = "硝石", ["Strategic06"] = "石油", ["Strategic07"] = "铝", ["Strategic08"] = "铀",
-        ["Resource01"] = "马匹", ["Resource02"] = "铜", ["Resource03"] = "铁", ["Resource04"] = "煤",
-        ["Resource05"] = "硝石", ["Resource06"] = "石油", ["Resource07"] = "铝", ["Resource08"] = "铀",
-        ["Horses"] = "马匹", ["Copper"] = "铜", ["Iron"] = "铁", ["Coal"] = "煤", ["Saltpetre"] = "硝石", ["Oil"] = "石油", ["Aluminum"] = "铝", ["Uranium"] = "铀",
-        ["Luxury01"] = "珍珠", ["Luxury02"] = "龙涎香", ["Luxury11"] = "盐", ["Luxury12"] = "鼠尾草",
-        ["Luxury13"] = "咖啡", ["Luxury14"] = "茶", ["Luxury15"] = "藏红花", ["Luxury16"] = "染料",
-        ["Luxury17"] = "黑檀木", ["Luxury18"] = "大理石", ["Luxury19"] = "黑曜石", ["Luxury20"] = "丝绸",
-        ["Luxury21"] = "熏香", ["Luxury22"] = "瓷器", ["Luxury23"] = "珍珠", ["Luxury24"] = "黄金",
-        ["Luxury25"] = "宝石", ["Luxury26"] = "龙涎香", ["Luxury27"] = "莎草纸", ["Luxury28"] = "铅",
-        ["Luxury29"] = "水银", ["Luxury30"] = "白银",
-        ["Salt"] = "盐", ["Sage"] = "鼠尾草", ["Coffee"] = "咖啡", ["Tea"] = "茶", ["Saffron"] = "藏红花",
-        ["Dye"] = "染料", ["Ebony"] = "黑檀木", ["Marble"] = "大理石", ["Obsidian"] = "黑曜石",
-        ["Silk"] = "丝绸", ["Incense"] = "熏香", ["Porcelain"] = "瓷器", ["Pearls"] = "珍珠",
-        ["Gold"] = "黄金", ["Gemstones"] = "宝石", ["Ambergris"] = "龙涎香", ["Papyrus"] = "莎草纸",
-        ["Lead"] = "铅", ["Mercury"] = "水银", ["Silver"] = "白银"
-    };
-
-    private static readonly Dictionary<string, string> DiploStateZh = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Unknown"] = "未建交",
-        ["PartialyKnown"] = "初触",
-        ["PartiallyKnown"] = "初触",
-        ["Peace"] = "和平",
-        ["Peaceful"] = "和平",
-        ["NonAggression"] = "互不侵犯",
-        ["Alliance"] = "同盟",
-        ["War"] = "战争",
-        ["Vassal"] = "附庸",
-        ["Liege"] = "宗主"
-    };
-
-    private static readonly Dictionary<string, string> AgreementZh = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["OpenBorder"] = "开放边境",
-        ["OpenBorders"] = "开放边境",
-        ["NonAggression"] = "互不侵犯",
-        ["NonAggressionPact"] = "互不侵犯",
-        ["AllResourceTrade"] = "全面通商",
-        ["TradeAllResources"] = "全面通商",
-        ["LuxuryTrade"] = "奢侈贸易",
-        ["TradeLuxuries"] = "奢侈贸易",
-        ["StrategicTrade"] = "战略贸易",
-        ["TradeStrategics"] = "战略贸易",
-        ["ShareMaps"] = "共享地图",
-        ["FreeTrade"] = "自由贸易",
-        ["CulturalAgreement"] = "文化协议",
-        ["ScientificAgreement"] = "科研协议",
-        ["ShareStealthOperation"] = "情报共享"
+        ["OpenBorder"] = "Open borders",
+        ["OpenBorders"] = "Open borders",
+        ["NonAggression"] = "Non-aggression",
+        ["NonAggressionPact"] = "Non-aggression",
+        ["AllResourceTrade"] = "All-resource trade",
+        ["TradeAllResources"] = "All-resource trade",
+        ["LuxuryTrade"] = "Luxury trade",
+        ["TradeLuxuries"] = "Luxury trade",
+        ["StrategicTrade"] = "Strategic trade",
+        ["TradeStrategics"] = "Strategic trade",
+        ["ShareMaps"] = "Share maps",
+        ["FreeTrade"] = "Free trade",
+        ["CulturalAgreement"] = "Cultural agreement",
+        ["ScientificAgreement"] = "Scientific agreement",
+        ["ShareStealthOperation"] = "Intelligence sharing"
     };
 
     // High-level diplomatic treaties worth showing as milestone badges (skip low-level engine flags!)

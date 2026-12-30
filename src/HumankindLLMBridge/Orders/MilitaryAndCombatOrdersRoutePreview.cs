@@ -565,6 +565,8 @@ namespace HumankindLLMBridge
                     if (path.ResultStatus==PathResultStatus.Unset && status=="Completed" &&
                         request.AcceptDirectTransition && request.ForcedPenultimateStep==WorldPosition.Invalid &&
                         path.StepCount==1 && copy.Steps[0].IsExplored)copy.AStarResultStatus=path.ResultStatus.ToString();
+                    // Discard a conflicting projection before publishing any steps or status.
+                    if (options.ForcedPenultimateTile.HasValue && !RouteDisclosure.Bound(input,copy))return false;
                 }
                 if (!ReferenceEquals(gameSnap,AISnapshots.Game) || gameSnap.SandboxFrame!=frame ||
                     !SnapshotSyncHook.MatchesLoad(input.LoadId) || !VisibleRouteTile(viewer,armyTile) ||

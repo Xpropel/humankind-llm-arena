@@ -50,7 +50,7 @@ public static partial class CoverageGatePort
 
     private static readonly string[] DiagColumns =
     {
-        "含数值零的帧数", "含数值负一的帧数", "含空数组的帧数", "非空标量取值种数下限（最多计二）"
+        "FramesWithZero", "FramesWithMinusOne", "FramesWithEmptyArray", "DistinctNonNullScalarsCappedAt2"
     };
 
     internal static CsvTierDiag ReadOptionalTierDiag(Dictionary<string, string> r, int totalFrames, int nn)

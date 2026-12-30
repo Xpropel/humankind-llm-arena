@@ -189,8 +189,8 @@ public static partial class ScenarioCliDispatch
             ScenarioJson.WriteJsonNew(idxVerified, BuildIndex(sha, verified: true, fp: fp));
             string htmlOut = Path.Combine(tmp, "editor.html");
             ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxUnverified, "--out", htmlOut }, repoRoot) == 0 && File.Exists(htmlOut), "studio build");
-            ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxVerified, "--out", Path.Combine(tmp, "branch.html"), "--branch", "分支A", idxVerified, "--watch-file", "replay-1.html" }, repoRoot) == 0, "studio --branch + valid watch-file");
-            ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxVerified, "--out", Path.Combine(tmp, "dup.html"), "--branch", "原局", idxVerified }, repoRoot) == 2, "studio duplicate branch label rejected");
+            ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxVerified, "--out", Path.Combine(tmp, "branch.html"), "--branch", "Branch A", idxVerified, "--watch-file", "replay-1.html" }, repoRoot) == 0, "studio --branch + valid watch-file");
+            ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxVerified, "--out", Path.Combine(tmp, "dup.html"), "--branch", "Original", idxVerified }, repoRoot) == 2, "studio duplicate branch label rejected");
             ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxVerified, "--out", Path.Combine(tmp, "badw1.html"), "--watch-file", "bad!name.html" }, repoRoot) == 2, "studio watch-file regex rejects punctuation");
             ScenarioJson.Check(RunSubcommand("studio", new[] { "--index", idxUnverified, "--out", Path.Combine(tmp, "badw2.html"), "--watch-file", "replay.html" }, repoRoot) == 2, "studio watch-file requires seriesKey");
 

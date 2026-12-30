@@ -733,11 +733,11 @@ public static class Round28OrchestratorAndPlatform20Tests
                 var safeTail = svcType.GetMethod("SafeReadTailChars", BindingFlags.NonPublic | BindingFlags.Static)!;
                 string bigFile = Path.Combine(tempRoot, "big.log");
                 var sb = new StringBuilder(600_000);
-                for (int i = 0; i < 40_000; i++) sb.Append("中文日志ABC12345\n");
+                for (int i = 0; i < 40_000; i++) sb.Append("\u4E2D\u6587\u65E5\u5FD7ABC12345\n");
                 sb.Append("TAIL_MARKER_R28_END");
                 File.WriteAllText(bigFile, sb.ToString(), new UTF8Encoding(false));
                 string tail = (string)safeTail.Invoke(null, new object[] { bigFile, 64 })!;
-                Assert(tail.StartsWith("...(前略)...\n", StringComparison.Ordinal) &&
+                Assert(tail.StartsWith("[Earlier text omitted]\n", StringComparison.Ordinal) &&
                        tail.EndsWith("TAIL_MARKER_R28_END", StringComparison.Ordinal) &&
                        !tail.Contains('\uFFFD'),
                     $"SafeReadTailChars must seek cleanly without UTF-8 replacement chars: {tail}");

@@ -61,7 +61,7 @@ namespace HumankindLLMBridge
                         return Fail(actionId,actionType,"Choose an owned army and a currently visible settlement site.");
                     if (key=="found_outpost")
                     {
-                        StrictInput.Forbid(p,"maxTurns");
+                        StrictInput.ForbidRoute(p);
                         Order direct=convertToCity
                             ? (Order)new OrderArmyConvertToCity { ArmyGUID=new SimulationEntityGUID(armyGuid) }
                             : new OrderArmySettle { ArmyGUID=new SimulationEntityGUID(armyGuid) };

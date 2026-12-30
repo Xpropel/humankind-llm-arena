@@ -15,12 +15,7 @@ public static class VerifyPlayerCampaignPort
 {
     private const string CampaignMode = "--player-campaign";
     private static readonly string[] IdKeys = { "Host", "Bridge", "Contracts", "Simulation", "Client", "ManualsSha256" };
-    private static readonly Dictionary<string, string> ModeLabels = new(StringComparer.Ordinal)
-    {
-        [CampaignMode] = "实机玩家逐回合（存活受控席）", ["--player-trial"] = "实机玩家试验（起止帧）",
-        ["--battle-phases"] = "实机战斗阶段（仅覆盖）", ["--scenarios"] = "实机受控场景（仅覆盖）",
-        ["--openings"] = "实机独立重载（仅覆盖）", ["--live"] = "实机", ["--journey"] = "实机连续观察（同一实例）"
-    };
+    private static readonly IReadOnlyDictionary<string, string> ModeLabels = AuditReportLabels.Modes;
 
     public static int RunSelfTest(string repoRoot)
     {
@@ -84,11 +79,12 @@ public static class VerifyPlayerCampaignPort
                 ("Fields", 3), ("Frames", 8), ("Sha256", sha),
                 ("Build", Obj(IdKeys.Select(k => (k, (object?)new string('a', k == "ManualsSha256" ? 64 : 32))).ToArray())),
                 ("FrameKeys", new JsonArray(Enumerable.Range(1, 8).Select(n => (JsonNode)JsonValue.Create(n.ToString("x64"))!).ToArray())));
-            string WriteCsv(int pairs = 5, int changed = 5, int empChanges = 0, int alive = 8)
+            string WriteCsv(int pairs = 5, int changed = 5, int empChanges = 0, int alive = 8, bool archived = false, bool wrongLanguage = false)
             {
                 var sb = new StringBuilder();
-                sb.Append("类型,属性,出现帧数,非空帧数含真零和假,非空且非零样例帧数,样本来源,样本总帧数,同席同对象相邻回合可比对数,值变化次数\r\n");
-                string label = ModeLabels[CampaignMode];
+                sb.Append(archived ? string.Join(",", new[] { 1, 2, 8, 19, 9, 20, 7, 16, 17 }.Select(i => AuditReportLabels.LegacyFields[i]))
+                    : "Model,Field,SeenFrames,NonNullFramesIncludingZeroAndFalse,NonNullNonzeroFrames,SampleSource,SampleFrames,ComparableAdjacentSeatObjectPairs,Changes").Append("\r\n");
+                string label = archived != wrongLanguage ? AuditReportLabels.LegacyMode(CampaignMode) : ModeLabels[CampaignMode];
                 sb.Append($"TurnMetaAndVictoryState,Turn,8,8,0,{label},8,{pairs},{changed}\r\n");
                 sb.Append($"TurnMetaAndVictoryState,EmpireIndex,8,8,0,{label},8,{pairs},{empChanges}\r\n");
                 sb.Append($"TurnMetaAndVictoryState,IsAlive,8,{alive},0,{label},8,{pairs},0\r\n");
@@ -157,6 +153,10 @@ public static class VerifyPlayerCampaignPort
                 var m2 = BaseMeta(badSha);
                 ExpectFail(() => CheckScope(m2, BaseScope()), $"bad csv counts {pairs},{chg},{emp},{alive}");
             }
+            var prior = CheckScope(BaseMeta(WriteCsv(archived: true)), BaseScope());
+            if (prior.Rows[("TurnMetaAndVictoryState", "Turn")] != (8, 5, 5)) throw new InvalidOperationException("Archived counters changed.");
+            passed++;
+            ExpectFail(() => CheckScope(BaseMeta(WriteCsv(archived: true, wrongLanguage: true)), BaseScope()), "mixed campaign labels");
             Console.WriteLine($"VerifyPlayerCampaignPort scope gate self-test passed {passed} checks.");
         }
         finally { try { Directory.Delete(temp, recursive: true); } catch (Exception ex) { Console.Error.WriteLine("Cleanup warning: " + ex.Message); } }
@@ -384,6 +384,7 @@ public static class VerifyPlayerCampaignPort
         string csvText = DecodeStrictCsvText(rawCsv);
         var csv = VerifyRecordingPort.ParseCsvRows(csvText);
         if (csv.Count < 2) throw new InvalidDataException("Empty CSV.");
+        if (AuditReportLabels.NormalizeColumns(csv[0])) modeLabel = AuditReportLabels.LegacyMode(mode);
         var idx = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int c = 0; c < csv[0].Length; c++)
             if (!idx.TryAdd(csv[0][c], c)) throw new InvalidDataException("Duplicate CSV header.");
@@ -392,11 +393,11 @@ public static class VerifyPlayerCampaignPort
         {
             var r = csv[i];
             if (r.Length == 1 && r[0].Length == 0) throw new InvalidDataException("Blank CSV row.");
-            string m = r[idx["类型"]], f = r[idx["属性"]];
+            string m = r[idx["Model"]], f = r[idx["Field"]];
             if (m.Length == 0 || f.Length == 0 || rows.ContainsKey((m, f))) throw new InvalidDataException("Empty or repeated field identity.");
-            int seen = int.Parse(r[idx["出现帧数"]]), nn = int.Parse(r[idx["非空帧数含真零和假"]]), nz = int.Parse(r[idx["非空且非零样例帧数"]]);
-            int tot = int.Parse(r[idx["样本总帧数"]]), pairs = int.Parse(r[idx["同席同对象相邻回合可比对数"]]), chg = int.Parse(r[idx["值变化次数"]]);
-            if (r[idx["样本来源"]] != modeLabel || tot != n || nz < 0 || nz > nn || nn > seen || seen > n || chg < 0 || chg > pairs || (nn == 0 && pairs != 0) ||
+            int seen = int.Parse(r[idx["SeenFrames"]]), nn = int.Parse(r[idx["NonNullFramesIncludingZeroAndFalse"]]), nz = int.Parse(r[idx["NonNullNonzeroFrames"]]);
+            int tot = int.Parse(r[idx["SampleFrames"]]), pairs = int.Parse(r[idx["ComparableAdjacentSeatObjectPairs"]]), chg = int.Parse(r[idx["Changes"]]);
+            if (r[idx["SampleSource"]] != modeLabel || tot != n || nz < 0 || nz > nn || nn > seen || seen > n || chg < 0 || chg > pairs || (nn == 0 && pairs != 0) ||
                 ((mode != "--live" && mode != "--journey" && mode != "--player-trial" && mode != CampaignMode) && pairs != 0) ||
                 (camp != null && pairs != 0 && (GetInt(camp, "AdjacentSeatTurns") <= 0 || nn < 2)))
                 throw new InvalidDataException("Inconsistent evidence counters.");

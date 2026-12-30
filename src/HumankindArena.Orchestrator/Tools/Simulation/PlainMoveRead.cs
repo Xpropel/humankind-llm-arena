@@ -37,12 +37,30 @@ internal sealed record PlainMoveRead(string Game,string Load,string Version,int 
     internal string Hint(ToolSessionContext ctx,EmpireCompleteHumanView v,string toolId,
         GameActionCommandDto cmd,GameActionResultDto r)
     {
-        if (r is not {ActionType:"move_army",OrderResponse:"PlayerPathUnavailable",Succeeded:false,IsTimeout:false,
-            OutcomeKind:OrderOutcomeKind.Failed,PostOrderResponse:null,PostOrderResponseValue:null,PathResultStatus:null,
-            SubmittedTargetTile:null,ValidationFrame:null,Message:"A complete player route could not be confirmed. No order sent."} ||
+        bool adjacent=r is {PathResultStatus:"Fail",
+            Message:"Direct adjacent step failed with native PathResultStatus=Fail (0 steps returned). No order sent."};
+        if (!adjacent && r is not {PathResultStatus:null,Message:"A complete player route could not be confirmed. No order sent."} ||
+            r is not {ActionType:"move_army",OrderResponse:"PlayerPathUnavailable",Succeeded:false,IsTimeout:false,
+            OutcomeKind:OrderOutcomeKind.Failed,PostOrderResponse:null,PostOrderResponseValue:null,
+            SubmittedTargetTile:null,ValidationFrame:null} ||
             r.ActionId!=Action || !string.IsNullOrEmpty(r.OrderType) || !string.IsNullOrEmpty(r.FailureCode) ||
             !string.IsNullOrEmpty(r.ValidationStatus) || r.EngineFailureFlags is {Count:>0} ||
             r.ValidationReadings is {Count:>0} || Capture(ctx,v,toolId,cmd)!=this)return "";
+        if(adjacent){
+            // The receipt reports one particular failure. Identify the frozen input, never a
+            // refreshed position, a hidden obstacle or the outcome of a different search.
+            if(Turns!=1 || Version!="0.6.20" || Round<=0 || Captured.Offset!=TimeSpan.Zero ||
+               ctx.AfterReady || ctx.ReplyOnlyGuidance || ctx.LastRefreshFailed || ctx.NeedsFreshViewBeforeNextMutation ||
+               v.Meta.IsReady!=false || v.Meta.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+               r.SubmittedVisibleSettlement!=null || !string.IsNullOrEmpty(r.SubmittedTargetKind) ||
+               !string.IsNullOrEmpty(r.EngagementReceipt) || !string.IsNullOrEmpty(r.VerificationMessage) ||
+               FieldIdentity.Army(v,Army) is not {IsAutoExplore:false,GoToDestinationTileIndex:null,GoToDestinationTurn:null,
+                   OwnCondition.HasGoToAction:false} a || a.NativeBattleIndex>=0 ||
+               v.Military.VisibleForeignArmies.Any(x=>x.TileIndex==Tile) ||
+               HumankindArena.CliHost.LiveMapDatabase.EstimateWrappedHexDistance(
+                   Origin%Width,Origin/Width,Tile%Width,Tile/Width,Width,Wrap)!=1)return "";
+            return FormattableString.Invariant($" Own army {Army} at ({Origin%Width},{Origin/Width}) on input F{Frame}. This failed step does not establish whether a detour is possible.");
+        }
         string note=FormattableString.Invariant($" Optional read-only map_route(armyId=\"{Army}\",x={Tile%Width},y={Tile/Width},maxTurns={Turns}) searches only current live sight. It cannot authorize a move.");
         if(ctx.AfterReady || ctx.LastRefreshFailed || ctx.NeedsFreshViewBeforeNextMutation || Round<=0 ||
            !HasBorderContext(v))return note;

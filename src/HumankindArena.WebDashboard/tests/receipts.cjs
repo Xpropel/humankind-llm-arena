@@ -23,7 +23,7 @@ const {chromium}=require("playwright-core"),a=require("node:assert/strict"),fs=r
         await p.waitForFunction(()=>document.querySelector("#stage").getAttribute("aria-busy")==="false" &&
             document.querySelector("#notice").hidden && document.querySelector("#mapLabel").innerText);
         const jump=async(t,test)=>{
-            const id=await el("#source option").evaluateAll((opts,label)=>opts.find(x=>x.innerText.includes("主线"))?.value||
+            const id=await el("#source option").evaluateAll((opts,label)=>opts.find(x=>x.innerText.includes("\u4e3b\u7ebf"))?.value||
                 opts.find(x=>x.innerText.includes(label))?.value,test);
             a(id,test);
             if(await el("#source").inputValue()!==id){
@@ -40,27 +40,27 @@ const {chromium}=require("playwright-core"),a=require("node:assert/strict"),fs=r
         await jump(237,"Test-badges");
         await el('[data-pane="status"]').click();a.equal(await el(".badges").count(),3);
         await seat(237,"e1");a.equal(await el(".badges").count(),1);
-        a.match(await panel(),/盗贼 3 级 · 余 7 回合/);a.doesNotMatch(await panel(),/商人 2 级/);
+        a.match(await panel(),/Thief · Level 3 · Turns left: 7/);a.doesNotMatch(await panel(),/Merchant · Level 2/);
         await seat(237,"god");await jump(273,"Test-marker");
         await seat(273,"e1");await el('[data-pane="combat"]').click();
-        a.equal(await el("#panel .battle").count(),1);a.match(await panel(),/围城/);
-        a.doesNotMatch(await panel(),/民兵疲劳|预备队|已部署单位|围城态势/);
+        a.equal(await el("#panel .battle").count(),1);a.match(await panel(),/Siege/);
+        a.doesNotMatch(await panel(),/Militia fatigue|Reserves|Deployed units|Siege status/);
         await seat(273,"god");await jump(300,"Test-fundAS");
         const inspect=async(t,n)=>{
             await seat(t,"e1");
             await el('[data-pane="economy"]').click();
             const detail=el("#panel .receipts");a.equal(await detail.count(),1);
             if(!await detail.evaluate(x=>x.open))await detail.locator("summary").click();
-            const card=el(".receipt").filter({hasText:"铜"}).first();
+            const card=el(".receipt").filter({hasText:"Copper"}).first();
             await card.scrollIntoViewIfNeeded();
-            a((await card.innerText()).includes("已购 13　到货 "+n));
+            a((await card.innerText()).includes("Purchased 13 · Delivered "+n));
             await shot("supply"+t);
         };
         await inspect(300,13);await seat(300,"god");
         await jump(356,"Test-shortAS");await inspect(356,6);
-        const copper=el(".receipt").filter({hasText:"铜"}).first();
-        a.match(await copper.innerText(),/外来 11/);a.match(await copper.innerText(),/共享许可 5/);
-        await seat(356,"e3");a.doesNotMatch(await panel(),/已购 13　到货 6/);
+        const copper=el(".receipt").filter({hasText:"Copper"}).first();
+        a.match(await copper.innerText(),/Foreign 11/);a.match(await copper.innerText(),/Shared licenses 5/);
+        await seat(356,"e3");a.doesNotMatch(await panel(),/Purchased 13 · Delivered 6/);
         a.deepEqual(errors,[]);
         console.log("Badge timers, observer-local siege and paid vs shared receipts verified at T237/273/300/356");
     }finally{await browser.close();}

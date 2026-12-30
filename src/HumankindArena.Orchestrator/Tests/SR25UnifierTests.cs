@@ -18,7 +18,7 @@ namespace HumankindArena.Orchestrator
     {
         private const int MaxPortLines = 500;
         private const int MaxTestLines = 1000;
-        private const string ExpectedCsRuleHash = "14393281959fe4d8e4abe26e9b24dcd747fc22379029f225b7e02bc6ad0dcc90";
+        private const string ExpectedCsRuleHash = "a1c2051feef99602ee7afb241e69b0e346aa5a379e78e0fcf273646de5f35993";
         private const string LegacyPyRuleHash = "2b7a89447e943a5bf5b70dccf30ae4f20879b24c70ea591da704a207c6090da4";
         private const string LegacyPyReviewHash = "401d14139f1fa899928e6a722d4dce5fbbf67e2769eb1e6e9c5574d858b30495";
         private const string ExpectedManifestHash = "058a5a57914f6e9e932c8e2d79fe63eb22cdf2c802ed5063564e117e86afddcf";

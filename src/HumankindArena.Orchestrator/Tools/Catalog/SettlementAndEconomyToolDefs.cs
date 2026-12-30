@@ -54,14 +54,14 @@ public static partial class TurnToolCatalog
 
             // Native source: Amplitude.Mercury.Simulation.Construction/BuyOutType (None=0, Money=1, Influence=2, Population=4, Any=7); narrowed per call.
             Make("city_buyout", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 8, "", "",
-                "Supply index=0 or item. Queue buys only the current construction. Recheck a new head next response. Direct available=true, exact item (+x,y for sites). See cities id:buyout.",
+                "Supply index=0 or item (only the current construction). Recheck a new head next response. Buy direct (cities id:buyout) via available=true, exact item (+x,y for sites).",
                 new()
                 {
                     ["cityId"] = Prop("string", "cityId."),
                     ["mode"] = PropEnum("string", "Currency.", new[] { "money", "pop", "influence" }),
                     ["available"] = Prop("boolean", "true needs item. Omit for queue. Affordable districts need an unqueued site."),
-                    ["index"] = Prop("integer", "Use 0 for the queue head."),
-                    ["item"] = Prop("string", "Required without index. Match [0] uniquely. Check flags."),
+                    ["index"] = Prop("integer", "0 for queue head. Omit if direct."),
+                    ["item"] = Prop("string", "Required without index. Match [0] uniquely if queued."),
                     ["x"] = Prop("integer", "Hex x (with y)."),
                     ["y"] = Prop("integer", "Hex y (with x).")
                 },

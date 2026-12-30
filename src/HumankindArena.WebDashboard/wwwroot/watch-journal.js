@@ -49,9 +49,9 @@ function watchRound(b){
 }
 function watchPhase(b,label){
     const r=watchRound(b);
-    if(r==null)return label(b.state)||"阶段未记录";
-    return "第 "+r+" 轮"+(b.maximum>0?" / "+b.maximum:"")+
-        (b.state==="ContenderRoundAcknowledge"?" · 等待确认":"");
+    if(r==null)return label(b.state)||"Phase unrecorded";
+    return "Round "+r+(b.maximum>0?" / "+b.maximum:"")+
+        (b.state==="ContenderRoundAcknowledge"?" · Awaiting confirmation":"");
 }
 function reportChanges(v,p,phase,percent){
     const out=[];
@@ -62,41 +62,41 @@ function reportChanges(v,p,phase,percent){
         const same=q=>q.at===b.at&&((q.a===b.a&&q.b===b.b)||
             (b.siege&&q.siege&&q.b===b.a&&q.a===b.b));
         const old=p.battles.filter(same);
-        if(old.length===0){out.push("新观察到交战");continue;}
+        if(old.length===0){out.push("Battle first seen");continue;}
         if(old.length!==1||v.battles.filter(same).length!==1)continue;
         const prev=old[0];
         if(!prev.participant||!b.participant)continue;
-        if(b.a!==prev.a&&watchContest(b)&&watchContest(prev))out.push("E"+b.a+" 转为战术进攻方");
+        if(b.a!==prev.a&&watchContest(b)&&watchContest(prev))out.push("E"+b.a+" became the tactical attacker");
         if(b.state!==prev.state||watchRound(b)!==watchRound(prev))out.push(phase(prev)+" → "+phase(b));
-        if(watchActor(b)!=null&&watchActor(prev)!==watchActor(b))out.push("E"+b.playing+" 获得行动权");
+        if(watchActor(b)!=null&&watchActor(prev)!==watchActor(b))out.push("E"+b.playing+" can now act");
         if(deploymentCount(b)!==deploymentCount(prev))
-            out.push((historicalRoster.has(b)||historicalRoster.has(prev)?"部署记录 ":"可见部署 ")+
+            out.push((historicalRoster.has(b)||historicalRoster.has(prev)?"Recorded deployment ":"Visible deployment ")+
                 deploymentCount(prev)+" → "+deploymentCount(b));
         for(const side of b.sides||[]){
             const before=prev.sides?.find(s=>s.seat===side.seat);
             if(!before)continue;
-            if(before.deployment===false&&side.deployment===true)out.push("E"+side.seat+" 确认部署");
+            if(before.deployment===false&&side.deployment===true)out.push("E"+side.seat+" confirmed deployment");
             if(Number.isFinite(before.reserves)&&Number.isFinite(side.reserves)&&before.reserves!==side.reserves)
-                out.push("E"+side.seat+" 预备队 "+before.reserves+" → "+side.reserves);
+                out.push("E"+side.seat+" reserves "+before.reserves+" → "+side.reserves);
         }
         for(const wall of b.walls){
             const old=prev.walls.find(x=>x.at===wall.at&&x.seat===wall.seat);
             if(!Number.isFinite(old?.health)||!Number.isFinite(wall.health)||old.health===wall.health)continue;
-            out.push("工事 "+(wall.at%v.width)+","+Math.floor(wall.at/v.width)+" · "+percent(old.health)+" → "+percent(wall.health));
+            out.push("Fortification "+(wall.at%v.width)+","+Math.floor(wall.at/v.width)+" · "+percent(old.health)+" → "+percent(wall.health));
         }
         for(const point of b.points||[]){
             const old=prev.points?.find(p=>p.at===point.at);
             if(!Number.isInteger(old?.holder)||!Number.isInteger(point.holder)||old.holder===point.holder)continue;
-            const mark=i=>i<0?"中立":"E"+i;
-            out.push("占领点 "+mark(old.holder)+" → "+mark(point.holder));
+            const mark=i=>i<0?"Neutral":"E"+i;
+            out.push("Capture point "+mark(old.holder)+" → "+mark(point.holder));
         }
     }
     for(const c of v.cities){
         const old=p.cities.find(x=>x.at===c.at&&x.name===c.name);
         if(!old)continue;
         if(old.seat!==c.seat)out.push(c.name+" · E"+old.seat+" → E"+c.seat);
-        else if(old.occupied===false&&c.occupied===true)out.push(c.name+" 进入占领状态");
-        else if(old.occupied===true&&c.occupied===false)out.push(c.name+" 解除占领");
+        else if(old.occupied===false&&c.occupied===true)out.push(c.name+" came under occupation");
+        else if(old.occupied===true&&c.occupied===false)out.push(c.name+" is no longer occupied");
     }
     return out;
 }
@@ -113,7 +113,7 @@ function installWatchJournal(env){
         work?.abort();work=null;rows=[];
         list.replaceChildren();hint.textContent="";
         $("journalRange").textContent=$("journalNote").textContent="";
-        $("journalTitle").textContent="战报";
+        $("journalTitle").textContent="Journal";
     }
     function reset(){
         wasLive=false;
@@ -142,14 +142,14 @@ function installWatchJournal(env){
             const [turn,frame]=tag.split(" · ");
             const left=div("reportStamp",bold(frame||turn));
             if(frame)left.append(small(turn));
-            if(selected)left.append(small("当前"));
+            if(selected)left.append(small("Current"));
             const info=div("reportBody",bold(heading));
             if(subtitle)info.append(small(subtitle));
-            if(events?.length)info.append(span(events.join("　·　"),"reportDelta"));
+            if(events?.length)info.append(span(events.join(" · "),"reportDelta"));
             if(orders)info.append(small(orders,"reportOrder"));
             q.append(left,info,span(missing?"":"›","reportChevron"));nodes.push(q);
         }
-        if(!nodes.length)nodes.push(el("p","本页没有符合条件的记录。","empty"));
+        if(!nodes.length)nodes.push(el("p","No matching records on this page.","empty"));
         list.replaceChildren(...nodes);
         list.scrollTop=0;
         const active=list.querySelector('[aria-current="true"]');
@@ -163,17 +163,17 @@ function installWatchJournal(env){
         const titles=[],facts=[];
         for(const b of v.battles){
             const city=v.cities.find(c=>c.at===b.at);
-            const title=city?.name||(b.at==null?"位置未记录":(b.at%v.width)+","+Math.floor(b.at/v.width));
+            const title=city?.name||(b.at==null?"Location unrecorded":(b.at%v.width)+","+Math.floor(b.at/v.width));
             const actor=watchActor(b);
-            titles.push(title+" · "+phase(b)+(actor!=null?" · E"+actor+" 行动":""));
+            titles.push(title+" · "+phase(b)+(actor!=null?" · E"+actor+" to act":""));
             if(!b.participant)continue;
             const stages=[...new Set((b.sides||[]).map(x=>x.siege).filter(q=>q&&!q.fromFallback)
-                .map(q=>({Sortie:"出城迎战",Assault:"强攻"})[q.stage]).filter(Boolean))];
+                .map(q=>({Sortie:"Sortie",Assault:"Assault"})[q.stage]).filter(Boolean))];
             if(stages.length===1)facts.push(stages[0]);
-            if(watchContest(b))facts.push("攻 E"+b.a+" / 守 E"+b.b);
+            if(watchContest(b))facts.push("Atk E"+b.a+" / Def E"+b.b);
             if(deploymentCount(b)){
                 const n=watchDeployment(b);
-                facts.push((historicalRoster.has(b)?"部署记录 ":"可见部署 ")+n.attack+" / "+n.defense+(n.other?" · 未分组 "+n.other:""));
+                facts.push((historicalRoster.has(b)?"Recorded deployment ":"Visible deployment ")+n.attack+" / "+n.defense+(n.other?" · Ungrouped "+n.other:""));
             }
         }
         const ops=v.activity.filter(t=>t.outcome!=="notice");
@@ -182,8 +182,8 @@ function installWatchJournal(env){
         // Snapshots repeat the tail of the log. Never sum those entries across frames.
         const latest=ops[0],changed=old&&latest&&(key(latest)!==key(old[0])||ops.length>old.length);
         const timed=state.match.live||state.points[idx].frame!=null;
-        const orders=latest?(timed?"近期":"该回合记录")+" · E"+latest.seat+" "+actionLabel(latest):"";
-        return {idx,tag:stamp,heading:titles.join("　")||"本视角暂无可见交战",subtitle:facts.join("　·　"),
+        const orders=latest?(timed?"Recent":"This turn")+" · E"+latest.seat+" "+actionLabel(latest):"";
+        return {idx,tag:stamp,heading:titles.join(" ")||"No battles visible in this view",subtitle:facts.join(" · "),
             events:updates,combat:titles.length>0,orders,changes:updates.length>0||!!(timed&&changed)};
     }
     async function scan(first){
@@ -192,8 +192,8 @@ function installWatchJournal(env){
         const m=state.match,scope=state.scope,points=state.points;
         const end=Math.min(first+size,points.length);
         start=first;
-        $("journalTitle").textContent="战报 · "+(scope==="god"?"上帝视角":scope.toUpperCase()+" 视角");
-        $("journalNote").textContent=(m.live?"实时缓存":"回放")+" · 选择记录跳到对应画面。只比较相邻采样，部署减少也可能来自视野变化。";
+        $("journalTitle").textContent="Journal · "+(scope==="god"?"World view":scope.toUpperCase()+" view");
+        $("journalNote").textContent=(m.live?"Live history":"Replay")+" · Select an entry to jump to its frame. Only adjacent samples are compared. Fewer visible units can also reflect a change in visibility.";
         $("journalRange").textContent=(first+1)+"–"+end+" / "+points.length;
         $("journalBack").disabled=first===0;
         $("journalNext").disabled=end===points.length;
@@ -205,7 +205,7 @@ function installWatchJournal(env){
         for(let i=Math.max(0,first-1);i<end;i++){
             if(!valid())return;
             const p=points[i];
-            hint.textContent="正在核对第 "+(i+1)+" 个记录点…";
+            hint.textContent="Checking sample "+(i+1)+"…";
             try{
                 if(!available(p,scope))throw new Error();
                 const v=m.live?liveTrack.frames[i]:i===state.idx?state.frame:
@@ -219,14 +219,14 @@ function installWatchJournal(env){
                 previous=null;
                 if(i>=first){
                     unread++;
-                    pending.push({idx:i,tag:p.frame==null?"T"+p.turn:"F"+p.frame,missing:true,heading:"本视角无可核实记录"});
+                    pending.push({idx:i,tag:p.frame==null?"T"+p.turn:"F"+p.frame,missing:true,heading:"No verifiable record in this view"});
                 }
             }
         }
         if(!valid())return;
         rows=pending;
-        hint.textContent="已核对 "+(rows.length-unread)+" 个记录点"+(unread?" · "+unread+" 处缺失":"")+
-            "。工具记录可能跨帧重复，回合快照可能早于操作。";
+        hint.textContent="Samples checked: "+(rows.length-unread)+(unread?" · Missing: "+unread:"")+
+            ". Tool records may repeat across frames. Turn snapshots can precede actions.";
         draw();
     }
     function open(){

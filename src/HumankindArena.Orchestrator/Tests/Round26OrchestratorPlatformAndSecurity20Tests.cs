@@ -608,8 +608,8 @@ public static class Round26OrchestratorPlatformAndSecurity20Tests
             string appJsPath = Path.Combine(FindRepoRoot(), "src", "HumankindArena.WebDashboard", "wwwroot", "app.js");
             string appJs = File.ReadAllText(appJsPath);
             Assert(appJs.Contains("fetch('/api/runs?limit=100')", StringComparison.Ordinal) &&
-                   appJs.Contains("statusNorm === 'claimed' ? '已认领'", StringComparison.Ordinal),
-                "app.js must request /api/runs?limit=100 and label Claimed wonders as 已认领.");
+                   appJs.Contains("statusNorm === 'claimed' ? 'Claimed'", StringComparison.Ordinal),
+                "app.js must request /api/runs?limit=100 and label claimed wonders consistently.");
 
             string nodeScript = @"
 const fs = require('node:fs');
@@ -639,9 +639,9 @@ if (html.includes('onmouseover=') || html.includes('onclick=') || html.includes(
 const buyoutPop = api.summarizeToolOperation({ toolName: 'city_buyout', argumentsJson: JSON.stringify({ mode: 'pop' }) });
 const buyoutInf = api.summarizeToolOperation({ toolName: 'city_buyout', argumentsJson: JSON.stringify({ mode: 'influence' }) });
 const workers = api.summarizeToolOperation({ toolName: 'city_workers', argumentsJson: JSON.stringify({ job: 'food', toJob: 'science', delta: 2 }) });
-if (buyoutPop.chips[0]?.text !== '人口买断' || buyoutInf.chips[0]?.text !== '影响力买断')
+if (buyoutPop.chips[0]?.text !== 'Population buyout' || buyoutInf.chips[0]?.text !== 'Influence buyout')
   throw new Error('Buyout labels wrong: ' + JSON.stringify([buyoutPop, buyoutInf]));
-if (!workers.chips[0]?.text.includes('农夫') || !workers.chips[0]?.text.includes('学者') || !workers.chips[0]?.text.includes('2'))
+if (!workers.chips[0]?.text.includes('Farmers') || !workers.chips[0]?.text.includes('Researchers') || !workers.chips[0]?.text.includes('2'))
   throw new Error('city_workers label wrong: ' + JSON.stringify(workers));
 console.log('APPJS_OK');
 ";
@@ -771,8 +771,8 @@ console.log('APPJS_OK');
             }
         });
 
-        // R26-9 (C-P1 OverlayHud): Timeout -> PendingVerification, run-switch reset, >4MB skip, AllAiAutoPlay preserved, cache lock & 附属领土
-        run("R26-9 (OverlayHud): Timeout->PendingVerification (no v0.3.0), run-switch reset, >4MB non-stall, vision preserves AllAiAutoPlay, cache lock & 附属领土", () =>
+        // R26-9 (C-P1 OverlayHud): Timeout -> PendingVerification, run-switch reset, >4MB skip, AllAiAutoPlay preserved, cache lock & Attached territories
+        run("R26-9 (OverlayHud): Timeout->PendingVerification (no v0.3.0), run-switch reset, >4MB non-stall, vision preserves AllAiAutoPlay, cache lock & Attached territories", () =>
         {
             var hudAsm = LoadSiblingAssembly("HumankindArena.OverlayHud", "net8.0-windows", "HumankindArena.OverlayHud.dll");
             var fmtType = hudAsm.GetType("HumankindArena.OverlayHud.ActionSummaryFormatter")!;
@@ -787,16 +787,16 @@ console.log('APPJS_OK');
             var res = classify.Invoke(null, new object?[] { false, "Timeout" })!;
             object kindVal = res.GetType().GetField("Item1")!.GetValue(res)!;
             string labelVal = (string)res.GetType().GetField("Item2")!.GetValue(res)!;
-            Assert(kindVal.ToString() == "PendingVerification" && labelVal.Contains("待核验", StringComparison.Ordinal) && !labelVal.Contains("已下发", StringComparison.Ordinal),
-                $"Timeout must classify as PendingVerification (?待核验), got ({kindVal}, {labelVal}).");
+            Assert(kindVal.ToString() == "PendingVerification" && labelVal.Contains("? Unverified", StringComparison.Ordinal) && !labelVal.Contains("Dispatched", StringComparison.Ordinal),
+                $"Timeout must classify as PendingVerification (? Unverified), got ({kindVal}, {labelVal}).");
 
             var explain = fmtType.GetMethod("ExplainActionAuditDetail", BindingFlags.Public | BindingFlags.Static)!;
             string detail = (string)explain.Invoke(null, new object?[] { "move_army", null, false, "Timeout", "" })!;
-            Assert(detail.Contains("待核验", StringComparison.Ordinal) && !detail.Contains("v0.3.0", StringComparison.Ordinal) &&
-                   !detail.Contains("已实际消费", StringComparison.Ordinal),
+            Assert(detail.Contains("Unverified", StringComparison.Ordinal) && !detail.Contains("v0.3.0", StringComparison.Ordinal) &&
+                   !detail.Contains("actually spent", StringComparison.Ordinal),
                 $"ExplainActionAuditDetail must not claim v0.3.0 execution: {detail}");
 
-            // (b) EmpireInspectorService: cache lock + 附属领土 (not 附庸领土)
+            // (b) EmpireInspectorService: cache lock + Attached territories (not Vassal territories)
             Assert(inspType.GetField("_liveCacheLock", BindingFlags.NonPublic | BindingFlags.Instance) != null,
                 "EmpireInspectorService must synchronize live view cache with _liveCacheLock.");
             var buildState = inspType.GetMethod("BuildEmpireStateText", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -804,8 +804,8 @@ console.log('APPJS_OK');
             var view = BuildView(seat: 0, turn: 10, frame: 50);
             view.Settlements.Add(new SettlementCompleteState { SettlementGuid = 10UL, Name = "Cap", Status = "City", AttachedTerritoryIndices = new() { 1, 2 } });
             string stateText = (string)buildState.Invoke(null, new object?[] { 0, 10, view, Activator.CreateInstance(snapType)! })!;
-            Assert(stateText.Contains("附属领土:2", StringComparison.Ordinal) && !stateText.Contains("附庸领土", StringComparison.Ordinal),
-                "AttachedTerritoryIndices must render as 附属领土 (not 附庸领土).");
+            Assert(stateText.Contains("Attached territories: 2", StringComparison.Ordinal) && !stateText.Contains("Vassal territories", StringComparison.Ordinal),
+                "AttachedTerritoryIndices must render as Attached territories (not Vassal territories).");
 
             // (c) LiveArenaStateTracker: vision preserves AllAiAutoPlay, >4MB non-stall, run-switch resets metadata, retention caps
             string tempRoot = Path.Combine(Path.GetTempPath(), "hk_r26_hud_" + Guid.NewGuid().ToString("N")[..8]);

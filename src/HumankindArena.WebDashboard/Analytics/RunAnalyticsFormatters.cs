@@ -9,7 +9,7 @@ namespace HumankindArena.WebDashboard;
 internal sealed partial class RunAnalyticsIndexer
 {
     // ==================== FORMATTING & TRANSLATION HELPERS ====================
-    private static string ParseBuyoutItemZh(string diff)
+    private static string ParseBuyoutItem(string diff)
     {
         if (string.IsNullOrWhiteSpace(diff)) return "";
         // Format: Buyout completed in Carthage (`Research Quarter (`Extension_Base_Science`)`)! Paid=`1612.0` Money
@@ -18,77 +18,77 @@ internal sealed partial class RunAnalyticsIndexer
         {
             string rawItem = mItem.Groups[1].Value.Trim();
             string low = rawItem.ToLowerInvariant();
-            if (low.Contains("farmers quarter")) return "农业区";
-            if (low.Contains("makers quarter")) return "工业区";
-            if (low.Contains("market quarter")) return "商业区";
-            if (low.Contains("research quarter")) return "科研区";
-            if (low.Contains("commons quarter")) return "公共区";
-            if (low.Contains("garrison")) return "驻防要塞";
-            if (low.Contains("harbour") || low.Contains("harbor")) return "港口";
-            if (low.Contains("hamlet")) return "村镇";
-            if (low.Contains("artisans")) return "奢侈工坊";
-            if (WonderZh.TryGetValue(rawItem, out var wz)) return wz;
+            if (low.Contains("farmers quarter")) return "Farmers Quarter";
+            if (low.Contains("makers quarter")) return "Makers Quarter";
+            if (low.Contains("market quarter")) return "Market Quarter";
+            if (low.Contains("research quarter")) return "Research Quarter";
+            if (low.Contains("commons quarter")) return "Commons Quarter";
+            if (low.Contains("garrison")) return "Garrison";
+            if (low.Contains("harbour") || low.Contains("harbor")) return "Harbor";
+            if (low.Contains("hamlet")) return "Hamlet";
+            if (low.Contains("artisans")) return "Artisans Quarter";
+            if (WonderNames.TryGetValue(rawItem, out var wz)) return wz;
             return Shorten(rawItem, 12);
         }
         var mCity = Regex.Match(diff, @"completed in ([^!(`]+)", RegexOptions.IgnoreCase);
-        return mCity.Success ? mCity.Groups[1].Value.Trim() + "工程" : "";
+        return mCity.Success ? mCity.Groups[1].Value.Trim() + " project" : "";
     }
 
-    private static string FormatAffinityAbilityZh(string ab)
+    private static string FormatAffinityAbility(string ab)
     {
-        if (ab.Contains("science", StringComparison.OrdinalIgnoreCase)) return "开启集体思维(产转科)";
-        if (ab.Contains("industry", StringComparison.OrdinalIgnoreCase) || ab.Contains("builder", StringComparison.OrdinalIgnoreCase)) return "开启举国营造(科转产)";
-        if (ab.Contains("aesthete", StringComparison.OrdinalIgnoreCase) || ab.Contains("cultur", StringComparison.OrdinalIgnoreCase)) return "美学文化爆破";
-        if (ab.Contains("money", StringComparison.OrdinalIgnoreCase) || ab.Contains("merchant", StringComparison.OrdinalIgnoreCase)) return "商业亲和征税";
-        if (ab.Contains("agrarian", StringComparison.OrdinalIgnoreCase) || ab.Contains("food", StringComparison.OrdinalIgnoreCase)) return "农业移民征召";
-        if (ab.Contains("militarist", StringComparison.OrdinalIgnoreCase) || ab.Contains("iron", StringComparison.OrdinalIgnoreCase)) return "军事铁卫动员";
-        if (ab.Contains("expansionist", StringComparison.OrdinalIgnoreCase)) return "扩张强行兼并";
-        return $"亲和技能:{Shorten(ab, 10)}";
+        if (ab.Contains("science", StringComparison.OrdinalIgnoreCase)) return "Collective Minds (Industry to Science)";
+        if (ab.Contains("industry", StringComparison.OrdinalIgnoreCase) || ab.Contains("builder", StringComparison.OrdinalIgnoreCase)) return "Land Raiser (Science to Industry)";
+        if (ab.Contains("aesthete", StringComparison.OrdinalIgnoreCase) || ab.Contains("cultur", StringComparison.OrdinalIgnoreCase)) return "Cultural Blitz";
+        if (ab.Contains("money", StringComparison.OrdinalIgnoreCase) || ab.Contains("merchant", StringComparison.OrdinalIgnoreCase)) return "Merchant taxation";
+        if (ab.Contains("agrarian", StringComparison.OrdinalIgnoreCase) || ab.Contains("food", StringComparison.OrdinalIgnoreCase)) return "Agrarian migration";
+        if (ab.Contains("militarist", StringComparison.OrdinalIgnoreCase) || ab.Contains("iron", StringComparison.OrdinalIgnoreCase)) return "Iron Reserves";
+        if (ab.Contains("expansionist", StringComparison.OrdinalIgnoreCase)) return "Annex territory";
+        return $"Affinity · {Shorten(ab, 10)}";
     }
 
-    private static string ClassifyDistrictCategoryZh(string def)
+    private static string ClassifyDistrictCategory(string def)
     {
         string d = def.ToLowerInvariant();
-        if (d.Contains("wonder")) return "奇观";
-        if (d.Contains("holysite")) return "圣地";
-        if (d.Contains("base_money")) return "商业区";
-        if (d.Contains("base_science")) return "科研区";
-        if (d.Contains("base_industry")) return "工业区";
-        if (d.Contains("base_food")) return "农业区";
-        if (d.Contains("harbour") || d.Contains("harbor")) return "港口";
-        if (d.Contains("strategic") || d.Contains("luxury")) return "资源产区";
-        if (d.Contains("publicorder")) return "公共区";
-        if (d.Contains("military") || d.Contains("garrison")) return "驻防区";
-        if (d.Contains("citycenter") || d.Contains("administrative")) return "城心";
-        return "特色城区";
+        if (d.Contains("wonder")) return "Wonder";
+        if (d.Contains("holysite")) return "Holy Site";
+        if (d.Contains("base_money")) return "Market Quarter";
+        if (d.Contains("base_science")) return "Research Quarter";
+        if (d.Contains("base_industry")) return "Makers Quarter";
+        if (d.Contains("base_food")) return "Farmers Quarter";
+        if (d.Contains("harbour") || d.Contains("harbor")) return "Harbor";
+        if (d.Contains("strategic") || d.Contains("luxury")) return "Resource district";
+        if (d.Contains("publicorder")) return "Commons Quarter";
+        if (d.Contains("military") || d.Contains("garrison")) return "Garrison";
+        if (d.Contains("citycenter") || d.Contains("administrative")) return "City center";
+        return "Emblematic district";
     }
 
-    private static string FormatCivicTitleZh(string def, string fallback) =>
-        CivicTitleZh.TryGetValue(def, out var zh) ? zh : fallback;
+    private static string FormatCivicTitle(string def, string fallback) =>
+        CivicTitleNames.TryGetValue(def, out var label) ? label : fallback;
 
-    private static string FormatCivicChoiceZh(string choice, string fallback)
+    private static string FormatCivicChoice(string choice, string fallback)
     {
         string key = (choice ?? "").Trim();
-        if (CivicChoiceZh.TryGetValue(key, out var zh)) return zh;
+        if (CivicChoiceNames.TryGetValue(key, out var label)) return label;
         return string.IsNullOrEmpty(key) ? fallback : key;
     }
 
-    private static string FormatWonderZh(string raw) =>
-        WonderZh.TryGetValue((raw ?? "").Trim(), out var zh) ? zh : (raw ?? "");
+    private static string FormatWonder(string raw) =>
+        WonderNames.TryGetValue((raw ?? "").Trim(), out var label) ? label : (raw ?? "");
 
-    private static string FormatResourceZh(string raw) =>
-        ResourceZh.TryGetValue((raw ?? "").Trim(), out var zh) ? zh : (raw ?? "");
+    private static string FormatResource(string raw) =>
+        ResourceNames.TryGetValue((raw ?? "").Trim(), out var label) ? label : (raw ?? "");
 
-    private static string FormatTenetZh(string raw) =>
-        TenetZh.TryGetValue(raw, out var zh) ? zh : raw.Replace("ReligionTenet_", "");
+    private static string FormatTenet(string raw) =>
+        TenetNames.TryGetValue(raw, out var label) ? label : raw.Replace("ReligionTenet_", "");
 
-    private static string FormatOrientationZh(string orient, string axis, double val)
+    private static string FormatOrientation(string orient, string axis, double val)
     {
-        if (Math.Abs(val) < 1.5) return "温和中立";
-        if (axis.Contains("Economic", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "集体主义" : "个人主义";
-        if (axis.Contains("Geopolitic", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "本土主义" : "世界主义";
-        if (axis.Contains("Order", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "自由主义" : "权威主义";
-        if (axis.Contains("Social", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "传统主义" : "进步主义";
+        if (Math.Abs(val) < 1.5) return "Neutral";
+        if (axis.Contains("Economic", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "Collectivism" : "Individualism";
+        if (axis.Contains("Geopolitic", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "Homeland" : "World";
+        if (axis.Contains("Order", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "Liberty" : "Authority";
+        if (axis.Contains("Social", StringComparison.OrdinalIgnoreCase)) return val < 0 ? "Tradition" : "Progress";
         return orient;
     }
 
@@ -98,15 +98,15 @@ internal sealed partial class RunAnalyticsIndexer
         Dictionary<int, int> histFounders,
         Dictionary<int, EmpireAnalyticsSnap> emps)
     {
-        if (relIdx == 0) return "万物有灵";
-        if (relIdx == 1) return "国家无神论";
-        if (relIdx == 2) return "城邦崇拜";
+        if (relIdx == 0) return "Animism";
+        if (relIdx == 1) return "State Atheism";
+        if (relIdx == 2) return "City-state worship";
         if (rels.TryGetValue(relIdx, out var r) && r.AdoptedTenets.Any(x => x.Contains("Atheist", StringComparison.OrdinalIgnoreCase)))
-            return "国家无神论";
+            return "State Atheism";
         int fIdx = histFounders.TryGetValue(relIdx, out int hf) ? hf : (rels.TryGetValue(relIdx, out var r2) ? r2.FounderEmpireIndex : -1);
         if (fIdx >= 0 && emps.TryGetValue(fIdx, out var founder) && !string.IsNullOrWhiteSpace(founder.FactionName))
-            return $"{founder.FactionName}教派";
-        return $"教派 #{relIdx}";
+            return $"{founder.FactionName} faith";
+        return $"Faith #{relIdx}";
     }
 
     private static string NormalizeDiploState(string st)
@@ -122,11 +122,11 @@ internal sealed partial class RunAnalyticsIndexer
     private static string FormatEmpShort(Dictionary<int, EmpireAnalyticsSnap> emps, int idx) =>
         emps.TryGetValue(idx, out var e) && !string.IsNullOrWhiteSpace(e.FactionName) ? e.FactionName : $"E{idx}";
 
-    private static string FormatDiploStateZh(string st) =>
-        DiploStateZh.TryGetValue(st ?? "", out var zh) ? zh : (st ?? "未知");
+    private static string FormatDiploState(string st) =>
+        DiploStateNames.TryGetValue(st ?? "", out var label) ? label : (st ?? "Unknown");
 
-    private static string FormatAgreementZh(string agr) =>
-        AgreementZh.TryGetValue(agr ?? "", out var zh) ? zh : (agr ?? "");
+    private static string FormatAgreement(string agr) =>
+        AgreementNames.TryGetValue(agr ?? "", out var label) ? label : (agr ?? "");
 
     private static HashSet<string> ParseMajorAgreements(string raw)
     {

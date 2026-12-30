@@ -21,7 +21,7 @@ public static class ResultsPort
     private const long MaxSafeCount = 1L << 53;
     private static readonly string[] Flags = { "Failures", "Pending", "DegradedGate", "ProviderErrors" };
     private static readonly string[] StatKeys = { "Calls", "Tools", "Failures", "AppliedOrders", "PendingOrders", "RejectedOrders", "TacticalReplyCalls", "Retries", "MedianMs", "P95Ms" };
-    private static readonly Regex TitleRx = new(@"\A[\w ·（）()、与＋～-]{1,48}\z", RegexOptions.Compiled);
+    private static readonly Regex TitleRx = new(@"\A[\w ·\uFF08\uFF09()\u3001\u4E0E\uFF0B\uFF5E-]{1,48}\z", RegexOptions.Compiled);
     private static readonly Regex SecretRx = new(@"(?i)sk-|token|api.?key|authorization", RegexOptions.Compiled);
     private static readonly Regex WatchRx = new(@"\A[\w .()-]+\.html\z", RegexOptions.Compiled);
     private static readonly Regex ActionRx = new(@"\A[a-z][a-z0-9_]{1,63}\z", RegexOptions.Compiled);
@@ -30,16 +30,16 @@ public static class ResultsPort
 
     public static readonly Dictionary<string, string> Metrics = new(StringComparer.Ordinal)
     {
-        ["Money"] = "国库", ["MoneyNet"] = "每回合净收入", ["Fame"] = "名望",
-        ["ControlledPopulation"] = "常规管理城市人口", ["ControlledCities"] = "常规管理城市",
-        ["Armies"] = "军团", ["ArmyUnits"] = "军团单位", ["Aircraft"] = "飞机", ["Squadrons"] = "航空编队",
-        ["DirectWars"] = "直接战争", ["LinkedConflicts"] = "关联冲突", ["ActiveBattles"] = "参与战斗",
-        ["Occupied"] = "本国被占城市", ["Captured"] = "占领他国城市", ["SurrenderDrafts"] = "待拟投降条件",
-        ["IncomingTerms"] = "待答复条件", ["Influence"] = "影响力", ["ResearchNet"] = "每回合科研",
-        ["Technologies"] = "已完成科技", ["Era"] = "时代序号", ["Stars"] = "时代之星",
-        ["Queued"] = "生产队列项目", ["AvailableUnitEntries"] = "各城可生产单位选项合计",
-        ["CityCapUsed"] = "占用城市上限", ["DeficitEndings"] = "连续赤字回合",
-        ["DebtStability"] = "负债稳定度条目合计", ["Alive"] = "存活标记"
+        ["Money"] = "Treasury", ["MoneyNet"] = "Net Money per turn", ["Fame"] = "Fame",
+        ["ControlledPopulation"] = "Controlled city population", ["ControlledCities"] = "Controlled cities",
+        ["Armies"] = "Armies", ["ArmyUnits"] = "Army units", ["Aircraft"] = "Aircraft", ["Squadrons"] = "Squadrons",
+        ["DirectWars"] = "Direct wars", ["LinkedConflicts"] = "Linked conflicts", ["ActiveBattles"] = "Active battles",
+        ["Occupied"] = "Occupied own cities", ["Captured"] = "Captured foreign cities", ["SurrenderDrafts"] = "Surrender drafts",
+        ["IncomingTerms"] = "Incoming terms", ["Influence"] = "Influence", ["ResearchNet"] = "Science per turn",
+        ["Technologies"] = "Researched technologies", ["Era"] = "Era index", ["Stars"] = "Era stars",
+        ["Queued"] = "Construction queue entries", ["AvailableUnitEntries"] = "Unit options across cities",
+        ["CityCapUsed"] = "Cities counted toward cap", ["DeficitEndings"] = "Consecutive deficit turns",
+        ["DebtStability"] = "Debt stability entries", ["Alive"] = "Alive"
     };
 
     public static JsonObject Select(string title, JsonObject doc)
@@ -296,16 +296,16 @@ public static class ResultsPort
         var sample = MakeSample();
         sample["Arms"]![0]!["Raw"] = "must not display";
         sample["Rows"]![0]!["Extra"] = 1234567;
-        var data = Select("对照", sample);
-        string page = Render(new JsonArray(data.DeepClone()), "观战.html", template);
+        var data = Select("Comparison", sample);
+        string page = Render(new JsonArray(data.DeepClone()), "watch.html", template);
         Check(!page.Contains("must not display", StringComparison.Ordinal) && !page.Contains("1234567", StringComparison.Ordinal) && !page.Contains("internal", StringComparison.Ordinal));
         Check(ReqInt(data["change"]!.AsObject(), "seat") == 1 && ReqStr(data["change"]!.AsObject(), "metric") == "Money");
         // 2. Bad facts & XSS rejection
         ExpectFail(() => Select("</script>", MakeSample()), "script title");
-        ExpectFail(() => Render(new JsonArray(), "../观战.html", template), "path traversal watch");
-        var badRow = MakeSample(); badRow["Rows"]![0]!["AEnd"] = 5; ExpectFail(() => Select("对照", badRow), "wrong diff");
-        var missingRow = MakeSample(); missingRow["Rows"]!.AsArray().RemoveAt(0); ExpectFail(() => Select("对照", missingRow), "missing metric");
-        var noExp = MakeSample(); noExp["ExpectedOpeningDifferences"] = new JsonArray(); ExpectFail(() => Select("对照", noExp), "undeclared start delta");
+        ExpectFail(() => Render(new JsonArray(), "../watch.html", template), "path traversal watch");
+        var badRow = MakeSample(); badRow["Rows"]![0]!["AEnd"] = 5; ExpectFail(() => Select("Comparison", badRow), "wrong diff");
+        var missingRow = MakeSample(); missingRow["Rows"]!.AsArray().RemoveAt(0); ExpectFail(() => Select("Comparison", missingRow), "missing metric");
+        var noExp = MakeSample(); noExp["ExpectedOpeningDifferences"] = new JsonArray(); ExpectFail(() => Select("Comparison", noExp), "undeclared start delta");
         // 3. Crossover swap verification
         var (item, doc) = MakeSwap();
         var enriched = AttachCrossover(item, doc, new[] { "X", "Y" });
@@ -335,7 +335,7 @@ public static class ResultsPort
         var s = MakeSample(); s["ExpectedOpeningDifferences"] = new JsonArray();
         foreach (var r in s["Rows"]!.AsArray().OfType<JsonObject>()) { r["AStart"] = 0; r["AChange"] = 0; r["ChangeDifference"] = 1; }
         foreach (var a in s["Arms"]!.AsArray().OfType<JsonObject>()) a["Seats"] = new JsonArray(0, 1);
-        var item = Select("换席试验", s);
+        var item = Select("Seat swap", s);
         var docRows = new JsonArray();
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++)

@@ -21,7 +21,7 @@ namespace HumankindArena.Orchestrator
         private const int MaxTestLines = 1000;
         private const string MatrixJsonSha = "92c23eb4456f0e3a8a11dd633143aef89f62393bb1378bfd4bd9d7f023057c5d";
         private const string MatrixMdSha = "dd913d4aa4ed01636fece0aff84bac568f8797b0a852fdbb287515fa9ca82fe1";
-        private const string ExpectedRuleHash = "14393281959fe4d8e4abe26e9b24dcd747fc22379029f225b7e02bc6ad0dcc90";
+        private const string ExpectedRuleHash = "a1c2051feef99602ee7afb241e69b0e346aa5a379e78e0fcf273646de5f35993";
         private const string LegacyPythonRuleHash = "2b7a89447e943a5bf5b70dccf30ae4f20879b24c70ea591da704a207c6090da4";
         private const string ExpectedManifestHash = "058a5a57914f6e9e932c8e2d79fe63eb22cdf2c802ed5063564e117e86afddcf";
         private const string ExpectedBattlePinPlanHash = "d964ec1ec948211e9a041b0dfd2f89191e01babef093eb62323559582051f6b6";

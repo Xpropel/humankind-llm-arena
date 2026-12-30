@@ -843,7 +843,7 @@ namespace HumankindLLMBridge
 
         /// <summary>
         /// Read-only snapshot of <c>Sandbox.EndGameController</c>: configured definition / activation
-        /// switches / runtime status. Strictly field reads 閳?the engine's trigger and validity methods
+        /// switches / runtime status. Only fields are read. The engine's trigger and validity methods
         /// are never invoked.
         /// </summary>
         public static EndGameControllerFacts TryGetEndGameControllerFacts()

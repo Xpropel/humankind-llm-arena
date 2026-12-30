@@ -18,11 +18,19 @@ public static class SbTestResultsPort
         JsonObject sample = MakeSample();
         sample["Arms"]![0]!["Raw"] = "must not display";
         sample["Rows"]![0]!["Extra"] = 1234567;
-        JsonObject selected = ResultsPort.Select("对照", sample);
-        string page = ResultsPort.Render(new JsonArray(selected.DeepClone()), "观战.html", template);
+        JsonObject selected = ResultsPort.Select("Comparison", sample);
+        string page = ResultsPort.Render(new JsonArray(selected.DeepClone()), "watch.html", template);
         ScenarioJson.Check(!page.Contains("must not display", StringComparison.Ordinal) &&
                            !page.Contains("1234567", StringComparison.Ordinal) &&
                            !page.Contains("internal", StringComparison.Ordinal), "no metadata leak");
+        ScenarioJson.Check(page.Contains("<html lang=\"en\">", StringComparison.Ordinal) &&
+            page.Contains("Scenario results", StringComparison.Ordinal) &&
+            page.Contains("Treasury", StringComparison.Ordinal) &&
+            page.Contains("Export all seats to CSV", StringComparison.Ordinal), "English results and metrics");
+        // Titles and local replay filenames from older reports remain valid.
+        var legacy = ResultsPort.Select("\u5bf9\u7167", sample);
+        ScenarioJson.Check(ScenarioJson.GetStrOrNull(legacy, "title") == "\u5bf9\u7167" &&
+            ResultsPort.Render(new JsonArray(legacy.DeepClone()), "\u89c2\u6218.html", template).Length > 0, "legacy titles");
         ScenarioJson.Check(ScenarioJson.IsExactInt(selected["change"]!["seat"], out long cs) && cs == 1 &&
                            ScenarioJson.GetStrOrNull(selected["change"] as JsonObject, "metric") == "Money", "change detected");
         var s1Money = selected["data"]!["1"]!["Money"]!.AsArray();
@@ -31,7 +39,7 @@ public static class SbTestResultsPort
                            ScenarioJson.IsExactInt(s1Money[1]![0], out long m10) && m10 == 0 &&
                            ScenarioJson.IsExactInt(s1Money[1]![1], out long m11) && m11 == 1, "E1 Money values");
         ExpectFail(() => ResultsPort.Select("</script>", MakeSample()), "script title");
-        ExpectFail(() => ResultsPort.Render(new JsonArray(), "../观战.html", template), "path traversal");
+        ExpectFail(() => ResultsPort.Render(new JsonArray(), "../watch.html", template), "path traversal");
 
         // 2. Bad facts & unmatched starting delta rejection.
         (string Key, JsonNode? Val)[] badRows =
@@ -44,20 +52,20 @@ public static class SbTestResultsPort
         {
             JsonObject bad = MakeSample();
             bad["Rows"]![0]![key] = val;
-            ExpectFail(() => ResultsPort.Select("对照", bad), "bad row " + key);
+            ExpectFail(() => ResultsPort.Select("Comparison", bad), "bad row " + key);
         }
         JsonObject missing = MakeSample();
         missing["Rows"]!.AsArray().RemoveAt(0);
-        ExpectFail(() => ResultsPort.Select("对照", missing), "missing metric");
+        ExpectFail(() => ResultsPort.Select("Comparison", missing), "missing metric");
         JsonObject noExp = MakeSample();
         noExp["ExpectedOpeningDifferences"] = new JsonArray();
-        ExpectFail(() => ResultsPort.Select("对照", noExp), "undeclared delta");
+        ExpectFail(() => ResultsPort.Select("Comparison", noExp), "undeclared delta");
         JsonObject badSeat = MakeSample();
         badSeat["Arms"]![0]!["Seats"] = new JsonArray(0, 1);
-        ExpectFail(() => ResultsPort.Select("对照", badSeat), "mismatched arm seats");
+        ExpectFail(() => ResultsPort.Select("Comparison", badSeat), "mismatched arm seats");
         JsonObject notHeld = MakeSample();
         notHeld["Arms"]![0]!["OpeningHeld"] = false;
-        ExpectFail(() => ResultsPort.Select("对照", notHeld), "unheld opening");
+        ExpectFail(() => ResultsPort.Select("Comparison", notHeld), "unheld opening");
 
         // 3. Crossover swap verification & row negative controls.
         var (item, doc) = MakeSwap();
@@ -96,7 +104,7 @@ public static class SbTestResultsPort
             foreach (string k in ResultsPort.Metrics.Keys)
                 rows3.Add(new JsonObject { ["Seat"] = seat, ["Metric"] = k, ["AStart"] = 10, ["AEnd"] = 12, ["AChange"] = 2, ["BStart"] = 10, ["BEnd"] = 15, ["BChange"] = 5, ["CStart"] = 10, ["CEnd"] = 9, ["CChange"] = 0 - 1 });
         JsonObject Arm3() => new() { ["Source"] = "Player", ["Start"] = 300, ["End"] = 302, ["OpeningHeld"] = true, ["Manual"] = true, ["Seats"] = new JsonArray(0, 1, 2), ["Flags"] = ZeroFlags(), ["Fingerprint"] = "internal" };
-        JsonObject item3 = ResultsPort.Select("三臂对照", new JsonObject { ["Scope"] = "operator", ["Schema"] = 1, ["Arms"] = new JsonArray(Arm3(), Arm3(), Arm3()), ["Rows"] = rows3, ["ExpectedOpeningDifferences"] = new JsonArray() });
+        JsonObject item3 = ResultsPort.Select("Three runs", new JsonObject { ["Scope"] = "operator", ["Schema"] = 1, ["Arms"] = new JsonArray(Arm3(), Arm3(), Arm3()), ["Rows"] = rows3, ["ExpectedOpeningDifferences"] = new JsonArray() });
         string html3 = ResultsPort.Render(new JsonArray(item3), null, template);
         ScenarioJson.Check(html3.Contains("String.fromCharCode(65+i)", StringComparison.Ordinal) &&
                            html3.Contains("const csvCell=", StringComparison.Ordinal) &&
@@ -134,7 +142,7 @@ public static class SbTestResultsPort
         s["ExpectedOpeningDifferences"] = new JsonArray();
         foreach (JsonObject r in s["Rows"]!.AsArray().OfType<JsonObject>()) { r["AStart"] = 0; r["AChange"] = 0; r["ChangeDifference"] = 1; }
         foreach (JsonObject a in s["Arms"]!.AsArray().OfType<JsonObject>()) a["Seats"] = new JsonArray(0, 1);
-        JsonObject item = ResultsPort.Select("换席试验", s);
+        JsonObject item = ResultsPort.Select("Seat swap", s);
         var docRows = new JsonArray();
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++)

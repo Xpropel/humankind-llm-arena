@@ -31,29 +31,29 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
         };
         await p.goto(target.href);
         await el("#source option").first().waitFor({state:"attached"});
-        const branch=await el("#source option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("战争分支"))?.value);
+        const branch=await el("#source option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("\u6218\u4e89\u5206\u652f"))?.value);
         assert(branch);
         if(branch!==await el("#source").inputValue())await el("#source").selectOption(branch);
         await el("#trends").waitFor();await ready(null,"god");await graph();
         await el("#eventType").selectOption("talks");
         const j=await el("#turnEvent option").evaluateAll(opts=>opts.find(x=>x.innerText.includes("T356"))?.value);
         assert(j);await el("#turnEvent").selectOption(j);
-        assert.match(await el("#eventPreview").innerText(),/E3 投降草案 0 → 1/);
+        assert.match(await el("#eventPreview").innerText(),/E3 Surrender drafts 0 → 1/);
         await el("#newerEvent").click();assert.equal(await el("#seekTurn").inputValue(),"357");
         await el("#olderEvent").click();assert.equal(await el("#seekTurn").inputValue(),"356");
         await el("[data-metric=drafts]").click();await shot("talks");
         await el("#seekSubmit").click();await ready(356,"god");await done();
         await el("[data-pane=combat]").click();
         const panel=()=>el("#panel").innerText();
-        assert.match(await panel(),/草案 · 未送达/);
-        assert.equal(await el(".meeting").filter({hasText:"未送达"}).count(),1);
-        assert.match(await panel(),/宗主 → 附庸/);
+        assert.match(await panel(),/Draft · Unsent/);
+        assert.equal(await el(".meeting").filter({hasText:"Unsent"}).count(),1);
+        assert.match(await panel(),/Liege → Vassal/);
         for(const i of [3,1,0,2]){
             const scope="e"+i;
             await el("[data-scope="+scope+"]").click();await ready(356,scope);
-            assert.equal((await panel()).includes("草案 · 未送达"),i===3);
-            if(i===1)assert.match(await panel(),/宗主 → 附庸/);
-            if(i===2)assert.match(await panel(),/附庸 → 宗主/);
+            assert.equal((await panel()).includes("Draft · Unsent"),i===3);
+            if(i===1)assert.match(await panel(),/Liege → Vassal/);
+            if(i===2)assert.match(await panel(),/Vassal → Liege/);
             if(i===3){
                 await el(".meeting").first().scrollIntoViewIfNeeded();
                 await shot("draft");
@@ -64,7 +64,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
                 await el("#eventType").selectOption(type);
                 const names=await el("#turnEvent").textContent();
                 for(let j=0;j<4;j++)if(i!==j)assert(!names.includes("E"+j+" "));
-                if(type==="talks")assert.equal(names.includes("T356　E3 投降草案"),i===3);
+                if(type==="talks")assert.equal(names.includes("T356 · E3 Surrender drafts"),i===3);
             }
             if(i===3){
                 await p.setViewportSize({width:375,height:805});

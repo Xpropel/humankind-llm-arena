@@ -103,10 +103,10 @@ public static class WarHistoryPort
     public static string Attributed(string runDir, int turn, int seat, JsonElement? battle)
     {
         if (!IsTruthyBattle(battle) || turn < 0 || seat < 0)
-            return "没有匹配的回合快照";
+            return "No matching turn snapshot";
         string frame = Path.Combine(runDir, "turns", $"turn_{turn:D4}", $"empire_{seat}", "human_view.json.gz");
         if (!File.Exists(frame))
-            return "没有匹配的回合快照";
+            return "No matching turn snapshot";
         using var fs = File.OpenRead(frame);
         using var gz = new GZipStream(fs, CompressionMode.Decompress);
         using var doc = JsonDocument.Parse(gz);
@@ -114,7 +114,7 @@ public static class WarHistoryPort
         var meta = view.GetProperty("Meta");
         if (!meta.TryGetProperty("Turn", out var mTurnEl) || !TryReadExactInt64(mTurnEl, out long mTurn) || mTurn != turn ||
             !meta.TryGetProperty("EmpireIndex", out var mSeatEl) || !TryReadExactInt64(mSeatEl, out long mSeat) || mSeat != seat)
-            return "快照身份不一致";
+            return "Snapshot identity mismatch";
         string target = PyStr(battle);
         foreach (var row in view.GetProperty("Military").GetProperty("ActiveBattles").EnumerateArray())
         {
@@ -124,14 +124,14 @@ public static class WarHistoryPort
                 !row.TryGetProperty("DefenderEmpireIndex", out var dEl) || !TryReadExactInt64(dEl, out long defender))
                 continue;
             if (seat != attacker && seat != defender)
-                return "快照中本席位非主战方";
+                return "Seat is neither the primary attacker nor defender";
             long n = 0L;
             if (meta.TryGetProperty("NumberOfMajorEmpires", out var np))
                 TryReadExactInt64(np, out n);
             if (n > 0 && Math.Min(attacker, defender) >= 0)
-                return Math.Max(attacker, defender) < n ? "两方均为主要帝国" : "涉及非主要帝国";
+                return Math.Max(attacker, defender) < n ? "Both sides are major empires" : "Includes a non-major empire";
         }
-        return "回合快照未含该战斗";
+        return "No matching battle in the turn snapshot";
     }
 
     public static AuditSummary Audit(string rootDir, string outputCsv, TextWriter? logOut = null)
@@ -159,11 +159,11 @@ public static class WarHistoryPort
                 string? order = op.GetString();
                 if (order is not ("OrderBattleInstantResolve" or "OrderBattleSetInstantResolve"))
                     continue;
-                string kind = order == "OrderBattleInstantResolve" ? "强制结算" : "本方选择";
+                string kind = order == "OrderBattleInstantResolve" ? "Forced resolution" : "Seat preference";
                 bool success = action.TryGetProperty("Succeeded", out var sp) && sp.ValueKind == JsonValueKind.True;
                 var tk = (kind, success);
                 totals[tk] = totals.TryGetValue(tk, out int cur) ? cur + 1 : 1;
-                if (kind != "强制结算") continue;
+                if (kind != "Forced resolution") continue;
 
                 int turn = ReadInt(action, "Turn");
                 int seat = ReadInt(action, "EmpireIndex");
@@ -188,7 +188,7 @@ public static class WarHistoryPort
             {
                 int distinct = kv.Value.Distinct(StringComparer.Ordinal).Count();
                 rows.Add(new AuditRow(stamp, kv.Key.Turn, kv.Key.Seat, kv.Value.Count, distinct,
-                    kv.Key.Success ? "成功" : "未确认", kv.Key.Source));
+                    kv.Key.Success ? "Success" : "Unconfirmed", kv.Key.Source));
                 overlap[kv.Key.Source] = overlap.TryGetValue(kv.Key.Source, out int ov) ? ov + kv.Value.Count : kv.Value.Count;
             }
         }
@@ -198,7 +198,7 @@ public static class WarHistoryPort
         using (var fs = new FileStream(outputCsv, FileMode.Create, FileAccess.Write, FileShare.None))
         using (var sw = new StreamWriter(fs, Utf8Bom) { NewLine = "\r\n" })
         {
-            sw.WriteLine("实验目录时间戳,回合,席位,强制结算记录数,该行不同战斗编号数,旧日志记录结果,同席同回合快照核对");
+            sw.WriteLine("RunTimestamp,Turn,Seat,ForcedResolutionRecords,DistinctBattlesInRow,RecordedResult,SameSeatTurnSnapshotCheck");
             foreach (var r in rows)
                 sw.WriteLine(string.Join(",", CsvEsc(r.Timestamp), r.Turn, r.Seat, r.Count, r.DistinctBattles,
                     CsvEsc(r.ResultLabel), CsvEsc(r.Source)));
@@ -276,17 +276,17 @@ public static class WarHistoryPort
             using var log = new StringWriter();
             var summary = Audit(tmp, outCsv, log);
             Check(summary.Logs == 1 && summary.AffectedRuns == 1, "run counts");
-            Check(summary.OrderCounts[("强制结算", true)] == 2 && summary.OrderCounts[("强制结算", false)] == 3 &&
-                  summary.OrderCounts[("本方选择", true)] == 1, "order totals");
-            Check(summary.SnapshotOverlap["两方均为主要帝国"] == 1 &&
-                  summary.SnapshotOverlap["涉及非主要帝国"] == 1 &&
-                  summary.SnapshotOverlap["快照中本席位非主战方"] == 1 &&
-                  summary.SnapshotOverlap["回合快照未含该战斗"] == 1 &&
-                  summary.SnapshotOverlap["没有匹配的回合快照"] == 1, "snapshot overlap");
+            Check(summary.OrderCounts[("Forced resolution", true)] == 2 && summary.OrderCounts[("Forced resolution", false)] == 3 &&
+                  summary.OrderCounts[("Seat preference", true)] == 1, "order totals");
+            Check(summary.SnapshotOverlap["Both sides are major empires"] == 1 &&
+                  summary.SnapshotOverlap["Includes a non-major empire"] == 1 &&
+                  summary.SnapshotOverlap["Seat is neither the primary attacker nor defender"] == 1 &&
+                  summary.SnapshotOverlap["No matching battle in the turn snapshot"] == 1 &&
+                  summary.SnapshotOverlap["No matching turn snapshot"] == 1, "snapshot overlap");
             byte[] csvBytes = File.ReadAllBytes(outCsv);
             Check(csvBytes.Length >= 3 && csvBytes[0] == 0xEF && csvBytes[1] == 0xBB && csvBytes[2] == 0xBF, "utf8 bom");
             string csvText = Encoding.UTF8.GetString(csvBytes);
-            Check(csvText.Contains("实验目录时间戳,回合,席位,强制结算记录数,该行不同战斗编号数,旧日志记录结果,同席同回合快照核对", StringComparison.Ordinal), "header");
+            Check(csvText.Contains("RunTimestamp,Turn,Seat,ForcedResolutionRecords,DistinctBattlesInRow,RecordedResult,SameSeatTurnSnapshotCheck", StringComparison.Ordinal), "header");
             Check(!csvText.Contains("DO_NOT_ECHO", StringComparison.Ordinal), "no arg leakage");
             _ = repoRoot;
             return 0;

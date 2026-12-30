@@ -51,6 +51,11 @@ public static partial class MandatoryDecisionService
             case "ConsulateProposal" when rel?.PendingConsulateProposition is {} consulate:
                 parts.Add(BilateralOrderRules.Offer(me,peer,consulate.AgreementType,consulate.Status,
                     consulate.InitiatorEmpireIndex,consulate.SignerEmpireIndex,consulate.TurnProposed,consulate.Bribe,consulate.BribeExact));
+                // A proposal can be visible before its reply matrix. Only the panel's
+                // enabled replies matter, since other agreements can repeat the flags.
+                if (v.Diplomacy.ExpansionActive==true && EnginePanelInspector.IncomingConsulate(v,rel))
+                    parts.AddRange(rel.ConsulateOptions.Where(x=>ConsulateChoice.Offered(v.Meta,rel,x))
+                        .Select(x=>x.Action).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
                 break;
             case "SurrenderDraft":
             case "SurrenderProposal":

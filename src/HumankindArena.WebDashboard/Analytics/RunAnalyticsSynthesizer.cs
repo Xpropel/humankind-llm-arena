@@ -51,7 +51,7 @@ internal sealed partial class RunAnalyticsIndexer
                 if (partner >= 0 && partner != act.EmpireIndex)
                 {
                     string op = ExtractJsonField(act.ArgsJson, "op");
-                    string res = FormatResourceZh(ExtractJsonField(act.ArgsJson, "resource"));
+                    string res = FormatResource(ExtractJsonField(act.ArgsJson, "resource"));
                     var fk = (act.EmpireIndex, partner);
                     if (!tradeFlows.TryGetValue(fk, out var tf)) tf = (0, 0, new HashSet<string>());
                     if (IsTradeBuyCancel(op, act.ArgsJson)) tf.CancelCount++;
@@ -143,7 +143,7 @@ internal sealed partial class RunAnalyticsIndexer
                 if (!eraLineage.TryGetValue(emp, out var lin)) continue;
                 if (lin.Count == 0)
                 {
-                    lin.Add(new EraStepRecord(t, era, string.IsNullOrWhiteSpace(ce.FactionName) ? "游牧部落" : ce.FactionName, ce.Affinity));
+                    lin.Add(new EraStepRecord(t, era, string.IsNullOrWhiteSpace(ce.FactionName) ? "Nomadic tribe" : ce.FactionName, ce.Affinity));
                 }
                 else
                 {
@@ -151,7 +151,7 @@ internal sealed partial class RunAnalyticsIndexer
                     if (ce.EraIndex > last.Era || (!string.IsNullOrWhiteSpace(ce.FactionName) && ce.FactionName != last.FactionName && ce.EraIndex >= last.Era))
                     {
                         lin.Add(new EraStepRecord(t, era, ce.FactionName, ce.Affinity));
-                        AddCausal(t, emp, "era", $"迈入E{ce.EraIndex}·{ce.FactionName}", $"由 {last.FactionName} 演进至第{ce.EraIndex}时代 {ce.FactionName}", new[] { "fame", "moneyNet", "scienceNet", "influenceNet", "combatStrength" });
+                        AddCausal(t, emp, "era", $"Era {ce.EraIndex} · {ce.FactionName}", $"{last.FactionName} advanced to {ce.FactionName} in Era {ce.EraIndex}", new[] { "fame", "moneyNet", "scienceNet", "influenceNet", "combatStrength" });
                     }
                 }
             }
@@ -180,8 +180,8 @@ internal sealed partial class RunAnalyticsIndexer
                 if (rel.FounderEmpireIndex >= 0 && seenReligions.Add(rel.ReligionIndex) && prev != null)
                 {
                     string fName = FormatEmpShort(cur.Empires, rel.FounderEmpireIndex);
-                    religionAnnotations.Add(new { t, emp = rel.FounderEmpireIndex, label = $"创立{fName}教" });
-                    AddCausal(t, rel.FounderEmpireIndex, "religion", $"创立{fName}教派", $"确立独立宗教体系", new[] { "faith", "stability", "fame" });
+                    religionAnnotations.Add(new { t, emp = rel.FounderEmpireIndex, label = $"Founded the {fName} faith" });
+                    AddCausal(t, rel.FounderEmpireIndex, "religion", $"Founded the {fName} faith", $"An independent religion was established", new[] { "faith", "stability", "fame" });
                 }
 
                 foreach (var tn in rel.AdoptedTenets)
@@ -193,25 +193,25 @@ internal sealed partial class RunAnalyticsIndexer
                         religionTenetTurns[tk] = t;
                         if (prev != null && rel.FounderEmpireIndex >= 0 && !tn.Contains("Animist", StringComparison.OrdinalIgnoreCase) && !tn.Contains("Atheist", StringComparison.OrdinalIgnoreCase))
                         {
-                            string zh = FormatTenetZh(tn);
-                            AddCausal(t, rel.FounderEmpireIndex, "religion", $"确立教义:{zh}", $"宗教进阶解锁新教义", new[] { "faith", "stability", "scienceNet", "moneyNet" });
+                            string tenet = FormatTenet(tn);
+                            AddCausal(t, rel.FounderEmpireIndex, "religion", $"Adopted {tenet}", $"New tenet unlocked", new[] { "faith", "stability", "scienceNet", "moneyNet" });
                         }
                     }
                 }
             }
 
-            // 4. Wonders claimed & built (with pure Chinese names!)
+            // 4. Wonders claimed and built
             foreach (var w in cur.Wonders)
             {
                 if (w.ClaimedByEmpireIndex < 0) continue;
-                string wZh = FormatWonderZh(string.IsNullOrWhiteSpace(w.LocalizedName) ? w.DefinitionName : w.LocalizedName);
+                string wonder = FormatWonder(string.IsNullOrWhiteSpace(w.LocalizedName) ? w.DefinitionName : w.LocalizedName);
                 if (seenWondersClaimed.Add(w.DefinitionName) && prev != null)
                 {
-                    AddCausal(t, w.ClaimedByEmpireIndex, "wonder", $"认领奇观《{wZh}》", $"消耗巨额影响力抢占世界奇观", new[] { "influenceStock", "fame" });
+                    AddCausal(t, w.ClaimedByEmpireIndex, "wonder", $"Claimed {wonder}", $"Spent Influence to claim a wonder", new[] { "influenceStock", "fame" });
                 }
                 if (string.Equals(w.Status, "Built", StringComparison.OrdinalIgnoreCase) && seenWondersBuilt.Add(w.DefinitionName) && prev != null)
                 {
-                    AddCausal(t, w.ClaimedByEmpireIndex, "wonder", $"建成奇观《{wZh}》", $"世界奇观落成（+{w.FameReward}名望及全城加成）", new[] { "fame", "stability", "moneyNet", "scienceNet", "influenceNet" });
+                    AddCausal(t, w.ClaimedByEmpireIndex, "wonder", $"Built {wonder}", $"Wonder completed (+{w.FameReward} Fame and city bonuses)", new[] { "fame", "stability", "moneyNet", "scienceNet", "influenceNet" });
                 }
             }
 
@@ -230,9 +230,9 @@ internal sealed partial class RunAnalyticsIndexer
                         if (!pe.EnactedCivics.TryGetValue(ck.Key, out var oldChoice) || oldChoice.ChoiceName != ck.Value.ChoiceName)
                         {
                             civicFirstTurn[(emp, ck.Key)] = (t, ck.Value.ChoiceName, ck.Value.IdeologicalShift);
-                            string cZh = FormatCivicChoiceZh(ck.Value.ChoiceName, ck.Value.CivicName);
-                            string tZh = FormatCivicTitleZh(ck.Key, ck.Value.CivicName);
-                            AddCausal(t, emp, "civic", $"颁布法典《{cZh}》", $"{tZh}：{cZh}", new[] { "influenceStock", "stability", "moneyNet", "scienceNet" });
+                            string choice = FormatCivicChoice(ck.Value.ChoiceName, ck.Value.CivicName);
+                            string topic = FormatCivicTitle(ck.Key, ck.Value.CivicName);
+                            AddCausal(t, emp, "civic", $"Enacted {choice}", $"{topic} · {choice}", new[] { "influenceStock", "stability", "moneyNet", "scienceNet" });
                         }
                     }
 
@@ -242,17 +242,17 @@ internal sealed partial class RunAnalyticsIndexer
                         string relLabel = FormatReligionDisplayName(ce.StateReligionIndex, cur.Religions, religionHistoricalFounder, latest.Empires);
                         if (ce.StateReligionIndex == 1)
                         {
-                            religionAnnotations.Add(new { t, emp, label = $"{FormatEmpShort(latest.Empires, emp)}改奉无神论" });
+                            religionAnnotations.Add(new { t, emp, label = $"{FormatEmpShort(latest.Empires, emp)} adopted State Atheism" });
                         }
-                        AddCausal(t, emp, "religion", $"改奉国教:{relLabel}", $"切换国家宗教引起信仰与科研变动", new[] { "faith", "stability", "scienceNet" });
+                        AddCausal(t, emp, "religion", $"Adopted {relLabel}", $"New state religion. Check Faith and Science.", new[] { "faith", "stability", "scienceNet" });
                     }
 
                     // 5c. Tech completion
                     if (ce.CompletedTechs > pe.CompletedTechs)
                     {
                         int deltaTech = ce.CompletedTechs - pe.CompletedTechs;
-                        string techName = !string.IsNullOrWhiteSpace(pe.ActiveTechName) ? pe.ActiveTechName : $"科技×{deltaTech}";
-                        AddCausal(t, emp, "tech", $"完成科技《{Shorten(techName, 14)}》", $"科技数 {pe.CompletedTechs} ➔ {ce.CompletedTechs}", new[] { "scienceNet", "moneyNet", "combatStrength", "fame" });
+                        string techName = !string.IsNullOrWhiteSpace(pe.ActiveTechName) ? pe.ActiveTechName : $"{deltaTech} technologies";
+                        AddCausal(t, emp, "tech", $"Researched {Shorten(techName, 14)}", $"Technologies {pe.CompletedTechs} → {ce.CompletedTechs}", new[] { "scienceNet", "moneyNet", "combatStrength", "fame" });
                     }
 
                     // 5d. Completed Urban Districts
@@ -268,29 +268,29 @@ internal sealed partial class RunAnalyticsIndexer
                         {
                             var topParts = newTypes.OrderByDescending(x => x.Value).Take(2)
                                 .Select(x => x.Value > 1 ? $"{x.Key}×{x.Value}" : x.Key);
-                            string summary = string.Join("、", topParts);
+                            string summary = string.Join(", ", topParts);
                             var mList = new List<string> { "fame", "stability" };
-                            if (newTypes.Keys.Any(k => k.Contains("商业") || k.Contains("港口") || k.Contains("奇观") || k.Contains("资源"))) mList.Add("moneyNet");
-                            if (newTypes.Keys.Any(k => k.Contains("科研") || k.Contains("特色") || k.Contains("奇观"))) mList.Add("scienceNet");
-                            if (newTypes.Keys.Any(k => k.Contains("工业") || k.Contains("农业") || k.Contains("公共"))) { mList.Add("moneyNet"); mList.Add("influenceNet"); }
-                            if (newTypes.Keys.Any(k => k.Contains("圣地"))) mList.Add("faith");
-                            AddCausal(t, emp, "build", $"建成 {summary}", $"城区净增 +{ce.UrbanDistrictCount - pe.UrbanDistrictCount}", mList.ToArray());
+                            if (newTypes.Keys.Any(k => k is "Market Quarter" or "Harbor" or "Wonder" or "Resource district")) mList.Add("moneyNet");
+                            if (newTypes.Keys.Any(k => k is "Research Quarter" or "Emblematic district" or "Wonder")) mList.Add("scienceNet");
+                            if (newTypes.Keys.Any(k => k is "Makers Quarter" or "Farmers Quarter" or "Commons Quarter")) { mList.Add("moneyNet"); mList.Add("influenceNet"); }
+                            if (newTypes.ContainsKey("Holy Site")) mList.Add("faith");
+                            AddCausal(t, emp, "build", $"Built {summary}", $"Net district change +{ce.UrbanDistrictCount - pe.UrbanDistrictCount}", mList.ToArray());
                         }
                     }
 
                     // 5e. City count / cap
                     if (ce.CityCount.HasValue && pe.CityCount.HasValue && ce.CityCount != pe.CityCount)
                     {
-                        string verb = ce.CityCount > pe.CityCount ? "新设/扩张城市" : "城市合并/变动";
-                        string extra = ce.CityCap == null ? "（城市上限未知）" : ce.CityCount > ce.CityCap ? $"（超城限 {ce.CityCount}/{ce.CityCap}）" : $"（{ce.CityCount}/{ce.CityCap}）";
-                        AddCausal(t, emp, "city", $"{verb}({pe.CityCount}➔{ce.CityCount}城)", $"城市变动{extra}", new[] { "influenceNet", "moneyNet", "scienceNet", "stability", "fame" });
+                        string verb = ce.CityCount > pe.CityCount ? "City founded or expanded" : "City merged or changed";
+                        string extra = ce.CityCap == null ? " (city cap unknown)" : ce.CityCount > ce.CityCap ? $" (over cap, {ce.CityCount}/{ce.CityCap})" : $" ({ce.CityCount}/{ce.CityCap})";
+                        AddCausal(t, emp, "city", $"{verb} ({pe.CityCount} → {ce.CityCount})", $"City count{extra}", new[] { "influenceNet", "moneyNet", "scienceNet", "stability", "fame" });
                     }
 
                     // 5f. Luxury resources increase
                     if (ce.ExtractedLuxuries > pe.ExtractedLuxuries)
                     {
                         int dLux = ce.ExtractedLuxuries - pe.ExtractedLuxuries;
-                        AddCausal(t, emp, "resource", $"新增奢侈品 +{dLux}", $"自产奢侈品增至 {ce.ExtractedLuxuries} 份（提高安定度）", new[] { "stability", "moneyNet" });
+                        AddCausal(t, emp, "resource", $"Luxuries +{dLux}", $"Domestic luxury production rose to {ce.ExtractedLuxuries} (Stability bonus)", new[] { "stability", "moneyNet" });
                     }
                 }
             }
@@ -313,7 +313,7 @@ internal sealed partial class RunAnalyticsIndexer
                         bilateralSpans[pk] = spans;
                     }
                     if (spans.Count == 0 || spans[^1].State != normSt)
-                        spans.Add(new DiploSpanRecord(normSt, FormatDiploStateZh(normSt), t, t));
+                        spans.Add(new DiploSpanRecord(normSt, FormatDiploState(normSt), t, t));
                     else
                         spans[^1] = spans[^1] with { EndTurn = t };
 
@@ -331,7 +331,7 @@ internal sealed partial class RunAnalyticsIndexer
                     }
                     if (!prevDiploPairState.TryGetValue(pk, out var prevPair) || prevPair.NormState == "Unknown")
                     {
-                        mList.Add(new BilateralEventRecord(t, "state", $"观测到{FormatDiploStateZh(normSt)}"));
+                        mList.Add(new BilateralEventRecord(t, "state", $"Observed {FormatDiploState(normSt)}"));
                         prevDiploPairState[pk] = (normSt, majorAgrs);
                     }
                     else
@@ -339,19 +339,19 @@ internal sealed partial class RunAnalyticsIndexer
                         if (normSt != prevPair.NormState)
                         {
                             string kind = normSt == "War" ? "war" : (normSt == "Alliance" ? "alliance" : "state");
-                            string lbl = normSt == "War" ? "爆发战争"
-                                : (prevPair.NormState == "War" ? "停战议和"
-                                : (normSt == "Alliance" ? "缔结同盟"
-                                : $"{FormatDiploStateZh(prevPair.NormState)}➔{FormatDiploStateZh(normSt)}"));
+                            string lbl = normSt == "War" ? "War began"
+                                : (prevPair.NormState == "War" ? "War ended"
+                                : (normSt == "Alliance" ? "Alliance formed"
+                                : $"{FormatDiploState(prevPair.NormState)}→{FormatDiploState(normSt)}"));
                             mList.Add(new BilateralEventRecord(t, kind, lbl));
-                            AddCausal(t, a, "diplomacy", $"对{FormatEmpShort(latest.Empires, b)}{lbl}", $"双边外交关系跃迁", new[] { "moneyNet", "scienceNet", "stability", "combatStrength" });
-                            AddCausal(t, b, "diplomacy", $"对{FormatEmpShort(latest.Empires, a)}{lbl}", $"双边外交关系跃迁", new[] { "moneyNet", "scienceNet", "stability", "combatStrength" });
+                            AddCausal(t, a, "diplomacy", $"{FormatEmpShort(latest.Empires, b)} · {lbl}", $"Diplomatic status changed", new[] { "moneyNet", "scienceNet", "stability", "combatStrength" });
+                            AddCausal(t, b, "diplomacy", $"{FormatEmpShort(latest.Empires, a)} · {lbl}", $"Diplomatic status changed", new[] { "moneyNet", "scienceNet", "stability", "combatStrength" });
                         }
                         var addedMajor = majorAgrs.Except(prevPair.MajorAgrs).ToList();
                         if (addedMajor.Count > 0 && mList.Count < 14)
                         {
-                            string agrStr = string.Join("、", addedMajor.Take(2).Select(FormatAgreementZh));
-                            mList.Add(new BilateralEventRecord(t, "agreement", $"签{agrStr}"));
+                            string agrStr = string.Join(", ", addedMajor.Take(2).Select(FormatAgreement));
+                            mList.Add(new BilateralEventRecord(t, "agreement", $"Signed {agrStr}"));
                         }
                         prevDiploPairState[pk] = (normSt, majorAgrs);
                     }
@@ -383,7 +383,7 @@ internal sealed partial class RunAnalyticsIndexer
                             if (mPaid.Success && double.TryParse(mPaid.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double paid))
                                 buyoutGoldTotal += paid;
 
-                            string itemLabel = ParseBuyoutItemZh(act.DiffSummary);
+                            string itemLabel = ParseBuyoutItem(act.DiffSummary);
                             if (!string.IsNullOrEmpty(itemLabel) && !buyoutItems.Contains(itemLabel))
                                 buyoutItems.Add(itemLabel);
                             break;
@@ -391,7 +391,7 @@ internal sealed partial class RunAnalyticsIndexer
                         case "trade_buy":
                         {
                             string op = ExtractJsonField(act.ArgsJson, "op");
-                            string rz = FormatResourceZh(ExtractJsonField(act.ArgsJson, "resource"));
+                            string rz = FormatResource(ExtractJsonField(act.ArgsJson, "resource"));
                             if (IsTradeBuyCancel(op, act.ArgsJson))
                             {
                                 if (!string.IsNullOrEmpty(rz) && !cancelledRes.Contains(rz)) cancelledRes.Add(rz);
@@ -412,26 +412,26 @@ internal sealed partial class RunAnalyticsIndexer
                         case "use_affinity":
                         {
                             string ab = ExtractJsonField(act.ArgsJson, "ability");
-                            string abLabel = FormatAffinityAbilityZh(ab);
+                            string abLabel = FormatAffinityAbility(ab);
                             AddCausal(t, emp, "affinity", abLabel, CleanDiff(act.DiffSummary), new[] { "scienceNet", "moneyNet", "moneyStock", "influenceStock", "stability" });
                             break;
                         }
                         case "city_admin":
                         {
                             string op = ExtractJsonField(act.ArgsJson, "op");
-                            string opZh = op switch
+                            string cityAction = op switch
                             {
-                                "procession" => "举办宗教/安定庆典",
-                                "attach" => "并入附庸领地",
-                                "upgrade" => "哨站升格建城",
-                                "absorb" => "合并大城",
-                                _ => $"城政:{op}"
+                                "procession" => "Procession (Faith and Stability)",
+                                "attach" => "Attached territory",
+                                "upgrade" => "Outpost upgraded to a city",
+                                "absorb" => "Merged cities",
+                                _ => $"City action · {op}"
                             };
-                            AddCausal(t, emp, "city", opZh, CleanDiff(act.DiffSummary), new[] { "influenceStock", "moneyStock", "stability", "influenceNet" });
+                            AddCausal(t, emp, "city", cityAction, CleanDiff(act.DiffSummary), new[] { "influenceStock", "moneyStock", "stability", "influenceNet" });
                             break;
                         }
                         case "found_outpost":
-                            AddCausal(t, emp, "city", "开拓新哨站", "消耗影响力占领无主领地", new[] { "influenceStock", "fame" });
+                            AddCausal(t, emp, "city", "Founded an outpost", "Spent Influence to claim neutral land", new[] { "influenceStock", "fame" });
                             break;
                         case "resolve_event":
                             eventCount++;
@@ -441,22 +441,22 @@ internal sealed partial class RunAnalyticsIndexer
 
                 if (buyoutCount > 0)
                 {
-                    string costTag = buyoutGoldTotal >= 10 ? $"花 {Math.Round(buyoutGoldTotal):N0} 金" : $"{buyoutCount}次金币";
-                    string whatTag = buyoutItems.Count > 0 ? string.Join("、", buyoutItems.Take(2)) + (buyoutCount > 2 ? $"等{buyoutCount}项" : "") : $"{buyoutCount}项工程";
-                    AddCausal(t, emp, "spend", $"{costTag}买断 {whatTag}", $"国库直接买断加速建设（共 {buyoutCount} 项）", new[] { "moneyStock", "moneyNet", "scienceNet", "combatStrength" });
+                    string costTag = buyoutGoldTotal >= 10 ? $"{Math.Round(buyoutGoldTotal):N0} Money" : "Money";
+                    string whatTag = buyoutItems.Count > 0 ? string.Join(", ", buyoutItems.Take(2)) + (buyoutCount > 2 ? $" ({buyoutCount} total)" : "") : $"{buyoutCount} projects";
+                    AddCausal(t, emp, "spend", $"Buyout · {whatTag} · {costTag}", $"Paid to complete construction ({buyoutCount} purchases)", new[] { "moneyStock", "moneyNet", "scienceNet", "combatStrength" });
                 }
                 if (boughtRes.Count > 0)
                 {
-                    string costTag = tradeGoldSpent >= 10 ? $"花 {Math.Round(tradeGoldSpent):N0} 金" : "跨国";
-                    AddCausal(t, emp, "trade", $"{costTag}购入 {string.Join("、", boughtRes.Take(3))}", $"进口资源增加安定与贸易收益", new[] { "moneyStock", "moneyNet", "stability" });
+                    string costTag = tradeGoldSpent >= 10 ? $"{Math.Round(tradeGoldSpent):N0} Money" : "Foreign trade";
+                    AddCausal(t, emp, "trade", $"{costTag} · Imported {string.Join(", ", boughtRes.Take(3))}", $"Resource imports affect Stability and trade income", new[] { "moneyStock", "moneyNet", "stability" });
                 }
                 if (cancelledRes.Count > 0)
                 {
-                    AddCausal(t, emp, "trade", $"停购 {string.Join("、", cancelledRes.Take(2))} 降维护费", $"取消外贸降低每回合贸易支出", new[] { "moneyNet", "stability" });
+                    AddCausal(t, emp, "trade", $"Stopped buying {string.Join(", ", cancelledRes.Take(2))}", $"Canceled trade reduces upkeep", new[] { "moneyNet", "stability" });
                 }
                 if (eventCount > 0)
                 {
-                    AddCausal(t, emp, "event", eventCount > 1 ? $"历史事件抉择×{eventCount}" : "历史事件抉择", "叙事事件引发一次性赏罚或倾向变更", new[] { "moneyStock", "influenceStock", "stability", "fame" });
+                    AddCausal(t, emp, "event", eventCount > 1 ? $"Event choice×{eventCount}" : "Event choice", "Narrative event with a one-time effect or ideology shift", new[] { "moneyStock", "influenceStock", "stability", "fame" });
                 }
             }
 
@@ -579,7 +579,7 @@ internal sealed partial class RunAnalyticsIndexer
             }).ToList();
         }
 
-        // 10. Side-by-Side 4-Empire Chinese Civics Comparison Matrix!
+        // 10. Civics by empire
         var allEnactedDefs = latest.Empires.Values
             .SelectMany(e => e.EnactedCivics.Keys)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -603,7 +603,7 @@ internal sealed partial class RunAnalyticsIndexer
                     if (enT > 0 && enT < earliestTurn) earliestTurn = enT;
                     byEmp[id] = new
                     {
-                        choice = FormatCivicChoiceZh(c.ChoiceName, c.CivicName),
+                        choice = FormatCivicChoice(c.ChoiceName, c.CivicName),
                         t = enT,
                         shift = c.IdeologicalShift
                     };
@@ -617,7 +617,7 @@ internal sealed partial class RunAnalyticsIndexer
             return new
             {
                 def,
-                topic = FormatCivicTitleZh(def, rawTopic),
+                topic = FormatCivicTitle(def, rawTopic),
                 firstTurn = earliestTurn == int.MaxValue ? 9999 : earliestTurn,
                 choices = byEmp
             };
@@ -634,7 +634,7 @@ internal sealed partial class RunAnalyticsIndexer
                 axes = e.IdeologyAxes.Select(a => new
                 {
                     name = a.AxisName,
-                    orientation = FormatOrientationZh(a.OrientationName, a.AxisName, a.Value),
+                    orientation = FormatOrientation(a.OrientationName, a.AxisName, a.Value),
                     value = Math.Round(a.Value, 0)
                 }).ToList()
             };
@@ -663,13 +663,13 @@ internal sealed partial class RunAnalyticsIndexer
                 var tenets = (r?.AdoptedTenets ?? new List<string>()).Select(tn =>
                 {
                     religionTenetTurns.TryGetValue((rIdx, tn), out int uTurn);
-                    return new { raw = tn, label = FormatTenetZh(tn), turn = uTurn };
+                    return new { raw = tn, label = FormatTenet(tn), turn = uTurn };
                 }).ToList();
 
                 return new
                 {
                     religionIndex = rIdx,
-                    name = FormatReligionDisplayName(rIdx, latest.Religions, religionHistoricalFounder, latest.Empires) + (dissolved ? " (已消散)" : ""),
+                    name = FormatReligionDisplayName(rIdx, latest.Religions, religionHistoricalFounder, latest.Empires) + (dissolved ? " (dissolved)" : ""),
                     isAnimist,
                     isAtheism,
                     dissolved,
@@ -699,7 +699,7 @@ internal sealed partial class RunAnalyticsIndexer
                 string pk = $"{a}-{b}";
                 var relA = latest.Empires[a].Relations.FirstOrDefault(r => r.OtherEmpireIndex == b);
                 string normSt = NormalizeDiploState(relA?.DiplomaticState ?? "Unknown");
-                var agrs = relA != null ? ParseMajorAgreements(relA.ActiveAgreements).Select(FormatAgreementZh).ToList() : new List<string>();
+                var agrs = relA != null ? ParseMajorAgreements(relA.ActiveAgreements).Select(FormatAgreement).ToList() : new List<string>();
                 bilateralSpans.TryGetValue(pk, out var sp);
                 bilateralMilestones.TryGetValue(pk, out var evts);
 
@@ -714,7 +714,7 @@ internal sealed partial class RunAnalyticsIndexer
                     empireA = a,
                     empireB = b,
                     state = normSt,
-                    stateZh = FormatDiploStateZh(normSt),
+                    stateZh = FormatDiploState(normSt), // Retain the existing JSON field for older dashboard clients.
                     sinceTurn = relA?.TurnWhenStateBegun,
                     agreements = agrs,
                     warSupportA = ObservedValue.Rounded(relA?.MyWarSupport, 2),
@@ -729,7 +729,7 @@ internal sealed partial class RunAnalyticsIndexer
             }
         }
 
-        // 13. Era Lineage & Chinese Wonders Showcase
+        // 13. Era Lineage & Wonders
         var eraLineageOut = empireIds.Select(emp => new
         {
             empireIndex = emp,
@@ -743,7 +743,7 @@ internal sealed partial class RunAnalyticsIndexer
             .Select(w => new
             {
                 def = w.DefinitionName,
-                name = FormatWonderZh(string.IsNullOrWhiteSpace(w.LocalizedName) ? w.DefinitionName : w.LocalizedName),
+                name = FormatWonder(string.IsNullOrWhiteSpace(w.LocalizedName) ? w.DefinitionName : w.LocalizedName),
                 era = w.EraIndex + 1,
                 status = w.Status,
                 empireIndex = w.ClaimedByEmpireIndex,

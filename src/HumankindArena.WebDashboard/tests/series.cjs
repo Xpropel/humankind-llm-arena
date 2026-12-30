@@ -4,7 +4,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
 (async()=>{
     const target=new URL(process.argv[2]||"http://127.0.0.1:18780/");
     if(target.protocol!=="file:"&&!["localhost","127.0.0.1","[::1]"].includes(target.hostname))throw Error("Use a local observation service");
-    const branch=process.argv[4]||"主线";
+    const branch=process.argv[4]||"\u4e3b\u7ebf";
     const dest=process.argv[3];if(dest)fs.mkdirSync(dest,{recursive:true});
     const browser=await pw.chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined,
         channel:process.env.CHROME_BIN?undefined:"chrome",args:["--disable-background-networking"]});
@@ -42,7 +42,7 @@ const pw=require("playwright-core"),assert=require("node:assert/strict"),fs=requ
         await graph("#trends");
         assert.equal(await el("#curveValues > div").count(),4);
         const a=+await el("#seekTurn").getAttribute("min"),b=+await el("#seekTurn").getAttribute("max");
-        const linked=branch==="战争分支";
+        const linked=branch==="\u6218\u4e89\u5206\u652f";
         const goal=linked?351:a<=300&&b>=300?300:Math.floor((a+b)/2);
         for(const mode of ["money","income","research","population","cities","wars","warCounter","armies","influence","fame"])
             await el('[data-metric="'+mode+'"]').click();

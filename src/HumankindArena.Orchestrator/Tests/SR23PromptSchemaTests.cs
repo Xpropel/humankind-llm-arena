@@ -43,7 +43,7 @@ public static class SR23PromptSchemaTests
             string src = File.ReadAllText(Path.Combine(root, PortFiles[1]), Encoding.UTF8);
             foreach (string anchor in new[]
             {
-                @"new(@""\A[\w ·（）()、与＋～-]{1,48}\z""",
+                @"new(@""\A[\w ·\uFF08\uFF09()\u3001\u4E0E\uFF0B\uFF5E-]{1,48}\z""",
                 @"new(@""\A[\w .()-]+\.html\z""",
                 @"new(@""\A[a-z][a-z0-9_]{1,63}\z""",
                 @"new(@""\AE([0-9])\.(Money|Influence)Stock\z"""

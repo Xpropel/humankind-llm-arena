@@ -171,6 +171,7 @@ public sealed partial class ArenaMatchRunner
         int[] replySeats=aliveLlmEmpires.Select(e=>e.EmpireIndex).ToArray();
         ReplyFrame? previous=null;
         int lastRecheck=-1;
+        var inactive=new HashSet<int>();
         // Acknowledge can finish between the initial per-seat pass and the
         // final barrier check. Revisit only a newly actionable signature. A
         // repeated pass must spend a real wave before it can loop again.
@@ -181,22 +182,12 @@ public sealed partial class ArenaMatchRunner
                 afterReady && inputs.PendingEnd.Count==0,ct);
             if (curOv.Advanced)return true;
 
-            var wakeTargets = new List<(EmpireSummaryDto Emp, string[] Categories, string Signature, ClosingReview? Review, WakeUpWaveKind Kind, bool ConsumeRetry, int SeatRegularWave)>();
+            var wakeTargets = new List<(EmpireSummaryDto Emp, string[] Categories)>();
             foreach (var emp in aliveLlmEmpires)
             {
-                if (curOv.Seats[emp.EmpireIndex] is not {} probe)continue;
-                bool confirm=inputs.PendingEnd.Contains(emp.EmpireIndex);
-                int seatRegularSpent=inputs.SeatRegularWaves.TryGetValue(emp.EmpireIndex,out int spent)?spent:0;
-                var kind=ClassifySeatWakeUp(probe,confirm,seatRegularSpent,regularWaves,inputs.TacticalWaves,tacticalWaves);
-                if (kind==WakeUpWaveKind.None)continue;
-                int seatNextRegularWave=seatRegularSpent+1;
-                var review=confirm && !afterReady && kind==WakeUpWaveKind.Regular ? inputs.Closing.GetValueOrDefault(emp.EmpireIndex) : null;
-                if (review?.Permits(_config,curOv,emp.EmpireIndex,turn,seatNextRegularWave)!=true)review=null;
-                string sig=(confirm?"waiting-end|":"")+probe.Signature;
-                if (ShouldSkipRepeatedWakeSignature(lastWakeSignatureByEmpire.GetValueOrDefault(emp.EmpireIndex),sig,
-                    review?.Repeated==true,probe.HasActionableBattlePhase || probe.OwnTacticalPhase,
-                    inputs.TacticalRetrySignature.GetValueOrDefault(emp.EmpireIndex),out bool consumeRetry))continue;
-                wakeTargets.Add((emp,probe.Categories,sig,review,kind,consumeRetry,seatNextRegularWave));
+                if (inactive.Contains(emp.EmpireIndex) || curOv.Seats[emp.EmpireIndex] is not {} probe ||
+                    SelectWake(curOv,probe,emp.EmpireIndex,turn,inputs,afterReady,regularWaves,tacticalWaves)==null)continue;
+                wakeTargets.Add((emp,probe.Categories));
             }
 
             if (wakeTargets.Count == 0)
@@ -204,15 +195,15 @@ public sealed partial class ArenaMatchRunner
 
             string summaryTags = string.Join(", ", wakeTargets.Select(w =>
                 $"E{w.Emp.EmpireIndex}=[{string.Join(",", w.Categories)}]"));
-            Console.WriteLine($"  [WakeUp T{turn} Wave#{wave}/{maxWaves}] Waking {wakeTargets.Count} already-finished empire(s) for vanilla same-turn mandatory response(s): {summaryTags}");
+            Console.WriteLine($"  [WakeUp T{turn} Wave#{wave}/{maxWaves}] Checking {wakeTargets.Count} candidate seat(s) for same-turn replies: {summaryTags}");
 
             ct.ThrowIfCancellationRequested();
-            inputs.Waves=wave;
             int subPhaseIndex = 1 + wave;
             int maxParallel = Math.Clamp(_config.MaxParallelLlmCalls, 1, Math.Max(1, wakeTargets.Count));
             var confirmed=new System.Collections.Concurrent.ConcurrentBag<int>();
             var expired=new System.Collections.Concurrent.ConcurrentBag<int>();
-            var attempted=new System.Collections.Concurrent.ConcurrentBag<int>();
+            var attempted=new System.Collections.Concurrent.ConcurrentDictionary<int,WakeDispatch>();
+            var skipped=new System.Collections.Concurrent.ConcurrentBag<int>();
             var observedDead=new System.Collections.Concurrent.ConcurrentBag<int>();
             using (var sem = new SemaphoreSlim(maxParallel, maxParallel))
             {
@@ -227,8 +218,11 @@ public sealed partial class ArenaMatchRunner
                         if (liveView.Meta.Turn != turn)
                         {
                             if (afterReady && turn < int.MaxValue && liveView.Meta.Turn == turn + 1)
+                            {
                                 expired.Add(target.Emp.EmpireIndex);
-                            return;
+                                return;
+                            }
+                            throw new InvalidDataException("Unexpected turn in fresh reply selection.");
                         }
                         if (!liveView.Meta.IsAlive)
                         {
@@ -236,9 +230,11 @@ public sealed partial class ArenaMatchRunner
                             return;
                         }
 
+                        ct.ThrowIfCancellationRequested();
+                        var admission=LiveWake(curOv,liveView,target.Emp.EmpireIndex,turn,inputs,afterReady,regularWaves,tacticalWaves);
+                        if(admission==null){skipped.Add(target.Emp.EmpireIndex);return;}
                         var liveItems = MandatoryDecisionService.EvaluateSameTurnWakeUpItems(liveView);
-                        bool confirm=inputs.PendingEnd.Contains(target.Emp.EmpireIndex);
-                        if (liveItems.Count == 0 && !confirm) return;
+                        bool confirm=admission.Confirm;
 
                         string urgentBanner = confirm
                             ? (inputs.Review.Contains(target.Emp.EmpireIndex)
@@ -255,23 +251,32 @@ public sealed partial class ArenaMatchRunner
                         var wakeSession = new EmpireTurnToolSession(
                             turn, target.Emp.EmpireIndex, _config, _bridge, _llm, _manuals, recorder, null, _proposalHistory[target.Emp.EmpireIndex]);
                         wakeSession.InspectInput=CheckSeatBeforeCallAsync;
-                        if (target.Review is {} review)
+                        if (admission.Review is {} review)
                         {
-                            if (wakeSession.BeginClosingReview(review,curOv,target.SeatRegularWave,liveView))urgentBanner=review.Banner()+urgentBanner;
-                            else if (review.Repeated)return;
+                            if (wakeSession.BeginClosingReview(review,curOv,admission.SeatRegularWave,liveView))urgentBanner=review.Banner()+urgentBanner;
+                            else {skipped.Add(admission.Seat);return;}
                         }
-                        attempted.Add(target.Emp.EmpireIndex);
-                        var wakeRes = await wakeSession.ExecuteInteractiveTurnAsync(
-                            liveView,
-                            previousTurnRejections: null,
-                            ct,
-                            maxRoundsOverride: liveView.Military.ActiveBattles.Any(b => ReplyFrame.IsActionableBattlePhase(liveView, b))
-                                ? Math.Clamp(_config.TacticalWakeUpRounds, 1, 40) : 4,
-                            subPhaseIndex: subPhaseIndex,
-                            urgentBanner: urgentBanner,
-                            isWakeUpSubPhase: true,
-                            requireFinalConfirmation:confirm,afterReady:afterReady);
-
+                        ct.ThrowIfCancellationRequested();
+                        if(!attempted.TryAdd(admission.Seat,admission))
+                            throw new InvalidDataException("Duplicate wake dispatch.");
+                        EmpireTurnSessionResult wakeRes;
+                        try
+                        {
+                            wakeRes = await wakeSession.ExecuteInteractiveTurnAsync(
+                                liveView,
+                                previousTurnRejections: null,
+                                ct,
+                                maxRoundsOverride: admission.Rounds,
+                                subPhaseIndex: subPhaseIndex,
+                                urgentBanner: urgentBanner,
+                                isWakeUpSubPhase: true,
+                                requireFinalConfirmation:confirm,afterReady:afterReady);
+                        }
+                        finally
+                        {
+                            if(!wakeSession.BeganWakeRound)attempted.TryRemove(admission.Seat,out _);
+                        }
+                        if(wakeRes.InactiveFrame.HasValue)observedDead.Add(admission.Seat);
                         addTokens(wakeRes.PromptTokens, wakeRes.CompletionTokens, wakeRes.ReasoningTokens);
                         if (wakeRes.ReplyExpired)
                         {
@@ -293,15 +298,21 @@ public sealed partial class ArenaMatchRunner
                     }
                 }).ToList();
 
+                bool completed=false;
                 try
                 {
                     await Task.WhenAll(waveTasks);
+                    completed=true;
                 }
-                catch
+                finally
                 {
-                    if (expired.IsEmpty)
-                        ChargeAttemptedWakeUpWave(inputs, wave, wakeTargets.Select(w => (w.Emp.EmpireIndex, w.Kind, w.SeatRegularWave)), new HashSet<int>(attempted));
-                    throw;
+                    // All workers have joined. Charge only the selections actually
+                    // admitted, once per class, even if a peer failed or expired.
+                    // Busy reads and eliminated seats still advance the bounded scan.
+                    if(!attempted.IsEmpty || (completed && expired.IsEmpty && skipped.Count!=wakeTargets.Count))
+                        inputs.Waves=wave;
+                    ChargeAttemptedWakeUpWave(inputs,wave,attempted.Values.Select(a=>(a.Seat,a.Kind,a.SeatRegularWave)),
+                        attempted.Keys.ToHashSet());
                 }
             }
 
@@ -315,21 +326,19 @@ public sealed partial class ArenaMatchRunner
                 return true;
             }
             foreach (int seat in confirmed)inputs.PendingEnd.Remove(seat);
-            var attemptedSet = new HashSet<int>(attempted);
-            ChargeAttemptedWakeUpWave(inputs, wave, wakeTargets.Select(w => (w.Emp.EmpireIndex, w.Kind, w.SeatRegularWave)), attemptedSet);
-            var deadSet = new HashSet<int>(observedDead);
-            foreach (var t in wakeTargets)
+            inactive.UnionWith(observedDead);
+            foreach (var t in attempted.Values)
             {
-                if (!attemptedSet.Contains(t.Emp.EmpireIndex))
-                {
-                    if (deadSet.Contains(t.Emp.EmpireIndex))
-                        lastWakeSignatureByEmpire[t.Emp.EmpireIndex] = t.Signature;
-                    continue;
-                }
-                if (t.ConsumeRetry) inputs.TacticalRetrySignature[t.Emp.EmpireIndex] = t.Signature;
-                else if (!string.Equals(lastWakeSignatureByEmpire.GetValueOrDefault(t.Emp.EmpireIndex), t.Signature, StringComparison.OrdinalIgnoreCase))
-                    inputs.TacticalRetrySignature.Remove(t.Emp.EmpireIndex);
-                lastWakeSignatureByEmpire[t.Emp.EmpireIndex] = t.Signature;
+                if (t.ConsumeRetry) inputs.TacticalRetrySignature[t.Seat] = t.Signature;
+                else if (!string.Equals(lastWakeSignatureByEmpire.GetValueOrDefault(t.Seat), t.Signature, StringComparison.OrdinalIgnoreCase))
+                    inputs.TacticalRetrySignature.Remove(t.Seat);
+                lastWakeSignatureByEmpire[t.Seat] = t.Signature;
+            }
+            if(skipped.Count==wakeTargets.Count)
+            {
+                // Every fresh view expressly declined. No call consumed this
+                // subphase. Null/busy reads still use the established retry path.
+                break;
             }
         }
         if (inputs.PendingEnd.Count!=0)
@@ -359,7 +368,8 @@ public sealed partial class ArenaMatchRunner
             if (string.IsNullOrEmpty(signature))
                 throw new InvalidDataException($"T{turn} E{emp.EmpireIndex} reports an unresolved blocker without a visible decision. No replacement order sent.");
             int seatFinalSpent=inputs.SeatRegularWaves.TryGetValue(emp.EmpireIndex,out int finalSpent)?finalSpent:0;
-            bool allowed=ClassifySeatWakeUp(status,false,seatFinalSpent,regularWaves,inputs.TacticalWaves,tacticalWaves)!=WakeUpWaveKind.None;
+            bool allowed=!inactive.Contains(emp.EmpireIndex) &&
+                ClassifySeatWakeUp(status,false,seatFinalSpent,regularWaves,inputs.TacticalWaves,tacticalWaves)!=WakeUpWaveKind.None;
             if (MayRecheckLateInput(inputs.Waves,maxWaves,allowed,signature,
                 lastWakeSignatureByEmpire.GetValueOrDefault(emp.EmpireIndex),lastRecheck))
             {

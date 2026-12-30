@@ -147,6 +147,7 @@ public static partial class ArchitectureUnitTests
 
     private static void RunReplyLatency11Tests(Action<string,Action> run)
     {
+        RunWakeDispatch289Tests(run);
         static void Reject(ReplyScanReplay script,bool after=false,int[]? seats=null)
         {
             try { script.Run(after,seats); }

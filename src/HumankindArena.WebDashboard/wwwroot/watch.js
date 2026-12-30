@@ -49,72 +49,72 @@ function listen(id,fn,ev="click"){$(id).addEventListener(ev,fn);}
 function pressed(el,on){el.setAttribute("aria-pressed",String(on));}
 function options(s,opts){s.replaceChildren(...opts.map(([k,v])=>new Option(v,k)));}
 const validScope=s=>typeof s==="string"&&/^(god|e[0-9])$/.test(s);
-const count=x=>Number.isFinite(x)?x.toLocaleString("zh-CN",{maximumFractionDigits:1}):"—";
-const exact=x=>Number.isFinite(x)?x.toLocaleString("zh-CN",{maximumFractionDigits:12}):"未记录";
+const count=x=>Number.isFinite(x)?x.toLocaleString("en-US",{maximumFractionDigits:1}):"—";
+const exact=x=>Number.isFinite(x)?x.toLocaleString("en-US",{maximumFractionDigits:12}):"Unrecorded";
 const perc=x=>Number.isFinite(x)?count(x*100)+"%":"—";
 const signed=x=>Number.isFinite(x)&&x>0?"+"+count(x):count(x);
 const human=(dict,word)=>Object.hasOwn(dict,word)?dict[word]:String(word||"").replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ");
 
 const cname={
-    DefaultTribe:"部落",Phoenicia:"腓尼基",ZhouChina:"周",MycenaeanCivilization:"迈锡尼",Assyria:"亚述",AksumiteEmpire:"阿克苏姆",
-    Carthage:"迦太基",Goths:"哥特",Huns:"匈人",AztecEmpire:"阿兹特克",FrankishKingdom:"法兰克",Mississippi:"密西西比",
-    MongolEmpire:"蒙古",CaribbeanPirates:"加勒比海盗",OttomanEmpire:"奥斯曼",PolishKingdom:"波兰",VenetianRepublic:"威尼斯",
-    AfsharidPersia:"阿夫沙尔波斯",Germany:"德国",Siam:"暹罗",ZuluKingdom:"祖鲁",Brazil:"巴西",India:"印度",Turkey:"土耳其",USSR:"苏联",USA:"美国"
+    DefaultTribe:"Tribe",Phoenicia:"Phoenicia",ZhouChina:"Zhou",MycenaeanCivilization:"Mycenae",Assyria:"Assyria",AksumiteEmpire:"Aksum",
+    Carthage:"Carthage",Goths:"Goths",Huns:"Huns",AztecEmpire:"Aztecs",FrankishKingdom:"Franks",Mississippi:"Mississippians",
+    MongolEmpire:"Mongols",CaribbeanPirates:"Caribbean Pirates",OttomanEmpire:"Ottomans",PolishKingdom:"Poland",VenetianRepublic:"Venice",
+    AfsharidPersia:"Afsharid Persia",Germany:"Germany",Siam:"Siam",ZuluKingdom:"Zulu",Brazil:"Brazil",India:"India",Turkey:"Turkey",USSR:"USSR",USA:"United States"
 };
-const rname={Horses:"马",Copper:"铜",Iron:"铁",Saltpetre:"硝石",Coal:"煤",Oil:"石油",Aluminium:"铝",Uranium:"铀",Salt:"盐",Sage:"鼠尾草",Coffee:"咖啡",Tea:"茶",Saffron:"藏红花",Dye:"染料",Ebony:"乌木",Marble:"大理石",Obsidian:"黑曜石",Silk:"丝绸",Incense:"香",Porcelain:"瓷器",Pearls:"珍珠",Gold:"黄金",Gemstone:"宝石",Ambergris:"龙涎香",Papyrus:"纸莎草",Lead:"铅",Mercury:"汞",Silver:"白银",Weapons:"武器",Pharmaceuticals:"药品","Salted Beef":"咸牛肉",Paper:"纸"};
+const rname={Horses:"Horses",Copper:"Copper",Iron:"Iron",Saltpetre:"Saltpeter",Coal:"Coal",Oil:"Oil",Aluminium:"Aluminum",Uranium:"Uranium",Salt:"Salt",Sage:"Sage",Coffee:"Coffee",Tea:"Tea",Saffron:"Saffron",Dye:"Dye",Ebony:"Ebony",Marble:"Marble",Obsidian:"Obsidian",Silk:"Silk",Incense:"Incense",Porcelain:"Porcelain",Pearls:"Pearls",Gold:"Gold",Gemstone:"Gemstones",Ambergris:"Ambergris",Papyrus:"Papyrus",Lead:"Lead",Mercury:"Mercury",Silver:"Silver",Weapons:"Weapons",Pharmaceuticals:"Pharmaceuticals","Salted Beef":"Salted beef",Paper:"Paper"};
 
 Object.assign(cname,{
-    AncientGreece:"古希腊",Babylon:"巴比伦",EgyptianKingdom:"古埃及",HarappanCivilization:"哈拉帕",KhmerEmpire:"高棉",
-    MauryaEmpire:"孔雀王朝",MayaCivilization:"玛雅",MedievalEngland:"英格兰",MughalEmpire:"莫卧儿",OlmecCivilization:"奥尔梅克",
-    Persia:"波斯",UmayyadCaliphate:"倭马亚",Holland:"荷兰",RomanEmpire:"罗马",China:"中国",Japan:"日本",France:"法国",
-    GreatBritain:"英国",BritishEmpire:"大英帝国",RussianEmpire:"俄罗斯",Mexico:"墨西哥",Australia:"澳大利亚",Sweden:"瑞典",
-    Joseon:"朝鲜",ByzantineEmpire:"拜占庭",Norsemen:"诺斯",ChinaMing:"明",Celts:"凯尔特",AncientRome:"古罗马",
-    AchaemenidPersia:"阿契美尼德波斯",CelticTribes:"凯尔特",YamatoJapan:"大和",CarthaginianEmpire:"迦太基"
+    AncientGreece:"Ancient Greece",Babylon:"Babylon",EgyptianKingdom:"Ancient Egypt",HarappanCivilization:"Harappans",KhmerEmpire:"Khmer",
+    MauryaEmpire:"Mauryans",MayaCivilization:"Maya",MedievalEngland:"England",MughalEmpire:"Mughals",OlmecCivilization:"Olmecs",
+    Persia:"Persia",UmayyadCaliphate:"Umayyads",Holland:"Dutch",RomanEmpire:"Rome",China:"China",Japan:"Japan",France:"France",
+    GreatBritain:"Great Britain",BritishEmpire:"British Empire",RussianEmpire:"Russia",Mexico:"Mexico",Australia:"Australia",Sweden:"Sweden",
+    Joseon:"Joseon",ByzantineEmpire:"Byzantium",Norsemen:"Norsemen",ChinaMing:"Ming",Celts:"Celts",AncientRome:"Ancient Rome",
+    AchaemenidPersia:"Achaemenid Persia",CelticTribes:"Celts",YamatoJapan:"Yamato",CarthaginianEmpire:"Carthage"
 });
 const words={
-    ActiveBattle:"战斗待处理",SurrenderTerms:"投降条款",NarrativeEvent:"叙事事件",PendingEvent:"待处理事件",
-    TechnologyResearch:"选择科技",EraEvolution:"时代演进",CityConstruction:"城市建造",DiplomaticDemand:"外交要求",
-    ActiveSiege:"围城",Siege:"围城",SiegeContinued:"继续围城 · 等待回合推进",Observed:"可见交战",
-    Initialized:"战斗初始化",Start:"战斗开始",Unstack:"展开部队",UnstackAcknowledge:"确认展开",
-    DeploymentAcknowledge:"确认部署",WaitingSandboxTurnBegin:"等待下一回合",WaitingStrike:"等待打击",
-    InstantResolve:"即时结算",DefenderEmpty:"守方无部队",DefenderRetreat:"守方撤退",AttackerRetreat:"攻方撤退",
-    Result:"战果",ResultAcknowledge:"确认战果",Cancelled:"已取消",ContenderRound:"交战中",ContenderRoundAcknowledge:"战斗确认",
-    Deployment:"部署",Confirmation:"等待确认",Finished:"战斗结束",Ocean:"深海",CoastalWater:"近海",Lake:"湖泊",
-    Forest:"森林",WoodLand:"林地",Prairie:"草原",DryGrass:"干草原",Sterile:"荒地",Mountain:"山地",StoneField:"石地",
-    RockyField:"砾石地",CityTerrain:"城区",CityCenter:"城市中心",AdministrativeCenter:"行政中心",Industry:"工业区",
-    Food:"农业区",Money:"商业区",Science:"研究区",Military:"驻军区",Airfield:"机场",Harbour:"港口",Luxury:"奢侈品区",
-    PublicOrder:"公共秩序区",HolySite:"圣地",Spies:"间谍",Janissaries:"禁卫军",Halberdiers:"戟兵",Knights:"骑士",
-    MississippiHeadHunters:"猎首者",Draftees:"征召兵",MainBattleTanks:"坦克",ArmouredPersonnelCarriers:"装甲车",
-    Riflemen:"步兵",Commandos:"突击队",SiegeHowitzers:"攻城炮",Militia:"民兵",Archers:"弓手",Swordsmen:"剑士",
-    city_queue:"安排城市生产",move_army:"移动军队",end_turn:"结束回合",inspect_definition:"查阅条目",
-    siege_command:"围城指令",battle_command:"战场指令",develop_deposit:"开发资源",surrender_terms:"投降条款",
-    BattleAftermath:"战斗结束",BattleLost:"战败",BattleWon:"战胜",CityOwnerChanged:"城市易主",
-    ResourceTraded:"发生资源交易",DemandCreated:"提出要求",DemandsReceived:"收到要求",
-    attach_outpost:"附属前哨站",army_transfer:"转移部队",adopt_religion:"接受宗教",repeal_civic:"废除市政",research_queue:"安排研究",city_buyout:"购买生产项目",diplomacy:"处理外交",
-    battle_preview:"预览交战",city_workers:"调配市民",resolve_event:"处理事件",army_upkeep:"整编军队",trade_buy:"购买资源",
-    use_affinity:"使用文化特性",send_message:"发送消息",attack:"发起进攻",found_outpost:"建立前哨站",grievance:"处理不满",
-    air_command:"空军指令",auto_explore:"自动探索",city_admin:"城市管理",enact_civic:"制定市政",upgrade_outpost:"升级前哨站",
-    advance_era:"演进时代",end_battle_round:"结束战斗轮",view_report:"查看报告",send_diplomatic_message:"发送外交消息",
-    ReligiousConversionStarted:"宗教转化开始",ReligiousConversionEnded:"宗教转化结束",DiplomaticReaction:"外交回应",
-    DiplomaticStateChanged:"外交关系变化",OpponentBadgeUpdated:"对手徽章变化",WarDeclared:"宣战",PopulationGain:"人口增长",
-    StatusCategoryCanceled:"状态结束",TechnologyCompleted:"完成研究",YourMoraleLow:"己方士气低落",
-    WarDeclaredBetweenThirdParties:"其他势力间爆发战争",AllianceEndedBetweenThirdParties:"其他势力结束同盟",
-    PopulationLossStarvation:"饥荒导致人口减少",OpponentMoraleLow:"对手士气低落",WarAllOutWarStarted:"全面战争开始",
-    EraStarUnlocked:"获得时代星",CuriosityCollected:"收集奇珍",GrievanceAvailable:"出现外交不满",StealthActivity:"隐蔽活动",
-    ArmyNewlyLostAtSea:"部队迷失海上",CompetitiveDeedLocked:"竞争事迹已锁定",CulturalOsmosisEventTriggered:"文化渗透事件",
-    NeolithicObjectives:"新石器时代目标",ArtificialWonderCompletedByYou:"建成奇观",PollutionTerritoryIncreased:"领土污染增加",
-    claim_wonder:"宣称奇观",rename_entity:"修改名称",change_unit_spawn_position:"调整出生点",
-    detach_territory:"剥离领土",pick_tenet:"选择教义",army_cursor_order:"军队地块指令",
-    army_action:"军队行动",agent_action:"特工行动",acknowledge_report:"确认战报",
-    minor_action:"城邦事务",map_ping:"地图标记",consulate_action:"领事馆行动",
-    congress_action:"国际议会",culture_transition:"文化过渡"
+    ActiveBattle:"Battle pending",SurrenderTerms:"Surrender terms",NarrativeEvent:"Narrative event",PendingEvent:"Pending event",
+    TechnologyResearch:"Choose technology",EraEvolution:"Era transition",CityConstruction:"City construction",DiplomaticDemand:"Diplomatic demand",
+    ActiveSiege:"Siege",Siege:"Siege",SiegeContinued:"Siege continues · waiting for next turn",Observed:"Battle observed",
+    Initialized:"Battle initialized",Start:"Battle started",Unstack:"Unstacking units",UnstackAcknowledge:"Confirm unstacking",
+    DeploymentAcknowledge:"Confirm deployment",WaitingSandboxTurnBegin:"Waiting for next turn",WaitingStrike:"Awaiting strike",
+    InstantResolve:"Instant resolution",DefenderEmpty:"No defending units",DefenderRetreat:"Defender retreated",AttackerRetreat:"Attacker retreated",
+    Result:"Result",ResultAcknowledge:"Confirm result",Cancelled:"Canceled",ContenderRound:"In combat",ContenderRoundAcknowledge:"Confirm round",
+    Deployment:"Deployment",Confirmation:"Awaiting confirmation",Finished:"Battle ended",Ocean:"Ocean",CoastalWater:"Coastal water",Lake:"Lake",
+    Forest:"Forest",WoodLand:"Woodland",Prairie:"Prairie",DryGrass:"Dry grass",Sterile:"Barren land",Mountain:"Mountain",StoneField:"Stone field",
+    RockyField:"Rocky field",CityTerrain:"Urban area",CityCenter:"City center",AdministrativeCenter:"Administrative center",Industry:"Makers Quarter",
+    Food:"Farmers Quarter",Money:"Market Quarter",Science:"Research Quarter",Military:"Garrison",Airfield:"Airfield",Harbour:"Harbor",Luxury:"Artisans Quarter",
+    PublicOrder:"Commons Quarter",HolySite:"Holy Site",Spies:"Spies",Janissaries:"Janissaries",Halberdiers:"Halberdiers",Knights:"Knights",
+    MississippiHeadHunters:"Head Hunters",Draftees:"Draftees",MainBattleTanks:"Main battle tanks",ArmouredPersonnelCarriers:"Armored personnel carriers",
+    Riflemen:"Riflemen",Commandos:"Commandos",SiegeHowitzers:"Siege howitzers",Militia:"Militia",Archers:"Archers",Swordsmen:"Swordsmen",
+    city_queue:"City queue",move_army:"Move army",end_turn:"End turn",inspect_definition:"Look up definition",
+    siege_command:"Siege order",battle_command:"Battle order",develop_deposit:"Develop deposit",surrender_terms:"Surrender terms",
+    BattleAftermath:"Battle ended",BattleLost:"Battle lost",BattleWon:"Battle won",CityOwnerChanged:"City changed hands",
+    ResourceTraded:"Resource traded",DemandCreated:"Demand made",DemandsReceived:"Demands received",
+    attach_outpost:"Attach outpost",army_transfer:"Transfer units",adopt_religion:"Adopt religion",repeal_civic:"Repeal civic",research_queue:"Research queue",city_buyout:"City buyout",diplomacy:"Diplomacy",
+    battle_preview:"Preview battle",city_workers:"Assign workers",resolve_event:"Resolve event",army_upkeep:"Army upkeep",trade_buy:"Buy resources",
+    use_affinity:"Use affinity",send_message:"Send message",attack:"Attack",found_outpost:"Found outpost",grievance:"Manage grievances",
+    air_command:"Air order",auto_explore:"Auto-explore",city_admin:"City management",enact_civic:"Enact civic",upgrade_outpost:"Upgrade outpost",
+    advance_era:"Advance era",end_battle_round:"End battle round",view_report:"View report",send_diplomatic_message:"Diplomatic message",
+    ReligiousConversionStarted:"Religious conversion started",ReligiousConversionEnded:"Religious conversion ended",DiplomaticReaction:"Diplomatic response",
+    DiplomaticStateChanged:"Relations changed",OpponentBadgeUpdated:"Rival badge changed",WarDeclared:"War declared",PopulationGain:"Population grew",
+    StatusCategoryCanceled:"Status ended",TechnologyCompleted:"Research completed",YourMoraleLow:"Low morale",
+    WarDeclaredBetweenThirdParties:"War between other empires",AllianceEndedBetweenThirdParties:"Alliance between other empires ended",
+    PopulationLossStarvation:"Population lost to starvation",OpponentMoraleLow:"Rival morale low",WarAllOutWarStarted:"All-out war began",
+    EraStarUnlocked:"Era Star earned",CuriosityCollected:"Curiosity collected",GrievanceAvailable:"Grievance available",StealthActivity:"Stealth activity",
+    ArmyNewlyLostAtSea:"Army lost at sea",CompetitiveDeedLocked:"Competitive deed locked",CulturalOsmosisEventTriggered:"Cultural osmosis event",
+    NeolithicObjectives:"Neolithic objectives",ArtificialWonderCompletedByYou:"Wonder completed",PollutionTerritoryIncreased:"Territory pollution increased",
+    claim_wonder:"Claim wonder",rename_entity:"Rename",change_unit_spawn_position:"Change spawn point",
+    detach_territory:"Detach territory",pick_tenet:"Choose tenet",army_cursor_order:"Army tile order",
+    army_action:"Army action",agent_action:"Agent action",acknowledge_report:"Acknowledge report",
+    minor_action:"Independent people",map_ping:"Map ping",consulate_action:"Consulate action",
+    congress_action:"Congress",culture_transition:"Culture transition"
 };
-const opsLabel={StealingTerritory:"兼并领土",Ransacking:"劫掠",CuttingForest:"砍伐森林",
-    StealingTrade:"窃取贸易",Infiltrating:"渗透中",Infiltrated:"渗透完成"};
-const operationText=a=>human(opsLabel,a.operation)+(a.turns!=null?" · 剩 "+a.turns+" 回合":"");
-const era=["新石器","远古","古典","中世纪","近代早期","工业","当代"];
-const terrain=z=>human(words,z.type)||"未知地形";
-const unit=v=>human(words,v?.split("_").at(-1))||"单位";
+const opsLabel={StealingTerritory:"Annexing territory",Ransacking:"Ransacking",CuttingForest:"Clearing forest",
+    StealingTrade:"Stealing trade",Infiltrating:"Infiltrating",Infiltrated:"Infiltrated"};
+const operationText=a=>human(opsLabel,a.operation)+(a.turns!=null?" · Turns left: "+a.turns:"");
+const era=["Neolithic","Ancient","Classical","Medieval","Early Modern","Industrial","Contemporary"];
+const terrain=z=>human(words,z.type)||"Unknown terrain";
+const unit=v=>human(words,v?.split("_").at(-1))||"Unit";
 const baseColors=["#547af1","#f8a850","#cc4996","#b9d954","#53ccbf","#ad92f3","#e96e57","#d1b792","#b4e6ec","#a98874"];
 const query=new URLSearchParams(location.search);
 const offline=(()=>{
@@ -152,7 +152,7 @@ function rememberLive(v){
     // Rolling history can evict its first sample without changing the last index.
     state.idx=list.length-1;
     if(prev&&state.frame===prev)state.lastIndex=state.idx-1;
-    liveTrack.lastSync=new Date().toLocaleTimeString("zh-CN",{hour12:false});
+    liveTrack.lastSync=new Date().toLocaleTimeString("en-US",{hour12:false});
 }
 function seekLive(k){
     const v=liveTrack.frames[k];
@@ -190,7 +190,7 @@ function pilot(i){
 }
 function model(i){
     const p=pilot(i);
-    return p?modelId(p.model)||"LLM（模型未记录）":"";
+    return p?modelId(p.model)||"LLM (model unrecorded)":"";
 }
 const isGod=()=>state.scope==="god",viewer=()=>isGod()?-1:+state.scope[1];
 const seat=i=>state.frame?.seats.find(p=>p.id===i);
@@ -202,19 +202,19 @@ function color(i){
 function team(e,i){e.style.setProperty("--team",color(i));return e;}
 function cultureLabel(raw){
     const key=raw?.replace(/^Civilization_Era\d+_/,"");
-    return key&&Object.hasOwn(cname,key)?cname[key]:human({},key)||"待核对";
+    return key&&Object.hasOwn(cname,key)?cname[key]:human({},key)||"Unverified";
 }
 function nextChoice(s){
     if(s?.nextCulture==null)return "";
-    const target=s.culture===s.nextCulture?"延续现有文化":cultureLabel(s.nextCulture);
-    return (s.confirmed===true?"已确认 · ":s.confirmed===false?"预选 · ":"已选择 · ")+target;
+    const target=s.culture===s.nextCulture?"Keep current culture":cultureLabel(s.nextCulture);
+    return (s.confirmed===true?"Confirmed · ":s.confirmed===false?"Provisional · ":"Selected · ")+target;
 }
 function name(i){
-    if(i==null||i<0)return "未知";
+    if(i==null||i<0)return "Unknown";
     if(i>=state.match?.count){
         const people=state.frame?.peoples?.find(p=>p.id===i);
-        if(people?.name?.match(/^Rebels from/i))return "叛军";
-        return people?.name||"独立势力";
+        if(people?.name?.match(/^Rebels from/i))return "Rebels";
+        return people?.name||"Independent people";
     }
     const s=seat(i),key=s?.culture?.replace(/^Civilization_Era\d+_/,"");
     return key&&Object.hasOwn(cname,key)?cname[key]:s?.name||human({},key)||"E"+i;
@@ -232,8 +232,8 @@ function feature(x){
 
 function describe(z){
     if(!z)return "";
-    if(z.sight)return "战场接触";
-    if(z.fog)return terrain(z)+" · 已探索";
+    if(z.sight)return "Battlefield contact";
+    if(z.fog)return terrain(z)+" · Explored";
     return z.city?.name||feature(z.district)||feature(z.deposit)||terrain(z);
 }
 function pin(z){
@@ -243,33 +243,33 @@ function pin(z){
     if(!z)return;
     const row=(label,v)=>box.append(div("line",span(label,"muted"),span(v)));
     box.append(el("h3",describe(z)));
-    row("坐标",coord(z.id));
-    if(!z.sight)row("地形",terrain(z)+(z.river?" · 河流":"")+"  /  海拔 "+(z.elev??"未记录"));
-    if(z.fog)row("视野","当前不可见");
-    if(z.seat>=0&&!z.fog)box.append(div("line",span("领土","muted"),side(z.seat)));
+    row("Coordinates",coord(z.id));
+    if(!z.sight)row("Terrain",terrain(z)+(z.river?" · River":"")+"  /  Elevation "+(z.elev??"unrecorded"));
+    if(z.fog)row("Visibility","Out of sight");
+    if(z.seat>=0&&!z.fog)box.append(div("line",span("Territory","muted"),side(z.seat)));
     if(z.city?.occupied){
-        row("城市状态","占领中");
-        if(z.city.original!=null)row("原属",name(z.city.original));
-        if(z.city.production!=null)row("生产",z.city.production?"可用":"当前不可用");
-    }else if(z.city?.besieged)row("城市状态","围城中");
-    if(z.city?.people!=null)row("城市人口",count(z.city.people));
-    for(const p of state.frame.projects||[])if(p.at===z.id)row(p.kind==="city"?"正在生产":"联合项目",p.name);
-    if(z.district)row("城区",feature(z.district));
-    if(z.deposit)row("资源",feature(z.deposit));
+        row("City status","Occupied");
+        if(z.city.original!=null)row("Original owner",name(z.city.original));
+        if(z.city.production!=null)row("Production",z.city.production?"Available":"Unavailable");
+    }else if(z.city?.besieged)row("City status","Under siege");
+    if(z.city?.people!=null)row("City population",count(z.city.people));
+    for(const p of state.frame.projects||[])if(p.at===z.id)row(p.kind==="city"?"In production":"Shared project",p.name);
+    if(z.district)row("District",feature(z.district));
+    if(z.deposit)row("Resource",feature(z.deposit));
     for(const a of z.forces){
-        if(a.operation)row("正在执行",operationText(a));
-        row(name(a.seat)+(a.kind==="air"?" · 空军":" · 军队"),(a.count==null?"":count(a.count)+" 单位  ")+(a.strength==null?"":"战力 "+exact(a.strength)));
+        if(a.operation)row("Operation",operationText(a));
+        row(name(a.seat)+(a.kind==="air"?" · Air force":" · Army"),(a.count==null?"":count(a.count)+" units  ")+(a.strength==null?"":"Strength "+exact(a.strength)));
     }
-    for(const u of z.units||[])row(u.sightOnly?"战场视野":"参战单位",name(u.seat)+" · "+unit(u.unit)+"  "+perc(u.health));
-    if(z.wall)row("工事耐久",perc(z.wall.health));
-    if(z.point)row("占领点",z.point.holder<0?"中立":name(z.point.holder));
-    if(z.arena&&!z.point)row("战场","处于可见交战区域");
-    if(z.battle)box.append(button("查看交战",()=>battleAt(state.frame.battles.indexOf(z.battle)),"jump","target"));
+    for(const u of z.units||[])row(u.sightOnly?"Battlefield contact":"Combatant",name(u.seat)+" · "+unit(u.unit)+"  "+perc(u.health));
+    if(z.wall)row("Fortification health",perc(z.wall.health));
+    if(z.point)row("Capture point",z.point.holder<0?"Neutral":name(z.point.holder));
+    if(z.arena&&!z.point)row("Battlefield","Inside the visible combat zone");
+    if(z.battle)box.append(button("View battle",()=>battleAt(state.frame.battles.indexOf(z.battle)),"jump","target"));
 }
 function hover(z,x,y){
     const box=$("tip");
     if(!z){show("tip",false);box.replaceChildren();return;}
-    const info=[z.units?.length>1?"参战单位 "+z.units.length:z.unit&&unit(z.unit.unit)+" "+perc(z.unit.health),describe(z),z.seat>=0&&name(z.seat),coord(z.id)];
+    const info=[z.units?.length>1?"Units in combat "+z.units.length:z.unit&&unit(z.unit.unit)+" "+perc(z.unit.health),describe(z),z.seat>=0&&name(z.seat),coord(z.id)];
     box.textContent=info.filter(Boolean).join(" · ");show("tip",true);
     box.style.left=Math.max(5,Math.min(earth.clientWidth-box.offsetWidth-6,x+12))+"px";
     box.style.top=Math.max(5,Math.min(earth.clientHeight-box.offsetHeight-6,y+17))+"px";
@@ -285,54 +285,54 @@ function locate(at){
     if(!atlas.index.has(at))return;
     atlas.focus(at);atlas.pick(at);
 }
-const stages={Native:"原生 AI 推进",Setup:"正在执行场景操作",Held:"交接点已暂停",Playing:"模型回合",
-    Result:"结果已暂停",Paused:"实验已暂停",Stopped:"实验中断",Completed:"实验结束"};
-const workNames={Request:"等待模型回复",Executing:"处理回复",Submitted:"已提交结束回合",
-    Responded:"本阶段已结束",Budget:"本阶段已达上限",ProviderFailed:"模型调用失败",
-    Expired:"回复已过期",Interrupted:"处理已中断",WaitingForOpponent:"等待对手行动",InputLimit:"本地输入超限，未发送"};
-const outcomeName={ok:"成功",blocked:"未通过",pending:"待核实",expired:"已过期",notice:"通知"};
+const stages={Native:"Native AI in progress",Setup:"Setting up scenario",Held:"Paused at handoff",Playing:"Model turn",
+    Result:"Paused at result",Paused:"Experiment paused",Stopped:"Experiment interrupted",Completed:"Experiment complete"};
+const workNames={Request:"Awaiting model",Executing:"Processing response",Submitted:"Turn submitted",
+    Responded:"Phase complete",Budget:"Phase limit reached",ProviderFailed:"Model call failed",
+    Expired:"Response expired",Interrupted:"Processing interrupted",WaitingForOpponent:"Waiting for opponent",InputLimit:"Input limit exceeded. Nothing sent."};
+const outcomeName={ok:"Success",blocked:"Blocked",pending:"Unverified",expired:"Expired",notice:"Notice"};
 const podiumAuditBadges={
-    "truncated-tie-order-differs-from-decimal":"审计提示：原生取整同分裁决顺序与小数声望排序不同（保留原生名次，未重排）",
-    "native-order-differs-from-truncated-tie-rule":"审计提示：原生名次顺序与取整同分规则不一致（保留原生名次，未重排）"
+    "truncated-tie-order-differs-from-decimal":"Audit note: Native tie order after truncation differs from the ranking by decimal Fame. Native ranks retained.",
+    "native-order-differs-from-truncated-tie-rule":"Audit note: Native ranks differ from the tie rule for truncated scores. Native ranks retained."
 };
 // A tool label is metadata. Never fall back to arbitrary text from an activity row.
-const actionName=a=>Object.hasOwn(words,a.name)?words[a.name]:a.outcome==="notice"?"游戏通知":"其他工具";
+const actionName=a=>Object.hasOwn(words,a.name)?words[a.name]:a.outcome==="notice"?"Game notice":"Other tool";
 const actionLabel=a=>actionName(a)+" · "+outcomeName[a.outcome];
 function progressReport(){
     const frame=state.frame,r=frame?.runtime,end=frame?.podium;
     if(isGod()&&end){
-        const board=div("runState resultBoard",div("line",bold("游戏最终排名"),small("结算 T"+end.turn)));
+        const board=div("runState resultBoard",div("line",bold("Final standings"),small("Result T"+end.turn)));
         for(const [i,row] of end.standings.entries()){
             const label=div("line finalName",small(String(i+1)),dot(row.seat),span("E"+row.seat),span(name(row.seat)));
-            const score=Number(row.fame).toLocaleString("zh-CN",{maximumFractionDigits:12});
+            const score=Number(row.fame).toLocaleString("en-US",{maximumFractionDigits:12});
             board.append(div("line finalScore",label,bold(score)));
         }
         if(end.tieBreakAuditBadge!=null&&Object.hasOwn(podiumAuditBadges,end.tieBreakAuditBadge))
             board.append(small(podiumAuditBadges[end.tieBreakAuditBadge],"auditBadge"));
-        board.append(small("游戏公布的结算名次和声望。下方卡片和地图沿用 T"+frame.turn+" 的记录。"));
+        board.append(small("Final ranks and Fame come from the game. The map and seat cards use T"+frame.turn+" records."));
         panel.append(board);
         return;
     }
     const limit=frame?.nativeTurnLimit;
     if(!r||!Object.hasOwn(stages,r.stage)){
-        if(limit>0)panel.append(div("runState",div("line",bold("限时对局"),small("第 "+frame.turn+" / "+limit+" 回合"))));
+        if(limit>0)panel.append(div("runState",div("line",bold("Turn limit"),small("Turn "+frame.turn+" / "+limit))));
         return;
     }
     const target=limit>0&&frame.turn<=limit?"T"+frame.turn+" / "+limit:"T"+frame.turn;
     const box=div("runState",div("line",bold(stages[r.stage]),small(target)));
     if(limit>0&&frame.turn<=limit){
         const scale=el("progress");scale.max=limit;scale.value=frame.turn;
-        scale.setAttribute("aria-label","游戏回合进度");
+        scale.setAttribute("aria-label","Turn progress");
         box.append(scale);
     }
     if(isGod()&&r.target>frame.turn&&(!limit||r.target<=limit))
-        box.append(small("实验暂停点 T"+r.target));
+        box.append(small("Experiment stops at T"+r.target));
     if(r.stage==="Playing"&&r.players.length){
         const pending=r.players.filter(p=>p.stage==="Request").length;
-        box.append(small(isGod()?r.players.length+" 个模型席位"+(pending?" · "+pending+" 席等待回复":""):
-            "仅显示本席的决策进度"));
-    }else if(r.stage==="Held")box.append(small("正在等待场景核对或玩家接手"));
-    else if(r.stage==="Result")box.append(small("已到达实验的停止回合"));
+        box.append(small(isGod()?r.players.length+" model seats"+(pending?" · "+pending+" awaiting replies":""):
+            "Showing this seat’s decisions only"));
+    }else if(r.stage==="Held")box.append(small("Awaiting scenario review or player handoff"));
+    else if(r.stage==="Result")box.append(small("Experiment stop turn reached"));
     panel.append(box);
 }
 function lateGameStrip(){
@@ -343,39 +343,39 @@ function lateGameStrip(){
     const cong=lg.congress;
     if(cong){
         if(cong.anyActiveCivicVote===true)
-            chips.push("市政投票中"+(Number.isInteger(cong.civicBallotCount)?" ("+cong.civicBallotCount+" 票)":""));
+            chips.push("Civic vote"+(Number.isInteger(cong.civicBallotCount)?" ("+cong.civicBallotCount+" votes)":""));
         if(Number.isInteger(cong.activeCrisisCount)&&cong.activeCrisisCount>0)
-            chips.push("危机投票 "+cong.activeCrisisCount);
+            chips.push("Crisis votes "+cong.activeCrisisCount);
         if(Number.isInteger(cong.consensusCount)&&cong.consensusCount>0)
-            chips.push("共识 "+cong.consensusCount);
+            chips.push("Consensus "+cong.consensusCount);
         if(!chips.length&&(cong.civicVoteUnlocked===true||cong.crisisVoteUnlocked===true||cong.consensusUnlocked===true))
-            chips.push("议会已解锁");
+            chips.push("Congress unlocked");
     }
     const am=lg.airAndMissiles;
     if(am){
         const showAir=strikes.length>0||am.ownSquadrons>0||am.visibleForeignSquadrons>0||am.visibleAirports>0||am.visibleMissileSilos>0;
         if(showAir){
-            if(Number.isInteger(am.ownSquadrons))chips.push((isGod()?"全局空军 ":"本方空军 ")+am.ownSquadrons);
-            if(!isGod()&&Number.isInteger(am.visibleForeignSquadrons))chips.push("可见敌机 "+am.visibleForeignSquadrons);
-            if(Number.isInteger(am.visibleAirports))chips.push("可见机场 "+am.visibleAirports);
-            if(Number.isInteger(am.visibleMissileSilos))chips.push("可见发射井 "+am.visibleMissileSilos);
+            if(Number.isInteger(am.ownSquadrons))chips.push((isGod()?"All squadrons ":"Own squadrons ")+am.ownSquadrons);
+            if(!isGod()&&Number.isInteger(am.visibleForeignSquadrons))chips.push("Visible rival squadrons "+am.visibleForeignSquadrons);
+            if(Number.isInteger(am.visibleAirports))chips.push("Visible airports "+am.visibleAirports);
+            if(Number.isInteger(am.visibleMissileSilos))chips.push("Visible silos "+am.visibleMissileSilos);
         }
     }
     if(!strikes.length&&!chips.length)return;
-    const box=div("runState lateGameStrip",div("line",bold(strikes.length?"核威慑与后期态势":"后期态势"),
-        small(strikes.length?strikes.length+" 枚预警":"可见摘要")));
+    const box=div("runState lateGameStrip",div("line",bold(strikes.length?"Nuclear alerts and late game":"Late game"),
+        small(strikes.length?strikes.length+" strike alerts":"Visible summary")));
     for(const st of strikes){
         const canceled=st.canceled===true||st.isCanceled===true;
-        const from=Number.isInteger(st.instigator)?"E"+st.instigator:"未知";
-        const to=Number.isInteger(st.target)?"E"+st.target:"未知";
-        const countdown=canceled?"已取消":
-            Number.isInteger(st.turnsUntilDetonation)?(st.turnsUntilDetonation>=0?"T-"+st.turnsUntilDetonation:"已到期 T"+st.turnsUntilDetonation):
-            Number.isInteger(st.turnToTrigger)?"触发 T"+st.turnToTrigger:"倒计时未知";
-        const extra=Number.isInteger(st.radius)?" · 半径 "+st.radius:"";
+        const from=Number.isInteger(st.instigator)?"E"+st.instigator:"Unknown";
+        const to=Number.isInteger(st.target)?"E"+st.target:"Unknown";
+        const countdown=canceled?"Canceled":
+            Number.isInteger(st.turnsUntilDetonation)?(st.turnsUntilDetonation>=0?"T-"+st.turnsUntilDetonation:"Due T"+st.turnsUntilDetonation):
+            Number.isInteger(st.turnToTrigger)?"Trigger T"+st.turnToTrigger:"Unknown timer";
+        const extra=Number.isInteger(st.radius)?" · Radius "+st.radius:"";
         const hasSite=Number.isInteger(st.at)&&st.at>=0;
         const row=hasSite?button(null,()=>locate(st.at),"locator nukeRow"):div("line nukeRow");
-        row.append(span("核打击 "+from+" → "+to+extra),
-            small(hasSite?coord(st.at):"目标格未公开","muted"),
+        row.append(span("Nuclear strike "+from+" → "+to+extra),
+            small(hasSite?coord(st.at):"Target tile undisclosed","muted"),
             small(countdown,canceled?"muted":"nukeCount"));
         box.append(row);
     }
@@ -387,18 +387,18 @@ function lateGameStrip(){
     panel.append(box);
 }
 const stageLabel=p=>!Object.hasOwn(workNames,p.stage)||
-    p.age>900&&["Request","Executing","WaitingForOpponent"].includes(p.stage)?"进度待确认":workNames[p.stage];
+    p.age>900&&["Request","Executing","WaitingForOpponent"].includes(p.stage)?"Progress unconfirmed":workNames[p.stage];
 function progressDetail(p){
     if(!p||!Object.hasOwn(workNames,p.stage))return null;
-    const phase=(p.reply===true?"追加决策":p.reply===false?"常规决策":"决策")+
-        (p.round>0?" · 第 "+p.round+" 轮":"");
-    const duration=!Number.isFinite(p.age)?null:p.age<60?p.age+" 秒":Math.floor(p.age/60)+" 分 "+p.age%60+" 秒";
+    const phase=(p.reply===true?"Follow-up decision":p.reply===false?"Regular decision":"Decision")+
+        (p.round>0?" · Round "+p.round:"");
+    const duration=!Number.isFinite(p.age)?null:p.age<60?p.age+" s":Math.floor(p.age/60)+" m "+p.age%60+" s";
     const ongoing=["Request","Executing","WaitingForOpponent"].includes(p.stage);
     const status=stageLabel(p);
     const color=["ProviderFailed","Interrupted","Expired","Budget","InputLimit"].includes(p.stage)?"bad":ongoing?"accent":"good";
     const box=div("pilotDetail",div("line",span(status,color),small(phase)),
-        div("line",small("本阶段确认 "+count(p.verified)+" 项变动"),small(!duration?"":ongoing?"已等待 "+duration:duration+"前")));
-    return tooltip(box,(p.phase>0?"第 "+p.phase+" 个决策阶段。":"")+"一次批量队列操作按一次变动计数。时长取自当前采样点。");
+        div("line",small("Changes confirmed this phase: "+count(p.verified)),small(!duration?"":ongoing?"Waiting "+duration:duration+" ago")));
+    return tooltip(box,(p.phase>0?"Decision phase "+p.phase+". ":"")+"Each queue batch counts as one change. Times are relative to this sample.");
 }
 function seatCard(s,top){
     const id=s.id,card=team(div("card"),id);
@@ -406,50 +406,50 @@ function seatCard(s,top){
     const score=div("score",div("row",dot(id),sub,bold(name(id),"title")),tooltip(bold(count(s.fame),"num"),exact(s.fame)));
     if(isGod()){
         const enter=button(null,()=>changeScope("e"+id),"score");
-        enter.append(...score.children);enter.title="切换到 E"+id+" 玩家视角";card.append(enter);
+        enter.append(...score.children);enter.title="Switch to E"+id+" view";card.append(enter);
     }else card.append(score);
-    const status=[era[s.era],s.alive===false?"已退出":s.ready?"已就绪":""].filter(Boolean).join(" · ");
-    const who=model(id)||(state.match?.state==="SaveSeries"?"原生 AI":"");
-    const rank=isGod()&&Number.isSafeInteger(s.rank)&&s.rank>=0?"名望第 "+(s.rank+1)+" 名":"";
+    const status=[era[s.era],s.alive===false?"Eliminated":s.ready?"Ready":""].filter(Boolean).join(" · ");
+    const who=model(id)||(state.match?.state==="SaveSeries"?"Native AI":"");
+    const rank=isGod()&&Number.isSafeInteger(s.rank)&&s.rank>=0?"Fame rank "+(s.rank+1):"";
     if(who||rank||status)card.append(div("line model",span([who,rank].filter(Boolean).join(" · ")),span(status)));
     if(s.fame!=null&&top>0)card.append(meter(id,s.fame,top));
     const stats=div("entries");
-    tally(stats,"城市",s.cities);tally(stats,"军队",s.armies);
-    tally(stats,"国库",s.money,s.money<0?"bad":"");
-    stats.append(div("value",small("净收入"),tooltip(span(signed(s.net),s.net<0?"bad":s.net>0?"good":""),exact(s.net))));
+    tally(stats,"Cities",s.cities);tally(stats,"Armies",s.armies);
+    tally(stats,"Treasury",s.money,s.money<0?"bad":"");
+    stats.append(div("value",small("Net income"),tooltip(span(signed(s.net),s.net<0?"bad":s.net>0?"good":""),exact(s.net))));
     if(!isGod()){
-        tally(stats,"影响力",s.influence);tally(stats,"科研",s.science);
-        tally(stats,"城内人口",s.population);tally(stats,"空军",s.air);
-        if(s.stars!=null)stats.append(div("value",small("时代星"),span(count(s.stars)+(s.needed>0?" / "+s.needed:""))));
+        tally(stats,"Influence",s.influence);tally(stats,"Science",s.science);
+        tally(stats,"City pop.",s.population);tally(stats,"Air units",s.air);
+        if(s.stars!=null)stats.append(div("value",small("Era Stars"),span(count(s.stars)+(s.needed>0?" / "+s.needed:""))));
         if(state.frame.fameLeaderboardEnabled===true)
-            stats.append(div("value",small("名望排名"),span(s.rank==null?"—":"#"+(s.rank+1))));
+            stats.append(div("value",small("Fame rank"),span(s.rank==null?"—":"#"+(s.rank+1))));
     }
     card.append(stats);
     if(Number.isSafeInteger(s.warCounter)){
-        const line=div("flagline warStatus",tooltip(span("直接战争 "+s.warCounter),"游戏的战争计数。附庸关系可能使实际交战方更多。"));
+        const line=div("flagline warStatus",tooltip(span("Direct wars "+s.warCounter),"The game counts direct wars. Vassal ties can bring in additional opponents."));
         const linked=state.frame.wars.filter(w=>w.a===id||w.b===id);
-        if(linked.length>s.warCounter)line.append(span("可见交战方 "+linked.length));
+        if(linked.length>s.warCounter)line.append(span("Visible opponents "+linked.length));
         card.append(line);
     }
     if(s.control){
         const c=s.control;
-        const line=div("flagline cityStatus",span("常规 "+count(c.managed)+" 城"));
-        if(c.captured)line.append(span("占领他方 "+count(c.captured)+" 城"));
-        if(c.occupied)line.append(span("本方被占 "+count(c.occupied)+" 城"));
+        const line=div("flagline cityStatus",span("Managed: "+count(c.managed)));
+        if(c.captured)line.append(span("Occupying: "+count(c.captured)));
+        if(c.occupied)line.append(span("Occupied by rivals: "+count(c.occupied)));
         card.append(line);
     }
     if(s.reputation?.length){
-        const tag={Monster:"恶名",Hero:"英雄",Warrior:"战士",Pacifist:"和平主义者",Thief:"盗贼",Merchant:"商人"};
+        const tag={Monster:"Monster",Hero:"Hero",Warrior:"Warrior",Pacifist:"Pacifist",Thief:"Thief",Merchant:"Merchant"};
         const line=div("flagline badges");
         for(const b of s.reputation){
-            const lineText=human(tag,b.name)+" "+b.level+" 级"+(b.remaining!=null?" · 余 "+b.remaining+" 回合":"");
-            line.append(tooltip(span(lineText),"外交徽章 · "+b.name));
+            const lineText=human(tag,b.name)+" · Level "+b.level+(b.remaining!=null?" · Turns left: "+b.remaining:"");
+            line.append(tooltip(span(lineText),"Diplomatic badge · "+b.name));
         }
         card.append(line);
     }
     const choice=nextChoice(s);
-    if(choice)card.append(tooltip(div("line nextCulture",span(choice),small(s.confirmed?"回合结算时生效":"下个时代")),
-        "当前文化仍为"+name(id)+"，仅在完成时代结算后变更。"));
+    if(choice)card.append(tooltip(div("line nextCulture",span(choice),small(s.confirmed?"Effective at turn resolution":"Next era")),
+        "Current culture: "+name(id)+". Changes only after the era transition."));
     const detail=progressDetail(pilot(id));
     if(detail)card.append(detail);
     if(s.blockers.length){
@@ -465,13 +465,13 @@ function receipts(id,root){
     const detail=el("details",null,"receipts");detail.dataset.section="receipts"+id;
     const short=g=>g.receipt.delivered!=null&&g.receipt.licenses>g.receipt.delivered;
     const gaps=goods.filter(short).length;
-    detail.append(el("summary","资源来源 · "+goods.length+" 种"+(gaps?"　"+gaps+" 种到货不足":"")));
+    detail.append(el("summary","Resource sources · "+goods.length+" types"+(gaps?" · "+gaps+" shortfalls":"")));
     goods.sort((a,b)=>Number(short(b))-Number(short(a))||Number(b.strategic)-Number(a.strategic)||b.count-a.count);
     for(const g of goods){
-        const r=g.receipt,values=[["城市",r.cities],["前哨",r.outposts],["外来",r.foreign],
-            ["间谍",r.spy],["贸易截取",r.leech],["其他",g.count-r.cities-r.outposts-r.foreign-r.spy-r.leech]];
+        const r=g.receipt,values=[["Cities",r.cities],["Outposts",r.outposts],["Foreign",r.foreign],
+            ["Espionage",r.spy],["Trade interceptions",r.leech],["Other",g.count-r.cities-r.outposts-r.foreign-r.spy-r.leech]];
         const item=div("receipt");
-        const line=div("line",bold(human(rname,g.label)||g.name),span("可用 "+count(g.count),"muted"));
+        const line=div("line",bold(human(rname,g.label)||g.name),span("Available "+count(g.count),"muted"));
         const bar=div("receiptBar"),caption=div("receiptLabels");
         values.forEach(([label,n],ix)=>{
             if(!(n>0)&&!(ix===2&&(r.licenses>0||r.shared>0)))return;
@@ -482,18 +482,18 @@ function receipts(id,root){
         });
         item.append(line,bar,caption);
         const orders=[];
-        if(r.licenses>0)orders.push("已购 "+count(r.licenses)+"　到货 "+exact(r.delivered));
-        if(r.shared>0)orders.push("共享许可 "+count(r.shared));
-        if(orders.length)item.append(small(orders.join("　"),short(g)?"shortage":"muted"));
+        if(r.licenses>0)orders.push("Purchased "+count(r.licenses)+" · Delivered "+exact(r.delivered));
+        if(r.shared>0)orders.push("Shared licenses "+count(r.shared));
+        if(orders.length)item.append(small(orders.join(" · "),short(g)?"shortage":"muted"));
         detail.append(item);
     }
-    detail.append(small("外来为实际收到的总份数，含共享。已购和到货单列付费许可。仅列有明细的资源。","muted"));
+    detail.append(small("Foreign counts all deliveries, including shared licenses. Purchased and delivered totals cover paid licenses only. Only resources with a breakdown are listed.","muted"));
     root.append(detail);
 }
 function resources(id){
     const all=state.frame.resources.filter(r=>r.seat===id);
     if(!all.length)return;
-    panel.append(title("资源使用权","可用份数"));
+    panel.append(title("Resource access","Available"));
     const showList=rows=>{
         const flow=div("chips");
         rows.forEach(r=>{
@@ -507,7 +507,7 @@ function resources(id){
     const extras=all.filter(r=>!r.strategic);
     if(extras.length){
         const detail=el("details");detail.dataset.section="resources";
-        detail.append(el("summary","其他资源 · "+extras.length),showList(extras));panel.append(detail);
+        detail.append(el("summary","Other resources · "+extras.length),showList(extras));panel.append(detail);
     }
 }
 function status(){
@@ -516,96 +516,96 @@ function status(){
     const all=v.seats.slice().sort((a,b)=>compare?
         (b.fame??-Infinity)-(a.fame??-Infinity)||a.id-b.id:a.id-b.id);
     const archivedEnd=isGod()&&v.podium;
-    panel.append(title(archivedEnd?"T"+v.turn+" 势力快照":isGod()?"势力排名":"本席状态",
-        archivedEnd?"按当时名望排序":isGod()?"按名望排序":"本席名望"));
+    panel.append(title(archivedEnd?"T"+v.turn+" standings":isGod()?"Empire rankings":"Seat overview",
+        archivedEnd?"By Fame at that turn":isGod()?"By Fame":"Seat Fame"));
     const scores=all.map(s=>s.fame).filter(Number.isFinite);
     const best=compare&&scores.length>1?Math.max(0,...scores):0;
     for(const s of all.filter(s=>s.participant))panel.append(seatCard(s,best));
     if(!isGod()){
-        const note=board===true?"名望榜已开启":board===false?"名望榜已关闭":"名望榜状态未知";
-        const info=div("fameScope",span(note),small(compare?"仅显示已知数据":"仅显示本席名望"));
+        const note=board===true?"Fame ranking enabled":board===false?"Fame ranking disabled":"Fame ranking status unknown";
+        const info=div("fameScope",span(note),small(compare?"Known data only":"Own Fame only"));
         info.dataset.leaderboard=compare?"shown":board===false?"off":"unknown";
         panel.append(info);
         const rest=all.filter(z=>!z.participant);
-        panel.append(title("已知对手",compare?"时代 · 名望":"时代"));
-        if(!rest.length)panel.append(el("p","该席记录中还没有已知对手。"));
+        panel.append(title("Known rivals",compare?"Era · Fame":"Era"));
+        if(!rest.length)panel.append(el("p","No known rivals recorded for this seat."));
         for(const s of rest){
             const row=div("contactLine",div("row",dot(s.id),small("E"+s.id,"tag"),span(name(s.id),"contactName")),
-                small(s.alive===false?"已退出":era[s.era]||"时代未知"));
+                small(s.alive===false?"Eliminated":era[s.era]||"Era unknown"));
             if(compare)row.append(tooltip(span(count(s.fame),"contactPoints"),exact(s.fame)));
             panel.append(row);
         }
         resources(viewer());
     }
     if(v.battles.length){
-        panel.append(title("交战区域",v.battles.length+" 处"));
+        panel.append(title("Battle zones",String(v.battles.length)));
         v.battles.forEach((b,i)=>panel.append(fightCard(b,i)));
     }
     const cities=v.cities.slice().sort((a,b)=>+b.capital-+a.capital);
     if(cities.length){
-        panel.append(title("可见城市",cities.length+" 座"));
+        panel.append(title("Visible cities",String(cities.length)));
         for(const c of cities){
             const b=button(null,()=>locate(c.at),"locator");
-            b.append(dot(c.seat),span((c.capital?"★  ":"")+c.name),small(c.besieged?"围城中":c.occupied?"占领中":c.people!=null?count(c.people)+" 人":"",c.besieged?"bad":""));
+            b.append(dot(c.seat),span((c.capital?"★  ":"")+c.name),small(c.besieged?"Under siege":c.occupied?"Occupied":c.people!=null?count(c.people)+" people":"",c.besieged?"bad":""));
             b.append(icon("pin"));panel.append(b);
         }
     }
 }
 function economy(){
     const v=state.frame;
-    const civ={Zoroastrianism:"祆教",Islam:"伊斯兰教",Buddhism:"佛教",Shamanism:"萨满教",Hinduism:"印度教",
-        Christianity:"基督教",Taoism:"道教",Judaism:"犹太教",Polytheism:"多神教",Shintoism:"神道教",
-        Atheism:"无神论",Sikhism:"锡克教",Confucianism:"儒教"};
-    panel.append(title(isGod()?"各席发展":"发展进度","当前帧"));
+    const civ={Zoroastrianism:"Zoroastrianism",Islam:"Islam",Buddhism:"Buddhism",Shamanism:"Shamanism",Hinduism:"Hinduism",
+        Christianity:"Christianity",Taoism:"Taoism",Judaism:"Judaism",Polytheism:"Polytheism",Shintoism:"Shinto",
+        Atheism:"Atheism",Sikhism:"Sikhism",Confucianism:"Confucianism"};
+    panel.append(title(isGod()?"Development by seat":"Development","Current frame"));
     for(const a of v.accounts||[]){
         const s=seat(a.seat);
         if(!s?.participant)continue;
         const card=team(div("card"),s.id);
         const label=div("line",side(s.id),small(era[s.era]||""));
         const stats=div("entries");
-        tally(stats,"稳定度",a.stability);tally(stats,"污染",a.pollution);
-        if(a.pollutionNet!=null)tally(stats,"污染净变化",a.pollutionNet);
-        if(a.warStabilityPenalty!=null)tally(stats,"全面战争稳定度惩罚",a.warStabilityPenalty);
-        tally(stats,"科技数",a.technologies);tally(stats,"科研",s.science);
-        tally(stats,"影响力",s.influence);tally(stats,"每回合",a.influenceNet);
-        tally(stats,"城内人口",s.population);tally(stats,"空军",s.air);
+        tally(stats,"Stability",a.stability);tally(stats,"Pollution",a.pollution);
+        if(a.pollutionNet!=null)tally(stats,"Net pollution",a.pollutionNet);
+        if(a.warStabilityPenalty!=null)tally(stats,"All-out war penalty",a.warStabilityPenalty);
+        tally(stats,"Technologies",a.technologies);tally(stats,"Science",s.science);
+        tally(stats,"Influence",s.influence);tally(stats,"Per turn",a.influenceNet);
+        tally(stats,"City pop.",s.population);tally(stats,"Air units",s.air);
         card.append(label,stats);
-        if(a.faith)card.append(div("line flagline",span(human(civ,a.faith)),small("信徒 "+count(a.followers))));
+        if(a.faith)card.append(div("line flagline",span(human(civ,a.faith)),small("Followers "+count(a.followers))));
         const work=(v.projects||[]).filter(p=>p.seat===s.id);
         const cityTasks=work.filter(p=>p.kind==="city");
         function progress(p){
             const city=v.cities.find(c=>c.seat===s.id&&c.at===p.at);
-            const kind=p.kind==="project"?"联合工程":p.kind==="research"?"当前研究":city?.name||"城市生产";
-            const eta=p.paused?"生产暂停":p.besieged?"围城中 · 进度待定":
-                p.uiTurns!=null?"界面显示 "+p.uiTurns+" 回合":p.turns!=null?"估计 "+p.turns+" 回合":"";
+            const kind=p.kind==="project"?"Shared project":p.kind==="research"?"Current research":city?.name||"City production";
+            const eta=p.paused?"Production paused":p.besieged?"Under siege · ETA unknown":
+                p.uiTurns!=null?"UI: "+p.uiTurns+" turns":p.turns!=null?"Est. "+p.turns+" turns":"";
             const box=div("work",div("line",small(kind),small(eta,p.besieged||p.paused?"accent":"")));
             if(p.uiTurns!=null&&p.turns!=null&&p.turns!==p.uiTurns)
-                box.append(small("按当前产出估计 "+p.turns+" 回合","muted"));
+                box.append(small("At current output: "+p.turns+" turns","muted"));
             if((p.besieged||p.paused)&&p.uiTurns!=null)
-                box.append(small("界面显示 "+p.uiTurns+" 回合，可能延后","muted"));
+                box.append(small("UI: "+p.uiTurns+" turns, delays possible","muted"));
             if(p.at>=0){
                 const go=button(p.name,()=>locate(p.at),"jump","pin");box.append(go);
             }else box.append(span(p.name));
             if(p.kind==="project"){
                 if(Number.isFinite(p.productionPerTurn))
-                    box.append(div("line",small("每回合工业"),small(exact(p.productionPerTurn))));
+                    box.append(div("line",small("Industry per turn"),small(exact(p.productionPerTurn))));
                 if(p.uiTurns==null&&!p.paused&&!p.besieged&&Number.isInteger(p.rawTimer)){
                     if(p.rawTimer>=0&&p.rawTimer<2147483647)
-                        box.append(small("游戏计时读数 "+exact(p.rawTimer),"muted"));
-                    else if(p.turns==null)box.append(small("完工时间待定","muted"));
+                        box.append(small("Game timer "+exact(p.rawTimer),"muted"));
+                    else if(p.turns==null)box.append(small("Completion time unknown","muted"));
                 }
             }
             if(p.done!=null||p.cost!=null){
                 const detail=exact(p.done)+" / "+exact(p.cost);
                 if(p.done!=null&&p.cost>0)box.append(tooltip(meter(s.id,p.done,p.cost),detail));
-                box.append(div("line",small(p.kind==="research"?"已投入科研":"已投入工业"),small(detail)));
+                box.append(div("line",small(p.kind==="research"?"Science invested":"Industry invested"),small(detail)));
             }
             return box;
         }
         for(const p of work.filter(k=>k.kind!=="city"))card.append(progress(p));
         if(cityTasks.length){
             const detail=el("details");detail.dataset.section="cities"+s.id;
-            detail.append(el("summary","城市生产 · "+cityTasks.length));
+            detail.append(el("summary","City production · "+cityTasks.length));
             for(const p of cityTasks)detail.append(progress(p));
             card.append(detail);
         }
@@ -621,38 +621,38 @@ function economy(){
         receipts(s.id,card);
         panel.append(card);
     }
-    if(!v.accounts?.length)panel.append(el("p","该帧没有可验证的内政记录。","empty"));
+    if(!v.accounts?.length)panel.append(el("p","No verifiable domestic data in this frame.","empty"));
 }
 function fightTitle(b){
-    if(!b.participant&&b.visibleEndpoint===true)return "可见交战端点";
+    if(!b.participant&&b.visibleEndpoint===true)return "Visible battle location";
     const c=state.frame.cities.find(x=>x.at===b.at);
-    return [c?.name,b.siege?"围城":human(words,b.state)].filter(Boolean).join(" · ");
+    return [c?.name,b.siege?"Siege":human(words,b.state)].filter(Boolean).join(" · ");
 }
 function fightCard(b,i){
     const card=button(null,()=>battleAt(i),"battle");
     if(!b.participant&&b.visibleEndpoint===true){
-        card.append(div("line",bold("可见交战端点","accent"),icon("target")),
-            div("line",span(b.siege?"围城":"交战"),span(coord(b.at))),
-            small("地点取自本席当前可见的交战端点。双方单位和轮次未公开。"));
+        card.append(div("line",bold("Visible battle location","accent"),icon("target")),
+            div("line",span(b.siege?"Siege":"Battle"),span(coord(b.at))),
+            small("This seat can see the battle location. Units and rounds are undisclosed."));
         return card;
     }
     card.append(div("line",bold(fightTitle(b),"accent"),icon("target")),
         div("row",side(b.a),icon("battle"),side(b.b)));
     const phase=watchPhase(b,s=>human(words,s)),actor=watchActor(b);
-    card.append(div("line",span(phase),span(actor!=null?name(actor)+" 行动":b.at==null?"位置未记录":"坐标 "+coord(b.at))));
+    card.append(div("line",span(phase),span(actor!=null?name(actor)+" to act":b.at==null?"Location unrecorded":"Coordinates "+coord(b.at))));
     if(watchContest(b))
-        card.append(div("line tactical",small("战术进攻 E"+b.a),small("战术防守 E"+b.b)));
+        card.append(div("line tactical",small("Attacker E"+b.a),small("Defender E"+b.b)));
     if(b.participant&&deploymentCount(b)){
         const {attack:a,defense:d,other:rest}=watchDeployment(b);
         const history=historicalRoster.get(b);
-        card.append(div("line",small(history?"部署记录":"可见部署"),small("攻 "+a+"  /  守 "+d+(rest?"  /  未知阵营 "+rest:""))));
-        if(history)card.append(small("旧档含 "+history.count+" 个仅保留数量的本方单位。"));
+        card.append(div("line",small(history?"Recorded deployment":"Visible deployment"),small("Atk "+a+"  /  Def "+d+(rest?"  /  Unknown side "+rest:""))));
+        if(history)card.append(small("Earlier archive lists "+history.count+" friendly units by count only."));
     }
-    if(b.points?.length)card.append(div("line",small("可见占领点"),small(b.points.length+" 处")));
+    if(b.points?.length)card.append(div("line",small("Visible capture points"),small(String(b.points.length))));
     if(b.walls.length){
         const known=b.walls.filter(w=>Number.isFinite(w.health)),dmg=known.filter(w=>w.health<1);
-        card.append(div("line",small("可见工事 "+b.walls.length),small(dmg.length?"最低已知耐久 "+perc(Math.min(...dmg.map(t=>t.health))):
-            known.length===b.walls.length?"未见受损":"耐久未完整记录",dmg.length?"bad":"")));
+        card.append(div("line",small("Visible fortifications "+b.walls.length),small(dmg.length?"Lowest known health "+perc(Math.min(...dmg.map(t=>t.health))):
+            known.length===b.walls.length?"No visible damage":"Incomplete health data",dmg.length?"bad":"")));
     }
     return card;
 }
@@ -660,22 +660,22 @@ function battleDetails(b,i){
     const sides=b.sides||[],progress=div("phaseList");
     for(const s of sides){
         const flags=[];
-        if(s.deployment!=null)flags.push(s.deployment?"已确认部署":"部署中");
-        if(s.acknowledged!=null)flags.push(s.acknowledged?"已确认":"等待确认");
-        if(s.withdraw)flags.push("正在撤退");
-        if(s.retreat===true)flags.push("可撤退");
-        if(s.surrender===true)flags.push("可投降");
+        if(s.deployment!=null)flags.push(s.deployment?"Deployment confirmed":"Deploying");
+        if(s.acknowledged!=null)flags.push(s.acknowledged?"Confirmed":"Awaiting confirmation");
+        if(s.withdraw)flags.push("Withdrawing");
+        if(s.retreat===true)flags.push("Can retreat");
+        if(s.surrender===true)flags.push("Can surrender");
         const q=s.siege;
         if(s.continueSiege===true&&b.state==="Siege"&&q?.stage==="WaitTurn"&&q.fromFallback===false&&
             q.first===true&&b.a===q.besieger&&b.b===q.defender&&q.besieger!==q.defender){
-            if(s.seat===q.besieger&&s.role==="Attacker")flags.push("可继续围城");
-            if(s.seat===q.defender&&s.role==="Defender")flags.push("可继续坚守");
+            if(s.seat===q.besieger&&s.role==="Attacker")flags.push("Can maintain siege");
+            if(s.seat===q.defender&&s.role==="Defender")flags.push("Can hold out");
         }
-        if(s.abandonSiege===true)flags.push("可解除围城");
-        if(s.reserves!=null)flags.push("预备队 "+s.reserves+" 单位"+(s.openEntries!=null?" · 可入场队列 "+s.openEntries:""));
-        if(s.siege?.assault===true)flags.push("可发起强攻");
-        if(s.siege?.sortie===true)flags.push("可出城迎战");
-        if(flags.length)progress.append(div("line",side(s.seat),small(flags.join("　"))));
+        if(s.abandonSiege===true)flags.push("Can lift siege");
+        if(s.reserves!=null)flags.push("Reserves "+s.reserves+" units"+(s.openEntries!=null?" · Open entries "+s.openEntries:""));
+        if(s.siege?.assault===true)flags.push("Can assault");
+        if(s.siege?.sortie===true)flags.push("Can sortie");
+        if(flags.length)progress.append(div("line",side(s.seat),small(flags.join(" · "))));
     }
     if(progress.childElementCount)panel.append(progress);
     const shown=new Set();
@@ -687,22 +687,22 @@ function battleDetails(b,i){
         if(shown.has(stamp))continue;
         shown.add(stamp);
         const box=div("siegeDetail");
-        const stage=({WaitTurn:b.state==="SiegeContinued"?"围城延续":q.first===true?"等待围城方首次行动":"等待中",
-            Sortie:"守方出城",Assault:"强攻中"})[q.stage]||"进行中";
+        const stage=({WaitTurn:b.state==="SiegeContinued"?"Siege continues":q.first===true?"Waiting for first besieger action":"Waiting",
+            Sortie:"Defender sortie",Assault:"Assault"})[q.stage]||"In progress";
         const suffix=sides.filter(t=>t.siege).length>1&&!sides.every(t=>{
             if(!t.siege)return false;
             const {assault,sortie,...rest}=t.siege;
             return JSON.stringify(rest)===stamp;
         })?" · E"+s.seat:"";
-        box.append(div("line",bold("围城态势"+suffix),small(stage,"accent")));
+        box.append(div("line",bold("Siege status"+suffix),small(stage,"accent")));
         if(Number.isInteger(q.besieger)&&q.besieger>=0&&Number.isInteger(q.defender)&&q.defender>=0){
-            box.append(div("line",small("围城 E"+q.besieger),small("守城 E"+q.defender)));
+            box.append(div("line",small("Besieger E"+q.besieger),small("Defender E"+q.defender)));
             if(!q.fromFallback&&q.stage==="Sortie"&&q.defender===b.a&&q.besieger===b.b)
-                box.append(small("守城方出击，当前由 E"+b.a+" 战术进攻。","accent"));
+                box.append(small("Defender sortie. E"+b.a+" is the tactical attacker.","accent"));
         }
-        if(q.fromFallback)box.append(small("备用读数，时效未确认","muted"));
+        if(q.fromFallback)box.append(small("Fallback reading. Timing unverified.","muted"));
         if(q.besiegerPower!=null||q.defenderPower!=null){
-            box.append(div("line",small("围城方 "+exact(q.besiegerPower)),small("守城方 "+exact(q.defenderPower))));
+            box.append(div("line",small("Besieger "+exact(q.besiegerPower)),small("Defender "+exact(q.defenderPower))));
             if(q.besiegerPower!=null&&q.defenderPower!=null&&q.besiegerPower+q.defenderPower>0){
                 const bar=div("power");
                 bar.append(team(el("i"),q.besieger),team(el("i"),q.defender));
@@ -711,37 +711,37 @@ function battleDetails(b,i){
         }
         const row=(label,n,max,rate,owner)=>{
             if(n==null&&max==null&&rate==null)return;
-            const note=rate!=null?"　"+(rate>0?"+":"")+exact(rate)+"/回合":"";
+            const note=rate!=null?" · "+(rate>0?"+":"")+exact(rate)+"/turn":"";
             box.append(div("line",small(label),span(exact(n)+(max!=null?" / "+exact(max):"")+note)));
             if(max>0&&n!=null)box.append(meter(owner,n,max));
         };
-        row("民兵",q.militia,q.maximum,null,q.defender);
-        row("民兵疲劳",q.fatigue,q.fatigueMax,q.fatigueRate,q.defender);
-        row("城市防御工事",q.fortification);
-        row("围城器械",q.engines);
-        row("围城工程",q.works,q.worksMax,q.worksRate,q.besieger);
+        row("Militia",q.militia,q.maximum,null,q.defender);
+        row("Militia fatigue",q.fatigue,q.fatigueMax,q.fatigueRate,q.defender);
+        row("City fortifications",q.fortification);
+        row("Siege engines",q.engines);
+        row("Siege works",q.works,q.worksMax,q.worksRate,q.besieger);
         panel.append(box);
     }
     for(const p of b.points||[]){
         const buttonAt=button(null,()=>locate(p.at),"locator point");
-        buttonAt.append(p.holder>=0?dot(p.holder):span("○"),span("占领点 · "+coord(p.at)),small(p.holder>=0?name(p.holder):"中立"),icon("pin"));
+        buttonAt.append(p.holder>=0?dot(p.holder):span("○"),span("Capture point · "+coord(p.at)),small(p.holder>=0?name(p.holder):"Neutral"),icon("pin"));
         panel.append(buttonAt);
     }
 }
 function fight(){
     const {wars,battles}=state.frame;
-    panel.append(title("当前交战",battles.length+" 处"));
-    if(!battles.length)panel.append(el("p","本视角暂无可见交战。","empty"));
+    panel.append(title("Active battles",String(battles.length)));
+    if(!battles.length)panel.append(el("p","No battles visible in this view.","empty"));
     battles.forEach((b,i)=>{
         panel.append(fightCard(b,i));
         battleDetails(b,i);
         for(const w of b.walls.filter(w=>Number.isFinite(w.health)&&w.health<1)){
             const btn=button(null,()=>locate(w.at),"locator");
-            btn.append(dot(w.seat),span("工事 · "+coord(w.at)),small("耐久 "+perc(w.health),"bad"),icon("pin"));panel.append(btn);
+            btn.append(dot(w.seat),span("Fortification · "+coord(w.at)),small("Health "+perc(w.health),"bad"),icon("pin"));panel.append(btn);
         }
         if(b.units.length){
             const detail=el("details");detail.dataset.section="units"+i;
-            detail.append(el("summary",(historicalRoster.has(b)?"已定位单位":"已部署单位")+" · "+b.units.length));
+            detail.append(el("summary",(historicalRoster.has(b)?"Located units":"Deployed units")+" · "+b.units.length));
             for(const u of b.units){
                 const btn=button(null,()=>locate(u.at),"locator");
                 btn.append(dot(u.seat),span(unit(u.unit)),small(perc(u.health),u.health!=null&&u.health<.6?"bad":""),icon("pin"));
@@ -751,11 +751,11 @@ function fight(){
         }
     });
     operations();
-    panel.append(title("战争关系","双方战争支持度"));
-    if(!wars.length)panel.append(el("p","本视角没有可展示的战争关系。"));
+    panel.append(title("Wars","War support by side"));
+    if(!wars.length)panel.append(el("p","No wars visible in this view."));
     for(const w of wars){
         const wrap=el("section");
-        const info=small(w.since!=null?"T"+w.since+" 起":w.type==="Linked"?"联动":"");
+        const info=small(w.since!=null?"Since T"+w.since:w.type==="Linked"?"Linked":"");
         const describe=(x,cap)=>count(x)+(cap!=null?" / "+count(cap):"");
         wrap.append(div("conflict",side(w.a),info,side(w.b)),
             div("line",span(describe(w.supportA,w.maximumA)),span(describe(w.supportB,w.maximumB))));
@@ -764,9 +764,9 @@ function fight(){
             wrap.append(div("bars",support(w.a,w.supportA,w.maximumA),support(w.b,w.supportB,w.maximumB)));
         }
         if(w.scoreA!=null||w.scoreB!=null)
-            wrap.append(div("line",small("战争分数"),span(exact(w.scoreA)+" / "+exact(w.scoreB))));
+            wrap.append(div("line",small("War score"),span(exact(w.scoreA)+" / "+exact(w.scoreB))));
         if(w.supportChange!=null)
-            wrap.append(div("line",small(name(w.a)+" · 支持度即时变化"),span((w.supportChange>0?"+":"")+exact(w.supportChange))));
+            wrap.append(div("line",small(name(w.a)+" · Immediate support change"),span((w.supportChange>0?"+":"")+exact(w.supportChange))));
         panel.append(wrap);
     }
 }
@@ -884,16 +884,16 @@ function discussions(v){
 function negotiation(){
     const rows=discussions(state.frame);
     if(!rows.length)return;
-    panel.append(title("外交议程",rows.length+" 项"));
+    panel.append(title("Diplomacy",String(rows.length)));
     for(const q of rows){
         const offer=q.kind==="Surrender"||q.kind==="Forced";
-        const kind={Demand:"索赔",Agreement:"协定",Treaty:"条约",Surrender:"投降条款",Forced:"强制投降"}[q.kind];
-        const tag={Draft:"草案 · 未送达",Countered:"还价中",Proposed:"待答复",WaitingForValidation:"等待确认",Valid:"有效"}[q.state];
+        const kind={Demand:"Demand",Agreement:"Agreement",Treaty:"Treaty",Surrender:"Surrender terms",Forced:"Forced surrender"}[q.kind];
+        const tag={Draft:"Draft · Unsent",Countered:"Counteroffer",Proposed:"Awaiting reply",WaitingForValidation:"Awaiting confirmation",Valid:"Valid"}[q.state];
         const box=div("meeting");
         box.append(div("line",bold(kind),small(tag,q.state==="Draft"?"accent":"muted")));
-        box.append(div("line",side(q.a),small(q.state==="Draft"?"拟定方 · 对方":offer?"胜方 · 败方":"→"),side(q.b)));
+        box.append(div("line",side(q.a),small(q.state==="Draft"?"Drafter · Other party":offer?"Winner · Loser":"→"),side(q.b)));
         if(q.amount!=null||q.since!=null)
-            box.append(div("line",small(q.since!=null?"T"+q.since+" 提出":""),span(q.amount!=null?"金钱 "+exact(q.amount):"")));
+            box.append(div("line",small(q.since!=null?"Proposed T"+q.since:""),span(q.amount!=null?"Money "+exact(q.amount):"")));
         panel.append(box);
     }
 }
@@ -901,13 +901,13 @@ function diplomacy(){
     negotiation();
     const links=state.frame?.relations||[];
     if(!links.length)return;
-    const rules={PartialyKnown:"单向接触",Alliance:"同盟",Peace:"和平",Truce:"停战",VassalToLiege:"宗主与附庸",LiegeToVassal:"宗主与附庸",VassalToFellowVassal:"同一宗主",
-        VassalToExternal:"附庸对外关系",ExternalToVassal:"对方为附庸",VassalToVassal:"附庸关系",NonAggression:"互不侵犯"};
-    panel.append(title("其他外交关系","已知状态"));
+    const rules={PartialyKnown:"One-way contact",Alliance:"Alliance",Peace:"Peace",Truce:"Truce",VassalToLiege:"Liege and vassal",LiegeToVassal:"Liege and vassal",VassalToFellowVassal:"Fellow vassals",
+        VassalToExternal:"Vassal to outsider",ExternalToVassal:"Outsider to vassal",VassalToVassal:"Vassal relations",NonAggression:"Non-aggression"};
+    panel.append(title("Other relations","Known status"));
     for(const r of links){
-        const state=r.liege===r.a?"宗主 → 附庸":r.liege===r.b?"附庸 → 宗主":human(rules,r.state);
+        const state=r.liege===r.a?"Liege → Vassal":r.liege===r.b?"Vassal → Liege":human(rules,r.state);
         const tag=small(state);
-        if(r.since!=null)tag.title="从第 "+r.since+" 回合开始";
+        if(r.since!=null)tag.title="Since turn "+r.since;
         panel.append(div("conflict",side(r.a),tag,side(r.b)));
     }
 }
@@ -922,11 +922,11 @@ function changes(current,prior){
     for(const s of current.seats.filter(s=>s.participant)){
         const p=prior.seats.find(t=>t.id===s.id&&t.participant);
         if(!p)continue;
-        if(p.culture&&s.culture&&p.culture!==s.culture)add(s.id,"当前文化变为 "+name(s.id));
+        if(p.culture&&s.culture&&p.culture!==s.culture)add(s.id,"Culture changed to "+name(s.id));
         const pending=nextChoice(s),old=nextChoice(p);
         if(pending!==old&&pending)add(s.id,pending);
-        if(old&&!pending&&s.culture===p.culture&&s.era===p.era)add(s.id,"上次的文化选择已清除");
-        const metrics=[["fame","名望"],["money","国库"],["cities","城市"],["armies","军队"],["population","城内人口"]];
+        if(old&&!pending&&s.culture===p.culture&&s.era===p.era)add(s.id,"Previous culture selection cleared");
+        const metrics=[["fame","Fame"],["money","Treasury"],["cities","Cities"],["armies","Armies"],["population","City population"]];
         const events=metrics.filter(([key])=>number(s[key],p[key])&&Math.abs(s[key]-p[key])>=.05)
             .map(([key,title])=>title+" "+signed(s[key]-p[key]));
         if(events.length)add(s.id,events.join(" · "));
@@ -934,69 +934,69 @@ function changes(current,prior){
     for(const c of current.cities){
         const old=prior.cities.find(x=>x.at===c.at&&x.name===c.name);
         if(!old||old.seat===c.seat&&old.occupied===c.occupied)continue;
-        if(c.occupied)add(c.seat,name(c.seat)+" 占领 "+c.name);
-        else if(c.seat!==old.seat)add(c.seat,c.name+" 转由 "+name(c.seat)+" 控制");
-        else if(old.occupied&&c.occupied===false)add(c.seat,c.name+" 的占领状态已解除");
+        if(c.occupied)add(c.seat,name(c.seat)+" occupied "+c.name);
+        else if(c.seat!==old.seat)add(c.seat,c.name+" now controlled by "+name(c.seat));
+        else if(old.occupied&&c.occupied===false)add(c.seat,c.name+" is no longer occupied");
     }
     for(const b of current.battles){
         if(b.at==null)continue;
         const priorSite=prior.battles.filter(q=>q.at===b.at&&(q.a===b.a&&q.b===b.b||
             b.siege&&q.siege&&q.a===b.b&&q.b===b.a));
         if(priorSite.length!==1){
-            if(!priorSite.length)add(b.a,"新观察到交战 · "+coord(b.at));
+            if(!priorSite.length)add(b.a,"Battle first seen · "+coord(b.at));
             continue;
         }
         const p=priorSite[0];
-        if(p.a!==b.a&&p.a>=0&&b.a>=0)add(b.a,name(b.a)+" 转为战术进攻方");
+        if(p.a!==b.a&&p.a>=0&&b.a>=0)add(b.a,name(b.a)+" became the tactical attacker");
         if(p.state!==b.state)add(b.a,human(words,p.state)+" → "+human(words,b.state));
         if(watchRound(b)!=null&&watchRound(p)!=null&&watchRound(b)!==watchRound(p))
-            add(b.a,"战术轮次 "+watchRound(p)+" → "+watchRound(b));
-        if(watchActor(b)!=null&&watchActor(b)!==watchActor(p))add(b.playing,name(b.playing)+" 获得行动权");
+            add(b.a,"Battle round "+watchRound(p)+" → "+watchRound(b));
+        if(watchActor(b)!=null&&watchActor(b)!==watchActor(p))add(b.playing,name(b.playing)+" can now act");
         if(deploymentCount(p)!==deploymentCount(b))add(b.a,
-            (historicalRoster.has(p)||historicalRoster.has(b)?"部署记录 ":"可见部署 ")+deploymentCount(p)+" → "+deploymentCount(b));
+            (historicalRoster.has(p)||historicalRoster.has(b)?"Recorded deployment ":"Visible deployment ")+deploymentCount(p)+" → "+deploymentCount(b));
         for(const point of b.points||[]){
             const orig=(p.points||[]).find(z=>z.at===point.at);
-            if(orig&&orig.holder!==point.holder) add(point.holder,"占领点 "+coord(point.at)+" 　"+
-                (orig.holder>=0?name(orig.holder):"中立")+" → "+(point.holder>=0?name(point.holder):"中立"));
+            if(orig&&orig.holder!==point.holder) add(point.holder,"Capture point "+coord(point.at)+" · "+
+                (orig.holder>=0?name(orig.holder):"Neutral")+" → "+(point.holder>=0?name(point.holder):"Neutral"));
         }
         for(const s of b.sides||[]){
             const priorSide=(p.sides||[]).find(z=>z.seat===s.seat);
             if(!priorSide)continue;
-            if(priorSide.deployment===false&&s.deployment===true)add(s.seat,name(s.seat)+" 已确认部署");
+            if(priorSide.deployment===false&&s.deployment===true)add(s.seat,name(s.seat)+" confirmed deployment");
             if(number(s.reserves,priorSide.reserves)&&s.reserves!==priorSide.reserves)
-                add(s.seat,name(s.seat)+" 预备队 "+priorSide.reserves+" → "+s.reserves);
+                add(s.seat,name(s.seat)+" reserves "+priorSide.reserves+" → "+s.reserves);
         }
         for(const wall of b.walls){
             const old=p.walls.find(w=>w.at===wall.at&&w.seat===wall.seat);
             if(old&&number(wall.health,old.health)&&wall.health!==old.health)
-                add(wall.seat,"工事 "+coord(wall.at)+"　"+perc(old.health)+" → "+perc(wall.health));
+                add(wall.seat,"Fortification "+coord(wall.at)+" · "+perc(old.health)+" → "+perc(wall.health));
         }
     }
     for(const f of current.forces){
         if(f.operation&&!prior.forces.some(x=>x.seat===f.seat&&x.at===f.at&&x.operation===f.operation))
-            add(f.seat,coord(f.at)+"　"+operationText(f));
+            add(f.seat,coord(f.at)+" · "+operationText(f));
     }
     for(const f of prior.forces){
         if(f.operation&&current.forces.some(x=>x.seat===f.seat&&x.at===f.at&&x.kind===f.kind&&!x.operation))
-            add(f.seat,coord(f.at)+"　"+human(opsLabel,f.operation)+"已不在当前行动列表");
+            add(f.seat,coord(f.at)+" · "+human(opsLabel,f.operation)+" no longer listed");
     }
     for(const w of current.wars){
         if(!prior.wars.some(r=>r.a===w.a&&r.b===w.b||r.b===w.a&&r.a===w.b))
-            add(w.a,name(w.a)+" 与 "+name(w.b)+" 进入可见战争列表");
+            add(w.a,name(w.a)+" and "+name(w.b)+" now listed at war");
     }
     const match=(a,b)=>a.a===b.a&&a.b===b.b||a.b===b.a&&a.a===b.b;
     for(const rel of current.relations||[]){
-        if(rel.state==="Peace" && prior.wars.some(w=>match(w,rel)))add(rel.a,name(rel.a)+" 与 "+name(rel.b)+" 恢复和平");
+        if(rel.state==="Peace" && prior.wars.some(w=>match(w,rel)))add(rel.a,name(rel.a)+" and "+name(rel.b)+" made peace");
         if(rel.state==="Alliance" && prior.relations?.some(p=>match(p,rel)&&p.state!=="Alliance"))
-            add(rel.a,name(rel.a)+" 与 "+name(rel.b)+" 结盟");
+            add(rel.a,name(rel.a)+" and "+name(rel.b)+" formed an alliance");
         if(rel.liege!=null && prior.relations?.some(p=>match(p,rel)&&p.liege==null&&!p.state.includes("Vassal")))
-            add(rel.liege,name(rel.a===rel.liege?rel.b:rel.a)+" 成为 "+name(rel.liege)+" 的附庸");
+            add(rel.liege,name(rel.a===rel.liege?rel.b:rel.a)+" became "+name(rel.liege)+"’s vassal");
     }
     const priorTalks=discussions(prior);
     for(const q of discussions(current)){
         if(priorTalks.some(p=>p.a===q.a&&p.b===q.b&&p.kind===q.kind&&p.state===q.state&&p.since===q.since))continue;
-        if(q.kind==="Demand")add(q.a,name(q.a)+" 向 "+name(q.b)+" 提出索赔");
-        if(q.state==="Draft")add(q.a,name(q.a)+" 正在拟定投降条款");
+        if(q.kind==="Demand")add(q.a,name(q.a)+" made a demand of "+name(q.b));
+        if(q.state==="Draft")add(q.a,name(q.a)+" is drafting surrender terms");
     }
     const t=prior.turn===current.turn?"F"+prior.frame+" → F"+current.frame:"T"+prior.turn+" → T"+current.turn;
     return {t,lines};
@@ -1004,7 +1004,7 @@ function changes(current,prior){
 function operations(){
     const all=state.frame.forces.filter(f=>f.operation);
     if(!all.length)return;
-    panel.append(title("持续行动",isGod()?"所有席位":"本席"));
+    panel.append(title("Ongoing actions",isGod()?"All seats":"This seat"));
     for(const op of all){
         const buttonEl=button(null,()=>locate(op.at),"locator operation");
         buttonEl.append(dot(op.seat),span(name(op.seat)+" · "+operationText(op)),small(coord(op.at)),icon("target"));
@@ -1016,8 +1016,8 @@ function operations(){
 function ledger(ops){
     if(!ops.length)return;
     const container=div("ledger");
-    container.append(div("line",bold("近期工具记录"),small("本帧可读 "+ops.length+" 条")));
-    const labels={ok:"成功",blocked:"未通过",pending:"待核实",expired:"过期"};
+    container.append(div("line",bold("Recent tools"),small("Visible this frame: "+ops.length)));
+    const labels={ok:"Success",blocked:"Blocked",pending:"Unverified",expired:"Expired"};
     for(const id of [...new Set(ops.map(q=>q.seat))].sort((a,b)=>a-b)){
         const group=ops.filter(a=>a.seat===id);
         const line=div("outcomeRow");
@@ -1027,7 +1027,7 @@ function ledger(ops){
         }
         container.append(team(div("ledgerSeat",div("line",bold("E"+id),span(actionLabel(group[0]))),line),id));
     }
-    container.append(small("仅含本回合近期记录。一次调用可能包含多项操作，成功不代表效果已核实。"));
+    container.append(small("Recent calls from this turn only. One call may include several actions. Success does not confirm their effects."));
     panel.append(container);
 }
 function activity(){
@@ -1037,27 +1037,27 @@ function activity(){
         const who=tooltip(div("row",dot(a.seat),small("E"+a.seat,"tag")),name(a.seat));
         const action=span(actionName(a));
         if(Object.hasOwn(words,a.name))action.title=a.name;
-        if(a.round!=null)action.append(small("　日志轮次 "+a.round));
+        if(a.round!=null)action.append(small(" · Logged round "+a.round));
         const status=small(describe[a.outcome],({ok:"good",blocked:"bad",pending:"accent"})[a.outcome]);
         return div("action",who,action,status);
     };
     ledger(ops);
     if(state.delta){
-        panel.append(title("与上次画面相比",state.delta.t));
-        if(!state.delta.lines.length)panel.append(el("p","关键指标暂无可确认的变化。"));
+        panel.append(title("Changes since last frame",state.delta.t));
+        if(!state.delta.lines.length)panel.append(el("p","No confirmed changes to key metrics."));
         for(const [id,label] of state.delta.lines){
             panel.append(div("action",tooltip(dot(id),name(id)),span(label)));
         }
     }
     operations();
-    panel.append(title("席位操作","第 "+turn+" 回合"));
+    panel.append(title("Seat actions","Turn "+turn));
     if(ops.length){
-        panel.append(el("p","本回合已记录的近期调用，按记录时间倒序。"+(state.match.live?"":state.points[state.idx]?.frame!=null?"截至本帧采集时间。":"操作可能发生在快照之后。")));
+        panel.append(el("p","Recent calls this turn, newest first."+(state.match.live?"":state.points[state.idx]?.frame!=null?" Through this frame’s capture time.":" Some actions may follow the snapshot.")));
         for(const a of ops)panel.append(item(a));
-    }else panel.append(el("p",state.match.state==="SaveSeries"?"原生 AI 推演。此回放逐回合记录开局状态，可在趋势图上选择其他回合。":
-        "本记录暂未关联该视角的模型操作。","empty"));
-    panel.append(title("游戏通知","当前帧"));
-    if(!notes.length)panel.append(el("p","暂无可见的新通知。"));
+    }else panel.append(el("p",state.match.state==="SaveSeries"?"Native AI simulation. Snapshots show the start of each turn. Choose another turn on the trends chart.":
+        "No model actions linked to this view.","empty"));
+    panel.append(title("Game notifications","Current frame"));
+    if(!notes.length)panel.append(el("p","No new notifications visible."));
     for(const a of notes)panel.append(item(a));
 }
 function drawPanel(restore=false){
@@ -1077,7 +1077,7 @@ function battleAt(i){
     const b=state.frame?.battles[i];if(!b)return;
     state.focusIndex=i;state.pane="combat";brief(state.frame);drawPanel();atlas.pick(-1);atlas.battle(b);
     panel.querySelectorAll(".battle")[i]?.scrollIntoView({block:"nearest"});
-    $("focusFight").title=state.frame.battles.length>1?"定位下一处交战":"定位交战";
+    $("focusFight").title=state.frame.battles.length>1?"Find next battle":"Find battle";
 }
 
 
@@ -1088,7 +1088,7 @@ function navigation(){
     const choices=[];
     for(let i=-1;i<match.count;i++){
         const id=i<0?"god":"e"+i;
-        const caption=i<0?"上帝视角":"E"+i;
+        const caption=i<0?"World view":"E"+i;
         const b=button(null,()=>changeScope(id),null,i<0?"eye":null);
         b.dataset.scope=id;pressed(b,state.scope===id);
         if(i>=0){
@@ -1098,7 +1098,7 @@ function navigation(){
             if(player)b.append(span(name(i)));
             const taken=model(i);
             if(taken)b.append(small("LLM","tag pilot"));
-            b.title=caption+(taken?" · "+taken:"")+(state.points.length&&!available(state.points[state.idx],id)?" · 此点未记录":"");
+            b.title=caption+(taken?" · "+taken:"")+(state.points.length&&!available(state.points[state.idx],id)?" · No record at this point":"");
         }else b.append(span(caption));
         choices.push(b);
     }
@@ -1114,13 +1114,13 @@ function coverage(){
     const v=state.frame;
     if(!v){txt("coverage","");txt("mapLabel","");show("mapLabel",false);return;}
     const n=v.tiles.filter(z=>!(z[4]&4)).length,total=v.height*v.width;
-    const kind=v.coverage==="world"?"全球":v.coverage==="combined"?"合并视野":"当前可见";
-    $("coverage").replaceChildren(span(kind+"  "),bold(count(n)),span(" / "+count(total)+" 格"));
-    const info=v.coverage==="combined"?"旧档 · 仅合并当帧视野":isGod()?"全图":"E"+viewer()+" "+name(viewer())+" · 玩家视野";
-    const tag=v.coverage==="world"?[v.cities.length+" 城",v.wars.length+" 组已知战争",v.battles.length+" 处交战"].join("   ·   "):
-        "可见 "+count(n)+" 格  /  已探索 "+count(v.tiles.length)+" 格";
-    $("mapLabel").replaceChildren(bold(info),span("　"+tag));show("mapLabel",true);
-    earth.setAttribute("aria-label",info+"。第 "+v.turn+" 回合，"+tag);
+    const kind=v.coverage==="world"?"World":v.coverage==="combined"?"Combined vision":"Visible";
+    $("coverage").replaceChildren(span(kind),bold(count(n)),span(" / "+count(total)+" tiles"));
+    const info=v.coverage==="combined"?"Older replay · Combined vision for this frame":isGod()?"World view":"E"+viewer()+" "+name(viewer())+" · Player view";
+    const tag=v.coverage==="world"?[v.cities.length+" cities",v.wars.length+" known wars",v.battles.length+" battles"].join("   ·   "):
+        "Visible "+count(n)+" tiles  /  Explored "+count(v.tiles.length)+" tiles";
+    $("mapLabel").replaceChildren(bold(info),span(" · "+tag));show("mapLabel",true);
+    earth.setAttribute("aria-label",info+". Turn "+v.turn+" , "+tag);
 }
 const keyOf=p=>p?.frame==null?"T"+p?.turn:"F"+p.frame;
 const available=(p,scope=state.scope)=>p&&(scope==="god"?p.god:p.seats.includes(Number(scope[1])));
@@ -1141,17 +1141,17 @@ function showTime(index=state.idx){
     const first=nextPoint(1,-1);
     const range=$("scrub");
     range.max=Math.max(n-1,1);range.value=Math.max(index,0);range.disabled=n<2;
-    range.setAttribute("aria-valuetext",p?"第 "+turn+" 回合"+(frame!=null?"，帧 "+frame:""):"暂无记录");
+    range.setAttribute("aria-valuetext",p?"Turn "+turn+(frame!=null?", frame "+frame:""):"No records");
     $("openSeek").disabled=live||!p||n<2;
     show("trends",!live&&p&&(m?.state==="SaveSeries"||n>=2));
     $("back").disabled=back<0;
     $("next").disabled=next<0;
     $("play").disabled=live?!liveTrack.frames.length:first<0||nextPoint(1,first)<0;
     $("speed").disabled=live?!paused:$("play").disabled;
-    txt("speed",live?(paused?"回到实时":"实时"):state.speed+"×");
-    $("speed").title=live?"回到实时画面":"切换播放速度";
+    txt("speed",live?(paused?"Go live":"Live"):state.speed+"×");
+    $("speed").title=live?"Return to live view":"Change playback speed";
     $("play").replaceChildren(icon(moving?"pause":"play"));
-    const verb=live?(paused?"回到实时画面":"暂停同步"):state.playing?"暂停":"播放";
+    const verb=live?(paused?"Return to live view":"Pause live updates"):state.playing?"Pause":"Play";
     $("play").title=verb;$("play").setAttribute("aria-label",verb);
     const marks=$("marks");marks.replaceChildren();
     if(n>1){
@@ -1162,9 +1162,9 @@ function showTime(index=state.idx){
             marks.append(span(same?keyOf(item):"T"+item.turn));
         }
     }
-    if(live&&n===1)marks.append(span("当前视角的记录将随游戏推进"));
-    txt("progress",live?(paused?"暂停 "+(index+1)+" / "+n:v?"已同步 "+liveTrack.lastSync:"等待画面"):p?(index+1)+" / "+n+" 记录点":"暂无记录");
-    $("progress").title=live?"仅在前台同步当前视角":state.points.filter(x=>available(x)).length+" 个可用记录点";
+    if(live&&n===1)marks.append(span("Records appear here as the game advances."));
+    txt("progress",live?(paused?"Paused "+(index+1)+" / "+n:v?"Synced "+liveTrack.lastSync:"Waiting for a frame"):p?(index+1)+" / "+n+" samples":"No records");
+    $("progress").title=live?"Syncs only while this view is active":state.points.filter(x=>available(x)).length+" available samples";
 }
 // This strip remains visible beside every panel. Its inputs are discarded
 // synchronously on a change of match, player, or unavailable frame.
@@ -1179,11 +1179,11 @@ function brief(v){
     if(b){
         const row=button(null,()=>{wide(false);battleAt(f);},"briefFight","battle");
         const city=v.cities.find(c=>c.at===b.at);
-        row.append(bold((city?.name||"")+(city&&b.siege?" · ":"")+(b.siege?"围城":city?"":"交战")),
+        row.append(bold((city?.name||"")+(city&&b.siege?" · ":"")+(b.siege?"Siege":city?"":"Battle")),
             span(watchPhase(b,s=>human(words,s))));
-        if(watchActor(b)!=null)row.append(team(bold("E"+b.playing+" 行动","actor"),b.playing));
+        if(watchActor(b)!=null)row.append(team(bold("E"+b.playing+" to act","actor"),b.playing));
         else if(watchContest(b))
-            row.append(small("攻 E"+b.a+" / 守 E"+b.b));
+            row.append(small("Atk E"+b.a+" / Def E"+b.b));
         if(v.battles.length>1)row.append(small((f+1)+"/"+v.battles.length));
         strip.append(row);
     }
@@ -1197,13 +1197,13 @@ function brief(v){
         }
         strip.append(progress);
     }
-    const change=state.delta?.lines.find(([,s])=>s.startsWith("工事 ")||s.startsWith("可见部署 "));
+    const change=state.delta?.lines.find(([,s])=>s.startsWith("Fortification ")||s.startsWith("Visible deployment "));
     if(recent||change){
         const log=button(null,()=>focus("log"),"briefLog","activity");
         if(change)log.append(span(change[1]));
         else{
             const timed=state.match.live||state.points[state.idx]?.frame!=null;
-            log.append(small(timed?"近期":"该回合"),dot(recent.seat),span("E"+recent.seat+" "+actionLabel(recent)));
+            log.append(small(timed?"Recent":"This turn"),dot(recent.seat),span("E"+recent.seat+" "+actionLabel(recent)));
         }
         strip.append(log);
     }
@@ -1235,7 +1235,7 @@ function clear(msg,canRetry=false){
     state.frame=null;state.delta=null;state.lastIndex=-1;state.focusIndex=-1;
     refreshLabels(true);
     atlas.clear();
-    earth.setAttribute("aria-label","尚无画面");
+    earth.setAttribute("aria-label","No frame available");
     show("focusFight",false);show("layerPanel",false);show("openJournal",false);
     $("fieldBrief").replaceChildren();show("fieldBrief",false);
     $("layers").setAttribute("aria-expanded","false");
@@ -1385,10 +1385,10 @@ async function loadFrame(index,reset=false){
     const job=request();
     state.idx=index;remember();
     if(!available(p)){
-        job.done();pause();clear("这个记录点没有保存该视角。可用前后按钮查找同一席的记录。");return;
+        job.done();pause();clear("This view was not recorded here. Use the arrows to find another frame for this seat.");return;
     }
-    if(reset||!state.frame)clear("正在读取"+(isGod()?"全局":"E"+viewer())+"画面…");
-    else if(!m.live){txt("progress","读取 "+keyOf(p));$("scrub").value=index;}
+    if(reset||!state.frame)clear("Loading "+(isGod()?"world":"E"+viewer())+" view…");
+    else if(!m.live){txt("progress","Loading "+keyOf(p));$("scrub").value=index;}
     try{
         const v=await read("frame",{source:m.id,point:p.key,scope},job);
         if(!job.valid())return;
@@ -1399,7 +1399,7 @@ async function loadFrame(index,reset=false){
         if(!job.valid())return;
         state.playing=false;
         if(m.live){clearLive();state.points=[nowPoint(m)];state.idx=0;}
-        clear(m.live?"当前对局正在切换或已离线。可刷新目录查看其他对局。":"记录暂时无法校验。请重试或切换记录点。",true);
+        clear(m.live?"This match is changing or offline. Refresh the list to see other matches.":"Record could not be verified. Try again or select another sample.",true);
     }finally{
         job.done();if(job.valid())schedule();
     }
@@ -1409,7 +1409,7 @@ function changeScope(scope){
     journal.reset();seek.reset();const waiting=!state.points.length;
     cancel();clearLive();state.playing=false;state.scope=scope;
     if(state.match.live){state.points=[nowPoint(state.match)];state.idx=0;header();}
-    clear("正在切换视角…");
+    clear("Switching views…");
     if(waiting){selectMatch(state.match.id);return;}
     loadFrame(Math.max(0,state.idx),true);
 }
@@ -1432,20 +1432,20 @@ function step(dir){
 }
 function label(m,scope,frame){
     const d=new Date(m.date);
-    const date=m.title==="历史对局"&&Number.isFinite(d.getTime())?" "+d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+    const date=m.title==="\u5386\u53f2\u5bf9\u5c40"&&Number.isFinite(d.getTime())?" "+d.toLocaleString("en-US",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"";
     const range=m.live?" · T"+(frame?.scope===scope?frame.turn:m.last):
         m.first>0?" · T"+m.first+(m.last>m.first?"–"+m.last:""):"";
-    const title=m.title+date+range;
+    const title=(m.title==="\u5386\u53f2\u5bf9\u5c40"?"Archived match":m.title)+date+range;
     // All select options remain in the DOM across perspective changes.
     // The global roster belongs only in the operator's overview.
     if(scope!=="god")return title;
     const names=registered(m,scope,frame).map(p=>modelId(p.model));
     if(!names.length)return title;
     const ids=[...new Set(names.filter(Boolean))];
-    if(!ids.length)return "LLM（模型未记录） · "+title;
+    if(!ids.length)return "LLM (model unrecorded) · "+title;
     const missing=names.includes("");
-    if(ids.length===1&&!missing)return "登记模型 "+ids[0]+" · "+title;
-    return (ids.length>1?"混合模型":"LLM")+(missing?"（部分未记录）":"")+" · "+title+" · "+ids.join(" / ");
+    if(ids.length===1&&!missing)return "Registered model "+ids[0]+" · "+title;
+    return (ids.length>1?"Mixed models":"LLM")+(missing?" (some unrecorded)":"")+" · "+title+" · "+ids.join(" / ");
 }
 function refreshLabels(all=false){
     const menu=$("source");
@@ -1462,9 +1462,9 @@ function refreshLabels(all=false){
 }
 function header(){
     const m=state.match;if(!m)return;
-    txt("status",m.live?(liveTrack.paused?"暂停":"实时"):offline?"离线回放":"回放");$("status").classList.toggle("live",m.live);
+    txt("status",m.live?(liveTrack.paused?"Paused":"Live"):offline?"Offline replay":"Replay");$("status").classList.toggle("live",m.live);
     show("render",!!(m.live&&state.render));
-    txt("render",m.live?(state.render==="ZeroRender"?"零渲染":state.render||"")+(state.minimized?" · 已最小化":""):"");
+    txt("render",m.live?(state.render==="ZeroRender"?"Zero render":state.render||"")+(state.minimized?" · Minimized":""):"");
 }
 async function selectMatch(id,at){
     const match=state.matches.find(m=>m.id===id);if(!match)return;
@@ -1472,9 +1472,9 @@ async function selectMatch(id,at){
     const job=request();clearLive();state.playing=false;state.match=match;state.points=[];state.idx=-1;
     $("source").value=match.id;header();
     if(!isGod()&&viewer()>=match.count){
-        job.done();clear("此对局没有这个席位。请选择可用视角。");return;
+        job.done();clear("This seat is unavailable in this match. Choose another view.");return;
     }
-    clear("正在整理时间轴…");
+    clear("Building timeline…");
     try{
         const pts=match.live?[nowPoint(match)]:
             await read("points",{source:id},job);
@@ -1483,14 +1483,14 @@ async function selectMatch(id,at){
         let index=pts.findIndex(p=>p.key===at);
         if(at?.startsWith("turn:")){
             index=pts.findIndex(p=>p.turn===Number(at.slice(5)));
-            if(index<0){clear("本次回放没有保存这个回合。请从菜单重新选择。");return;}
+            if(index<0){clear("This turn was not recorded. Choose another from the menu.");return;}
         }
         if(index<0)index=nextPoint(1,-1);
         if(index<0)index=pts.length?0:-1;
-        if(index<0){clear("该对局暂时没有可用记录。",true);return;}
+        if(index<0){clear("No records available for this match.",true);return;}
         job.done();loadFrame(index,true);
     }catch(err){
-        if(job.valid())clear("无法读取时间轴，请重试。",true);
+        if(job.valid())clear("Could not load the timeline. Try again.",true);
     }finally{job.done();}
 }
 async function catalog(first=false){
@@ -1499,7 +1499,7 @@ async function catalog(first=false){
     const point=first?(query.get("point")||offline?.initial):state.points[state.idx]?.key;
     const job=request();
     clearLive();state.match=null;state.points=[];state.idx=-1;state.playing=false;state.matches=[];
-    clear("正在读取对局目录…");show("render",false);
+    clear("Loading match list…");show("render",false);
     try{
         const data=await read("catalog",{},job);
         if(!job.valid())return;
@@ -1509,15 +1509,15 @@ async function catalog(first=false){
         if(first&&query.has("bank")){
             const key=query.get("bank"),items=matches.filter(m=>m.seriesKey===key&&m.state==="SaveSeries");
             if(items.length!==1||!/^[a-f0-9]{24}$/.test(key)||!/^\d+$/.test(query.get("turn")||"")){
-                txt("status","未匹配");clear("存档分支不匹配。请从菜单中选择回放。");return;
+                txt("status","No match");clear("Save branch mismatch. Choose a replay from the menu.");return;
             }
             job.done();selectMatch(items[0].id,"turn:"+query.get("turn"));return;
         }
         const match=matches.find(m=>m.id===prev)??matches[0];
-        if(!match){txt("status","待机");clear("游戏尚未开局，暂无回放。",true);return;}
+        if(!match){txt("status","Standby");clear("The game has not started. No replay available.",true);return;}
         job.done();selectMatch(match.id,match.id===prev||!prev?point:null);
     }catch(err){
-        if(job.valid()){txt("status","离线");clear("观战服务暂时不可用。",true);}
+        if(job.valid()){txt("status","Offline");clear("Viewer service unavailable.",true);}
     }finally{job.done();}
 }
 
@@ -1527,7 +1527,7 @@ function showLayers(on){
 }
 function wide(on){
     $("arena").classList.toggle("wide",on);
-    $("expand").title=on?"恢复侧栏":"展开地图";$("expand").setAttribute("aria-label",$("expand").title);
+    $("expand").title=on?"Restore sidebar":"Expand map";$("expand").setAttribute("aria-label",$("expand").title);
     pressed($("expand"),on);
 }
 const journal=installWatchJournal({state,$,listen,el,div,small,span,bold,button,pressed,available,read,check:checkFrame,

@@ -1,22 +1,27 @@
-# 独立检出与受保护的构建
+# Separate checkouts and protected builds
 
-## 无需游戏的检查
+## Checks without the game
 
-使用 Git 和 Python 3.10 或以上版本，在仓库根目录执行。以下命令不依赖游戏、模型服务或 .NET SDK。
+Use Node.js, a Git build that supports `--no-lazy-fetch` and a system PowerShell XML reader from the repository root. These commands require no game installation, model service or .NET SDK.
 
 ```powershell
-python -B tools/verify_source.py
-python -B tools/verify_source.py --history
+node tools/verify_source.cjs
+node tools/verify_source.cjs --history
 git diff --name-status sr37-r281 sr37-r282
 ```
 
-默认检查 Git 暂存区，`--history` 检查本地引用可达的所有版本。浅克隆只能检查本地已有的对象。
+The default check inspects the Git index. With `--history` it checks all revisions reachable from local refs. History checks reject shallow clones. Use a complete independent checkout.
 
-## Windows 构建
+## Windows builds
 
-使用独立检出目录，先阅读 [项目保护规则](../AGENTS.md)。受保护入口要求 PowerShell 7.5 或更高版本。编排器和传递审计工具使用 .NET 8。Bridge 面向 .NET Framework 4.7.2，需要本机合法安装的游戏托管程序集、BepInEx 和 Harmony。依赖恢复可能访问 NuGet。所有示例均在仓库根目录执行。
+Work in a separate checkout and read the [project safeguards](../AGENTS.md) first. Run the examples below from the repository root.
 
-先只运行保护自检和任务预检。任一失败都应停止，不得尝试绕过入口或修补用户、系统 PATH。
+- The protected entry point requires PowerShell 7.5 or later.
+- The orchestrator and TransferAudit use .NET 8.
+- The bridge targets .NET Framework 4.7.2. It requires the managed assemblies from a licensed local game installation, BepInEx and Harmony.
+- Dependency restore may contact NuGet.
+
+Start with the guard self-check and the task preflight. Stop if either fails. Do not bypass the guard or edit the user or system `PATH`.
 
 ```powershell
 $guard = '.\BuildSafety\Invoke-Guarded.ps1'
@@ -25,25 +30,25 @@ $task = '.\BuildSafety\Build-Source.ps1'
 & $guard -ScriptPath $task -CheckOnly
 ```
 
-确认自检报告中 `SdkInvoked` 为假、`ParentAndPersistentValuesUnchanged` 为真、`ProjectTools` 为零，并审阅任务脚本。需要构建时才在同一终端选择下列命令。
+Verify that the self-check reports `SdkInvoked` as false, `ParentAndPersistentValuesUnchanged` as true and `ProjectTools` as zero. Review the task script before proceeding. In the same terminal, run only the commands for the components you need.
 
 ```powershell
 & $guard -ScriptPath $task -ScriptArguments @('Orchestrator')
 & $guard -ScriptPath $task -ScriptArguments @('TransferAudit')
 ```
 
-Bridge 需要显式传入本机的安装目录。下面的路径是占位示例。专用任务将输出暂存到检出目录的 `artifacts/bridge`，不执行安装或启动游戏。
+For the bridge, replace the placeholder with the absolute path to your local game installation. The task stages output under `artifacts/bridge` in the checkout. It neither installs the plugin nor starts the game.
 
 ```powershell
-& $guard -ScriptPath $task -ScriptArguments @('Bridge', 'X:\Example\HUMANKIND')
+& $guard -ScriptPath $task -ScriptArguments @('Bridge', '<absolute-game-installation-directory>')
 ```
 
-构建脚本只负责上面的三个目标。解决方案中的其他组件和 C++17 原生工具保留源码，历史脚本与实机测试须在各自获准的工作区另行核验。仓库没有自动启动模型或部署插件的步骤。
+The build task supports only these three targets. The repository also includes source for the other solution components and the C++17 native tools. Historical scripts and live tests require separate verification in their approved workspaces. No step automatically starts a model or deploys the plugin.
 
-## 模型配置与测试边界
+## Model configuration and test coverage
 
-[示例目录](../scripts/profiles) 描述参数结构，例如 [四席编排可用的配置模板](../scripts/profiles/xs-deepseek-1214.example.json)。模板不包含用户凭据，`relay.example.invalid` 不能用于实机。实际地址、模型权限和凭据由独立运行环境管理。
+The [sample profiles](../scripts/profiles) document the parameter structure, including a [four-seat example](../scripts/profiles/xs-deepseek-1214.example.json). They contain no user credentials. The reserved host `relay.example.invalid` cannot serve live requests. A separate runtime environment manages real endpoints, model permissions and credentials.
 
-脱敏副本同时替换了编排器和审计工具中的受信中转主机。要在新检出上恢复该通道，需要在隔离的私有构建副本内同步还原已批准的精确主机及运行配置，并重新核验传输与审计。只改配置 URL 无法通过原有主机检查。不得放宽主机匹配或把中转专用凭据传给自定义地址。
+The sanitized source uses a placeholder for the trusted relay host in both the orchestrator and the audit tools. To restore this channel, use an isolated private build copy, restore the exact approved host in both components and the runtime settings, and revalidate transport and auditing. Changing the configuration URL alone will fail the host checks. Never relax host matching or send relay credentials to a custom endpoint.
 
-静态审计表来自封存包。部分历史测试还需要游戏 DLL、外部场景、原始启动器或本地服务。请明确记录测试覆盖范围，避免把静态检查或缺少前提而跳过的用例计作实机通过。
+The static audit tables come from archived packages. Some historical tests also require game DLLs, external scenarios, the original launcher or local services. Record the scope of each run. Report missing prerequisites as skipped tests and keep static checks separate from live results.

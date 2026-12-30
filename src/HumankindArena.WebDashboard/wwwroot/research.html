@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="referrer" content="no-referrer" />
-  <title>HUMANKIND · 实时战略舆图与多智能体博弈观测台</title>
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <title>HUMANKIND · Match analytics</title>
+  <link rel="stylesheet" href="/styles.css?v=22" />
 </head>
 <body>
   <!-- Full-Viewport 60FPS Cartographic World Stage -->
   <div id="worldMapStage">
-    <canvas id="worldMapCanvas"></canvas>
+    <canvas id="worldMapCanvas" aria-label="World map"></canvas>
   </div>
   <div class="map-frame-border"></div>
 
@@ -23,21 +23,21 @@
   <header class="top-hud">
     <div class="top-bar-primary">
       <div class="brand-cluster">
-        <a class="brand-mark" style="font-size:12px;text-decoration:none" href="/" title="返回世界观战台">观战</a>
+        <a class="brand-mark" style="font-size:12px;text-decoration:none" href="/" title="Return to match viewer">Watch</a>
         <div class="brand-text-wrap">
-          <span class="brand-heading" id="brandHeading">实时战略舆图</span>
+          <span class="brand-heading" id="brandHeading">Strategy map</span>
           <span class="status-pill" id="liveStatusPill">
             <span class="dot"></span>
-            <span id="liveStatusText">实时推演中</span>
+            <span id="liveStatusText">Live</span>
           </span>
         </div>
       </div>
 
       <div class="turn-progress-cluster" id="turnProgressCluster">
-        <button class="scrub-play-btn" id="replayPlayBtn" title="快速演化播放 / 暂停（从第1回合起自动演进）">▶</button>
-        <button class="scrub-speed-btn" id="replaySpeedBtn" title="切换演化播放速度">8×</button>
-        <span class="turn-num-label" id="turnNumLabel">回合 -- / --</span>
-        <div class="turn-scrubber-wrap" id="turnScrubberTrack" title="向左拖动或点击进度条，快速回放历回合疆域扩张与建筑演化">
+        <button class="scrub-play-btn" id="replayPlayBtn" title="Play from turn 1 or pause">▶</button>
+        <button class="scrub-speed-btn" id="replaySpeedBtn" title="Change playback speed">8×</button>
+        <span class="turn-num-label" id="turnNumLabel">Turn -- / --</span>
+        <div class="turn-scrubber-wrap" id="turnScrubberTrack" title="Drag or click to replay changes to territory and buildings">
           <div class="turn-bar-outer">
             <div class="turn-bar-avail" id="turnBarAvail" style="width: 0%;"></div>
             <div class="turn-bar-inner" id="turnBarInner" style="width: 0%;"></div>
@@ -45,34 +45,34 @@
           <div class="turn-scrubber-thumb" id="turnScrubberThumb" style="left: 0%;"></div>
           <div class="turn-scrub-tooltip" id="turnScrubTooltip">T1</div>
         </div>
-        <button class="scrub-live-btn" id="returnLiveBtn" style="display:none;" title="退出历史演化，返回实时对局">回到实时</button>
+        <button class="scrub-live-btn" id="returnLiveBtn" style="display:none;" title="Exit replay and return to the live match">Go live</button>
         <span class="turn-eta-label" id="turnEtaLabel">--</span>
       </div>
 
       <div class="nav-cluster">
         <button class="hud-btn active" data-pane="paneOverview">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-          <span>数值归因</span>
+          <span>Trends</span>
         </button>
         <button class="hud-btn" data-pane="paneInstitutions">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="m5 7-2 6h4l-2-6Z"/><path d="m19 7-2 6h4l-2-6Z"/><path d="M8 21h8"/></svg>
-          <span>制度演化</span>
+          <span>Society</span>
         </button>
         <button class="hud-btn" data-pane="paneDiplomacy">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 15.5"/><path d="M15.5 7.5 13 15.5"/><path d="M9 6h6"/></svg>
-          <span>外交格局</span>
+          <span>Diplomacy</span>
         </button>
         <button class="hud-btn" data-pane="paneDynasty">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-          <span>王朝营建</span>
+          <span>Empires</span>
         </button>
         <button class="hud-btn" data-pane="paneAudit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>审计</span>
+          <span>Audit</span>
         </button>
-        <button class="hud-btn" id="toggleDockBtn" title="收起或展开右侧数据面板">
+        <button class="hud-btn" id="toggleDockBtn" title="Toggle the data panel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
-          <span id="toggleDockLabel">收起</span>
+          <span id="toggleDockLabel">Hide</span>
         </button>
       </div>
     </div>
@@ -84,7 +84,7 @@
   <!-- Compact Bottom-Left Real-Time Operation Ticker -->
   <aside class="live-feed-widget" id="liveFeedWidget">
     <div class="feed-widget-header" id="feedWidgetToggle">
-      <span>实时博弈动态（点击定位地块）</span>
+      <span>Match activity · Select to locate</span>
       <span id="feedToggleChevron">▾</span>
     </div>
     <div class="feed-scroll-area" id="liveTickerContainer"></div>
@@ -93,39 +93,39 @@
   <!-- Bottom Map Control & Functional Hex Tile Legend -->
   <nav class="bottom-map-dock">
     <div class="map-control-pill">
-      <button class="seg-btn active" data-pinmode="core">核心</button>
-      <button class="seg-btn" data-pinmode="all">全动作</button>
-      <button class="seg-btn" data-pinmode="clean">纯净</button>
+      <button class="seg-btn active" data-pinmode="core">Key</button>
+      <button class="seg-btn" data-pinmode="all">All</button>
+      <button class="seg-btn" data-pinmode="clean">None</button>
       <div class="pill-sep"></div>
-      <button class="seg-btn" id="zoomModeToggleBtn" title="在宏观国家疆域视图与精细地块视图间平滑切换">宏观疆域</button>
-      <button class="seg-btn" id="recenterMapBtn">全景</button>
-      <button class="seg-btn active" id="toggleSyncBtn">同步</button>
-      <select id="runSelect" class="hud-select" style="padding:2px 5px; font-size:10.4px; max-width:98px;"></select>
+      <button class="seg-btn" id="zoomModeToggleBtn" title="Switch between territory and tile views">Territory</button>
+      <button class="seg-btn" id="recenterMapBtn">Fit map</button>
+      <button class="seg-btn active" id="toggleSyncBtn">Sync</button>
+      <select id="runSelect" aria-label="Match" class="hud-select" style="padding:2px 5px; font-size:10.4px; max-width:98px;"></select>
     </div>
 
     <div class="map-control-pill tile-legend-strip">
-      <span class="tl-chip" title="已建城/归属城市管辖领地为满填实色，已占领但尚未建城的哨站领地为斜虚线"><i class="tl-swatch tl-swatch-outpost"></i>哨站</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#dcefd6; border:1px solid #6ab05a"></i>农业</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#fbe2d0; border:1px solid #db793b"></i>工业</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#fbf0c9; border:1px solid #d6a72c"></i>商业</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#d8eefb; border:1px solid #459fd6"></i>科研</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#eae0fb; border:1px solid #8b5cf6"></i>特色</span>
-      <span class="tl-chip"><i class="tl-swatch" style="background:#fdf2cc; border:1px solid #c9921a"></i>奇观</span>
-      <span class="tl-chip"><i class="tl-swatch" style="border:1.5px dashed #d97706; background:#fef3c7"></i>在建</span>
+      <span class="tl-chip" title="Solid colors mark city territory. Diagonal stripes mark outpost territory."><i class="tl-swatch tl-swatch-outpost"></i>Outpost</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#dcefd6; border:1px solid #6ab05a"></i>Food</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#fbe2d0; border:1px solid #db793b"></i>Industry</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#fbf0c9; border:1px solid #d6a72c"></i>Money</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#d8eefb; border:1px solid #459fd6"></i>Science</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#eae0fb; border:1px solid #8b5cf6"></i>Emblematic</span>
+      <span class="tl-chip"><i class="tl-swatch" style="background:#fdf2cc; border:1px solid #c9921a"></i>Wonder</span>
+      <span class="tl-chip"><i class="tl-swatch" style="border:1.5px dashed #d97706; background:#fef3c7"></i>In progress</span>
     </div>
   </nav>
 
   <!-- Right Analytical Studio Dock (Freely Resizable by Dragging Left Edge!) -->
   <aside class="right-dock" id="rightDock">
-    <div class="dock-resize-handle" id="dockResizeHandle" title="按住左右拖拽可自由缩放面板宽度（双击在默认与半屏间切换）">
+    <div class="dock-resize-handle" id="dockResizeHandle" title="Drag to resize the panel. Double-click to toggle between default and half width.">
       <div class="dock-resize-grip"></div>
     </div>
 
     <div class="dock-head">
-      <span class="dock-head-title" id="dockTitle">数值演化与因果归因分析台</span>
+      <span class="dock-head-title" id="dockTitle">Trends and contributing events</span>
       <div style="display:flex; align-items:center; gap:7px;">
-        <span class="dock-resize-hint">左边缘可自由拉伸</span>
-        <button class="seg-btn" id="closeDockBtn">收起 ✕</button>
+        <span class="dock-resize-hint">Drag the left edge to resize</span>
+        <button class="seg-btn" id="closeDockBtn">Hide ✕</button>
       </div>
     </div>
 
@@ -136,60 +136,60 @@
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">数值演化曲线 · 编号因果时间节点</span>
-            <span id="analyticsStatusBadge" style="font-size:10.5px; color:var(--ink-tertiary);">归因就绪</span>
+            <span class="card-block-title">Trends · Numbered events</span>
+            <span id="analyticsStatusBadge" style="font-size:10.5px; color:var(--ink-tertiary);">Ready</span>
           </div>
 
           <div class="seg-group" id="chartMetricBtns">
-            <button class="seg-btn active" data-m="moneyStock">国库存量</button>
-            <button class="seg-btn" data-m="moneyNet">金钱/回</button>
-            <button class="seg-btn" data-m="scienceNet">科研/回</button>
-            <button class="seg-btn" data-m="stability">安定度</button>
-            <button class="seg-btn" data-m="influenceStock">影响存量</button>
-            <button class="seg-btn" data-m="fame">名望</button>
-            <button class="seg-btn" data-m="faith">信仰</button>
-            <button class="seg-btn" data-m="combatStrength">军力</button>
-            <button class="seg-btn" data-m="turnElapsed">耗时(s)</button>
+            <button class="seg-btn active" data-m="moneyStock">Treasury</button>
+            <button class="seg-btn" data-m="moneyNet">Money/turn</button>
+            <button class="seg-btn" data-m="scienceNet">Science/turn</button>
+            <button class="seg-btn" data-m="stability">Stability</button>
+            <button class="seg-btn" data-m="influenceStock">Influence</button>
+            <button class="seg-btn" data-m="fame">Fame</button>
+            <button class="seg-btn" data-m="faith">Faith</button>
+            <button class="seg-btn" data-m="combatStrength">Strength</button>
+            <button class="seg-btn" data-m="turnElapsed">Time (s)</button>
           </div>
 
           <div class="chart-scope-row">
             <div class="seg-group" id="chartEmpireScopeBtns">
-              <button class="seg-btn active" data-scope="all">全阵营对比</button>
+              <button class="seg-btn active" data-scope="all">All empires</button>
             </div>
-            <span class="chart-hint-txt">点击编号节点或下方账单查看具体增减原因</span>
+            <span class="chart-hint-txt">Select a marker or entry to inspect the change</span>
           </div>
 
           <div class="chart-stage" id="chartStage">
             <canvas id="trendChartCanvas"></canvas>
           </div>
 
-          <div class="waterfall-stage" id="waterfallStage" title="单回合净变动脉冲（向上=增长/收益，向下=消费/买断/下跌，颜色对应帝国）">
-            <div class="wf-corner-lbl" id="wfCornerLabel">单回合净变动 Δ</div>
+          <div class="waterfall-stage" id="waterfallStage" title="Net change per turn by empire. Gains point up. Spending, buyouts and losses point down.">
+            <div class="wf-corner-lbl" id="wfCornerLabel">Turn change Δ</div>
             <canvas id="deltaWaterfallCanvas"></canvas>
           </div>
 
           <div class="chart-readout-bar" id="chartReadoutBar">
-            <strong id="crTurnLabel">最新回合</strong>
+            <strong id="crTurnLabel">Latest turn</strong>
             <div class="cr-values" id="crValuesRow"></div>
           </div>
 
           <div class="causal-dossier" id="chartCausalInspector">
-            <div class="cd-empty">悬停曲线或点击编号节点，查看该回合的建造、金币买断、贸易、法典或科技因果明细</div>
+            <div class="cd-empty">Hover over the chart or choose a marker for construction, buyouts, trade, civics and research that turn.</div>
           </div>
         </div>
 
         <!-- 1-to-1 Numbered Causal Event Receipt Table -->
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title" id="inflectionListTitle">关键变动因果明细（与上图编号一一对应）</span>
-            <span style="font-size:10.5px; color:var(--ink-tertiary);">点击任意一条锁定曲线节点</span>
+            <span class="card-block-title" id="inflectionListTitle">Key changes by chart number</span>
+            <span style="font-size:10.5px; color:var(--ink-tertiary);">Select an entry to pin its marker</span>
           </div>
           <div class="inflection-list" id="causalInflectionList"></div>
         </div>
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">高频工具执行与可靠性分布</span>
+            <span class="card-block-title">Tool usage and reliability</span>
             <span id="toolQuickSummary" style="font-size:11px; color:var(--ink-secondary);"></span>
           </div>
           <div id="overviewToolBars" style="display:flex; flex-direction:column; gap:6px;"></div>
@@ -200,18 +200,18 @@
       <div class="dock-pane" id="paneInstitutions">
         <div class="inst-subnav">
           <div class="seg-group" id="instSubTabs">
-            <button class="seg-btn active" data-sub="all">全部视图</button>
-            <button class="seg-btn" data-sub="religion">宗教兴衰</button>
-            <button class="seg-btn" data-sub="civics">法典路线对照</button>
-            <button class="seg-btn" data-sub="wonders">文明演进与奇观</button>
+            <button class="seg-btn active" data-sub="all">All</button>
+            <button class="seg-btn" data-sub="religion">Religion</button>
+            <button class="seg-btn" data-sub="civics">Civics</button>
+            <button class="seg-btn" data-sub="wonders">Cultures and wonders</button>
           </div>
         </div>
 
         <!-- 1. Complete T1..Now Religion Story (Animism -> Founded Faiths -> State Atheism Plot Twist!) -->
         <div class="card-block inst-section" id="instReligionSection" data-inst="religion">
           <div class="card-block-head">
-            <span class="card-block-title">宗教信仰兴衰全史（T1 万物有灵 ➔ 创教竞争 ➔ 无神论更迭）</span>
-            <span style="font-size:10.5px; color:var(--ink-tertiary);">纵轴为全球总信徒人口，含关键宗教事件标注</span>
+            <span class="card-block-title">Religious history · Animism, new faiths and State Atheism</span>
+            <span style="font-size:10.5px; color:var(--ink-tertiary);">The chart shows worldwide followers and major religious events</span>
           </div>
 
           <div class="religion-stream-stage" id="religionStreamStage">
@@ -224,8 +224,8 @@
         <!-- 2. Side-by-Side 4-Empire Chinese Civics Policy Comparison Matrix -->
         <div class="card-block inst-section" id="instCivicsSection" data-inst="civics">
           <div class="card-block-head">
-            <span class="card-block-title">四阵营治国法典与意识形态横向对照表</span>
-            <span style="font-size:10.5px; color:var(--ink-tertiary);">同议题并排对比各 AI 选择与颁布回合</span>
+            <span class="card-block-title">Civics and ideology by empire</span>
+            <span style="font-size:10.5px; color:var(--ink-tertiary);">Compare civic choices and enactment turns across empires.</span>
           </div>
           <div class="ideology-pills-strip" id="ideologySummaryStrip"></div>
           <div class="civics-matrix-wrap" id="civicsMatrixWrap"></div>
@@ -234,12 +234,12 @@
         <!-- 3. Era Culture Lineage & Chinese World Wonders Table -->
         <div class="card-block inst-section" id="instWondersSection" data-inst="wonders">
           <div class="card-block-head">
-            <span class="card-block-title">各阵营时代文明演进谱系</span>
+            <span class="card-block-title">Cultural history by empire</span>
           </div>
           <div class="era-lineage-list" id="eraLineageList"></div>
 
           <div class="card-block-head" style="margin-top:4px;">
-            <span class="card-block-title">世界奇观争夺归属</span>
+            <span class="card-block-title">Wonder claims and ownership</span>
             <span id="wondersCountBadge" style="font-size:10.8px; color:var(--ink-secondary);"></span>
           </div>
           <div class="wonders-grid" id="wondersShowcaseList"></div>
@@ -252,19 +252,19 @@
 
         <div class="card-block" id="dynastyLiveEmpireCard">
           <div class="card-block-head">
-            <span class="card-block-title">辖下城市、在建工程与科技进度</span>
-            <span style="font-size:10.8px; color:var(--ink-tertiary);">点击工程可定位地图地块</span>
+            <span class="card-block-title">Cities, construction and research</span>
+            <span style="font-size:10.8px; color:var(--ink-tertiary);">Select a project to locate it</span>
           </div>
           <div id="dynastyCitiesVisualList" style="display:flex; flex-direction:column; gap:7px;"></div>
         </div>
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title" id="dynastyOpsTitle">结构化操作流水</span>
+            <span class="card-block-title" id="dynastyOpsTitle">Action history</span>
             <div class="seg-group" id="dynastyOpFilterBtns">
-              <button class="seg-btn active" data-f="all">全部</button>
-              <button class="seg-btn" data-f="ok">成功 ✓</button>
-              <button class="seg-btn" data-f="err">驳回 ✕</button>
+              <button class="seg-btn active" data-f="all">All</button>
+              <button class="seg-btn" data-f="ok">Success ✓</button>
+              <button class="seg-btn" data-f="err">Rejected ✕</button>
             </div>
           </div>
           <div id="dynastyOpsContainer" style="display:flex; flex-direction:column; gap:6px; max-height:270px; overflow-y:auto;"></div>
@@ -272,18 +272,18 @@
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">[L4] 战略规划与最新思考脉络</span>
+            <span class="card-block-title">[L4] Strategy and recent reasoning</span>
             <span id="brainCallBadge" style="font-size:10.8px; color:var(--ink-tertiary);"></span>
           </div>
           <div class="seg-group" id="brainTabBtns">
-            <button class="seg-btn active" data-b="strategy">宏观战略</button>
-            <button class="seg-btn" data-b="city">城市经济</button>
-            <button class="seg-btn" data-b="tech">科研市政</button>
-            <button class="seg-btn" data-b="diplo">外交军事</button>
-            <button class="seg-btn" data-b="chronicle">里程碑编年</button>
-            <button class="seg-btn" data-b="cot">最新思维链</button>
+            <button class="seg-btn active" data-b="strategy">Strategy</button>
+            <button class="seg-btn" data-b="city">Cities</button>
+            <button class="seg-btn" data-b="tech">Research</button>
+            <button class="seg-btn" data-b="diplo">Diplomacy</button>
+            <button class="seg-btn" data-b="chronicle">Chronicle</button>
+            <button class="seg-btn" data-b="cot">Reasoning</button>
           </div>
-          <div class="strategic-doc" id="notebookReader">正在解析战略文档...</div>
+          <div class="strategic-doc" id="notebookReader">Loading notebook...</div>
         </div>
       </div>
 
@@ -291,16 +291,16 @@
       <div class="dock-pane" id="paneDiplomacy">
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">六组双边外交全史演化色带（点击任意行筛选该组国书）</span>
-            <button class="seg-btn" id="clearDiploPairBtn" style="display:none;">显示全部</button>
+            <span class="card-block-title">Relations by pair · Select a row to filter messages</span>
+            <button class="seg-btn" id="clearDiploPairBtn" style="display:none;">Show all</button>
           </div>
           <div class="diplo-ribbon-legend">
-            <span><i style="background:#cbd5e1"></i>未建交</span>
-            <span><i style="background:#64748b"></i>和平建交</span>
-            <span><i style="background:#0d9488"></i>互不侵犯</span>
-            <span><i style="background:#16a34a"></i>缔结同盟</span>
-            <span><i style="background:#dc2626"></i>爆发战争</span>
-            <span><i style="background:#d97706; width:2px; height:9px;"></i>国书往来</span>
+            <span><i style="background:#cbd5e1"></i>No contact</span>
+            <span><i style="background:#64748b"></i>Peace</span>
+            <span><i style="background:#0d9488"></i>Non-aggression</span>
+            <span><i style="background:#16a34a"></i>Alliance</span>
+            <span><i style="background:#dc2626"></i>War</span>
+            <span><i style="background:#d97706; width:2px; height:9px;"></i>Messages</span>
           </div>
           <div class="diplo-gantt-stage" id="diploGanttStage">
             <canvas id="diploGanttCanvas"></canvas>
@@ -310,9 +310,9 @@
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title" id="diploTelegramTitle">外交往来国书档案</span>
+            <span class="card-block-title" id="diploTelegramTitle">Diplomatic messages</span>
             <div class="seg-group" id="diploEmpBtns">
-              <button class="seg-btn active" data-emp="all">全部往来</button>
+              <button class="seg-btn active" data-emp="all">All</button>
             </div>
           </div>
           <div id="diplomacyList" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -323,20 +323,20 @@
       <div class="dock-pane" id="paneAudit">
         <div class="card-block" id="researchExportCompareCard">
           <div class="card-block-head">
-            <span class="card-block-title">研究数据导出与多局对比（最多 6 局）</span>
+            <span class="card-block-title">Export data and compare up to six matches</span>
             <span id="researchExportRunLabel" style="font-size:10.8px; color:var(--ink-secondary);">--</span>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
-            <a class="seg-btn" id="exportTurnsCsvLink" href="/api/export/turns.csv" download style="text-decoration:none;">导出 turns.csv</a>
-            <a class="seg-btn" id="exportLlmCallsCsvLink" href="/api/export/llm-calls.csv" download style="text-decoration:none;">导出 llm-calls.csv</a>
-            <a class="seg-btn" id="exportToolCallsCsvLink" href="/api/export/tool-calls.csv" download style="text-decoration:none;">导出 tool-calls.csv</a>
-            <a class="seg-btn" id="exportActionAuditCsvLink" href="/api/export/action-audit.csv" download style="text-decoration:none;">导出 action-audit.csv</a>
+            <a class="seg-btn" id="exportTurnsCsvLink" href="/api/export/turns.csv" download style="text-decoration:none;">Download turns.csv</a>
+            <a class="seg-btn" id="exportLlmCallsCsvLink" href="/api/export/llm-calls.csv" download style="text-decoration:none;">Download llm-calls.csv</a>
+            <a class="seg-btn" id="exportToolCallsCsvLink" href="/api/export/tool-calls.csv" download style="text-decoration:none;">Download tool-calls.csv</a>
+            <a class="seg-btn" id="exportActionAuditCsvLink" href="/api/export/action-audit.csv" download style="text-decoration:none;">Download action-audit.csv</a>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px;">
-            <select id="compareRunSelect" class="hud-select" style="padding:3px 6px; font-size:11px; max-width:190px;" aria-label="快速加入对比对局"></select>
-            <button class="seg-btn" id="compareRunsBtn" type="button">对比所选对局</button>
+            <select id="compareRunSelect" class="hud-select" style="padding:3px 6px; font-size:11px; max-width:190px;" aria-label="Add a match to the comparison"></select>
+            <button class="seg-btn" id="compareRunsBtn" type="button">Compare</button>
             <a class="seg-btn" id="compareApiLink" href="/api/compare" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">/api/compare JSON</a>
-            <span id="compareSelectedCount" style="font-size:10.5px; color:var(--ink-tertiary);">已选 0/6 局</span>
+            <span id="compareSelectedCount" style="font-size:10.5px; color:var(--ink-tertiary);">Selected 0/6</span>
           </div>
           <div id="compareRunsChecklist" data-max-runs="6" style="display:flex; flex-wrap:wrap; gap:6px; max-height:92px; overflow-y:auto; padding:4px 0;"></div>
           <div id="compareRunsResult" style="margin-top:8px; font-size:11px; color:var(--ink-secondary);"></div>
@@ -344,27 +344,27 @@
 
         <div class="card-block" id="parityAuditCard">
           <div class="card-block-head">
-            <span class="card-block-title">数据一致性与迷雾隔离审计（Scientific Parity &amp; FoW）</span>
+            <span class="card-block-title">Data parity and fog of war</span>
             <span id="parityRunLabel" style="font-size:10.8px; color:var(--ink-secondary);">--</span>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
             <label style="font-size:10.8px; color:var(--ink-secondary); display:inline-flex; align-items:center; gap:4px;">
               Turn
-              <input id="parityTurnInput" type="number" min="0" step="1" placeholder="全部" style="width:68px; padding:2px 5px; font-size:11px;" aria-label="筛选审计回合" />
+              <input id="parityTurnInput" type="number" min="0" step="1" placeholder="All" style="width:68px; padding:2px 5px; font-size:11px;" aria-label="Filter by turn" />
             </label>
             <label style="font-size:10.8px; color:var(--ink-secondary); display:inline-flex; align-items:center; gap:4px;">
               Seat
-              <input id="paritySeatInput" type="number" min="0" max="9" step="1" placeholder="全部" style="width:56px; padding:2px 5px; font-size:11px;" aria-label="筛选审计席位" />
+              <input id="paritySeatInput" type="number" min="0" max="9" step="1" placeholder="All" style="width:56px; padding:2px 5px; font-size:11px;" aria-label="Filter by seat" />
             </label>
-            <button class="seg-btn" id="btnRunParityCheck" type="button">运行 Parity 审计</button>
+            <button class="seg-btn" id="btnRunParityCheck" type="button">Run audit</button>
             <a class="seg-btn" id="parityApiLink" href="/api/runs" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">/api/runs/{runId}/parity JSON</a>
           </div>
-          <div id="parityResultBox" style="font-size:11px; color:var(--ink-secondary);">选择对局后点击“运行 Parity 审计”，校验帧对齐、名望/产出一致性与迷雾隔离。</div>
+          <div id="parityResultBox" style="font-size:11px; color:var(--ink-secondary);">Select a match, then run the audit to check frame alignment, Fame, yields and fog of war.</div>
         </div>
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">模型规则反馈监督台 (`send_feedback`)</span>
+            <span class="card-block-title">Model feedback (<code>send_feedback</code>)</span>
             <span id="feedbackCountBadge" style="font-size:11px; color:var(--ink-secondary);"></span>
           </div>
           <div id="feedbackCardsList" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -372,7 +372,7 @@
 
         <div class="card-block">
           <div class="card-block-head">
-            <span class="card-block-title">拦截与错误码统计</span>
+            <span class="card-block-title">Rejections and error codes</span>
           </div>
           <div id="errorCodesList" style="display:flex; flex-direction:column; gap:5px;"></div>
         </div>
@@ -380,6 +380,6 @@
     </div>
   </aside>
 
-  <script src="/app.js?v=23"></script>
+  <script src="/app.js?v=24"></script>
 </body>
 </html>

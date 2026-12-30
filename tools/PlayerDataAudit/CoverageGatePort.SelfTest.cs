@@ -32,7 +32,7 @@ public static partial class CoverageGatePort
         string WriteSample(string name, int key, string mode = "--openings", HashSet<string>? avail = null, bool omitReligion = false, bool change = false, Func<(string Model, string Field), int>? hitFn = null, List<(string Model, string Field, int Hit)>? extras = null)
         {
             string csvPath = Path.Combine(tmp, name + ".csv");
-            var header = new[] { "类型", "属性", "出现帧数", "非空帧数含真零和假", "非空且非零样例帧数", "样本来源", "样本总帧数", "同席同对象相邻回合可比对数", "值变化次数" };
+            var header = new[] { "Model", "Field", "SeenFrames", "NonNullFramesIncludingZeroAndFalse", "NonNullNonzeroFrames", "SampleSource", "SampleFrames", "ComparableAdjacentSeatObjectPairs", "Changes" };
             var rows = new List<IEnumerable<string>>();
             foreach (var kv in baseMap)
             {
@@ -75,6 +75,36 @@ public static partial class CoverageGatePort
             var (r1, f1) = Assess(repoRoot, new[] { first });
             Check(f1.Count == 3011 && r1.AllOriginal.Observed == 2259 && r1.Systems.Count == 13 && r1.ResearchTable.Total == 2795 && r1.OtherOriginal.Total == 216, "baseline counts");
             Check(r1.ResearchTable.Meets99 == null && r1.ResearchTable.Needed == null && r1.Systems["Military"].Needed == 181 && r1.Systems["EventsAndNotifications"].Needed == 24 && !r1.SampleThreshold, "baseline thresholds");
+            passed++;
+
+            // Build receipts over the original bytes, including malformed header fixtures.
+            string LabelCase(string testName, bool legacy, string source, string fault = "")
+            {
+                string path = Path.Combine(tmp, testName + ".csv");
+                string[] names = legacy ? AuditReportLabels.LegacyFields : AuditReportLabels.Fields.Split(',');
+                var columns = new[] { 1, 2, 8, 19, 9, 20, 7, 16, 17, 22, 23, 27, 29 }.Select(i => names[i]).ToList();
+                var cells = new List<string> { "Test", "Flag", "2", "2", "1", source, "2", "1", "1", "1", "0", "0", "2" };
+                if (fault == "mixed") columns[9] = AuditReportLabels.LegacyFields[22];
+                if (fault == "alias") { columns.Add(AuditReportLabels.LegacyFields[1]); cells.Add("Test"); }
+                if (fault == "duplicate") { columns.Add(columns[0]); cells.Add("Test"); }
+                if (fault == "partial") { columns.RemoveAt(12); cells.RemoveAt(12); }
+                WriteFreshUtf8BomCsv(path, columns, new[] { cells });
+                WriteReceipt(path, release, "--journey", 1, 301, new string('c', 32), new string('c', 32));
+                return path;
+            }
+            string currentLabel = Modes["--journey"];
+            string archivedLabel = AuditReportLabels.LegacyMode("--journey");
+            string oldCsv = LabelCase("archived", true, archivedLabel);
+            string newCsv = LabelCase("current", false, currentLabel);
+            var oldSample = ReadCheckedFile(oldCsv, release);
+            var newSample = ReadCheckedFile(newCsv, release);
+            Check(oldSample.Sha256 != newSample.Sha256 && oldSample.Rows[("Test", "Flag")] == newSample.Rows[("Test", "Flag")] &&
+                oldSample.Rows[("Test", "Flag")].Diag is { Present: true, Zeros: 1, ScalarKinds: 2 }, "exact archived and English counters");
+            ExpectFail(() => Assess(repoRoot, new[] { oldCsv, newCsv }), "same frames under two report languages");
+            ExpectFail(() => ReadCheckedFile(LabelCase("wrongLabel", false, archivedLabel), release), "label language mismatch");
+            ExpectFail(() => ReadCheckedFile(LabelCase("wrongMode", true, AuditReportLabels.LegacyMode("--live")), release), "archived mode mismatch");
+            foreach (string fault in new[] { "mixed", "alias", "duplicate", "partial" })
+                ExpectFail(() => ReadCheckedFile(LabelCase(fault, false, currentLabel, fault), release), fault);
             passed++;
 
             // 2. Union by field without cross-reload changes + journey changes.
@@ -151,7 +181,7 @@ public static partial class CoverageGatePort
             string WriteDiagSample(string name, int key, Func<(string Model, string Field), (int Nn, int Nz, int Z, int M1, int E, int K, int Pairs, int Chg)> fn)
             {
                 string csvPath = Path.Combine(tmp, name + ".csv");
-                var header = new[] { "类型", "属性", "出现帧数", "非空帧数含真零和假", "非空且非零样例帧数", "样本来源", "样本总帧数", "同席同对象相邻回合可比对数", "值变化次数", "含数值零的帧数", "含数值负一的帧数", "含空数组的帧数", "非空标量取值种数下限（最多计二）" };
+                var header = new[] { "Model", "Field", "SeenFrames", "NonNullFramesIncludingZeroAndFalse", "NonNullNonzeroFrames", "SampleSource", "SampleFrames", "ComparableAdjacentSeatObjectPairs", "Changes", "FramesWithZero", "FramesWithMinusOne", "FramesWithEmptyArray", "DistinctNonNullScalarsCappedAt2" };
                 var rows = new List<IEnumerable<string>>();
                 foreach (var kv in baseMap)
                 {

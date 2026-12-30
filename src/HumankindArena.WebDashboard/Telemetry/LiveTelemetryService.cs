@@ -742,7 +742,7 @@ public sealed partial class LiveTelemetryService : IDisposable
             {
                 using var sr = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 string full = sr.ReadToEnd();
-                return full.Length <= maxChars ? full : "...(前略)...\n" + full[^maxChars..];
+                return full.Length <= maxChars ? full : "[Earlier text omitted]\n" + full[^maxChars..];
             }
 
             long startPos = Math.Max(0L, len - maxBytes);
@@ -760,7 +760,7 @@ public sealed partial class LiveTelemetryService : IDisposable
             while (offset < totalRead && (buf[offset] & 0xC0) == 0x80)
                 offset++;
             string tail = Encoding.UTF8.GetString(buf, offset, totalRead - offset);
-            return "...(前略)...\n" + (tail.Length <= maxChars ? tail : tail[^maxChars..]);
+            return "[Earlier text omitted]\n" + (tail.Length <= maxChars ? tail : tail[^maxChars..]);
         }
         catch
         {

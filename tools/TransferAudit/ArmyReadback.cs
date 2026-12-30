@@ -41,7 +41,18 @@ internal sealed partial class Trial
         int t=tool.I("Turn"),seat=tool.I("EmpireIndex"),r=tool.I("Round");
         var stamp=tool.P("Delivery");int frame=stamp.I("InputFrame");
         if(frame<0)return;
-        CheckArmyHeaderAgainstGame(tool,lines,body,t,seat,r,frame);
+        var args=Parse(tool.S("ArgumentsJson"));
+        string issued=args.S("targetId");
+        var named=issued.TrimStart().StartsWith("army:",StringComparison.OrdinalIgnoreCase);
+        if(named || PositiveId(issued.Trim())){
+            string army=RosterTarget(named ? issued : issued.Trim());
+            var cards=lines.Where(ArmyHeader).ToArray();
+            if(!PositiveId(army) || args.EnumerateObject().Count(x=>x.Name.Equals("targetId",StringComparison.OrdinalIgnoreCase))!=1 ||
+               cards.Length!=1 || !cards[0].StartsWith($"- **Own Army \u0060armyId={army}\u0060** @ (",StringComparison.Ordinal)){
+                CheckValue("MilitaryEvidence",t,seat,r,frame,"SelectedArmy","bound","different");
+                return;
+            }
+        }
         var published=stamp.P("ArmyPanel");
         if(published.Known()){
             var rows=published.List("Rows").ToArray();
@@ -49,9 +60,12 @@ internal sealed partial class Trial
             bool bound=published.I("Viewer")==seat && published.I("Turn")==t && published.I("Frame")==frame &&
                 stamp.I("ReturnedFrame")==frame && published.I("Ambiguous")==0 && published.I("Requested")==uniqueHeaders &&
                 rows.Length==uniqueHeaders && rows.Length>0 && rows.All(x=>x.P("Id").D()>0) &&
-                rows.Select(x=>x.P("Id").Value()).Distinct().Count()==rows.Length;
+                rows.Select(x=>x.P("Id").Value()).Distinct().Count()==rows.Length &&
+                lines.Where(ArmyHeader).All(line=>rows.Any(x=>x.P("Id").Value()==Match(line,"armyId=\"?([0-9]+)")));
             CheckValue("MilitaryEvidence",t,seat,r,frame,"Page","bound",bound?"bound":"different");
             if(!bound)return;
+            // Reject contradictory readings before registering alerts. Older receipts without readings still use the independent check.
+            CheckArmyHeaderAgainstGame(tool,lines,body,t,seat,r,frame);
             var captured=rows.Select(a=>{
                 var readings=a.List("UnitRatios").Select(SingleValue).ToArray();
                 float? movement=readings.Length>0 && readings.All(x=>x>=0 && x<=1)?readings.Min():null;
@@ -63,6 +77,7 @@ internal sealed partial class Trial
             CheckArmyReadings(captured,lines,t,seat,r,frame,"MilitaryToPanel");
             return;
         }
+        CheckArmyHeaderAgainstGame(tool,lines,body,t,seat,r,frame);
         var exact=Stamp(stamp,"InputCapturedAtUtc");
         if(!armySnapshots.ContainsKey((t,seat,frame))){
             var rows=views.Where(i=>i.I("Turn")==t && i.I("Seat")==seat && i.I("SandboxFrame")==frame)

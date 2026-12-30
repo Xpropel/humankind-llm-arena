@@ -22,6 +22,8 @@ public static class SR32MilTacticalPatchTests
 {
     public static void Register(Action<string, Action> run)
     {
+        R289PassiveBattleTests.Register(run, MakeWaitingView);
+
         run("SR32-MT-1 (F14): Unchanged opponent-turn battle skips redundant polls without spending round budget", () =>
         {
             var cfg = new ArenaMatchConfig { RequireManualBattles = true, PlayerRoundsPerTurn = 14, BattleInactivityTimeoutSeconds = 30 };

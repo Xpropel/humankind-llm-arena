@@ -11,6 +11,7 @@ internal sealed partial class Trial
     // view is captured. Treat that alert separately from an indexed roster.
     static OwnAlert? ConfirmAlert(string[] lines,string requested,int t,int seat,int round,int frame,J sim)
     {
+        requested=RosterTarget(requested);
         if(seat<0 || frame<0 || t<=0 || !PositiveId(requested) || sim.I("Seat")!=seat ||
             !PublishedAt(sim.I("Frame"),frame) || !HasRows(sim,"Battles") || !HasRows(sim,"Armies"))return null;
         const string alert="- **[LIVE SIMULTANEOUS-TURN ACTIVE BATTLE ALERT]**: **[HARD LOCK | Active Battle]** ";

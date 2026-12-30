@@ -19,18 +19,18 @@ internal static partial class NativeRoutes
         public bool EditorOrder => Name.StartsWith("EditorOrder",StringComparison.Ordinal);
         public IEnumerable<string> OtherUiSites => Ui.Concat(Cursor).Except(GodOnly).Except(DebugMethods);
         public bool OnlyGodSites => Ui.Count+Cursor.Count>0 && Ui.Count+Cursor.Count==GodOnly.Count;
-        public string Reason => Name=="RequestBattleReload" ? "系统重载可补发客户端回执、清战报并重载状态机，禁止作为只读查询" :
-            EditorOrder ? "编辑器订单" :
-            OnlyGodSites ? "当前界面构造点均要求上帝模式" :
-            Ui.Count+Cursor.Count>0 && !OtherUiSites.Any() ? "仅见受限分支或调试方法，需复核" :
-            AsyncMapper.Count>0 && Ui.Count+Cursor.Count==0 ? "见异步提示查询，须回溯调用方" :
+        public string Reason => Name=="RequestBattleReload" ? "Reload can resend client acknowledgements, clear reports and restart the state machine. Never use it as a read-only query." :
+            EditorOrder ? "Editor order" :
+            OnlyGodSites ? "All observed UI sites require GodMode" :
+            Ui.Count+Cursor.Count>0 && !OtherUiSites.Any() ? "Only restricted branches or debug methods found. Review required." :
+            AsyncMapper.Count>0 && Ui.Count+Cursor.Count==0 ? "Asynchronous tooltip query found. Trace its caller." :
             (BridgeNew.Count>0,Ui.Count+Cursor.Count>0) switch
         {
-            (true,true) => "桥与玩家端均有构造点",
-            (false,true) => "仅见玩家端构造，核查是否有等效入口",
-            (true,false) when Debug.Count>0 && Other.Count==0 => "仅见调试或编辑器构造，复核可见性",
-            (true,false) => "暂未定位玩家端构造",
-            _ => "未见两端直接构造"
+            (true,true) => "Both the bridge and player interface construct this type",
+            (false,true) => "Only the player interface constructs this type. Check for an equivalent bridge route.",
+            (true,false) when Debug.Count>0 && Other.Count==0 => "Only debug or editor sites found outside the bridge. Check visibility.",
+            (true,false) => "No player interface constructor found",
+            _ => "No direct constructor found in the bridge or player interface"
         };
     }
     private static string Short(string text)=>text.Replace(Prefix,"",StringComparison.Ordinal);
@@ -119,7 +119,7 @@ internal static partial class NativeRoutes
         }
         using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         using var output=new StreamWriter(file,new UTF8Encoding(true));
-        output.WriteLine("类型,原生类,静态证据,桥构造,同方法存在发单调用（非回执）,桥引用,玩家界面构造,光标或表现层构造,调试或编辑器构造,内置AI构造,其他构造,界面或光标引用,原生校验,原生处理,原生评估,编辑器订单,仅上帝模式可达的界面构造点,带调试标记的方法构造点,其他界面构造点（待核非权限）,效果提示异步构造点");
+        output.WriteLine(string.Join(",", ReviewNativeRoutesPort.Header));
         foreach(var r in rows.OrderBy(x=>x.Kind,StringComparer.Ordinal).ThenBy(x=>x.Name,StringComparer.Ordinal))
             output.WriteLine(string.Join(",",new[]{r.Kind,r.Name,r.Reason,Join(r.BridgeNew),Join(r.BridgePosts),
                 Join(r.BridgeReads),Join(r.Ui),Join(r.Cursor),Join(r.Debug),Join(r.Brain),Join(r.Other),Join(r.UiRefs),

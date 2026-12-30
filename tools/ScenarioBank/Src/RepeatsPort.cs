@@ -20,20 +20,21 @@ public static class RepeatsPort
         "NewGame", "Stocks", "BeforeHandoff", "AtHandoff", "Players", "Require", "CheckpointTitle"
     };
 
+    internal const string OtherArea = "Other recorded fields";
     public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["MapDigest"] = "地图", ["Discovered"] = "探索范围", ["Visible"] = "可见格数",
-        ["Armies"] = "己方军队", ["Squadrons"] = "己方空军", ["Battles"] = "战斗", ["Sieges"] = "围城",
-        ["Wars"] = "战争", ["Grievances"] = "不满", ["Demands"] = "要求", ["PeaceOffers"] = "和谈", ["Relations"] = "外交关系",
-        ["Decisions.OtherArmies"] = "可见的其他军队", ["Decisions.ActionClocks"] = "行动计时",
-        ["Decisions.Borders"] = "边界", ["Decisions.Peoples"] = "独立民族", ["Decisions.Organized"] = "领土归属",
-        ["Decisions.Events"] = "事件", ["Decisions.Osmosis"] = "渗透事件", ["Decisions.Proposals"] = "协议",
-        ["Decisions.Gifts"] = "赠礼", ["Decisions.Congress"] = "议会", ["Decisions.Contracts"] = "合同",
-        ["Access"] = "资源使用权", ["MoneyStock"] = "国库", ["InfluenceStock"] = "影响力", ["MoneyNet"] = "净收入",
-        ["InfluenceNet"] = "影响力净增", ["ResearchNet"] = "科研产出", ["Cities"] = "聚落", ["Science"] = "科研",
-        ["Stars"] = "时代星", ["Civics"] = "市政", ["Faith"] = "宗教", ["OwnFame"] = "名望", ["IsAlive"] = "存活",
-        ["GlobalPollutionStock"] = "全球污染", ["EmpirePollutionStock"] = "本国污染", ["CurrentEraIndex"] = "时代",
-        ["CurrentFactionName"] = "文化", ["CityCounts"] = "城市数量", ["CityCountingTowardCap"] = "城市上限占用"
+        ["MapDigest"] = "Map", ["Discovered"] = "Exploration", ["Visible"] = "Visible tiles",
+        ["Armies"] = "Own armies", ["Squadrons"] = "Own squadrons", ["Battles"] = "Battles", ["Sieges"] = "Sieges",
+        ["Wars"] = "Wars", ["Grievances"] = "Grievances", ["Demands"] = "Demands", ["PeaceOffers"] = "Peace offers", ["Relations"] = "Diplomatic relations",
+        ["Decisions.OtherArmies"] = "Visible foreign armies", ["Decisions.ActionClocks"] = "Action timing",
+        ["Decisions.Borders"] = "Borders", ["Decisions.Peoples"] = "Independent peoples", ["Decisions.Organized"] = "Territory ownership",
+        ["Decisions.Events"] = "Events", ["Decisions.Osmosis"] = "Osmosis events", ["Decisions.Proposals"] = "Proposals",
+        ["Decisions.Gifts"] = "Gifts", ["Decisions.Congress"] = "Congress", ["Decisions.Contracts"] = "Contracts",
+        ["Access"] = "Resource access", ["MoneyStock"] = "Treasury", ["InfluenceStock"] = "Influence balance", ["MoneyNet"] = "Net Money",
+        ["InfluenceNet"] = "Net Influence", ["ResearchNet"] = "Science output", ["Cities"] = "Settlements", ["Science"] = "Research",
+        ["Stars"] = "Era stars", ["Civics"] = "Civics", ["Faith"] = "Religion", ["OwnFame"] = "Fame", ["IsAlive"] = "Alive",
+        ["GlobalPollutionStock"] = "Global pollution", ["EmpirePollutionStock"] = "Empire pollution", ["CurrentEraIndex"] = "Era",
+        ["CurrentFactionName"] = "Culture", ["CityCounts"] = "City count", ["CityCountingTowardCap"] = "Cities counted toward cap"
     };
 
     public sealed class RepeatRow
@@ -217,7 +218,7 @@ public static class RepeatsPort
                 if (key == "Decisions" && o[key] is JsonObject doj && p[key] is JsonObject dpj)
                     Diff(doj, dpj, seat, "Decisions.");
                 else
-                    result.Add($"E{seat} " + (Labels.TryGetValue(prefix + key, out string? lbl) ? lbl : "其他记录字段"));
+                    result.Add($"E{seat} " + (Labels.TryGetValue(prefix + key, out string? lbl) ? lbl : OtherArea));
             }
         }
         for (int j = 0; j < Math.Min(sa.Count, sb.Count); j++)
@@ -353,9 +354,9 @@ public static class RepeatsPort
         using (var fs = new FileStream(Path.Combine(folder, "repeats.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.None))
         using (var sw = new StreamWriter(fs, new UTF8Encoding(true)) { NewLine = "\n" })
         {
-            sw.WriteLine("回合,独立读档次数,与回放起点一致,不同指纹数,预期指纹未通过,观察到差异的字段组");
+            sw.WriteLine("Turn,Independent loads,Matching openings,Distinct fingerprints,Fingerprint checks failed,Fields that differed");
             foreach (var x in data.Rows)
-                sw.WriteLine($"{x.Turn},{x.Loads},{x.Equal},{x.Variants},{x.Blocked},{CsvCell(string.Join("、", x.ChangeAreas))}");
+                sw.WriteLine($"{x.Turn},{x.Loads},{x.Equal},{x.Variants},{x.Blocked},{CsvCell(string.Join(" | ", x.ChangeAreas))}");
         }
     }
 
@@ -383,7 +384,7 @@ public static class RepeatsPort
             };
         }
         var row = Summarize(Fixture("a"), new[] { Fixture("b", true, true), Fixture("c") });
-        Check(row.Loads == 3 && row.Equal == 2 && row.Blocked == 1 && row.Variants == 2 && row.ChangeAreas.Contains("E1 地图") && row.ChangeAreas.Contains("E0 可见的其他军队"), "refusal counted per load");
+        Check(row.Loads == 3 && row.Equal == 2 && row.Blocked == 1 && row.Variants == 2 && row.ChangeAreas.Contains("E1 Map") && row.ChangeAreas.Contains("E0 Visible foreign armies"), "refusal counted per load");
         foreach (string sf in SetupFields) { var bad = Fixture("b"); bad["Plan"]!.AsObject()[sf] = true; Check(!Eligible(bad), "setup rejected: " + sf); }
         string tmp = ScenarioJson.CreatePhysicalTempDir("repeats_port_selftest_");
         try

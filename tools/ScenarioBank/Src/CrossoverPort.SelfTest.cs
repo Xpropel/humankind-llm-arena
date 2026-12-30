@@ -192,7 +192,7 @@ public static partial class CrossoverPort
                                trace["Rows"]!.AsArray().OfType<JsonObject>().All(r => !r.ContainsKey("After")),
                 "DecisionTrace omits After and clears StrictSet");
             // SR-23 parity: Signature preserves '.0', '<>&+\\'', and non-ASCII UTF-8 identically to Python json.dumps(ensure_ascii=False).
-            string sigParity = Signature(new JsonObject { ["c"] = "中文", ["a"] = 1.0d, ["b"] = "<>&+'" });
+            string sigParity = Signature(new JsonObject { ["c"] = "\u4e2d\u6587", ["a"] = 1.0d, ["b"] = "<>&+'" });
             ScenarioJson.Check(sigParity == "f39d72922e2bd48c832b407e8f03459424df529431fe68c2d2e8107be8e43eb3",
                 "CrossoverPort.Signature Python parity mismatch: " + sigParity);
 

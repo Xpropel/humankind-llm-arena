@@ -1,31 +1,39 @@
-# 从游戏画面到模型回执
+# From the player's view to model feedback
 
-## 数据经过哪些模块
+## How information flows
 
-| 阶段 | 代码 | 核验重点 |
+| Stage | Code | What to verify |
 | --- | --- | --- |
-| 采集 | [插件入口](../src/HumankindLLMBridge/Plugin.cs)、[Extractors](../src/HumankindLLMBridge/Extractors) | 区分本席可见值、缺失值、过期值与受战雾保护的信息。 |
-| 约束 | [PlayerScope](../src/PlayerScope)、[Contracts](../src/HumankindArena.Contracts) | 绑定席位、回合、对象标识、可见性和选项。跨席共享前重新审查可见范围。 |
-| 呈现 | [CliHost 面板](../src/HumankindArena.CliHost/Panels)、[工具定义](../src/HumankindArena.Orchestrator/Tools/Catalog) | 检查模型实际得到的字段、单位、可用参数和预算裁剪。 |
-| 选择与下单 | [模型适配](../src/HumankindArena.Orchestrator/Llm)、[工具处理](../src/HumankindArena.Orchestrator/Tools)、[原生命令](../src/HumankindLLMBridge/Orders) | 复核模型意图、当前目标、前置条件、派发时点和拒绝原因。 |
-| 反馈 | [前后差异](../src/HumankindArena.Orchestrator/Tools/Simulation/Diffs)、[回执账本](../src/HumankindArena.CliHost/AtomicOrderReceiptLedger.cs) | 分开检查受理结果、同目标变化、返回给模型的文本与后续请求。 |
-| 复核 | [TransferAudit](../tools/TransferAudit)、[PlayerDataAudit](../tools/PlayerDataAudit)、[NativeArenaCli](../tools/NativeArenaCli) | 区分静态覆盖率、合成反例、离线回放、实机执行与模型接收。 |
+| Capture | [Plugin entry point](../src/HumankindLLMBridge/Plugin.cs), [Extractors](../src/HumankindLLMBridge/Extractors) | Distinguish current observations for this seat from missing values, stale readings and information hidden by fog of war. |
+| Scope | [PlayerScope](../src/PlayerScope), [Contracts](../src/HumankindArena.Contracts) | Bind the seat, turn, object identity, visibility and options. Recheck visibility before sharing anything across seats. |
+| Presentation | [CliHost panels](../src/HumankindArena.CliHost/Panels), [Tool definitions](../src/HumankindArena.Orchestrator/Tools/Catalog) | Check the fields, units and arguments the model actually receives, including anything trimmed to fit the context budget. |
+| Decision and dispatch | [Model adapters](../src/HumankindArena.Orchestrator/Llm), [Tool handlers](../src/HumankindArena.Orchestrator/Tools), [Native orders](../src/HumankindLLMBridge/Orders) | Compare the model's choice with the current target, prerequisites, dispatch time and any reason for rejection. |
+| Feedback | [State changes](../src/HumankindArena.Orchestrator/Tools/Simulation/Diffs), [Receipt ledger](../src/HumankindArena.CliHost/AtomicOrderReceiptLedger.cs) | Check acceptance, observed changes to the selected target, feedback text and the next model request separately. |
+| Audit | [TransferAudit](../tools/TransferAudit), [PlayerDataAudit](../tools/PlayerDataAudit), [NativeArenaCli](../tools/NativeArenaCli) | Separate static coverage, synthetic counterexamples, offline replay, live execution and confirmed delivery to the model. |
 
-[WebDashboard](../src/HumankindArena.WebDashboard)、[OverlayHud](../src/HumankindArena.OverlayHud) 与 [Observer](../tools/Observer) 面向观察者。对比时要控制视角，防止将观察者特有的事实误判为模型漏读。场景工具位于 [ScenarioBank](../tools/ScenarioBank)，仓库不附带真实场景档。
+[WebDashboard](../src/HumankindArena.WebDashboard), [OverlayHud](../src/HumankindArena.OverlayHud) and [Observer](../tools/Observer) serve spectators. A fact visible only to a spectator cannot establish that a model missed information. Compare views from the same perspective. [ScenarioBank](../tools/ScenarioBank) contains scenario tools. The repository excludes live scenario saves.
 
-## 复现一个问题
+## Reproduce a problem
 
-优先把现象缩小到两个可控快照和一条明确命令。保留有关联的目标标识，替换一切真实用户数据。再给出一个易混淆的反例。
+Start with two controlled snapshots and one explicit order. Keep the target identifiers consistent across snapshots, replace all real user data and add a counterexample that could produce a similar result.
 
-| 场景 | 检查 | 反例 |
+| Scenario | Check | Counterexample |
 | --- | --- | --- |
-| 军事移动 | 同一支部队、路径、行动点与到达回合 | 另一支部队同回合经过同一格 |
-| 战斗预览 | 请求的发起者、可见目标、预览跨度和回复顺序 | 两个并行请求逆序返回，或等待期间目标离开视野 |
-| 外交 | 双方身份、谈判中仍生效的条款、原生接受条件 | 同名条款来自上一次提议，或对手已更新报价 |
-| 购买 | 支付对象、支付渠道、购买前价格、更新后的队列与可见效果 | 余额变化由其他事件引起，或新队首恰好同名 |
+| Army movement | Army identity, route, movement points and turn of arrival | Another army crossed the same tile that turn. |
+| Battle preview | Requesting army, visible target, preview horizon and response order | Concurrent requests returned in reverse order, or the target left sight while the request was pending. |
+| Diplomacy | Both parties, terms still in force and native acceptance conditions | A term with the same name came from an earlier proposal, or the other party changed its offer. |
+| Purchase | Item, payment method, price before purchase, updated queue and visible effects | Another event changed the balance, or the next queue head had the same name. |
 
-## 读懂结果
+## Interpret the evidence
 
-派发、原生受理、效果可观察、反馈已生成、下一次模型请求包含反馈，这五项要分别记录。延迟结算的命令可能需要跨回合核验。证据不足时保留未知，不把空值填成零，也不把其他对象的变化归给本次命令。
+Record five milestones separately.
 
-[路由清单](RouteProofMatrix-411.json) 和 [字段回退登记](FieldProvenanceAndFallbackRegistry.json) 反映封存时的静态检查。它们不能证明每条路径都在实机触发，也不能单独给出模型对战成功率。正式研究门禁保持关闭。
+1. The host dispatched the order.
+2. The game accepted it.
+3. The player could observe its effect on the intended target.
+4. The host generated feedback.
+5. The next request to the model contained that feedback.
+
+Some orders settle on a later turn. Preserve unknowns when evidence is incomplete. Never substitute zero for a missing value or attribute a change to the wrong object.
+
+The [route matrix](RouteProofMatrix-411.json) and [field provenance and fallback registry](FieldProvenanceAndFallbackRegistry.json) record static checks at the time of archival. They cannot establish that every path ran in a live game or yield a model's match success rate on their own. The formal research gate remains closed.

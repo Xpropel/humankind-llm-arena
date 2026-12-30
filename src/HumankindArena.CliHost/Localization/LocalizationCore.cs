@@ -87,7 +87,7 @@ public static partial class OfficialEnglishLocalization
         if (!string.IsNullOrEmpty(trimmed) && t.ZhToEn.TryGetValue(trimmed, out string? mapped) && !string.IsNullOrWhiteSpace(mapped))
             return CleanMarkup(mapped);
 
-        // Handle numbered settlement names such as "亚述古城 2"
+        // Handle numbered settlement names such as "Assur 2"
         if (!string.IsNullOrEmpty(trimmed))
         {
             int lastSpace = trimmed.LastIndexOf(' ');

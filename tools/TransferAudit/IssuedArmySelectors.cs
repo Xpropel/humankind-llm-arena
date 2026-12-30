@@ -28,6 +28,10 @@ internal sealed partial class Trial
 
     // The historical tool was issued against a particular formation in the
     // first order's pre_action view. A later position cannot substitute for it.
+    // Only a canonical army ID may follow this prefix. Action selectors retain their full shape.
+    static string RosterTarget(string text) =>
+        text.StartsWith("army:",StringComparison.Ordinal) && PositiveId(text[5..]) ? text[5..] : text;
+
     static PriorPanel? IssuedArmyPanel(J item,string shown,J before,int slot,int t,int e,int r,int opened,int retired)
     {
         var d=item.P("Delivery");
@@ -40,7 +44,7 @@ internal sealed partial class Trial
            !shown.AsSpan(now.Length).SequenceEqual(exact.AsSpan(tag.Length)))return null;
         J args;try{args=Parse(item.S("ArgumentsJson"));}catch(JsonException){return null;}
         if(!WholeObject(args,2) || args.S("tab")!="military")return null;
-        var parts=args.S("targetId").Split(':');
+        var parts=RosterTarget(args.S("targetId")).Split(':');
         bool range=parts is ["range",_,_];
         string id=range?parts[1]:parts[0];
         var m=before.P("Meta");int width=m.I("WorldWidth"),height=m.I("WorldHeight");

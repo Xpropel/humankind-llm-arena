@@ -285,7 +285,7 @@ namespace HumankindLLMBridge
                     }
                     else
                     {
-                        StrictInput.Forbid(p,"maxTurns");
+                        StrictInput.ForbidRoute(p);
                         if (targetTile!=origin)throw new PlayerInputError("Select the current tile, or an explicit move order.");
                         order=new OrderCutForest { ArmyGUID=new SimulationEntityGUID(armyGuid), StopAction=RequireBool(p,"stop") };
                     }
@@ -315,7 +315,7 @@ namespace HumankindLLMBridge
                     }
                     else
                     {
-                        StrictInput.Forbid(p,"maxTurns");
+                        StrictInput.ForbidRoute(p);
                         if (origin!=targetTile)throw new PlayerInputError("Select the current tile, or an explicit move order.");
                         order=new OrderUseSettlerAbility
                         {
@@ -513,7 +513,7 @@ namespace HumankindLLMBridge
                 {
                     ulong attacker=RequireUlong(p,"attackerArmyGuid");
                     ulong target=RequireUlong(p,"targetGuid");
-                    int? requested=ResolveOptionalTileIndex(p);
+                    int? requested=StrictInput.AttackTile(p,target,ResolveOptionalTileIndex(p));
                     var army=FindOwnArmy(empireIndex,attacker);
                     if (army==null)return Fail(actionId,actionType,"NotVisible");
                     int origin=army.TileIndex;
@@ -543,7 +543,8 @@ namespace HumankindLLMBridge
                     }
                     else
                     {
-                        StrictInput.Forbid(p,"instantResolve","maxTurns");
+                        StrictInput.Forbid(p,"instantResolve");
+                        StrictInput.ForbidRoute(p);
                         bool instant=RequireBool(p,"useInstantResolve");
                         if (instant && LlmTurnBarrierController.IsManualBattleSeat(empireIndex))
                             return Fail(actionId,actionType,"This session requires manual battles.");
@@ -590,7 +591,7 @@ namespace HumankindLLMBridge
                     }
                     else
                     {
-                        StrictInput.Forbid(p,"maxTurns");
+                        StrictInput.ForbidRoute(p);
                         order=new OrderJoinBattle(new SimulationEntityGUID(armyId),new SimulationEntityGUID(battle));
                     }
                     return PostAndWaitOrder(empireIndex,actionId,actionType,order,
