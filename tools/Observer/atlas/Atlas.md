@@ -4,6 +4,10 @@ This Node.js viewer draws an omniscient map for a trusted spectator. The control
 
 ## Inputs and startup
 
+The map centre is stored in tile coordinates. Resizing the panel preserves that point within the map bounds. Terrain noise follows the grid dimensions and row offset. Vegetation uses a separate sequence per cell so a local edit leaves distant coastlines and rivers in place.
+
+Check the map's observation time when the overview advances. Repeated copies of an older observation do not renew its freshness. Temporary read failures allow a bounded retry on a later poll. A duplicated army identifier cannot add troops twice. A settlement's capital and population labels require a matching owner, location, status and identity.
+
 Use a current Node.js LTS release. The viewer uses only built-in modules. Keep `observer.cjs`, `survey.cjs`, `landscape.cjs`, `arena.html`, `arena.css` and `arena.js` together.
 
 From that directory, pass a local run directory and a **new** cache directory outside the source and run trees. The cache's parent must already exist. The examples use shell variables for paths you supply.

@@ -57,18 +57,13 @@ const phases=new Set(['Confirmation','Deployment','Targeting','Retreat','Resolut
  'Initialized','Start','Unstack','UnstackAcknowledge','DeploymentAcknowledge',
  'WaitingSandboxTurnBegin','WaitingStrike','InstantResolve','DefenderEmpty',
  'DefenderRetreat','AttackerRetreat','Result','ResultAcknowledge','SiegeContinued','WaitTurn']);
-function mainArmyTile(m,rows,s,guid){
- if(!seat(s)||!nonnegative(guid)||guid===0)return -1;
- const army=rows.get(s)?.Military?.OwnArmies;
- if(!Array.isArray(army))return -1;
- const matches=army.filter(a=>a?.ArmyGuid===guid);
- if(matches.length!==1)return -1;
- const a=matches[0],t=a.TileIndex;
- return a.OwnerEmpireIndex===s&&tile(m,t)&&a.Column===t%m.w&&a.Row===Math.floor(t/m.w)?t:-1;
+function mainArmyTile(armies,s,guid){
+ const row=armies.get(guid);
+ return seat(s)&&row?.s===s?row.t:-1;
 }
-// A pending outpost needs both the owner view at this frame and the territory.
-// Keep disputed pending claims out of the completed-site fallback as well.
-function settlingSites(m,world,territories,rows,settlements){
+// Pending outposts need both views. Completed sites retain the territory's
+// location even when a player's population and capital cannot be reconciled.
+function settlementProof(m,world,territories,rows,settlements){
  const lands=[...territories.values()],sites=[],eligible=new Set();
  for(const [s,p] of rows)if(Array.isArray(p.Settlements)){
   if(p.Meta.IsAlive===true&&p.Settlements.every(c=>nonnegative(c?.SettlementGuid)&&c.SettlementGuid>0))eligible.add(s);
@@ -76,7 +71,7 @@ function settlingSites(m,world,territories,rows,settlements){
  }
  const starts=lands.filter(a=>a.SettlementStatus==='BeingSettled');
  const own=sites.filter(v=>v.c.Status==='BeingSettled');
- if(!starts.length&&!own.length)return {partial:false,blocks:()=>false};
+
  const ids=new Set(),tiles=new Set(),regions=new Set();
  function reserve(id,t,k){
   if(nonnegative(id)&&id>0)ids.add(id);
@@ -91,6 +86,19 @@ function settlingSites(m,world,territories,rows,settlements){
  }
  const byId=unique(sites,v=>v.c.SettlementGuid),byTile=unique(sites,v=>v.c.TileIndex);
  const main=unique(sites,v=>v.c.MainTerritoryIndex);
+ function completed(a,t,s){
+  const v=byTile.get(t),c=v?.c;
+  if(!c||v.s!==s||rows.get(s)?.Meta.IsAlive!==true||
+     !nonnegative(c.SettlementGuid)||!c.SettlementGuid||c.SettlementGuid!==a.SettlementGuid||
+     byId.get(c.SettlementGuid)!==v||c.Status!==a.SettlementStatus||
+     c.MainTerritoryIndex!==a.TerritoryIndex||main.get(a.TerritoryIndex)!==v||
+     (Object.hasOwn(c,'OwnerEmpireIndex')&&c.OwnerEmpireIndex!==s)||
+     (Object.hasOwn(c,'Column')&&c.Column!==t%m.w)||
+     (Object.hasOwn(c,'Row')&&c.Row!==Math.floor(t/m.w))||
+     (c.IsCapital===true&&c.Status!=='City'))return null;
+  return c;
+ }
+ if(!starts.length&&!own.length)return {partial:false,blocks:()=>false,completed};
  const centers=unique(lands,a=>a.SettlementCenterTileIndex),holders=unique(lands,a=>a.SettlementGuid);
  let valid=0;
  for(const a of starts){
@@ -105,13 +113,13 @@ function settlingSites(m,world,territories,rows,settlements){
   settlements.push({s,t,city:false,settling:true,capital:false,pop:null});
   valid++;
  }
- return {partial:valid!==starts.length||valid!==own.length,
-  blocks:(a,t,matches)=>tiles.has(t)||regions.has(a.TerritoryIndex)||ids.has(a.SettlementGuid)||
-   matches.some(c=>ids.has(c.SettlementGuid))};
+ for(const {c} of sites)if(ids.has(c.SettlementGuid))tiles.add(c.TileIndex);
+ return {partial:valid!==starts.length||valid!==own.length,completed,
+  blocks:(a,t)=>tiles.has(t)||regions.has(a.TerritoryIndex)||ids.has(a.SettlementGuid)};
 }
 function project(m,world,g){
  const b=board(m,g.Overview);
- const pieces=[],empires=[],settlements=[],battles=[],owners={};
+ const armies=new Map(),empires=[],settlements=[],battles=[],owners={};
  const rows=new Map(),centers=new Map(),taken=new Set(),territories=new Map();
  let partialArmies=false,partialCities=false;
  for(const p of g.MajorEmpireViews||[]){
@@ -127,13 +135,18 @@ function project(m,world,g){
   if(!Array.isArray(list)){partialArmies=true;continue}
   if(b.roster[s].armies!==null&&list.length!==b.roster[s].armies)partialArmies=true;
   for(const a of list){
-   if(a?.OwnerEmpireIndex!==s||!tile(m,a.TileIndex)){partialArmies=true;continue}
-   const t=a.TileIndex;
-   if(a.Column!==t%m.w||a.Row!==Math.floor(t/m.w)){partialArmies=true;continue}
+   // Keep one index for the map, the unit sum and battle jump targets.
+   // A duplicate withdraws both claims, even across two different tiles.
+   const key=a?.ArmyGuid;
+   if(!nonnegative(key)||!key){partialArmies=true;continue}
+   if(armies.has(key)||a.OwnerEmpireIndex!==s||!tile(m,a.TileIndex)||
+      a.Column!==a.TileIndex%m.w||a.Row!==Math.floor(a.TileIndex/m.w)){
+    partialArmies=true;armies.set(key,null);continue;
+   }
    const total=count(a.UnitsTotalCount);
    const units=total!=null&&!(a.Units?.length>total)?total:null;
    if(units===null)partialArmies=true;
-   pieces.push({s,t,units});
+   armies.set(key,{s,t:a.TileIndex,units});
   }
  }
  if(b.roster.some(e=>e.alive!==false&&!rows.has(e.seat)))partialArmies=true;
@@ -156,15 +169,14 @@ function project(m,world,g){
  }
  let unknown=0;
  for(const k of Object.keys(world.regions))if(owners[k]==null)unknown++;
- const pending=settlingSites(m,world,territories,rows,settlements);
- partialCities=pending.partial;
+ const proof=settlementProof(m,world,territories,rows,settlements);
+ partialCities=proof.partial;
  for(const [t,s] of centers){
-  const list=rows.get(s)?.Settlements;
-  const matches=Array.isArray(list)?list.filter(v=>v?.TileIndex===t):[];
-  const city=matches.length===1?matches[0]:null;
   const a=territories.get(world.cells[t][0]);
-  if(!a||pending.blocks(a,t,matches)||a.SettlementCenterTileIndex!==t||a.OwnerEmpireIndex!==s||
+  if(!a||proof.blocks(a,t)||a.SettlementCenterTileIndex!==t||a.OwnerEmpireIndex!==s||
      (a.SettlementStatus!=='City'&&a.SettlementStatus!=='Camp')){partialCities=true;continue}
+  const city=proof.completed(a,t,s);
+  if(!city)partialCities=true;
   settlements.push({s,t,city:a.SettlementStatus==='City',pop:count(city?.Population),capital:city?.IsCapital===true});
  }
  for(const e of b.roster)if(e.cities!=null&&settlements.filter(c=>c.s===e.seat&&c.city).length!==e.cities)partialCities=true;
@@ -178,11 +190,13 @@ function project(m,world,g){
    (v.BattleRow==null||v.BattleRow===Math.floor(t/m.w));
   battles.push({t:exact?t:-1,atk,def,round:count(v.CurrentRound),
    state:phases.has(v.BattleState)?v.BattleState:null,
-   aa:mainArmyTile(m,rows,atk,v.AttackerMainArmyGuid),da:mainArmyTile(m,rows,def,v.DefenderMainArmyGuid),
+   aa:mainArmyTile(armies,atk,v.AttackerMainArmyGuid),da:mainArmyTile(armies,def,v.DefenderMainArmyGuid),
    wildA:flag(v.AttackerIsWildlife),wildD:flag(v.DefenderIsWildlife),
    minorA:nonnegative(a)&&a>=4,minorD:nonnegative(d)&&d>=4});
  }
- return {board:b,details:{turn:b.turn,frame:b.frame,at:b.at,pieces,empires,owners,settlements,battles,unknown,partialArmies,partialCities,battlesKnown}};
+ const pieces=[...armies.values()].filter(Boolean);
+ const details={turn:b.turn,frame:b.frame,at:b.at,pieces,empires,owners,settlements,battles,unknown,partialArmies,partialCities,battlesKnown};
+ return {board:b,details:battleView(b,details)};
 }
 
 function readBridge(port,route){
@@ -213,15 +227,44 @@ function sameTurnRoster(current,map){
  return current.turn===map.turn&&current.end===map.end&&
   current.roster.every((e,i)=>e.alive===map.roster[i].alive);
 }
+// A second synchronization pass can publish a new reading without advancing the frame.
+// Compare the exact capture keys, never the millisecond display times.
+function earlierInFrame(a,b){
+ return a&&b&&a.turn===b.turn&&a.frame===b.frame&&a[captured]&&b[captured]&&a[captured]<b[captured];
+}
+function mapOverview(current,map){
+ return map.frame>current.frame||earlierInFrame(current,map)?map:current;
+}
+function countConflict(current,map){
+ return current.frame===map.frame&&current.roster.some((e,i)=>{
+  const other=map.roster[i];
+  return ['cities','armies','area'].some(key=>e[key]!=null&&other[key]!=null&&e[key]!==other[key]);
+ });
+}
 function mapCurrent(current,map,age){
- return sameTurnRoster(current,map)&&map.frame<=current.frame&&
+ return sameTurnRoster(current,map)&&map.frame<=current.frame&&!countConflict(current,map)&&
   (current.end?current.frame===map.frame:age>=0&&age<=25000);
 }
-// A newer overview can withdraw the battle controls before the next map read.
+// Repeated receipt is not a new observation while the overview advances.
+// A stationary board can still be refreshed by a matching map at its frame.
+function mapReceipt(current,prior,next,received,now){
+ if(!sameTurnRoster(current,next)||(current.end&&next.frame<current.frame)||
+    (prior&&prior.frame>next.frame)||earlierInFrame(next,prior)||
+    countConflict(mapOverview(current,next),next))return null;
+ const repeated=prior?.turn===next.turn&&prior.frame===next.frame;
+ const unchangedBehind=earlierInFrame(next,current)&&next[captured]===prior?.[captured];
+ return repeated&&(next.frame<current.frame||unchangedBehind)?received:now;
+}
+// A contradictory explicit battle flag can also occur within the same frame.
 function battleView(current,d){
  if(d.turn!==current.turn||d.frame>current.frame)return {...d,battles:[],battlesKnown:false};
- const conflict=current.frame!==d.frame&&current.roster.some(e=>e.battle!=null&&
-  e.battle!==d.battles.some(b=>b.atk===e.seat||b.def===e.seat));
+ const conflict=current.roster.some(e=>{
+  if(e.battle==null)return false;
+  const main=d.battles.some(b=>b.atk===e.seat||b.def===e.seat);
+  // A same-frame list of main parties need not name a supporting empire.
+  // Keep the stricter check when reusing an earlier map.
+  return e.battle?(!main&&(d.frame<current.frame||!d.battles.length)):main;
+ });
  return conflict?{...d,battles:[],battlesKnown:false}:d;
 }
 function groundView(probe,current,map){
@@ -242,7 +285,7 @@ function source(input,bridge){
   const data=await readBridge(bridge,OVERVIEW);
   const fresh=board(input.current,data);
   if((data.IsInGame!==true&&!fresh.end)||(current?.end&&!fresh.end)||
-    (current&&(fresh.turn<current.turn||fresh.frame<current.frame)))throw Error('clock');
+    (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current))))throw Error('clock');
   current=fresh;beat=Date.now();offline=false;
   if(beat<nextMap)return;
   nextMap=beat+12000;
@@ -250,10 +293,11 @@ function source(input,bridge){
    const g=await readBridge(bridge,MAP);
    const page=project(input.current,input.world,g);
    const frame=page.board;
-   if((g.Overview.IsInGame!==true&&!frame.end)||!sameTurnRoster(fresh,frame)||
-     (fresh.end&&frame.frame<fresh.frame)||(layer&&layer.board.frame>frame.frame))throw Error('map clock');
-   if(frame.frame>fresh.frame){current=frame;beat=Date.now()}
-   layer=page;received=Date.now();mapIssue=false;
+   const time=Date.now(),accepted=mapReceipt(fresh,layer?.board,frame,received,time);
+   if((g.Overview.IsInGame!==true&&!frame.end)||accepted===null)throw Error('map clock');
+   current=mapOverview(fresh,frame);
+   if(current===frame)beat=time;
+   layer=page;received=accepted;mapIssue=false;
   }catch{mapIssue=true}
  };
  return ()=>{
@@ -330,7 +374,7 @@ function start(){
  server.on('error',()=>{console.error('Unable to bind the local spectator.');process.exitCode=1});
  server.listen(opts.web,HOST,()=>console.log('Local spectator: http://'+HOST+':'+server.address().port+'/'));
 }
-module.exports={project,mapCurrent,battleView,groundView};
+module.exports={project,mapCurrent,mapReceipt,mapOverview,battleView,groundView};
 if(require.main===module){
  try{start()}catch{
   console.error('Unable to prepare the spectator. Check the run sequence, complete maps and unused cache path.');

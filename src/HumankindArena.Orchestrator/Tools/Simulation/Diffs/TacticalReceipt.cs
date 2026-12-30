@@ -122,13 +122,10 @@ public sealed partial class SimulationOrderToolHandler
     // Requires a newly delivered ParticipantAftermath (same turn or T->T+1 carryover) OR a
     // verified RetainedBattleResults entry bound to this exact battle and seat.
     internal static bool HasClosedBattleResult(
-        EmpireCompleteHumanView before,
-        EmpireCompleteHumanView after,
-        BattleCompleteState old,
-        out string closureSummary,
-        string? requiredVictoryType=null,
-        string? requiredGroupResult=null,
-        bool requireSiege=false)
+        EmpireCompleteHumanView before,EmpireCompleteHumanView after,
+        BattleCompleteState old,out string closureSummary,
+        string? requiredVictoryType=null,string? requiredGroupResult=null,
+        bool requireSiege=false,int? eventFrame=null)
     {
         closureSummary=string.Empty;
         if (before?.Meta==null || after?.Meta==null || old?.ViewerTurn==null || old.BattleGuid==0UL ||
@@ -189,6 +186,9 @@ public sealed partial class SimulationOrderToolHandler
                 var retained=after.Military.RetainedBattleResults.Where(r=>
                     r!=null && r.BattleGuid==old.BattleGuid && r.ObservedAtTurn==before.Meta.Turn &&
                     r.ViewerEmpireIndex==me && r.GameId==before.Meta.GameId && r.LoadId==before.Meta.LoadId &&
+                    // Cleanup cannot predate a witnessed order event or establish order on the input frame.
+                    (!ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) || before.Meta.SandboxFrame>=0 &&
+                     r.ObservedAtFrame>before.Meta.SandboxFrame && (!eventFrame.HasValue || r.ObservedAtFrame>=eventFrame)) &&
                     r.OwnGroupRole==old.ViewerTurn.OwnGroupRole).Take(2).ToArray();
                 if (retained.Length==1)
                 {
@@ -454,7 +454,7 @@ public sealed partial class SimulationOrderToolHandler
                 return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded the selected target's death during your {op} in round {q.Round}.");
             if (BattleImpactChecks.ConfirmedSelfKill(before,cmd,ticket,q,after.Meta.SandboxFrame))
             {
-                if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string selfKillClosure))
+                if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string selfKillClosure,eventFrame:ticket.ObservedTargetImpact?.ObservedAtFrame))
                     return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your {op} in round {q.Round}; your attacking unit fell to retaliation and the battle closed. {selfKillClosure}");
                 if (rows.Length==1 && IsSortieRoleSwapToSiege(before,after,old,rows[0],me))
                     return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your {op} in round {q.Round}; your sortie returned to siege.");
@@ -464,8 +464,8 @@ public sealed partial class SimulationOrderToolHandler
         if (op==TacticalRules.Move)
         {
             if (!BattleMoveChecks.Confirmed(before,cmd,ticket,q,after.Meta.SandboxFrame))return null;
-            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string moveClosure))
-                return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your move_unit to tile {q.To} in round {q.Round}, closing the battle. {moveClosure}");
+            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string moveClosure,eventFrame:ticket.ObservedBattleMove?.ObservedAtFrame))
+                return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your move_unit to tile {q.To} in round {q.Round} and the battle closed. {moveClosure}");
             if (rows.Length==1 && IsSortieRoleSwapToSiege(before,after,old,rows[0],me))
                 return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your move_unit to tile {q.To} in round {q.Round}; sortie returned to siege.");
             return null;
@@ -473,7 +473,7 @@ public sealed partial class SimulationOrderToolHandler
         if (op is TacticalRules.Breach or TacticalRules.MoveBreach)
         {
             if (!WallBreachChecks.Confirmed(before,cmd,ticket,q,after.Meta.SandboxFrame))return null;
-            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string breachClosure))
+            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string breachClosure,eventFrame:ticket.ObservedWallBreach?.ObservedAtFrame))
                 return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your {op} on tile {q.To} in round {q.Round} and the battle closed. {breachClosure}");
             if (rows.Length==1 && SameBattleParticipantOrSortieReturn(before,after,old,rows[0],me))
                 return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your {op} on tile {q.To} in round {q.Round}.");
@@ -482,7 +482,7 @@ public sealed partial class SimulationOrderToolHandler
         if (op==TacticalRules.EndPlacement)
         {
             if (!DeploymentEndChecks.Recorded(before,cmd,ticket,after.Meta.SandboxFrame))return null;
-            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string deployClosure))
+            if (rows.Length==0 && HasClosedBattleResult(before,after,old,out string deployClosure,eventFrame:ticket.ObservedEndDeployment?.ObservedAtFrame))
                 return (OrderOutcomeKind.Applied,$"Battle {q.BattleGuid} recorded your end_deployment and the battle closed. {deployClosure}");
             if (rows.Length==1 && SameBattleParticipantOrSortieReturn(before,after,old,rows[0],me) &&
                 rows[0].BattleState is "DeploymentAcknowledge" or "ContenderRound" or "ContenderRoundAcknowledge"

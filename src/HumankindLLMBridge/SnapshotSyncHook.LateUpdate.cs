@@ -104,7 +104,6 @@ namespace HumankindLLMBridge
             int expectedSnapFrame = liveFrame.Value > 0 ? liveFrame.Value - 1 : 0;
             return gameSnapFrame >= expectedSnapFrame && (!lastSyncFrame.HasValue || lastSyncFrame.Value < 0 || lastSyncFrame.Value >= liveFrame.Value);
         }
-
         private static void TryCompleteFullAiSync(object aiController)
         {
             if (aiController == null || FiAiSyncControllerLate == null || MiAiSyncSynchronizeLate == null)
@@ -112,8 +111,9 @@ namespace HumankindLLMBridge
             try
             {
                 object syncCtrl = FiAiSyncControllerLate.GetValue(aiController);
-                if (syncCtrl != null)
-                    MiAiSyncSynchronizeLate.Invoke(syncCtrl, new object[] { -1L });
+                if (syncCtrl == null) return;
+                Interlocked.Increment(ref _observerResyncs);
+                MiAiSyncSynchronizeLate.Invoke(syncCtrl, new object[] { -1L });
             }
             catch (Exception ex)
             {

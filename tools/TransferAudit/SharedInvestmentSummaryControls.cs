@@ -31,9 +31,9 @@ internal sealed partial class Trial
             Actor(n)["IsAlive"]=true;Position(Actor(n)["OwnSites"]![0]!);
             Sim(n)["EconomicReadback"]=1;Position(City(Sim(n)));Local(n)["Placed"]=false;
         });
+        QueueDiagnosticControls(check,sample,view);
         string digest=Digest(view.GetRawText());
-        // Run the real comparison and companion builders. The synthetic turn
-        // deliberately has no player request, payment or command.
+        // Use real comparisons without a player request, payment or command.
         void Observe(Trial t,J raw,J v,bool first){
             string sha=Digest(v.GetRawText()),basis="AsOf",suffix=first?"":"Repeat";
             var owner=raw.List("Seats").Single();var sim=owner.P("Simulation");int scale=raw.I("One");

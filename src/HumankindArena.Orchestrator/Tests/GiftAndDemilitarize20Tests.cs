@@ -310,84 +310,79 @@ internal static class GiftAndDemilitarize20Tests
                 AvailableEntities = entityIds.Select(id => new GiftEntityOptionDto { EntityGuid = id, IsIncluded = true }).ToList()
             };
 
-            static OrderOutcomeKind VerifyAccept(EmpireCompleteHumanView before, EmpireCompleteHumanView after, GiftPropositionDto incoming)
+            static EmpireCompleteHumanView Page(int frame, decimal? money = 50m, decimal influence = 10m)
+            {
+                var v = R294GiftReplyFixture.Observed(BuildDiplomacyView(frame: frame));
+                var e = v.Economy;
+                e.MoneyStockExact = money; e.MoneyStock = (float?)money;
+                e.MoneyStockRaw = checked((int?)(money * e.FixedPointScale));
+                e.InfluenceStockExact = influence; e.InfluenceStock = (float)influence;
+                e.InfluenceStockRaw = checked((int?)(influence * e.FixedPointScale));
+                return v;
+            }
+
+            static GameActionCommandDto Accept(GiftPropositionDto incoming)
             {
                 string review = BilateralOrderRules.Gift(1, 2, incoming);
                 Assert(review.Length == 64, "Test setup must produce a valid 64-hex incoming gift receipt.");
-                var cmd = new GameActionCommandDto
-                {
-                    ActionType = "configure_gift",
-                    Parameters = new Dictionary<string, string>
-                    {
-                        ["op"] = "accept",
-                        ["otherEmpireIndex"] = "2",
-                        ["review"] = review
-                    }
-                };
+                return new() { ActionId = "gift20-accept", ActionType = "configure_gift",
+                    Parameters = new() { ["op"] = "accept", ["otherEmpireIndex"] = "2", ["review"] = review } };
+            }
+
+            static OrderOutcomeKind VerifyAccept(EmpireCompleteHumanView before, EmpireCompleteHumanView after, GiftPropositionDto incoming)
+            {
+                var cmd = Accept(incoming);
                 return SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
-                    1, cmd,
-                    new GameActionResultDto { Succeeded = true, OrderResponse = "Valid", OrderType = "OrderDiplomaticAction" },
-                    before, after).Outcome;
+                    1, cmd, R294GiftReplyFixture.Ticket(cmd), before, after).Outcome;
             }
 
             var gift = IncomingGift(100m, 25m);
-            var before = BuildDiplomacyView(frame: 200);
+            var before = Page(200);
             before.Diplomacy.PendingGifts.Add(gift);
 
             // (a) Exact credit
-            var exact = BuildDiplomacyView(frame: 201);
-            exact.Economy.MoneyStockExact = 150m; exact.Economy.MoneyStock = 150f;
-            exact.Economy.InfluenceStockExact = 35m; exact.Economy.InfluenceStock = 35f;
+            static EmpireCompleteHumanView Credited() => Page(201, 150m, 35m);
+            R294GiftReplyFixture.RequireEvidence(Accept(gift), before, Credited);
+            var exact = Credited();
             Assert(VerifyAccept(before, exact, gift) == OrderOutcomeKind.Applied,
                 "Exact gift credit must verify Applied.");
 
             // (b) Same-frame concurrent income bonus (+25 extra Money, +5 extra Influence)
-            var bonus = BuildDiplomacyView(frame: 201);
-            bonus.Economy.MoneyStockExact = 175m; bonus.Economy.MoneyStock = 175f;
-            bonus.Economy.InfluenceStockExact = 40m; bonus.Economy.InfluenceStock = 40f;
+            var bonus = Page(201, 175m, 40m);
             Assert(VerifyAccept(before, bonus, gift) == OrderOutcomeKind.Applied,
                 "AcceptGift with same-frame concurrent positive income must verify Applied.");
 
             // (c) Negative: incoming gift still present
-            var stillPending = BuildDiplomacyView(frame: 201);
-            stillPending.Economy.MoneyStockExact = 150m; stillPending.Economy.MoneyStock = 150f;
-            stillPending.Economy.InfluenceStockExact = 35m; stillPending.Economy.InfluenceStock = 35f;
+            var stillPending = Credited();
             stillPending.Diplomacy.PendingGifts.Add(IncomingGift(100m, 25m));
             Assert(VerifyAccept(before, stillPending, gift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject while the incoming gift remains pending.");
 
             // (d) Negative: uncredited treasury (e.g. refused/cancelled instead of accepted)
-            var uncredited = BuildDiplomacyView(frame: 201);
+            var uncredited = Page(201);
             Assert(VerifyAccept(before, uncredited, gift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject when treasury was not credited.");
 
             // (e) Negative: partially credited Money (< expected 100)
-            var partial = BuildDiplomacyView(frame: 201);
-            partial.Economy.MoneyStockExact = 140m; partial.Economy.MoneyStock = 140f;
-            partial.Economy.InfluenceStockExact = 35m; partial.Economy.InfluenceStock = 35f;
+            var partial = Page(201, 140m, 35m);
             Assert(VerifyAccept(before, partial, gift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject partial treasury credit.");
 
             // (f) Negative: treasury decreased
-            var decreased = BuildDiplomacyView(frame: 201);
-            decreased.Economy.MoneyStockExact = 20m; decreased.Economy.MoneyStock = 20f;
-            decreased.Economy.InfluenceStockExact = 35m; decreased.Economy.InfluenceStock = 35f;
+            var decreased = Page(201, 20m, 35m);
             Assert(VerifyAccept(before, decreased, gift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject decreased treasury.");
 
             // (g) Negative: missing after balance
-            var missingBal = BuildDiplomacyView(frame: 201);
-            missingBal.Economy.MoneyStockExact = null; missingBal.Economy.MoneyStock = null;
-            missingBal.Economy.InfluenceStockExact = 35m; missingBal.Economy.InfluenceStock = 35f;
+            var missingBal = Page(201, null, 35m);
             Assert(VerifyAccept(before, missingBal, gift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject missing/unknown balance.");
 
             // (h) Entity + Money gift with concurrent Money bonus
             var assetGift = IncomingGift(100m, 0m, 506UL);
-            var beforeAsset = BuildDiplomacyView(frame: 200);
+            var beforeAsset = Page(200);
             beforeAsset.Diplomacy.PendingGifts.Add(assetGift);
-            var afterNoAsset = BuildDiplomacyView(frame: 201);
-            afterNoAsset.Economy.MoneyStockExact = 165m; afterNoAsset.Economy.MoneyStock = 165f;
+            var afterNoAsset = Page(201, 165m);
             Assert(VerifyAccept(beforeAsset, afterNoAsset, assetGift) == OrderOutcomeKind.PendingOrUnverified,
                 "AcceptGift must reject until the gifted entity transfers ownership.");
             afterNoAsset.Settlements.Add(new SettlementCompleteState { SettlementGuid = 506UL, Status = "Camp" });

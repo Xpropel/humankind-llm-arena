@@ -12,7 +12,8 @@ const phaseNames={
 };
 const runNames={
  Running:'运行中',Paused:'已暂停',PausedForPlayerInput:'等待玩家操作',PausedProviderOutage:'模型服务待恢复',
- Stopped:'已停止',Interrupted:'已中断',Failed:'运行失败',Completed:'已完成'
+ Stopped:'已停止',Interrupted:'已中断',Failed:'运行失败',Completed:'已完成',
+ EndedWithoutScoreboard:'已结束，排名未确认'
 };
 const orderLabels=[
  ['效果已核实','AppliedOrders'],['已核队列明细','VerifiedQueueMembers'],
@@ -50,10 +51,23 @@ function overviewLabels(b,source,summary){
 const place=m=>m.settling===true?'前哨筹建中':m.capital?'首都':m.city?'城市':'前哨站';
 const siteLabel=kind=>kind===2?'圣地':kind===1?'城区或奇观':'';
 const isTap=(dx,dy)=>Math.abs(dx)<=5&&Math.abs(dy)<=5;
+// Pan offsets use map units. The focus remains at the centre when the viewport changes.
+function mapViewport(width,height,span,depth,zoom,pan){
+ const k=Math.min(width/span,height/depth)*zoom;
+ const cw=k*span,ch=k*depth;
+ const limit=(value,bound)=>Math.max(-bound,Math.min(bound,value));
+ const dx=limit(pan.x,Math.max(0,cw-width)/(2*k));
+ const dy=limit(pan.y,Math.max(0,ch-height)/(2*k));
+ return {x:(width-cw)/2+dx*k,y:(height-ch)/2+dy*k,k,cw,ch,dx,dy};
+}
+function anchoredPan(pan,k,ratio,x,y){
+ const shift=(1/ratio-1)/k;
+ return {x:pan.x+x*shift,y:pan.y+y*shift};
+}
 
 // Node-based checks import only the pure label and interaction helpers.
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place};
+ if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan};
 }else startAtlas();
 
 function startAtlas(){
@@ -222,6 +236,13 @@ function paintGround(w,H,k,boxes,markers){
  }
  ctx.restore();
 }
+// Keep the centre in map units when the battle strip or fullscreen resizes the canvas.
+let drawQueued=false;
+function requestDraw(){
+ if(drawQueued)return;
+ drawQueued=true;
+ requestAnimationFrame(()=>{drawQueued=false;draw()});
+}
 function draw(){
  if(!data?.board)return;
  const w=map.clientWidth,H=map.clientHeight;if(!w||!H)return;
@@ -231,11 +252,9 @@ function draw(){
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#092341';ctx.fillRect(0,0,w,H);
  if(!world){geometry=null;return}
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- const k=Math.min(w/(world.w+.5),H/((world.h-1)*h+2*R))*scale;
- const cw=k*(world.w+.5),ch=k*((world.h-1)*h+2*R);
- pan.x=clamp(pan.x,-Math.max(0,cw-w)/2,Math.max(0,cw-w)/2);pan.y=clamp(pan.y,-Math.max(0,ch-H)/2,Math.max(0,ch-H)/2);
- geometry={x:(w-cw)/2+pan.x,y:(H-ch)/2+pan.y,k};
- const {x,y}=geometry;
+ geometry=mapViewport(w,H,world.w+.5,(world.h-1)*h+2*R,scale,pan);
+ const {x,y,k,cw,ch,dx,dy}=geometry;
+ pan={x:dx,y:dy};
  if(!activeMap)paintGrid(x,y,k);else ctx.drawImage(activeMap,x,y,cw,ch);
  const d=data.details;if(!d)return;
  if(!zones)buildZones();paintZones(d,geometry);
@@ -300,7 +319,9 @@ function draw(){
 }
 function zoom(f,mx=0,my=0){
  txt('legendNote','');
- const old=scale;scale=clamp(scale*f,1,16);pan.x=mx+(pan.x-mx)*scale/old;pan.y=my+(pan.y-my)*scale/old;
+ const old=scale;scale=clamp(scale*f,1,16);
+ if(geometry?.k)pan=anchoredPan(pan,geometry.k,scale/old,mx,my);
+ drag=null;
  if(scale===1)pan={x:0,y:0};draw();
 }
 function reset(){txt('legendNote','');scale=1;pan={x:0,y:0};selection=-1;draw();if(data)render()}
@@ -313,9 +334,9 @@ $('expand').onclick=fullscreen;
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;if(e.key.toLowerCase()==='f')fullscreen();if(e.key==='+'||e.key==='=')zoom(1.5);if(e.key==='-')zoom(1/1.5);if(e.key==='0')reset()});
 map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX-map.clientWidth/2,e.offsetY-map.clientHeight/2)},{passive:false});
 map.onpointerdown=e=>{
- if(drag)return;
+ if(drag||!geometry?.k)return;
  txt('legendNote','');map.setPointerCapture(e.pointerId);
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:pan.x,top:pan.y,tap:true};
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:pan.x,top:pan.y,k:geometry.k,tap:true};
 };
 map.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return;
@@ -331,7 +352,7 @@ map.onpointermove=e=>{
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(drag.tap&&isTap(dx,dy))return;
  drag.tap=false;
- pan.x=drag.left+dx;pan.y=drag.top+dy;draw();
+ pan.x=drag.left+dx/drag.k;pan.y=drag.top+dy/drag.k;requestDraw();
 };
 function inspectTile(e){
  if(!data||!world||!geometry)return;
@@ -353,7 +374,7 @@ function inspectTile(e){
   ...(data.details?.battlesKnown?data.details.battles.filter(b=>b.t===t).map(b=>'战场 · '+battleLabel(b)):[])
  ].filter(Boolean).join('  ·  '));
 }
-new ResizeObserver(draw).observe(map);
+new ResizeObserver(()=>{drag=null;txt('legendNote','');requestDraw()}).observe(map);
 const units=n=>n==null?'单位数待核':fmt(n)+' 个单位';
 const side=(s,wild,minor)=>wild===true?(playable(s)?'身份待核':'野生动物'):playable(s)?id(s):minor?'其他势力':'未知一方';
 function battleStrip(d){
@@ -383,8 +404,8 @@ function battleStrip(d){
 function centerTile(t,zoomLevel){
  if(!Number.isSafeInteger(t)||t<0||t>=world.cells.length)return;
  const [x,y]=xy(t);scale=zoomLevel;
- const k=Math.min(map.clientWidth/(world.w+.5),map.clientHeight/((world.h-1)*h+2*R))*scale;
- pan={x:((world.w+.5)/2-x)*k,y:(((world.h-1)*h+2*R)/2-y)*k};
+ drag=null;
+ pan={x:(world.w+.5)/2-x,y:((world.h-1)*h+2*R)/2-y};
 }
 function selectSeat(s){
  txt('legendNote','');

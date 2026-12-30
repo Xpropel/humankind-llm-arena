@@ -187,10 +187,10 @@ internal sealed partial class Trial
             Missing=g.Count(c=>c.Status=="Missing"),Other=g.Count(c=>c.Status!="Match"&&c.Status!="Mismatch"&&c.Status!="Missing"),
             Total=g.Count(),Kinds=g.GroupBy(c=>c.Status).ToDictionary(q=>q.Key,q=>q.Count())}).ToArray();
         var failures=Failures();
-        var scope=SharedInvestmentReview(conflicts);
+        var (scope,queue)=QueueReviews(conflicts);
         var obj=new{Run=id,Strict=strict,ClosedEvidenceProblems=failures,State=preparation?"HeldOpening":m.S("Status"),At=DateTime.UtcNow,OpeningSeats=openings.Count,Calls=calls.Length,Tools=tools.Length,
             ActionRows=orders.Length,ActionViews=views.Length,NativeSamples=samples.Count,NativeRevisions=revisions.Values.Sum(g=>g.Count-1),ReferenceSha256=referenceDigest,
-            NativeSeatFrames=paired.Count,Conflicts=conflicts,Stages=stats,SharedInvestmentReview=scope};
+            NativeSeatFrames=paired.Count,Conflicts=conflicts,Stages=stats,SharedInvestmentReview=scope,QueueConflictReview=queue};
         Directory.CreateDirectory(output);
         void Store(string file,object value){
             var bytes=JsonSerializer.SerializeToUtf8Bytes(value,new JsonSerializerOptions{WriteIndented=true});

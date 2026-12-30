@@ -11,13 +11,12 @@ internal sealed partial class Trial
         public int ScoreCredit=>0;
         public string Scope=>"Raw check rows, including separately bound repeats. No project, payment or delivery count. Original conflicts and gates are unchanged.";
     }
-
     // Address exactly one existing raw check by its source-page number and view.
     // The project index binds actual city readings to the queue stamp. The source
     // page separately checks the complete contributor set and the price mirrors.
-    SharedConflictCounts SharedInvestmentReview(int raw)
+    SharedConflictCounts SharedInvestmentReview(int raw,Dictionary<int,QueueReviewEntry>? review=null)
     {
-        if(raw==0 || queueSourcePages.Count==0 || projectViewCells.Count==0)return new(raw,0,0,raw);
+        if(raw==0 || queueSourcePages.Count==0 || review==null && projectViewCells.Count==0)return new(raw,0,0,raw);
         var pages=queueSourcePages.ToLookup(x=>(x.Origin.Turn,x.Origin.Seat,x.Origin.Observation));
         var byView=queueSourcePages.ToLookup(p=>p.Origin.ViewSha256,StringComparer.OrdinalIgnoreCase);
         var numbers=queueSourcePages.SelectMany(p=>p.Rows).ToLookup(x=>x.CheckNumber);
@@ -27,7 +26,8 @@ internal sealed partial class Trial
         foreach(var page in queueSourcePages){
             var k=page.Origin;string hash=k.ViewSha256;
             var key=(k.Turn,k.Seat,k.Observation);
-            if(!cells.Contains(hash) || pages[key].Count()!=1 || byView[hash].Count()!=1 ||
+            if((review==null || !page.Rows.Any(x=>x.Original=="Mismatch")) && !cells.Contains(hash) ||
+               pages[key].Count()!=1 || byView[hash].Count()!=1 ||
                ambiguousQueueKeys.Contains(key) || !queueSourceKeys.TryGetValue(key,out string? bound) || !bound.Same(hash) ||
                !observationProof.TryGetValue(hash,out var obs) || obs.Clock!="AsOf" || !obs.SimulationAligned ||
                obs.Turn!=k.Turn || obs.Seat!=k.Seat || obs.Frame!=k.Frame ||
@@ -39,10 +39,11 @@ internal sealed partial class Trial
                w.Snapshot.I("Revision")!=k.Revision || !revisions.TryGetValue((k.Turn,k.Frame),out var group) ||
                k.Revision<0 || k.Revision>=group.Count || !group[k.Revision].Equals(w.Snapshot) ||
                !projectionByView.TryGetValue(hash,out var owner) || !owner.P("Simulation").Equals(w.Actual))continue;
-
             string suffix=k.FirstComparedAtFrame?"":"Repeat",stage="NativeQueue"+suffix;
             var index=checks.Skip(span.Start).Take(span.End-span.Start).Where(c=>c.Stage==stage ||
-                c.Stage=="SimulationProject"+suffix || c.Stage=="SimulationConstruction"+suffix).ToLookup(c=>(c.Stage,c.Key));
+                c.Stage=="SimulationProject"+suffix || c.Stage=="SimulationConstruction"+suffix ||
+                review!=null && (c.Stage=="SimulationQueue"+suffix || c.Stage=="SimulationTechnology"+suffix)).ToLookup(c=>(c.Stage,c.Key));
+            if(review!=null)ReviewQueuePage(review,page,span,numbers,facts[hash],index);
             bool Exact(string type,string field,string state,string expected,string seen,QueueSourceRow? link=null)
             {
                 if(index[(type,field)].Take(2).ToArray() is not [var c] || c.Turn!=k.Turn || c.Seat!=k.Seat ||
@@ -73,13 +74,13 @@ internal sealed partial class Trial
                    !Exact("SimulationProject"+suffix,slot+"Cost","Match","agree","agree") ||
                    !Exact("SimulationProject"+suffix,slot+"Invested","Match","agree","agree") ||
                    !SharedHeadAmounts(w,id,h,paid.Reading,cost.Reading,amount,price))continue;
-                ++explained;
-                if(!k.FirstComparedAtFrame)++repeats;
+                if(review!=null && review.TryGetValue(amount.CheckNumber,out var row))
+                    review[amount.CheckNumber]=row with{Kind=QueueReviewKind.SharedHead};
+                ++explained;if(!k.FirstComparedAtFrame)++repeats;
             }
         }
         return new(raw,explained,repeats,raw-explained);
     }
-
     static bool SharedHeadAmounts(SimulationWitness w,string city,StampedHead head,ProjectAmount paid,
         ProjectAmount cost,QueueSourceRow amount,QueueSourceRow price)
     {
@@ -104,7 +105,6 @@ internal sealed partial class Trial
            tile<0 || tile>=(long)w.Width*w.Height || !members.Contains(city) || !UniquePositive(members) ||
            NativeDecimal(parent.P("Invested"),w.Scale)!=total || NativeDecimal(parent.P("Cost"),w.Scale)!=quoted)
             return false;
-        // Each contributing city needs its own distinct construction identity.
         var ids=new HashSet<string>();
         foreach(string member in members){
             if(Identified(w.Actual,"Settlements",member).P("Construction").List("Items")

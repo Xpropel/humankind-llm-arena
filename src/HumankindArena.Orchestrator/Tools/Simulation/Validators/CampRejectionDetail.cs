@@ -18,7 +18,7 @@ public sealed partial class SimulationOrderToolHandler
             string.IsNullOrWhiteSpace(a.LoadId) || string.IsNullOrWhiteSpace(a.GameId) ||
             !ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) || a.BridgeVersion!=b.BridgeVersion ||
             a.NumberOfMajorEmpires!=b.NumberOfMajorEmpires || a.EmpireIndex>=a.NumberOfMajorEmpires || a.Turn<1 ||
-            a.SeatObservationSequence>=b.SeatObservationSequence || b.SandboxFrame<=a.SandboxFrame ||
+            a.SeatObservationSequence>=b.SeatObservationSequence || b.SandboxFrame<a.SandboxFrame ||
             b.SandboxFrame!=reply.ValidationFrame || before.UnavailableSections is not {Count:0} || after.UnavailableSections is not {Count:0} ||
             before.Map?.HexTilesIncluded!=true || after.Map?.HexTilesIncluded!=true ||
             reply.OrderResponse!="Invalid" || reply.PostOrderResponse!="Invalid" || reply.PostOrderResponseValue!=2 ||
@@ -35,6 +35,16 @@ public sealed partial class SimulationOrderToolHandler
             FieldIdentity.Army(before,id) is not {} old || FieldIdentity.Army(after,id) is not {} army ||
             army.TileIndex!=old.TileIndex || army.Column!=old.Column || army.Row!=old.Row ||
             !SettlementSiteScope.Visible(after,army.TileIndex) || !SettlementSiteScope.Visible(before,army.TileIndex))return "";
+        // A rejected direct placement can produce two seat observations on one
+        // frame. Only report the rechecked price and the matching wallet here.
+        bool sameFrame=a.SandboxFrame==b.SandboxFrame;
+        if(sameFrame && (cmd.ActionType!="found_outpost" || reply.OrderType!="OrderArmySettle" ||
+            a.CapturedAtUtc==default || a.CapturedAtUtc>=b.CapturedAtUtc ||
+            b.SeatObservationSequence-a.SeatObservationSequence!=1 ||
+            a.WorldWidth!=b.WorldWidth || a.WorldHeight!=b.WorldHeight || a.EmpireIndex<0 ||
+            army.TileIndex!=tile || army.Column!=first.Column || army.Row!=first.Row ||
+            old.OwnerEmpireIndex!=a.EmpireIndex || army.OwnerEmpireIndex!=b.EmpireIndex ||
+            old.TerritoryIndex!=first.TerritoryIndex || army.TerritoryIndex!=last.TerritoryIndex))return "";
         if(reason=="TrespassingStatus" && cmd.ActionType=="goto_and_settle" && tile!=army.TileIndex &&
             FieldIdentity.Visible(before,army.TileIndex) is {} from && FieldIdentity.Visible(after,army.TileIndex) is {} current &&
             from.TerritoryIndex>=0 && from.TerritoryIndex==current.TerritoryIndex && from.TerritoryIndex!=first.TerritoryIndex &&
@@ -58,6 +68,12 @@ public sealed partial class SimulationOrderToolHandler
         if((influence?price.InstantInfluenceCostExact:price.InstantMoneyCostExact) is not decimal cost ||
             cost<=0 || cost>int.MaxValue || Stock(before) is not decimal initial || Stock(after) is not decimal stock || stock>=cost)return "";
         string currency=influence?"Influence":"Money";
+        if(sameFrame)
+        {
+            if(initial!=stock)return "";
+            return FormattableString.Invariant($" Same-frame check F{b.SandboxFrame}. {currency} balance {stock:G29}, shortfall {cost-stock:G29}.")+
+                " Recheck the site and price before retrying.";
+        }
         string change=initial==stock?"unchanged":$"observed {initial.ToString("G29",CultureInfo.InvariantCulture)} -> {stock.ToString("G29",CultureInfo.InvariantCulture)}";
         return FormattableString.Invariant($" At F{b.SandboxFrame} site ({last.Column},{last.Row}) required {cost:G29} {currency}, balance {stock:G29}, shortfall {cost-stock:G29} ({change} since F{a.SandboxFrame}).")+
             " Recheck price and eligibility before retrying.";

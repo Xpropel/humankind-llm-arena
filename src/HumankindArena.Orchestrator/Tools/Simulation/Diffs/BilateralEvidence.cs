@@ -108,6 +108,10 @@ public sealed partial class SimulationOrderToolHandler
         }
         if (gift)
         {
+            if (action is "accept" or "refuse" && (ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) ||
+                ActionAvailabilityEvaluator.SupportsBridgeVersion(after,0,6,20)) &&
+                !ObservableGiftReply(command,ticket,before,after,from,to,peer))
+                return (OrderOutcomeKind.PendingOrUnverified,"Gift reply unconfirmed. Check current diplomacy before acting. Do not resubmit automatically.");
             string? result=GiftChange(before,after,p,action,peer);
             return result==null ? waiting : (OrderOutcomeKind.Applied,result);
         }

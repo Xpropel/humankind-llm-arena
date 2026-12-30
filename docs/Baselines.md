@@ -17,6 +17,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r291` | Focused tactical reads, catalog paging, controller checks and comparisons between player views and simulation data. | 3,747 |
 | `sr37-r292` | Complete player rosters, deployment guidance, observation times and final standings. | 3,756 |
 | `sr37-r293` | Opening observations, player readiness, tactical pauses and terrain visibility. | 3,767 |
+| `sr37-r294` | Spectator clocks, tactical and diplomatic receipts, settlement feedback and queue diagnostics. | 3,782 |
 
 ### SHA-256 of the original packages
 
@@ -35,6 +36,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R291 | `AE76B23D51976DCA58C411C9EC49FEFFB83D77017C7E53AF26C159C9808A053F` |
 | R292 | `285D6F3ED7A26C556F895EB35D501E362CFD3BFB26761DB98EAC52E2FBBDFB08` |
 | R293 | `90A1C85B17047E5EFFF8F56497E8F83203612976C8C33F274D7395F69D7DE6DC` |
+| R294 | `5D44BCA89AB4D90DF6EA4D18DA7D0051D557FD5F5329C61B3AACF4407C237BB9` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -254,6 +256,21 @@ When a battle has paused until the next world turn, players can check other pend
 - The private build passed 6,686 managed checks, including 31 new checks of player state, dispatch, tactical pauses and sight. All 212 native checks passed using the same 61 native inputs as R292. The transfer audit passed 21,733 synthetic controls.
 - The observer and scenario tools each passed 47 self-tests. The spectator passed 18 synthetic checks. The 411-entry matrix matched, the strict scan examined 4,502 sites with no unapproved fallbacks, and all six fog-of-war pairs passed across 24 seat trials. Historical replay checked 36 frames from eight earlier runs.
 - Five offline release checks passed. The original archive matched 3,767 file digests. This release record covers offline validation. Live elimination timing, an entire match, every possible order and a fresh build of the public checkout require separate evidence. The formal research gate stays closed.
+
+## R294 changes
+
+The arena records each spectator map at its own frame and UTC timestamp. A later image can explain what changed during a turn. It cannot establish what an earlier player prompt contained. The dashboard checks seat and observation identities before comparing yields and continues to audit fog of war separately.
+
+The spectator preserves the last complete map, checks positions before placing markers and keeps the selected hex in view while zooming or resizing. Separate terrain effects stay stable when the input tile order changes. The viewer labels an ending without a verified scoreboard.
+
+A movement attack can enter acknowledgement before its reply is read. The new check requires the selected unit, approach, action counters, native damage and a consistent visible target. A tactical position alone grants no new map visibility. Gift replies require a live contact. Surrender draft cancellation keeps the remaining draft distinct. Settlement refusals keep the selected site in the short reminder when the original evidence identifies it.
+
+### R294 verification
+
+- The private build passed 6,965 managed checks and 212 native checks. The spectator passed 37 synthetic checks. The observer and scenario tools each passed 47 self-tests.
+- All 21,773 transfer controls passed. The strict fallback audit examined 4,503 sites. The 411-entry matrix matched. Six fog-of-war pairs passed across 24 seat trials. Historical tests replayed 36 frames from eight runs.
+- Five offline release checks passed. The sealed source archive matched 3,782 file digests. A read-only replay of a prior movement attack retained the pending result with missing or contradictory evidence and confirmed the action with the complete record. This replay did not change its original ledger.
+- The queue review reports separate counts for shared investment and technology projections. It leaves raw conflicts, exit status and scoring intact. The formal research gate remains closed. A full live match, complete order coverage and a fresh public build require independent evidence.
 
 ## Import policy
 

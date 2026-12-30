@@ -211,7 +211,6 @@ internal sealed partial class Trial
             DepartmentStock=Real(pair.Stock),DisplayedStock=tech.P("ResearchStockExact").D(),pair.Updated,
             pair.CatalogStamp,Rows=entries,IdentityAlignment=SeparateScience(pair),LaterRevision=verified,LaterReading=context});
     }
-
     void NoteQueueSources(J sample,J owner,J view,string basis,string hash,bool first)
     {
         if(!observationProof.TryGetValue(hash,out var o) || !queueSampleRanges.TryGetValue(o,out var span) ||
@@ -254,8 +253,9 @@ internal sealed partial class Trial
             }
             rows.Add(new(i+1,r.Stage,key,r.Status,state,DecimalOf(r.Expected),DecimalOf(r.Seen),values));
         }
-        queueSourcePages.Add(new(k,o.ProjectionDifferences,o.SimulationDifferences,o.Missing,o.Excluded,rows.ToArray())
-            {Science=research?.Values});
+        var page=new QueueSourcePage(k,o.ProjectionDifferences,o.SimulationDifferences,o.Missing,o.Excluded,rows.ToArray())
+            {Science=research?.Values};
+        queueSourcePages.Add(page);RememberQueueCount(page,sample,owner,view);
     }
 
     object QueueSourceReport()

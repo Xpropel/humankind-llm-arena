@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
@@ -57,6 +58,63 @@ public sealed partial class SimulationOrderToolHandler
             "No alternative order was issued. A separate move alone cannot establish an outpost.";
     }
 
+    private const string FogRejection="The move-and-found order was not confirmed. No route or site details are available under fog. "+
+        "Check the selected army's current orders before choosing a new action.";
+
+    // Only the two short summaries use this projection. Keep the signed reply
+    // and any alerts untouched. All location data comes from the bound input.
+    internal static string SiteRejectionBrief(LlmToolCall call,EmpireCompleteHumanView? input,
+        ToolProcessOutcome outcome,int seat,int turn)
+    {
+        const string code="SettlementCursorUnconfirmed";
+        string raw=outcome.Feedback;
+        if (call.Name!="found_outpost" || string.IsNullOrWhiteSpace(call.Id) ||
+            call.ArgumentsJson is not {Length:>0 and <=8192} ||
+            input?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,WorldSeed:null,EmpireGuid:>0,SeatObservationSequence:>0} m ||
+            m.EmpireIndex!=seat || seat<0 || seat>=m.NumberOfMajorEmpires || m.Turn!=turn || turn<1 ||
+            m.CapturedAtUtc==default || !IdentifiedObservation(input) || !PlayerViewBoundary.SameFrameScope(input,outcome.UpdatedView) ||
+            outcome is not {Succeeded:false,ErrorCode:code,ReadAlert:null,TurnAlert:null,
+                AuditedActions:[{Cmd:{ActionType:"goto_and_settle",Parameters:{Count:8} p} cmd,
+                    Res:{ActionType:"goto_and_settle",OrderResponse:code,OrderType:"",Succeeded:false,IsTimeout:false,
+                        OutcomeKind:OrderOutcomeKind.Failed,PostOrderResponse:null,PostOrderResponseValue:null,
+                        FailureCode:null,PathResultStatus:null,ValidationFrame:null,ValidationStatus:null,
+                        ValidationReadings:null,EngineFailureFlags:null} reply}]} ||
+            reply.Message!=code+". No order sent. Refresh the relevant player panel before deciding." ||
+            cmd.ActionId!=call.Id || reply.ActionId!=call.Id || outcome.TargetKey!="found_outpost:"+p.GetValueOrDefault("armyGuid"))
+            return raw;
+        try
+        {
+            string note=SiteSelectionNote(cmd,input);
+            if (note.Length==0 || raw!=$"ERROR [{code}] "+FogRejection+note ||
+                !ulong.TryParse(p["armyGuid"],NumberStyles.None,CultureInfo.InvariantCulture,out var army) ||
+                army.ToString(CultureInfo.InvariantCulture)!=p["armyGuid"] ||
+                FieldIdentity.Army(input,army) is not {Units:{Count:>0} units} actor || actor.UnitsTotalCount!=units.Count)return raw;
+            int tile=int.Parse(p["tileIndex"],CultureInfo.InvariantCulture);
+            int x=tile%m.WorldWidth,y=tile/m.WorldWidth;
+            using var doc=JsonDocument.Parse(call.ArgumentsJson);
+            var args=doc.RootElement;
+            bool Text(string key,string expected)=>args.TryGetProperty(key,out var value) &&
+                value.ValueKind==JsonValueKind.String && value.GetString()==expected;
+            bool Number(string key,string expected)=>args.TryGetProperty(key,out var value) &&
+                value.ValueKind==JsonValueKind.Number && value.GetRawText()==expected;
+            if (args.ValueKind!=JsonValueKind.Object || args.EnumerateObject().Count()!=6 ||
+                !Text("mode","move") || !Text("armyId",p["armyGuid"]) || !Number("maxTurns",p["maxTurns"]) ||
+                !Number("x",x.ToString(CultureInfo.InvariantCulture)) || !Number("y",y.ToString(CultureInfo.InvariantCulture)) ||
+                !args.TryGetProperty("convertIntoCity",out var city) || city.ValueKind is not (JsonValueKind.False or JsonValueKind.True) ||
+                city.GetRawText()!=p["convertIntoCity"])return raw;
+
+            string site=FormattableString.Invariant($"tileIndex={tile} ({x},{y}) maxTurns={p["maxTurns"]}. No order sent.");
+            const string hint=" Check military orders. Recheck map_hex in live sight.";
+            string prefix=$"[{code} @ {call.Name}({outcome.TargetKey})] ";
+            return site+(prefix.Length+site.Length+hint.Length<=180 ? hint : " Recheck sight.");
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            System.Diagnostics.Trace.TraceWarning("Kept the original settlement summary ({0}).",ex.GetType().Name);
+            return raw;
+        }
+    }
+
     internal static string? SiteRejection(GameActionCommandDto cmd,GameActionResultDto ticket,EmpireCompleteHumanView v)
     {
         if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,19) ||
@@ -65,8 +123,7 @@ public sealed partial class SimulationOrderToolHandler
         // tile flags, even when the verified site-specific reading was withheld.
         string response=$"Settlement response={ticket.OrderResponse}, post={ticket.PostOrderResponse??"unavailable"}.";
         if (cmd.Parameters.ContainsKey(SettlementCursorBinding.Evidence))
-            return "The move-and-found order was not confirmed. No route or site details are available under fog. "+
-                "Check the selected army's current orders before choosing a new action."+SiteSelectionNote(cmd,v);
+            return FogRejection+SiteSelectionNote(cmd,v);
         string route=SitePathObservation(cmd,ticket,v);
         string site=SiteFailure(cmd,ticket,v);
         return response+route+(site.Length>0 ? site :

@@ -92,6 +92,7 @@ public static partial class ArchitectureUnitTests
         void Same(object? frozen,EmpireCompleteHumanView v,LlmToolCall call)=>
             Assert(Check(frozen,Command(v,call),v)==null,"Unchanged legal choice blocked: "+call.ArgumentsJson);
 
+        RunBilateralReceipt294Tests(run,()=>View(),()=>Offer(2,false,true));
         run("R286 surrender: both submission tools and aliases reject a changed reviewed payment",()=>{
             foreach(var call in new[]{Send(),Embassy("ProposeToSurrender"),Embassy("ProposeSurrender")})
             {

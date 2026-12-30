@@ -305,7 +305,7 @@ public sealed partial class SimulationOrderToolHandler
                             if (p.Count!=1 || !p.ContainsKey("maxTurns") ||
                                 SettlementCursorBinding.Actor(view,founder,fTile) is not {} source)
                                 return ("ERROR [SettlementSiteUnavailable] Select a visible own army and a known site. "+
-                                    "A site under fog accepts only the standard movement options and maxTurns.",null);
+                                    "Under fog keep maxTurns and omit all other route options, even false flags.",null);
                             p[SettlementCursorBinding.Evidence]=view.Map.ExploredHexTiles.Single(h=>h.TileIndex==fTile).VisibilityState;
                             p["observedRoster"]=string.Join(",",source.Units);
                             p["fromFrame"]=source.FromFrame.ToString(CultureInfo.InvariantCulture);

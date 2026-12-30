@@ -12,6 +12,7 @@ public static partial class ArchitectureUnitTests
     // optional evidence field can run the identical behavioral controls.
     private static void RunImpact11Tests(Action<string,Action> Run)
     {
+        RunR294TacticalOriginTests(Run);
         static EmpireCompleteHumanView Frame(bool returned,int prior=0,bool moving=false,bool ack=true)
         {
             var v=TacticalView(0);

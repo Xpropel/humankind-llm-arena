@@ -63,7 +63,7 @@ const fields=['TotalLlmCalls','TotalPromptTokens','TotalCompletionTokens','Total
  'TotalCachedTokens','AppliedOrders','VerifiedQueueMembers','PendingOrders','RejectedOrders','TotalToolCalls'];
 // Only these recorded states may reach the observer. Never forward a failure message.
 const runStates=new Set(['Running','Paused','PausedForPlayerInput','PausedProviderOutage',
- 'Stopped','Interrupted','Failed','Completed']);
+ 'Stopped','Interrupted','Failed','Completed','EndedWithoutScoreboard']);
 function manifest(run){
  return manifestData(readJson(run,'match_manifest.json'));
 }
@@ -97,6 +97,10 @@ function overview(m,v){
 
 // The spectator overview must provide the seed. A player view normally omits it.
 function playerBound(m,v,meta){
+ if(meta?.CapturedAtUtc!=null&&v.CapturedAtUtc!=null){
+  const time=utcKey(meta.CapturedAtUtc);
+  if(!time||time!==utcKey(v.CapturedAtUtc))return false;
+ }
  return bound(m,meta)&&meta.Turn===v.Turn&&meta.SandboxFrame===v.SandboxFrame&&
   meta.WorldWidth===m.w&&meta.WorldHeight===m.h&&meta.WorldWrap===m.wrap&&
   meta.NumberOfMajorEmpires===4&&(meta.WorldSeed==null||meta.WorldSeed===m.seed)&&
@@ -141,7 +145,7 @@ function atlas(m,g){
   }
   check(adj.length>0,'adjacency');
   if(flow.length===1)rivers.push([i,flow[0]]);
-  if(wall.length)ridges.push([i,...wall]);
+  if(wall.length)ridges.push([i,...wall.sort((a,b)=>a-b)]);
   cells[i]=[t.TerritoryIndex,code(t.TerrainType,'TerrainType_',types),t.Elevation,+t.IsWater,
     +t.HasRiver,code(t.Biome,'Biome_',biomes),adj.sort((a,b)=>a-b)];
  }
@@ -156,6 +160,10 @@ function atlas(m,g){
   regions[k]=[center,typeof r.IsOcean==='boolean'?r.IsOcean:null];
  }
  check(cells.every(c=>c[0]<0||Object.hasOwn(regions,c[0])),'territory coverage');
+ // The renderer chooses a tributary to shape each confluence. Neither that
+ // choice nor the order of ridge strokes should depend on serialization order.
+ rivers.sort((a,b)=>a[0]-b[0]);
+ ridges.sort((a,b)=>a[0]-b[0]);
  return {w,h,wrap,stagger:odd?0:1,cells,types,biomes,rivers,ridges,regions,baseTurn:g.Overview.Turn};
 }
 function topology(world){
@@ -257,6 +265,7 @@ function turnPath(turn){
  check(nonnegative(turn),'turn');
  return path.join('turns','turn_'+String(turn).padStart(4,'0'),'god_view_full_hexes.json.gz');
 }
+const openingPath=turn=>path.join(path.dirname(turnPath(turn)),'overview_start.json');
 function fileStamp(s){
  if(!s.isFile()||s.size<=0n||s.size>96n*1024n*1024n)throw Error('turn grid file');
  return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
@@ -266,67 +275,105 @@ async function checkedStamp(file){
  if(path.relative(path.resolve(file),actual)!=='')throw Error('turn grid scope');
  return fileStamp(await fs.promises.lstat(file,{bigint:true}));
 }
-// Use the same path, identity, topology and size checks for each later turn.
-// The worker receives only a fixed run root, its world binding and the numeric turn.
-function decodeLayer({root,m,base,turn,stamp}){
- const packed=localFile(root,turnPath(turn),96*mib,stamp);
+// A retry can replace only the opening header. Read it after the grid bytes
+// and validate it before expanding the grid, including on the initial survey.
+function snapshotFiles(root,turn,stamp=null){
+ const [grid,head]=stamp===null?[null,null]:stamp.split('|');
+ const packed=localFile(root,turnPath(turn),96*mib,grid);
+ const header=localFile(root,openingPath(turn),8*mib,head);
+ return {packed,header};
+}
+function recordedGrid(packed,header,m,turn){
+ const initial=opening(m,parse(header),turn);
  const raw=zlib.gunzipSync(packed,{maxOutputLength:384*mib});
- return turnLayer(m,base,JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)),turn);
+ const g=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+ const view=opening(m,g.Overview,turn);
+ // A later same-turn grid is legal in older recordings. A legacy grid without
+ // a timestamp is usable as a basemap only. turnLayer still requires a time.
+ check(view.SandboxFrame>=initial.SandboxFrame,'grid predates opening frame');
+ if(initial.CapturedAtUtc!=null&&view.CapturedAtUtc!=null){
+  const floor=utcKey(initial.CapturedAtUtc);
+  check(floor&&utcKey(view.CapturedAtUtc)>=floor,'grid predates opening time');
+ }
+ return g;
+}
+function decodeSnapshot(packed,m,base,turn,header){
+ // Only a completed read of stable bytes may produce a cached negative result.
+ try{return turnLayer(m,base,recordedGrid(packed,header,m,turn),turn)}
+ catch{return null}
+}
+function decodeLayer({root,m,base,turn,stamp}){
+ // Keep file and identity failures outside the content validator.
+ const {packed,header}=snapshotFiles(root,turn,stamp);
+ return decodeSnapshot(packed,m,base,turn,header);
 }
 if(!isMainThread&&require.main===module)parentPort.postMessage(decodeLayer(workerData));
 function decodeInWorker(input){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(__filename,{workerData:input,execArgv:[],resourceLimits:{maxOldGenerationSizeMb:768}});
-  let result=null,failed=false;
+  let result,failed=false;
   const deadline=setTimeout(()=>{failed=true;void worker.terminate().catch(()=>{})},30000);
   worker.once('message',value=>{result=value});
   worker.once('error',()=>{failed=true});
   worker.once('exit',code=>{
    clearTimeout(deadline);
-   if(failed||code!==0||!result)reject(Error('turn grid unavailable'));else resolve(result);
+   if(failed||code!==0||result===undefined)reject(Error('turn grid unavailable'));else resolve(result);
   });
  });
 }
-function turnReader(root,m,base){
- let current=null,reading=false,revision=0;
+// One worker at a time. Cache stable content errors by stamp, but never pin
+// a transient file error, worker timeout or crash to an unchanged file.
+function layerCache(stampAt,decode,clock=Date.now){
+ let current=null,reading=null,revision=0;
  async function sample(probe){
-  const file=path.join(root,turnPath(probe.turn)),stamp=await checkedStamp(file);
+  const stamp=await stampAt(probe.turn);
   if(probe!==current||stamp===probe.stamp)return;
+  if(stamp!==probe.attempted){probe.failures=0;probe.attempted=stamp}
   probe.layer=null;probe.stamp='';probe.status='loading';
-  const layer=await decodeInWorker({root,m,base,turn:probe.turn,stamp}).catch(()=>null);
-  if(probe!==current||await checkedStamp(file)!==stamp)return;
-  probe.stamp=stamp;
-  if(!layer){probe.status='invalid';return}
+  const layer=await decode(probe.turn,stamp);
+  if(probe!==current)return;
+  const checked=await stampAt(probe.turn);
+  if(probe!==current)return;
+  if(checked!==stamp){probe.status='waiting';probe.failures=0;return}
+  probe.stamp=stamp;probe.failures=0;
+  if(layer===null){probe.status='invalid';return}
   probe.layer={...layer,revision:++revision};probe.status='ready';
  }
- return (turn,now)=>{
-  if(current?.turn!==turn)current={turn,next:0,status:'waiting',stamp:'',layer:null};
+ function poll(turn,now){
+  if(current?.turn!==turn)current={turn,next:0,status:'waiting',stamp:'',attempted:'',failures:0,layer:null};
   const probe=current;
   if(!reading&&now>=probe.next){
-   reading=true;
-   void sample(probe).catch(()=>{
+   reading=sample(probe).catch(error=>{
     probe.status='unavailable';probe.stamp='';probe.layer=null;
+    probe.failures=error?.code==='ENOENT'?0:Math.min(4,probe.failures+1);
    }).finally(()=>{
-    probe.next=Date.now()+(probe.stamp?12000:3500);
-    reading=false;
+    // Retry absent files after 3.5s. Repeated transient failures back off
+    // to 28s, driven only by a later viewer read, with no background loop.
+    probe.next=clock()+(probe.stamp?12000:3500*2**Math.max(0,probe.failures-1));
+    reading=null;
    });
   }
   return probe;
- };
+ }
+ return {poll,settled:()=>reading};
+}
+async function turnStamp(turn,read){
+ const stamps=await Promise.all([read(turnPath(turn)),read(openingPath(turn))]);
+ return stamps.join('|');
+}
+function turnReader(root,m,base){
+ const stampAt=turn=>turnStamp(turn,file=>checkedStamp(path.join(root,file)));
+ return layerCache(stampAt,(turn,stamp)=>decodeInWorker({root,m,base,turn,stamp})).poll;
 }
 
-function opening(m,v){
+function opening(m,v,turn=m.start){
  overview(m,v);
- check(v.Turn===m.start,'opening turn');
+ check(v.Turn===turn,'opening turn');
  return v;
 }
 function firstView(run,m){
- const turn=path.join('turns','turn_'+String(m.start).padStart(4,'0'));
- opening(m,readJson(run,path.join(turn,'overview_start.json')));
- const packed=localFile(run,turnPath(m.start),96*mib);
- const g=parse(zlib.gunzipSync(packed,{maxOutputLength:384*mib}));
- opening(m,g.Overview);
- return g;
+ const {packed,header}=snapshotFiles(run,m.start);
+ return recordedGrid(packed,header,m,m.start);
 }
 // Check load identity before opening the compressed grid. Check topology
 // independently after deriving it from the full recording.
@@ -381,4 +428,5 @@ function survey(roots,project){
  return {...last,current:base,counters};
 }
 module.exports={directory,newCache,saveCache,localFile,survey,overview,seat,tile,bound,nonnegative,parse,
- manifestData,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer};
+ manifestData,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer,recordedGrid,
+ decodeSnapshot,turnStamp,layerCache};

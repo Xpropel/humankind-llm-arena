@@ -80,13 +80,13 @@ public static partial class TurnToolCatalog
                 required: new[] { "cityId", "job", "delta", "toJob" }),
 
             Make("found_outpost", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 4, "armyId", "",
-                "Found camp/city via armyId at (x,y). Check actions:army:<armyId> for live tile quote & unit/cost requirements (ArmySettleCampInstantUnitCost in rules/camp_unit_cost). Unclaimed hex label is border status only. The game may report TerritoryAlreadyClaimed. direct=here. "+FoundingMovement.Rule+" Moving needs maxTurns. A route alone does not confirm founding.",
+                "Found a camp or city at (x,y). actions:army:<armyId> checks only the army's current tile and its quote. See ArmySettleCampInstantUnitCost in rules/camp_unit_cost. Unclaimed hex label is border status only. The game may report TerritoryAlreadyClaimed. "+FoundingMovement.Rule+" A route alone does not confirm founding.",
                 new()
                 {
                     ["armyId"] = Prop("string", "Own armyId."),
-                    ["mode"] = PropEnum("string", "Order mode.", new[] { "direct", "move" }),
+                    ["mode"] = PropEnum("string", "direct uses the army's current tile. move requests a real move-and-found order.", new[] { "direct", "move" }),
                     ["convertIntoCity"] = Prop("boolean", "false=camp, true=city."),
-                    ["maxTurns"] = Prop("integer", "Positive turn horizon (for move)."),
+                    ["maxTurns"] = Prop("integer", "Required for move. Use a positive turn limit. Under fog omit all other route options, even false flags."),
                     ["forcedPenultimateTile"] = Prop("integer", "Optional penultimate tile index."),
                     ["acceptFriendlyAtDestination"] = Prop("boolean", "Allow friendly at dest."),
                     ["acceptHostileAtDestination"] = Prop("boolean", "Allow hostile at dest."),

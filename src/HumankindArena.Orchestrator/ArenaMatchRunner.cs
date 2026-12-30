@@ -151,12 +151,7 @@ public sealed partial class ArenaMatchRunner
                 bool captureFullHexes = turnsExecuted == 0 ||
                                         (_config.FullHexSnapshotEveryNTurns > 0 && currentTurn % _config.FullHexSnapshotEveryNTurns == 0);
                 if (resumed==null)
-                {
-                    var godSummary = await _bridge.GetGodViewAsync(includeHexes: false, fresh: false, ct);
-                    var godFullForMap = await _bridge.GetGodViewAsync(includeHexes: true, fresh: false, ct);
-                    LiveMapDatabase.WriteGodViewArchive(recorder.RunDirectory, godFullForMap ?? godSummary, currentTurn);
-                    recorder.RecordTurnStartSnapshots(currentTurn, overview, godSummary, captureFullHexes ? godFullForMap : null);
-                }
+                    await CaptureSpectatorOpeningAsync(recorder, overview, currentTurn, captureFullHexes, ct);
 
                 int turnPromptTokens = 0;
                 int turnCompletionTokens = 0;

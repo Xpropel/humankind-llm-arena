@@ -185,10 +185,10 @@ public sealed partial class MatchTelemetryRecorder
         WriteUtf8Atomic(Path.Combine(turnDir, "overview_start.json"), JsonSerializer.Serialize(overview, PrettyJson));
 
         if (godViewSummary != null)
-            WriteGzipJson(Path.Combine(turnDir, "god_view_summary.json.gz"), godViewSummary);
+            WriteSpectatorSnapshot(turnDir, "god_view_summary.json.gz", godViewSummary);
 
         if (godViewFullHexes != null)
-            WriteGzipJson(Path.Combine(turnDir, "god_view_full_hexes.json.gz"), godViewFullHexes);
+            WriteSpectatorSnapshot(turnDir, "god_view_full_hexes.json.gz", godViewFullHexes);
     }
 
     public void RecordEmpireHumanView(int turn, int empireIndex, EmpireCompleteHumanView view)

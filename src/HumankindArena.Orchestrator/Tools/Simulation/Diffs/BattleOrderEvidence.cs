@@ -119,7 +119,7 @@ public sealed partial class SimulationOrderToolHandler
                 BattleMoveChecks.Confirmed(before,cmd,ticket,q,after.Meta.SandboxFrame) &&
                 after.Military?.ActiveBattles?.All(b=>b!=null && b.BattleGuid!=id)==true &&
                 HasClosedBattleResult(before,after,old,out string moveClosure))
-                return (OrderOutcomeKind.Applied,$"Battle {id} recorded your move_unit to tile {q.To} in round {q.Round}, closing the battle. {moveClosure}");
+                return (OrderOutcomeKind.Applied,$"Battle {id} recorded your move_unit to tile {q.To} in round {q.Round} and the battle closed. {moveClosure}");
             if (op is TacticalRules.Attack or TacticalRules.MoveAttack && q!=null &&
                 BattleImpactChecks.ConfirmedSelfKill(before,cmd,ticket,q,after.Meta.SandboxFrame) &&
                 after.Military?.ActiveBattles?.All(b=>b!=null && b.BattleGuid!=id)==true &&
@@ -270,7 +270,9 @@ public sealed partial class SimulationOrderToolHandler
                     (!actor.IsDead || deadWithImpact) && !actor.IsUndeployed &&
                     actor.TileIndex == via && actor.Column == via % after.Meta.WorldWidth &&
                     actor.Row == via / after.Meta.WorldWidth &&
-                    (deadWithImpact ? TacticalRules.LiveCell(before, old, via) : TacticalRules.LiveCell(after, next, via));
+                    (deadWithImpact ? TacticalRules.LiveCell(before, old, via) : TacticalRules.LiveCell(after, next, via) ||
+                        sameRound && op==TacticalRules.MoveAttack &&
+                        AcknowledgedTacticalOrigin(cmd,ticket,before,after,old,next,q,prior!,actor));
             }
             switch (op)
             {

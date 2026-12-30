@@ -135,6 +135,8 @@ namespace HumankindLLMBridge
             _cachedOverview = null;
             _cachedFullViews = null;
             _cachedGodView = null;
+            _observerSource = null;
+            _lastFullObserverGodView = null;
             _lastSnapshotUtc = DateTimeOffset.MinValue;
             _hasPublishedInScope = false;
             _lastKnownTurn = -1;
@@ -201,6 +203,7 @@ namespace HumankindLLMBridge
                 _cachedOverview = null;
                 if (_cachedFullViews != null) _cachedFullViews.Clear();
                 _cachedGodView = null;
+                _observerSource = null;
                 _cachedOverviewStale = true;
                 _cachedViewsTurn = -1;
                 _cachedViewsFrame = -1;
@@ -336,7 +339,7 @@ namespace HumankindLLMBridge
             }
         }
 
-        private static MatchSnapshotLifetime ReadScope(bool fresh)
+        private static MatchSnapshotLifetime ReadScope(bool fresh, bool? observerHexes = null)
         {
             MatchSnapshotLifetime scope;
             bool hitCache = false;
@@ -349,11 +352,12 @@ namespace HumankindLLMBridge
                     _cachedOverviewSeq > Volatile.Read(ref _invalidationEpoch) &&
                     liveGame != null && _cachedOverview.Turn == liveGame.Turn &&
                     _cachedOverview.SandboxFrame == liveGame.SandboxFrame)
-                    hitCache = true;
+                    hitCache = !observerHexes.HasValue || CurrentObserverLocked(scope, _observerSource);
             }
             FlushDeferredSessionResetsIfUnlocked(shouldResetCaches);
             if (scope == null || hitCache) return scope;
-            EnsureFreshCapture(scope);
+            if (observerHexes.HasValue) RefreshObserver(scope, observerHexes.Value);
+            else EnsureFreshCapture(scope);
             return scope;
         }
 
@@ -574,31 +578,17 @@ namespace HumankindLLMBridge
 
         public static SpectatorGodViewDto GetGodView(bool includeHexes, bool fresh)
         {
-            var scope = ReadScope(fresh);
+            var scope = ReadScope(fresh, includeHexes);
             if (scope == null) return null;
             var spectator = SpectatorController.GetConfig();
             var render = RenderModeController.GetConfig();
             var session = SessionController.GetStatus();
-            SpectatorGodViewDto current = null;
-            bool inScope = false;
-            bool shouldResetCaches;
-            lock (RefreshGate)
+            try
             {
-                if (ObserveLocked(out shouldResetCaches) == scope && _cachedOverview != null)
-                {
-                    inScope = true;
-                    if (_cachedGodView?.Overview != null && (!includeHexes || _cachedGodView.HexTilesIncluded))
-                        current = _cachedGodView;
-                }
+                var current = BuildGodViewOnDemand(scope, includeHexes);
+                return current?.Overview == null ? null : ProjectGodView(current, includeHexes, spectator, render, session);
             }
-            FlushDeferredSessionResetsIfUnlocked(shouldResetCaches);
-            if (!inScope) return null;
-            if (current == null)
-            {
-                current = BuildGodViewOnDemand(scope, includeHexes);
-                if (current?.Overview == null) return null;
-            }
-            return ProjectGodView(current, includeHexes, spectator, render, session);
+            finally { FlushDeferredSessionResetsIfUnlocked(false); }
         }
 
         // Data from a published snapshot is immutable. Configuration is attached to a new envelope
@@ -614,7 +604,7 @@ namespace HumankindLLMBridge
             Spectator=spectator,Render=render,Session=session,MajorEmpires=g.MajorEmpires,MinorEmpires=g.MinorEmpires
         };
 
-        private static void EnsureFreshCapture(MatchSnapshotLifetime scope)
+        private static void EnsureFreshCapture(MatchSnapshotLifetime scope, ObserverDemand request = null)
         {
             long generation;
             Interlocked.Increment(ref _pendingFullCaptureCount);
@@ -624,6 +614,11 @@ namespace HumankindLLMBridge
                 {
                     if (ObserveLocked() != scope) throw new SnapshotUnavailableException();
                     generation = scope.Request();
+                    if (request != null)
+                    {
+                        request.Generation = generation;
+                        ObserverRequests.Add(request);
+                    }
                     int syncWaitMs = scope.Completed == 0 ? ColdStartSyncCaptureWaitMs : SyncCaptureWaitMs;
                     var wait = Stopwatch.StartNew();
                     while (!scope.Closed && scope.Completed < generation)
@@ -707,17 +702,19 @@ namespace HumankindLLMBridge
         private static void CaptureAllInsideSafeBoundary(MatchSnapshotLifetime scope, long minimumGeneration)
         {
             long generation, serial;
+            bool? observerHexes;
             lock (RefreshGate)
             {
                 if (ObserveLocked() != scope || (minimumGeneration > 0 && scope.Completed >= minimumGeneration)) return;
                 generation = scope.Requested;
                 serial = scope.BeginCapture();
+                observerHexes = RequestedGodViewLocked(scope, generation);
                 _capturesInProgress++;
             }
 
             var previous = _extracting;
             _extracting = scope;
-            try { ExtractAndPublish(scope, generation, serial); }
+            try { ExtractAndPublish(scope, generation, serial, observerHexes); }
             finally
             {
                 _extracting = previous;
@@ -729,10 +726,11 @@ namespace HumankindLLMBridge
             }
         }
 
-        private static void ExtractAndPublish(MatchSnapshotLifetime scope, long generation, long serial)
+        private static void ExtractAndPublish(MatchSnapshotLifetime scope, long generation, long serial, bool? observerHexes)
         {
             var gameSnap = AISnapshots.Game;
             var worldSnap = AISnapshots.World;
+            var observerClock = ReadObserverClock(capturing: true);
             if (gameSnap?.MajorEmpires == null || gameSnap.MajorEmpires.Length == 0 || worldSnap == null) return;
 
             LlmTurnBarrierController.OnTurnObserved(gameSnap.Turn);
@@ -752,7 +750,6 @@ namespace HumankindLLMBridge
                 observations.Add(me.EmpireIndex, observation);
                 views.Add(me.EmpireIndex, observation.View);
             }
-
             // Use each seat's live, checked formations. The AI array can contain released slots.
             foreach (var summary in overview.MajorEmpires)
             {
@@ -772,6 +769,9 @@ namespace HumankindLLMBridge
                 if (complete)summary.AircraftCount=count;
                 summary.FormationCountsVerified=complete;
             }
+            var source = new ObserverSource(overview, views, observerClock);
+            SpectatorGodViewDto prepared = null;
+            if (observerHexes.HasValue) source = PrepareObserver(source, observerHexes.Value, out prepared);
             lock (RefreshGate)
             {
                 if (ObserveLocked() != scope || !ReferenceEquals(gameSnap, AISnapshots.Game) ||
@@ -785,7 +785,7 @@ namespace HumankindLLMBridge
                 _cachedFullViews = observations;
                 _cachedViewsTurn = gameSnap.Turn;
                 _cachedViewsFrame = gameSnap.SandboxFrame;
-                _cachedGodView = null;
+                PublishObserverSourceLocked(scope, source, prepared);
                 _hasPublishedInScope = true;
                 _lastKnownTurn = gameSnap.Turn;
                 _lastKnownFrame = gameSnap.SandboxFrame;

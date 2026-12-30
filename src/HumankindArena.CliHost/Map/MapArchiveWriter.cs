@@ -13,41 +13,71 @@ public static partial class LiveMapDatabase
     // =========================================================================
     // 1. Host-Only God-View Master Map Export (STRICTLY ISOLATED FROM LLMs)
     // =========================================================================
+    // A summary can carry territories and player maps. Neither is an omniscient grid.
+    // Validate the exact index set before creating a file or allocating by dimensions.
+    public static bool CompleteGodViewGrid(SpectatorGodViewDto? sample, int turn)
+    {
+        if (turn < 0 || sample is not { HexTilesIncluded: true, AllGodHexTiles: {} tiles,
+                Overview: { IsInGame: true, SandboxFrame: >= 0, WorldWidth: int w, WorldHeight: int h } ov } ||
+            ov.Turn != turn || string.IsNullOrWhiteSpace(ov.GameId) || string.IsNullOrWhiteSpace(ov.LoadId) ||
+            ov.CapturedAtUtc == default || w <= 0 || h <= 0 || (long)w * h != tiles.Count ||
+            sample.AllTerritories == null || sample.AllCuriosities == null ||
+            sample.AllTerritories.Any(t => t == null || t.ExploredResourceDeposits?.Any(d => d == null) == true) ||
+            sample.DiagnosticsWarnings?.Any(s => s?.StartsWith("GodView.AllTerritories:", StringComparison.Ordinal) == true) == true)
+            return false;
+        var seen = new bool[tiles.Count];
+        foreach (var tile in tiles)
+        {
+            if (tile == null || tile.VisibilityState != "GodOmniscient" ||
+                tile.TileIndex < 0 || tile.TileIndex >= seen.Length || seen[tile.TileIndex] ||
+                tile.Column != tile.TileIndex % w || tile.Row != tile.TileIndex / w)
+                return false;
+            seen[tile.TileIndex] = true;
+        }
+        return true;
+    }
+
+    // Each published name points to a complete file, even if a reader is holding
+    // the previous version open or the operating system refuses the rename.
+    private static void PublishMapText(string path, string content)
+    {
+        string draft = Path.Combine(Path.GetDirectoryName(path)!, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        var stream = new FileStream(draft, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (stream)
+            using (var writer = new StreamWriter(stream, Encoding.UTF8))
+                writer.Write(content);
+            File.Move(draft, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(draft); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine("[MapArchive] Could not remove an unpublished map draft.");
+            }
+            throw;
+        }
+    }
+
     public static void WriteGodViewArchive(string? runDir, SpectatorGodViewDto? godView, int turn)
     {
-        if (string.IsNullOrWhiteSpace(runDir) || godView?.Overview == null)
+        if (string.IsNullOrWhiteSpace(runDir) || godView == null || !CompleteGodViewGrid(godView, turn))
             return;
 
         string godDir = Path.Combine(runDir, "maps", "god_view");
-        Directory.CreateDirectory(godDir);
-
         var ov = godView.Overview;
-        if (ov.WorldWidth is not int w || ov.WorldHeight is not int h || w<=0 || h<=0 ||
-            (long)w*h>int.MaxValue || ov.Turn!=turn) return;
-        int totalTiles = w * h;
-
-        // Build unified God hex lookup (uses v0.4.0 AllGodHexTiles if present, or union across views)
-        var hexByTile = new Dictionary<int, HexTileCompleteState>(Math.Max(256, totalTiles));
-        if (godView.AllGodHexTiles != null && godView.AllGodHexTiles.Count > 0)
-        {
-            foreach (var gx in godView.AllGodHexTiles)
-                hexByTile[gx.TileIndex] = gx;
-        }
-        else
-        {
-            foreach (var ev in godView.MajorEmpireViews)
-            {
-                if (ev.Map?.ExploredHexTiles == null) continue;
-                foreach (var hx in ev.Map.ExploredHexTiles)
-                    hexByTile[hx.TileIndex] = hx;
-            }
-        }
+        int w = ov.WorldWidth!.Value, h = ov.WorldHeight!.Value;
+        int totalTiles = godView.AllGodHexTiles.Count;
+        var tiles = godView.AllGodHexTiles;
 
         // Write readable God-View Master Atlas Markdown (Turn 1 base + latest live state)
         var md = new StringBuilder(32768);
         md.AppendLine($"# GOD-VIEW OMNISCIENT WORLD MAP (HOST & SPECTATOR ONLY — Turn {turn})");
+        md.AppendLine($"- **Frame**: {ov.SandboxFrame} | **Captured UTC**: {ov.CapturedAtUtc:O}");
         md.AppendLine($"- **WorldSeed**: `{ov.WorldSeed}` | **Dimensions**: `{w} x {h}` (`{totalTiles}` hexes, East-West Wrap=`{ov.WorldWrap}`)");
-        md.AppendLine($"- **Major Empires**: `{ov.NumberOfMajorEmpires}` | **Minor Factions**: `{ov.NumberOfMinorEmpires}` | **Hexes Captured**: `{hexByTile.Count}/{totalTiles}`");
+        md.AppendLine($"- **Major Empires**: `{ov.NumberOfMajorEmpires}` | **Minor Factions**: `{ov.NumberOfMinorEmpires}` | **Hexes Captured**: `{tiles.Count}/{totalTiles}`");
         md.AppendLine();
         md.AppendLine("## 1. All World Territories & True Omniscient Resource Deposits (Including Unrevealed Future-Era Deposits)");
         foreach (var t in godView.AllTerritories.OrderBy(x => x.TerritoryIndex))
@@ -69,11 +99,11 @@ public static partial class LiveMapDatabase
             md.AppendLine($"- **Terr#{t.TerritoryIndex} `{tName}`** [{kind}, Center=({t.VisualCenterColumn},{t.VisualCenterRow}), Hexes={t.TotalTileCount?.ToString()??"?"}] | Owner: {owner} | Districts={t.NumberOfDistricts?.ToString()??"?"} | TrueDeposits: {deps}");
         }
 
-        File.WriteAllText(Path.Combine(godDir, "god_world_atlas_latest.md"), md.ToString(), Encoding.UTF8);
-
         var compactGodPayload = new
         {
             Turn = turn,
+            ov.SandboxFrame,
+            ov.CapturedAtUtc,
             ov.WorldSeed,
             ov.WorldWidth,
             ov.WorldHeight,
@@ -81,8 +111,8 @@ public static partial class LiveMapDatabase
             TotalTiles = totalTiles,
             Territories = godView.AllTerritories,
             Curiosities = godView.AllCuriosities,
-            HexCellCount = hexByTile.Count,
-            HexCells = hexByTile.Values.OrderBy(x => x.TileIndex).Select(hx => new
+            HexCellCount = tiles.Count,
+            HexCells = tiles.OrderBy(x => x.TileIndex).Select(hx => new
             {
                 hx.TileIndex,
                 Coord = new[] { hx.Column, hx.Row },
@@ -100,14 +130,16 @@ public static partial class LiveMapDatabase
             })
         };
 
-        string latestJsonPath = Path.Combine(godDir, "god_world_map_latest.json");
-        File.WriteAllText(latestJsonPath, JsonSerializer.Serialize(compactGodPayload, PrettyJson), Encoding.UTF8);
-
+        // Finish both renderings before replacing anything. Publish the canonical
+        // map last. Each derivative carries the source frame, even across an interrupted refresh.
+        string json = JsonSerializer.Serialize(compactGodPayload, PrettyJson);
+        string atlas = md.ToString();
+        Directory.CreateDirectory(godDir);
         string staticPath = Path.Combine(godDir, "god_static_topography_turn0001.json");
         if (turn <= 2 || !File.Exists(staticPath))
-        {
-            File.Copy(latestJsonPath, staticPath, overwrite: true);
-        }
+            PublishMapText(staticPath, json);
+        PublishMapText(Path.Combine(godDir, "god_world_atlas_latest.md"), atlas);
+        PublishMapText(Path.Combine(godDir, "god_world_map_latest.json"), json);
     }
 
     // =========================================================================

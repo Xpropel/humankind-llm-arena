@@ -1,5 +1,5 @@
 'use strict';
-const zlib=require('node:zlib'),{createHash}=require('node:crypto');
+const zlib=require('node:zlib');
 
 // Produce a pair of static PNGs from the numeric survey. No input files or paths.
 module.exports=function renderLandscape(atlas){
@@ -10,9 +10,14 @@ if(N>20000000)throw new Error('image size');
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=v=>v*v*(3-2*v),ramp=(x,a,b)=>smooth(clamp((x-a)/(b-a)));
 const index=(x,y)=>y*A+x;
 const point=i=>[S*(i%W+.5+(((i/W|0)&1)^stagger)*.5),S*((H-1-(i/W|0))*h+R)];
-// Derive reproducible drawing noise from the selected tiles, never the game seed.
-let noiseState=createHash('sha256').update(JSON.stringify(C)).digest().readInt32LE(0)|1;
-const rand=()=>{noiseState^=noiseState<<13;noiseState^=noiseState>>>17;noiseState^=noiseState<<5;return(noiseState>>>0)/4294967296};
+// The projection stays fixed as a tile changes. Keep vegetation local to a
+// single cell so it cannot move a tree, river or shadow on the other coast.
+const layout=Math.imul(W,73856093)^Math.imul(H,19349663)^Math.imul(stagger,83492791);
+function streamFor(layer,cell=0){
+ let state=(layout^layer^Math.imul(cell+1,0x9e3779b1))||1;
+ return ()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return(state>>>0)/4294967296};
+}
+const rand=streamFor(0x318ab155);
 const noiseGrid=Float32Array.from({length:512*512},()=>rand()*2-1);
 function noise(x,y){
  const ix=Math.floor(x),iy=Math.floor(y),fx=smooth(x-ix),fy=smooth(y-iy);
@@ -140,6 +145,7 @@ function vegetation(){
  const trees=[];
  for(let i=0;i<M;i++){
    const t=C[i];if(t[3])continue;
+   const rand=streamFor(0x7a61d06b,i);
    const type=types[t[1]],forest=type==='Forest',bi=t[5],count=forest?45:type==='WoodLand'?23:type==='Prairie'?5:type==='StoneField'||type==='RockyField'?7:type==='DryGrass'?3:0;
    const [cx,cy]=point(i);
    for(let k=0;k<count;k++){
@@ -170,6 +176,7 @@ function vegetation(){
 }
 
 function hydrology(){
+ const rand=streamFor(0x2e14c61d);
  const down=new Map(rivers.map(v=>[v[0],v[1]])), upstream=new Map(), loads=new Uint16Array(M);
  for(const [i,j] of down){
   if(!upstream.has(j))upstream.set(j,[]);upstream.get(j).push(i);
@@ -187,7 +194,7 @@ function hydrology(){
   if(Math.abs(fx-u)>S*1.8){fx=u;fy=v}
   const w=1.05+.36*Math.sqrt(loads[i]),k=loads[j]?1.05+.36*Math.sqrt(loads[j]):w*1.3;
   const cx=x+(u-px)*.18,cy=y+(v-py)*.18,bx=u-(fx-x)*.18,by=v-(fy-y)*.18;
-  const curve=(rand()-.5)*6;
+  const curve=(streamFor(0x6e51a912,i)()-.5)*6;
   for(let q=0;q<=54;q++){
    let t=q/54,o=1-t;
    const offset=Math.sin(t*Math.PI)*(Math.sin(t*Math.PI*2)*curve+noise(t*4.1,i)*1.65);

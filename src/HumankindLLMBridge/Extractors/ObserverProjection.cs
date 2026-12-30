@@ -1,0 +1,66 @@
+#nullable disable
+using System;
+using HumankindArena.Contracts;
+
+namespace HumankindLLMBridge
+{
+    // Only a newly built, complete world may set the full-map flag. This runs
+    // before RefreshGate on both construction paths. The eager path has not yet
+    // assigned LoadId or unified the seat clocks. TryComplete and Covers do that.
+    internal static class ObserverProjection
+    {
+        private static bool Sized(SpectatorGodViewDto view)
+        {
+            var header = view?.Overview;
+            if (!(header?.WorldWidth is int width) || !(header.WorldHeight is int height)) return false;
+            return width > 0 && height > 0 && (long)width * height == view.AllGodHexTiles?.Count;
+        }
+
+        internal static SpectatorGodViewDto Check(GameOverviewDto expected, SpectatorGodViewDto built, bool hexes)
+        {
+            if (expected == null || built == null || !ReferenceEquals(expected, built.Overview)) return null;
+            if (!hexes)
+                return !built.HexTilesIncluded && built.AllGodHexTiles?.Count == 0 ? built : null;
+            if (!Sized(built) || built.AllTerritories == null || built.AllCuriosities == null ||
+                built.DiagnosticsWarnings == null) return null;
+            foreach (var warning in built.DiagnosticsWarnings)
+                if (warning != null && warning.StartsWith("GodView.AllTerritories:", StringComparison.Ordinal))
+                    return null;
+            foreach (var region in built.AllTerritories)
+            {
+                if (region == null) return null;
+                if (region.ExploredResourceDeposits != null)
+                    foreach (var deposit in region.ExploredResourceDeposits)
+                        if (deposit == null) return null;
+            }
+
+            int width = expected.WorldWidth.Value;
+            var tiles = built.AllGodHexTiles;
+            bool[] seen = null;
+            for (int i = 0; i < tiles.Count; i++)
+            {
+                var tile = tiles[i];
+                if (tile == null || tile.VisibilityState != "GodOmniscient") return null;
+                int index = tile.TileIndex;
+                if (index < 0 || index >= tiles.Count || tile.Column != index % width || tile.Row != index / width)
+                    return null;
+                // Native extraction emits ascending rows. Only a permutation needs storage.
+                if (seen == null)
+                {
+                    if (index == i) continue;
+                    seen = new bool[tiles.Count];
+                    for (int prior = 0; prior < i; prior++) seen[prior] = true;
+                }
+                if (seen[index]) return null;
+                seen[index] = true;
+            }
+            built.HexTilesIncluded = true;
+            return built;
+        }
+
+        // Cache selection may fall back to a summary when no retained map exists.
+        // Published maps are immutable. Do not scan the world again on cache reads.
+        internal static bool CanServe(SpectatorGodViewDto current, bool hexes) =>
+            current?.Overview != null && (!hexes || current.HexTilesIncluded && Sized(current));
+    }
+}

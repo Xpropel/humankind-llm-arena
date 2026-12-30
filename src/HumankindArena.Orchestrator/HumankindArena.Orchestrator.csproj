@@ -12,6 +12,7 @@
     <Compile Include="../HumankindLLMBridge/ForeignArmyDesensitizer.cs" Link="PlayerScope/ForeignArmyDesensitizer.cs" />
     <Compile Include="../HumankindLLMBridge/Extractors/GrievanceIdentity.cs" Link="Tests/GrievanceIdentity.cs" />
     <Compile Include="../HumankindLLMBridge/Extractors/PlayerObservation.cs" Link="Tests/PlayerObservation.cs" />
+    <Compile Include="../HumankindLLMBridge/Extractors/ObserverProjection.cs" Link="Tests/ObserverProjection.cs" />
     <Compile Include="../HumankindLLMBridge/ManualWaitLabels.cs" Link="Tests/ManualWaitLabels.cs" />
     <Compile Include="../HumankindLLMBridge/Orders/DispatchWindow.cs" Link="Tests/DispatchWindow.cs" />
     <Compile Include="../HumankindLLMBridge/NativeFlags.cs" Link="PlayerScope/NativeFlags.cs" />

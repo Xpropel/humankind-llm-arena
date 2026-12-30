@@ -72,7 +72,7 @@ public sealed partial class LiveTelemetryService
                 turnsWithGodView = 0,
                 turnsWithoutGodView = 0,
                 seatsInspected = 0,
-                overallPassed = true,
+                seatsCompared = 0, overallPassed = false,
                 frameMismatchCount = 0,
                 yieldMismatchCount = 0,
                 fowViolationCount = 0,
@@ -87,7 +87,9 @@ public sealed partial class LiveTelemetryService
             .OrderBy(d => ParseTurnDirNumber(d.Name))
             .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
+        // Detect aliases before the tail limit can hide one spelling of a turn.
+        var repeatedTurns = turnDirs.GroupBy(d => ParseTurnDirNumber(d.Name)).Where(g => g.Count() > 1)
+            .Select(g => g.Key).ToHashSet();
         if (turnFilter.HasValue)
             turnDirs = turnDirs.Where(d => ParseTurnDirNumber(d.Name) == turnFilter.Value).ToList();
         else if (turnDirs.Count > maxTurns)
@@ -98,20 +100,21 @@ public sealed partial class LiveTelemetryService
         int totalFowViolations = 0;
         int turnsWithGodView = 0;
         int turnsWithoutGodView = 0;
-        int totalSeatsInspected = 0;
+        int totalSeatsInspected = 0, totalCompared = 0;
         var turnResults = new List<object>(turnDirs.Count);
 
         foreach (var td in turnDirs)
         {
             int dirTurn = ParseTurnDirNumber(td.Name);
-            var turnReport = InspectTurnParity(td, dirTurn, seatFilter,
+            var turnReport = InspectTurnParity(td, dirTurn, repeatedTurns.Contains(dirTurn), seatFilter,
                 out int tFrameErr, out int tYieldErr, out int tFowErr,
-                out bool hasGodView, out int turnSeatsInspected);
+                out bool hasGodView, out int turnSeatsInspected, out int compared);
             totalFrameMismatches += tFrameErr;
             totalYieldMismatches += tYieldErr;
             totalFowViolations += tFowErr;
             if (hasGodView) turnsWithGodView++; else turnsWithoutGodView++;
             totalSeatsInspected += turnSeatsInspected;
+            totalCompared += compared;
             turnResults.Add(turnReport);
         }
 
@@ -122,7 +125,8 @@ public sealed partial class LiveTelemetryService
             turnsWithGodView,
             turnsWithoutGodView,
             seatsInspected = totalSeatsInspected,
-            overallPassed = totalFrameMismatches == 0 && totalYieldMismatches == 0 && totalFowViolations == 0,
+            seatsCompared = totalCompared,
+            overallPassed = totalCompared > 0 && totalFrameMismatches == 0 && totalYieldMismatches == 0 && totalFowViolations == 0,
             frameMismatchCount = totalFrameMismatches,
             yieldMismatchCount = totalYieldMismatches,
             fowViolationCount = totalFowViolations,
@@ -138,19 +142,20 @@ public sealed partial class LiveTelemetryService
 
     private static object InspectTurnParity(
         DirectoryInfo turnDir,
-        int dirTurn,
+        int dirTurn, bool ambiguousTurn,
         int? seatFilter,
         out int frameMismatches,
         out int yieldMismatches,
         out int fowViolations,
         out bool hasGodView,
-        out int seatsInspected)
+        out int seatsInspected, out int seatsCompared)
     {
         frameMismatches = 0;
         yieldMismatches = 0;
         fowViolations = 0;
         hasGodView = false;
         seatsInspected = 0;
+        seatsCompared = 0;
 
         string summaryPath = Path.Combine(turnDir.FullName, "god_view_summary.json.gz");
         string fullHexPath = Path.Combine(turnDir.FullName, "god_view_full_hexes.json.gz");
@@ -158,13 +163,15 @@ public sealed partial class LiveTelemetryService
             : (IsSafeRegularFile(fullHexPath) ? fullHexPath : null);
         string? godSource = godPath != null ? Path.GetFileName(godPath) : null;
 
-        string godGameId = string.Empty;
-        string godLoadId = string.Empty;
-        int? godTurn = null;
-        int? godSandboxFrame = null;
-        int? godMajorCount = null;
         var godEmpires = new Dictionary<int, GodEmpireMetrics>();
         var turnIssues = new List<string>();
+        var opening = ParityClock.Opening(turnDir);
+        ParityClock? spectator = null;
+        if (ambiguousTurn)
+        {
+            turnIssues.Add("Ambiguous turn directory.");
+            frameMismatches++;
+        }
 
         if (godPath != null)
         {
@@ -178,18 +185,18 @@ public sealed partial class LiveTelemetryService
                 if (TryGetObj(doc.RootElement, "Overview", "overview", out var ov))
                 {
                     hasGodView = true;
-                    godGameId = ReadJsonString(ov, "GameId", "gameId");
-                    godLoadId = ReadJsonString(ov, "LoadId", "loadId");
-                    godTurn = ReadJsonInt(ov, "Turn", "turn");
-                    godSandboxFrame = ReadJsonInt(ov, "SandboxFrame", "sandboxFrame");
-                    godMajorCount = ReadJsonInt(ov, "NumberOfMajorEmpires", "numberOfMajorEmpires");
+                    spectator = ParityClock.Read(ov);
+                    if (!ParityClock.Unique(doc.RootElement) ||
+                        ((opening.Expected || spectator.HasTime) && !spectator.CompleteRoster(ov)))
+                        throw new InvalidDataException("Incomplete or ambiguous spectator identity.");
                     if (TryGetArr(ov, "MajorEmpires", "majorEmpires", out var majors))
                     {
                         foreach (var emp in majors.EnumerateArray())
                         {
                             if (emp.ValueKind != JsonValueKind.Object) continue;
-                            int? idx = ReadJsonInt(emp, "EmpireIndex", "empireIndex");
+                            int? idx = ParityClock.Index(emp);
                             if (!idx.HasValue || idx.Value is < 0 or >= 10) continue;
+                            if (godEmpires.ContainsKey(idx.Value)) throw new InvalidDataException("Ambiguous spectator seat.");
                             godEmpires[idx.Value] = new GodEmpireMetrics(
                                 ReadJsonNumberPreferExact(emp, "FameExact", "Fame"),
                                 ReadJsonNumberPreferExact(emp, "MoneyStockExact", "MoneyStock"),
@@ -223,7 +230,8 @@ public sealed partial class LiveTelemetryService
             .Where(x => x.Seat is >= 0 and < 10 && (!seatFilter.HasValue || x.Seat == seatFilter.Value))
             .OrderBy(x => x.Seat)
             .ToList();
-
+        var repeatedSeats = seatDirs.GroupBy(x => x.Seat).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        int? godTurn = spectator?.Turn, godSandboxFrame = spectator?.Frame;
         var seatReports = new List<object>(seatDirs.Count);
         foreach (var (sDir, seatIdx) in seatDirs)
         {
@@ -235,6 +243,8 @@ public sealed partial class LiveTelemetryService
             var sFowIssues = new List<string>();
             int? seatFrame = null;
             int? frameDelta = null;
+            string captureAlignment = hasGodView ? "UnverifiedClock" : "NoSpectator";
+            bool yieldCompared = false;
 
             try
             {
@@ -243,75 +253,45 @@ public sealed partial class LiveTelemetryService
                 var root = doc.RootElement;
 
                 // 1) Identity & Frame alignment
-                if (!TryGetObj(root, "Meta", "meta", out var meta))
+                if (repeatedSeats.Contains(seatIdx) || !ParityClock.Unique(root) ||
+                    !TryGetObj(root, "Meta", "meta", out var meta) || !ParityClock.Unique(meta))
                 {
-                    sFrameIssues.Add("Missing Meta section.");
+                    captureAlignment = "IdentityMismatch";
+                    sFrameIssues.Add("Missing or ambiguous player identity.");
                 }
                 else
                 {
-                    int? metaSeat = ReadJsonInt(meta, "EmpireIndex", "empireIndex");
-                    if (metaSeat != seatIdx)
+                    var seat = ParityClock.Read(meta);
+                    int? metaSeat = ParityClock.Index(meta);
+                    bool validSeat = metaSeat == seatIdx && (seat.Count == null || seatIdx < seat.Count.Value);
+                    if (!validSeat)
                         sFrameIssues.Add($"Meta.EmpireIndex mismatch: expected E{seatIdx}, got E{metaSeat?.ToString(CultureInfo.InvariantCulture) ?? "null"}.");
-                    string seatGame = ReadJsonString(meta, "GameId", "gameId");
-                    if (!string.IsNullOrEmpty(godGameId) && !string.Equals(seatGame, godGameId, StringComparison.Ordinal))
-                        sFrameIssues.Add("GameId mismatch vs GodView.");
-                    string seatLoad = ReadJsonString(meta, "LoadId", "loadId");
-                    if (!string.IsNullOrEmpty(godLoadId) && !string.Equals(seatLoad, godLoadId, StringComparison.Ordinal))
-                        sFrameIssues.Add("LoadId mismatch vs GodView.");
-                    int? seatTurn = ReadJsonInt(meta, "Turn", "turn");
-                    int expectedTurn = godTurn ?? dirTurn;
-                    if (seatTurn != expectedTurn)
-                        sFrameIssues.Add($"Turn mismatch: expected T{expectedTurn}, got T{seatTurn?.ToString(CultureInfo.InvariantCulture) ?? "null"}.");
-                    int? seatMajors = ReadJsonInt(meta, "NumberOfMajorEmpires", "numberOfMajorEmpires");
-                    if (godMajorCount.HasValue && seatMajors != godMajorCount.Value)
-                        sFrameIssues.Add($"NumberOfMajorEmpires mismatch: god={godMajorCount.Value}, seat={seatMajors?.ToString(CultureInfo.InvariantCulture) ?? "null"}.");
-                    seatFrame = ReadJsonInt(meta, "SandboxFrame", "sandboxFrame");
+                    if (spectator != null && seat.Game != spectator.Game) sFrameIssues.Add("GameId mismatch vs GodView.");
+                    if (spectator != null && seat.Load != spectator.Load) sFrameIssues.Add("LoadId mismatch vs GodView.");
+                    if (seat.Turn != (godTurn ?? dirTurn)) sFrameIssues.Add("Turn mismatch.");
+                    if (spectator?.Count is int count && seat.Count != count) sFrameIssues.Add("NumberOfMajorEmpires mismatch.");
+                    seatFrame = seat.Frame;
                     if (godSandboxFrame.HasValue && seatFrame.HasValue)
                     {
                         frameDelta = seatFrame.Value - godSandboxFrame.Value;
                         if (frameDelta.Value != 0)
                             sFrameIssues.Add($"SandboxFrame drift: god={godSandboxFrame.Value}, seat={seatFrame.Value}, delta={frameDelta.Value}.");
                     }
+                    if (spectator != null && turnIssues.Count == 0)
+                        captureAlignment = validSeat ? spectator.Alignment(seat, opening, dirTurn) : "IdentityMismatch";
                 }
 
-                // 2) Fame & Yield reconciliation
-                if (godEmpires.TryGetValue(seatIdx, out var ge))
-                {
-                    TryGetObj(root, "Meta", "meta", out var mObj);
-                    TryGetObj(root, "Economy", "economy", out var eco);
-                    TryGetObj(root, "EraAndCulture", "eraAndCulture", out var era);
-                    TryGetObj(root, "Military", "military", out var mil);
-
-                    CompareFloatMetric("Fame", ge.Fame, ReadJsonNumberPreferExact(mObj, "OwnFameExact", "OwnFame"), sYieldIssues);
-                    CompareFloatMetric("MoneyStock", ge.MoneyStock, ReadJsonNumberPreferExact(eco, "MoneyStockExact", "MoneyStock"), sYieldIssues);
-                    CompareFloatMetric("MoneyNet", ge.MoneyNet, ReadJsonNumberPreferExact(eco, "MoneyNetExact", "MoneyNet"), sYieldIssues);
-                    CompareFloatMetric("InfluenceStock", ge.InfluenceStock, ReadJsonNumberPreferExact(eco, "InfluenceStockExact", "InfluenceStock"), sYieldIssues);
-                    CompareFloatMetric("InfluenceNet", ge.InfluenceNet, ReadJsonNumberPreferExact(eco, "InfluenceNetExact", "InfluenceNet"), sYieldIssues);
-                    CompareFloatMetric("ResearchNet", ge.ResearchNet, ReadJsonNumberPreferExact(eco, "ResearchNetExact", "ResearchNet"), sYieldIssues);
-                    CompareFloatMetric("Stability", ge.Stability, ReadJsonNumber(eco, "Stability", "stability"), sYieldIssues);
-                    CompareIntMetric("EraIndex", ge.EraIndex, ReadJsonInt(era, "CurrentEraIndex", "currentEraIndex"), sYieldIssues);
-
-                    int? seatCityCount = null;
-                    if (TryGetArr(root, "Settlements", "settlements", out var settlements))
-                    {
-                        int c = 0;
-                        foreach (var st in settlements.EnumerateArray())
-                            if (st.ValueKind == JsonValueKind.Object &&
-                                string.Equals(ReadJsonString(st, "Status", "status"), "City", StringComparison.OrdinalIgnoreCase))
-                                c++;
-                        seatCityCount = c;
-                    }
-                    else if (TryGetObj(eco, "CityCounts", "cityCounts", out var cc))
-                        seatCityCount = ReadJsonInt(cc, "CityCount", "cityCount");
-                    else
-                        seatCityCount = ReadJsonInt(eco, "CityCountingTowardCap", "cityCountingTowardCap");
-                    CompareIntMetric("CityCount", ge.CityCount, seatCityCount, sYieldIssues);
-
-                    int? seatArmyCount = TryGetArr(mil, "OwnArmies", "ownArmies", out var ownArmiesArr)
-                        ? ownArmiesArr.GetArrayLength()
-                        : ReadJsonInt(mil, "OwnArmyCount", "ownArmyCount");
-                    CompareIntMetric("ArmyCount", ge.ArmyCount, seatArmyCount, sYieldIssues);
-                }
+                // A delayed spectator sample remains useful for display. Only a bound
+                // reading can establish an exact comparison against the player.
+                bool legacy = captureAlignment == "LegacyFrameOnly";
+                if (hasGodView && !legacy && captureAlignment != "ExactCapture" && sFrameIssues.Count == 0)
+                    sFrameIssues.Add($"Separate spectator observation ({captureAlignment}).");
+                if ((legacy || captureAlignment == "ExactCapture" && sFrameIssues.Count == 0) &&
+                    godEmpires.TryGetValue(seatIdx, out var ge))
+                    yieldCompared = CompareSeatMetrics(root, ge, sYieldIssues);
+                if (hasGodView && !yieldCompared && sFrameIssues.Count == 0)
+                    sFrameIssues.Add("No comparable seat metrics.");
+                if (yieldCompared) seatsCompared++;
 
                 // 3) FoW & Seat-Isolation checks
                 InspectSeatIsolation(root, seatIdx, sFowIssues);
@@ -330,7 +310,8 @@ public sealed partial class LiveTelemetryService
                 empireIndex = seatIdx,
                 seatSandboxFrame = seatFrame,
                 frameDelta,
-                passed = sFrameIssues.Count == 0 && sYieldIssues.Count == 0 && sFowIssues.Count == 0,
+                captureAlignment, yieldCompared,
+                passed = yieldCompared && sFrameIssues.Count == 0 && sYieldIssues.Count == 0 && sFowIssues.Count == 0,
                 frameIssues = sFrameIssues,
                 yieldMismatches = sYieldIssues,
                 fowViolations = sFowIssues
@@ -345,7 +326,7 @@ public sealed partial class LiveTelemetryService
             turnDir = turnDir.Name,
             godSource,
             godSandboxFrame,
-            passed = frameMismatches == 0 && yieldMismatches == 0 && fowViolations == 0,
+            seatsCompared, passed = seatsCompared > 0 && frameMismatches == 0 && yieldMismatches == 0 && fowViolations == 0,
             frameMismatchCount = frameMismatches,
             yieldMismatchCount = yieldMismatches,
             fowViolationCount = fowViolations,
@@ -491,19 +472,21 @@ public sealed partial class LiveTelemetryService
         }
     }
 
-    private static void CompareFloatMetric(string metric, double? godVal, double? seatVal, List<object> mismatches)
+    private static bool CompareFloatMetric(string metric, double? godVal, double? seatVal, List<object> mismatches)
     {
-        if (!godVal.HasValue || !seatVal.HasValue) return;
+        if (!godVal.HasValue || !seatVal.HasValue) return false;
         double delta = Math.Abs(seatVal.Value - godVal.Value);
         if (delta > ParityFloatTolerance)
             mismatches.Add(new { metric, godValue = Math.Round(godVal.Value, 4), seatValue = Math.Round(seatVal.Value, 4), delta = Math.Round(seatVal.Value - godVal.Value, 4) });
+        return true;
     }
 
-    private static void CompareIntMetric(string metric, int? godVal, int? seatVal, List<object> mismatches)
+    private static bool CompareIntMetric(string metric, int? godVal, int? seatVal, List<object> mismatches)
     {
-        if (!godVal.HasValue || !seatVal.HasValue) return;
+        if (!godVal.HasValue || !seatVal.HasValue) return false;
         if (godVal.Value != seatVal.Value)
             mismatches.Add(new { metric, godValue = godVal.Value, seatValue = seatVal.Value, delta = seatVal.Value - godVal.Value });
+        return true;
     }
 
     private static int ParseEmpireDirNumber(string name) =>

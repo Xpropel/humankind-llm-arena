@@ -229,7 +229,7 @@ internal static class Round18FairnessGiftsPlatform20Tests
             Assert(bilateralCode.Contains("(choice!=DiplomaticAction.AcceptGift || GiftBinding.HasContents(offer))", StringComparison.Ordinal),
                 "BilateralOrders must block AcceptGift on an emptied posted gift while permitting RefuseGift.");
 
-            var v = BuildBaseView(me: 1, peer: 2, turn: 60, frame: 200);
+            var v = R294GiftReplyFixture.Observed(BuildBaseView(me: 1, peer: 2, turn: 60, frame: 200));
             var rel = v.Diplomacy.MajorRelations[0];
             // Even if stale AvailableActions momentarily marks AcceptGift available, our guard must block AcceptGift and allow RefuseGift.
             rel.AvailableActions = new List<DiplomaticActionOptionDto>
@@ -295,18 +295,16 @@ internal static class Round18FairnessGiftsPlatform20Tests
                    refuseCmd.Parameters.GetValueOrDefault("review") == receipt,
                 $"DiplomacyTranslator must allow RefuseGift on an emptied posted gift: err={refuseErr}");
 
-            // State-diff verification: RefuseGift verifies Applied when cleared, AcceptGift fails closed.
-            var after = BuildBaseView(me: 1, peer: 2, turn: 60, frame: 201);
-            var validOrderResult = new GameActionResultDto { Succeeded = true, OrderResponse = "Valid", OrderType = "OrderDiplomaticAction" };
-            var (refuseOutcome, _) = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, refuseCmd!, validOrderResult, v, after);
+            // Keep both replies fully bound so the empty content decides the forced acceptance.
+            static EmpireCompleteHumanView Cleared() => R294GiftReplyFixture.Observed(BuildBaseView(me: 1, peer: 2, turn: 60, frame: 201));
+            R294GiftReplyFixture.RequireEvidence(refuseCmd!, v, Cleared);
+            var (refuseOutcome, _) = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
+                1, refuseCmd!, R294GiftReplyFixture.Ticket(refuseCmd!), v, Cleared());
             Assert(refuseOutcome == OrderOutcomeKind.Applied, $"RefuseGift on emptied gift must verify Applied, got {refuseOutcome}.");
-
-            var forcedAcceptCmd = new GameActionCommandDto
-            {
-                ActionType = "configure_gift",
-                Parameters = new Dictionary<string, string> { ["op"] = "accept", ["otherEmpireIndex"] = "2", ["review"] = receipt }
-            };
-            var (acceptOutcome, _) = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, forcedAcceptCmd, validOrderResult, v, after);
+            var forcedAcceptCmd = new GameActionCommandDto { ActionId = "a1", ActionType = "configure_gift",
+                Parameters = new() { ["op"] = "accept", ["otherEmpireIndex"] = "2", ["review"] = receipt } };
+            var (acceptOutcome, _) = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(
+                1, forcedAcceptCmd, R294GiftReplyFixture.Ticket(forcedAcceptCmd), v, Cleared());
             Assert(acceptOutcome == OrderOutcomeKind.PendingOrUnverified,
                 $"AcceptGift on emptied gift must never verify Applied, got {acceptOutcome}.");
         });

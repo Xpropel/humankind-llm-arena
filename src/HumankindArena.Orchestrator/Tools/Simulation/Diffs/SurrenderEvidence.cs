@@ -99,6 +99,17 @@ public sealed partial class SimulationOrderToolHandler
                 .Select(x=>(x.DemandIndex,x.IncomingReference,x.DemandGainType,x.GrievanceType,x.IsObsolete,x.MoneyGainedForObsolescence,x.WarCostPerGrievance,x.WarCostPerGrievanceExact,x.ClaimCreated,x.NumberOfGrievances,x.CurrentStatus,x.CurrentValidity,x.MoneyPerGrievance,x.MoneyPerGrievanceExact,x.MoneyAmount,x.TargetTerritoryIndex,x.TargetGainParamName,x.ConversionGain,x.ConversionGainExact))))
             return (OrderOutcomeKind.Applied,$"Your {(q.Force?"winner-side":"voluntary")} surrender proposal was sent to E{peer}. Await their decision. War continues until settlement.");
         bool selectedGone=!after.Diplomacy.SurrenderPropositions.Any(p=>SurrenderBinding.SameOffer(p,draft));
+        if (q.Op=="cancel" && draft.EditorSlot=="CurrentSurrenderToOtherProposition" &&
+            ActionAvailabilityEvaluator.SupportsBridgeVersion(before,0,6,20) &&
+            before.Diplomacy.SurrenderPropositions.Any(x=>x.EditorSlot=="ForcedOtherToSurrenderProposition" &&
+                x.WinnerEmpireIndex==me && x.LoserEmpireIndex==peer))
+        {
+            if (!selectedGone || !TransferredDraftFocus(cmd,ticket,before,after,old,now,draft,peer))
+                return (OrderOutcomeKind.PendingOrUnverified,$"Cancellation with E{peer} unconfirmed. "+
+                    "Check the current drafts and active editor. Do not repeat the cancellation automatically.");
+            return (OrderOutcomeKind.Applied,$"Your unsent voluntary draft with E{peer} was canceled. "+
+                "The existing forced draft now receives edits. War continues. Check the available controls.");
+        }
         if (q.Op is "cancel" or "refuse" && selectedGone && now.IsAtWar==true && (next==null ||
             scoped && SurrenderBinding.IsDraft(next)!=SurrenderBinding.IsDraft(draft)))
         {

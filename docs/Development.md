@@ -71,6 +71,24 @@ An HTTP success can still return an unreadable turn barrier. During an ordinary 
 
 When a seat disappears during release, check both life readings, the original decision, the preceding native order and the absence of a new dispatch. The release diagnostic records the correlation separately. Preserve its source journal for independent review. An existing ticket keeps its original outcome.
 
+## Match observations by time
+
+A player opening and a spectator map can describe different moments of the same turn. Check the world, load, turn, seat list, frame, and UTC timestamp before comparing income or visibility. A map marked `LaterSameFrame` or `LaterSameTurn` can be drawn with its own timestamp. Keep the player's opening and its visibility boundaries intact. Only `ExactCapture` establishes a matching observation. Older archives without timestamps retain their `LegacyFrameOnly` diagnostics.
+
+Check `seatsCompared` and each seat's `yieldCompared` alongside the mismatch counts. A seat with no common measurements contributes no comparison. The inspector still checks that seat for information hidden by fog of war.
+
+## Verify a reply
+
+A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.
+
+- For a movement attack at the end of a battle round, match the selected approach, the native hit, the unit's action count, and the change in the visible target's health. The unit's earlier tactical sight can establish its own position. It grants no new permission to inspect terrain or issue orders.
+- A gift can disappear when contact with the sender is lost. Modern replies require the same living contact in both observations. An unrelated increase in treasury cannot establish the sender's identity.
+- On a remembered settlement site, a combined movement and settlement request can submit a real order. If the game cannot confirm the selection, keep the target and turn limit in the short refusal. Recheck the army before another decision.
+
+## Inspect queue differences
+
+The transfer report keeps each original mismatch and the original exit status. `QueueConflictReview` counts observations by category and also shows repeated rows, distinct views, and distinct seat revisions. A verified shared project can expose local and total investment at different levels. A shorter technology projection requires a checked prefix, complete catalog, and matching department and player queues. Leave insufficient evidence unresolved. These diagnostics grant no execution credit.
+
 ## Model configuration and test coverage
 
 The [sample profiles](../scripts/profiles) document the parameter structure, including a [four-seat example](../scripts/profiles/xs-deepseek-1214.example.json). They contain no user credentials. The reserved host `relay.example.invalid` cannot serve live requests. A separate runtime environment manages real endpoints, model permissions and credentials.

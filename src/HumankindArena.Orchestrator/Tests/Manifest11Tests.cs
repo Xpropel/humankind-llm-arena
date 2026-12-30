@@ -7,6 +7,8 @@ public static partial class ArchitectureUnitTests
 {
     private static void Manifest11Tests(Action<string,Action> run)
     {
+        MapArchive294Tests(run);
+        RunParityObservation294Tests(run);
         static void WithFiles(Action<string,string> f)
         {
             var root=Directory.CreateTempSubdirectory("manifest-test-");

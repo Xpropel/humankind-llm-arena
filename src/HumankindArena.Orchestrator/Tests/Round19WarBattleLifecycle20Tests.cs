@@ -7,7 +7,7 @@ using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator;
 
-internal static class Round19WarBattleLifecycle20Tests
+internal static partial class Round19WarBattleLifecycle20Tests
 {
     private static void Assert(bool condition, string message)
     {
@@ -322,7 +322,7 @@ internal static class Round19WarBattleLifecycle20Tests
                    ArenaMatchRunner.ShouldPollTurnAdvanceViews("SandboxState_TurnBegin", false, 3),
                 "WaitForTurnAdvance must poll every cycle (1000ms) during TurnFinish/hadActiveBattles and every 3rd cycle when idle.");
         });
-
+        RunBattleReceipt294Tests(run);
         run("R19-3 (P0-3 Paths 1-3): Move flag capture, closing-blow retaliation self-kill, and fort:* wall breach (zero false positives)", () =>
         {
             // Path 1: Flag capture via move_unit

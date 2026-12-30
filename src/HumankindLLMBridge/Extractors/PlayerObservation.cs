@@ -7,6 +7,38 @@ using HumankindArena.Contracts;
 
 namespace HumankindLLMBridge
 {
+    // A synchronization pass can replace the battle data without advancing the frame.
+    internal readonly struct ObserverClock
+    {
+        private readonly object game, world, battle;
+        private readonly int? turn, frame, live;
+        private readonly long pass, epoch;
+        internal ObserverClock(object game, object world, object battle, int? turn, int? frame, long pass, long epoch, int? live)
+        {
+            this.live=live; this.game=game; this.world=world; this.battle=battle;
+            this.turn=turn; this.frame=frame; this.pass=pass; this.epoch=epoch;
+        }
+        internal bool SameSample(ObserverClock now) =>
+            game!=null && world!=null && turn>=0 && frame>=0 && turn==now.turn && frame==now.frame &&
+            live==now.live && pass==now.pass && epoch==now.epoch && ReferenceEquals(game,now.game) &&
+            ReferenceEquals(world,now.world) && ReferenceEquals(battle,now.battle);
+
+        internal bool Covers(GameOverviewDto header, Dictionary<int,EmpireCompleteHumanView> seats)
+        {
+            if (header?.MajorEmpires==null || !header.IsInGame || seats==null || seats.Count==0 || header.Turn!=turn ||
+                header.CapturedAtUtc==default || header.SandboxFrame!=frame || header.MajorEmpires.Count!=seats.Count) return false;
+            var seen = new HashSet<int>();
+            foreach (var row in header.MajorEmpires)
+                if (row==null || !seen.Add(row.EmpireIndex) || !seats.TryGetValue(row.EmpireIndex,out var view) || view?.Meta==null ||
+                    view.Meta.EmpireIndex!=row.EmpireIndex || view.Meta.GameId!=header.GameId ||
+                    view.Meta.LoadId!=header.LoadId || view.Meta.Turn!=turn || view.Meta.SandboxFrame!=frame ||
+                    view.Meta.CapturedAtUtc!=header.CapturedAtUtc) return false;
+            return true;
+        }
+        internal static SpectatorGodViewDto Cached(bool hexes, SpectatorGodViewDto latest, SpectatorGodViewDto full) =>
+            hexes && latest?.HexTilesIncluded==false && full?.HexTilesIncluded==true && !string.IsNullOrEmpty(latest.Overview?.LoadId) &&
+            latest.Overview.LoadId==full.Overview?.LoadId && latest.Overview.GameId==full.Overview.GameId ? full : latest;
+    }
     // Immutable references from the last accepted capture, for the simulation
     // thread's participant recheck only. No request or API can read this index.
     // An order invalidates the HTTP cache before a new capture is available.
@@ -17,14 +49,12 @@ namespace HumankindLLMBridge
         {
             internal readonly int Frame;
             internal readonly EmpireCompleteHumanView View;
-
             internal SeatEntry(int frame,EmpireCompleteHumanView view)
             {
                 Frame=frame;
                 View=view;
             }
         }
-
         private readonly HumankindArena.PlayerScope.MatchSnapshotLifetime owner;
         private readonly Dictionary<int,SeatEntry> seats;
         private readonly int turn;
@@ -41,7 +71,6 @@ namespace HumankindLLMBridge
                     seats[kv.Key]=new SeatEntry(frame,kv.Value);
             }
         }
-
         private BattleWaitPublication(HumankindArena.PlayerScope.MatchSnapshotLifetime scope,
             int turn,Dictionary<int,SeatEntry> copiedSeats)
         {

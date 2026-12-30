@@ -30,7 +30,7 @@ internal static partial class LiveFormationPanel
             lands.Where(x=>x?.TerritoryIndex==army.TerritoryIndex).Take(2).ToArray() is not [{Claimed:true}])return "";
         return $" | Check from claimed Terr#{army.TerritoryIndex} at ({army.Column},{army.Row}). "+
             "This flag can appear even with an unclaimed neighbor. No other site was tested. "+
-            "Review map_atlas(scope=\"frontiers\") and map_hex. A different visible site needs a separate check with mode=move and maxTurns.";
+            "Review map_atlas(scope=\"frontiers\") and map_hex. Use mode=move with maxTurns only to order movement and founding.";
     }
 
     internal static string SitePrice(CampPlacementPriceDto price)

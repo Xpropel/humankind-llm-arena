@@ -96,6 +96,7 @@ const exact = new Set([
   'tools/Observer/atlas/landscape.cjs',
   'tools/Observer/atlas/observer.cjs',
   'tools/Observer/atlas/atlas-check.cjs',
+  'tools/Observer/atlas/atlas-state-check.cjs',
   'tools/NativeArenaCli/build_mac.sh', 'tools/NativeArenaCli/build_win.ps1',
   'tools/NativeArenaCli/README.md', 'tools/PlayerDataAudit/native_route_sources.json',
   'tools/PlayerDataAudit/baseline-0618.csv'

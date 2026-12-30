@@ -279,7 +279,7 @@ namespace HumankindLLMBridge
                             }
                         }
                         _cachedFullViews[empireIndex] = built;
-                        _cachedGodView = null;
+                        if (_cachedOverviewStale) DropObserverSourceLocked();
                         _hasPublishedInScope = true;
                         _lastKnownTurn = turn;
                         _lastKnownFrame = frame;
@@ -458,7 +458,7 @@ namespace HumankindLLMBridge
                                 }
                             }
                             _cachedFullViews[empireIndex] = observation;
-                            _cachedGodView = null;
+                            if (_cachedOverviewStale) DropObserverSourceLocked();
                             _hasPublishedInScope = true;
                             _lastKnownTurn = turn;
                             _lastKnownFrame = frame;
@@ -497,27 +497,38 @@ namespace HumankindLLMBridge
             throw new SnapshotUnavailableException();
         }
 
-        // Lazy on-demand GodView builder: builds & caches _cachedGodView only when requested,
-        // and never downgrades HexTilesIncluded from true to false.
+        private static SpectatorGodViewDto BuildObserverProjection(GameOverviewDto overview,
+            Dictionary<int, EmpireCompleteHumanView> views, bool includeHexes)
+        {
+            var built = CompleteHumanStateExtractor.BuildGodView(overview, views, includeHexes);
+            return ObserverProjection.Check(overview, built, includeHexes);
+        }
+
+        private static SpectatorGodViewDto PublishGodViewLocked(ObserverSource source, SpectatorGodViewDto built)
+        {
+            if (!ReferenceEquals(built?.Overview, source.Header)) return null;
+            if (_cachedGodView == null || !_cachedGodView.HexTilesIncluded || built.HexTilesIncluded)
+            {
+                _cachedGodView = built;
+                _lastObserverGodView = built;
+                if (built.HexTilesIncluded) _lastFullObserverGodView = built;
+            }
+            return _cachedGodView;
+        }
+
+        // Take the API mutex only for a missing projection. A newer publication owns
+        // its own clock, even at the same turn and frame.
         private static SpectatorGodViewDto BuildGodViewOnDemand(MatchSnapshotLifetime scope, bool includeHexes)
         {
-            GameOverviewDto overview;
-            Dictionary<int, EmpireCompleteHumanView> views;
+            ObserverSource source;
             lock (RefreshGate)
             {
-                if (ObserveLocked() != scope || scope.Closed || _cachedOverview == null || _cachedFullViews == null)
-                    return null;
-                if (_cachedGodView?.Overview != null && (!includeHexes || _cachedGodView.HexTilesIncluded))
-                    return _cachedGodView;
-                overview = _cachedOverview;
-                views = new Dictionary<int, EmpireCompleteHumanView>(_cachedFullViews.Count);
-                foreach (var kv in _cachedFullViews)
-                {
-                    if (kv.Value?.View != null)
-                        views[kv.Key] = kv.Value.View;
-                }
+                source = _observerSource;
+                if (ObserveLocked() != scope || !CurrentObserverLocked(scope, source))
+                    throw new SnapshotUnavailableException();
+                if (HasGodViewLocked(includeHexes)) return _cachedGodView;
             }
-            if (views.Count == 0) return null;
+            if (!source.Clock.Covers(source.Header, source.Seats)) throw new SnapshotUnavailableException();
 
             var elapsed = Stopwatch.StartNew();
             int attempts = 0;
@@ -525,11 +536,9 @@ namespace HumankindLLMBridge
             {
                 lock (RefreshGate)
                 {
-                    if (ObserveLocked() != scope || scope.Closed)
+                    if (ObserveLocked() != scope || !CurrentObserverLocked(scope, source))
                         throw new SnapshotUnavailableException();
-                    if (_cachedGodView?.Overview != null && ReferenceEquals(_cachedOverview, overview) &&
-                        (!includeHexes || _cachedGodView.HexTilesIncluded))
-                        return _cachedGodView;
+                    if (HasGodViewLocked(includeHexes)) return _cachedGodView;
                 }
 
                 object mutex = SandboxAccess.GetAiApiMutex();
@@ -559,50 +568,34 @@ namespace HumankindLLMBridge
                     if (!ReferenceEquals(mutex, SandboxAccess.GetAiApiMutex()))
                         throw new SnapshotUnavailableException();
 
-                    var gameSnap = AISnapshots.Game;
-                    var worldSnap = AISnapshots.World;
-                    if (gameSnap == null || worldSnap == null)
-                        throw new SnapshotUnavailableException();
+                    lock (RefreshGate)
+                    {
+                        if (ObserveLocked() != scope || !CurrentObserverLocked(scope, source))
+                            throw new SnapshotUnavailableException();
+                        if (HasGodViewLocked(includeHexes)) return _cachedGodView;
+                    }
 
                     var previous = _extracting;
                     _extracting = scope;
                     SpectatorGodViewDto built;
                     try
                     {
-                        built = CompleteHumanStateExtractor.BuildGodView(overview, views, includeHexes);
-                        if (built != null)
-                            built.HexTilesIncluded = built.AllGodHexTiles != null && built.AllGodHexTiles.Count > 0;
+                        built = BuildObserverProjection(source.Header, source.Seats, includeHexes);
                     }
                     finally
                     {
                         _extracting = previous;
                     }
 
-                    if (built?.Overview == null)
-                        return null;
-
+                    if (!ReferenceEquals(mutex, SandboxAccess.GetAiApiMutex()) ||
+                        !source.Clock.Covers(source.Header, source.Seats))
+                        throw new SnapshotUnavailableException();
                     lock (RefreshGate)
                     {
-                        if (ObserveLocked() != scope || scope.Closed)
+                        if (ObserveLocked() != scope || !CurrentObserverLocked(scope, source))
                             throw new SnapshotUnavailableException();
-                        if (ReferenceEquals(_cachedOverview, overview))
-                        {
-                            // Never downgrade an existing full-hex cached GodView to HexTilesIncluded == false.
-                            if (_cachedGodView == null || !_cachedGodView.HexTilesIncluded || built.HexTilesIncluded)
-                            {
-                                _cachedGodView = built;
-                                _lastObserverGodView = built;
-                            }
-                            return _cachedGodView;
-                        }
-                        if (_lastObserverGodView == null ||
-                            (ReferenceEquals(_lastObserverOverview, overview) &&
-                             (!_lastObserverGodView.HexTilesIncluded || built.HexTilesIncluded)))
-                        {
-                            _lastObserverGodView = built;
-                        }
+                        return PublishGodViewLocked(source, built);
                     }
-                    return built;
                 }
                 catch (SnapshotUnavailableException)
                 {
@@ -630,6 +623,7 @@ namespace HumankindLLMBridge
             RenderConfigDto render,
             SessionStatusDto session)
         {
+            if (!ObserverProjection.CanServe(current, includeHexes)) return null;
             return new SpectatorGodViewDto
             {
                 Overview = ResponseOverview(current.Overview, spectator, render, session),
@@ -677,7 +671,7 @@ namespace HumankindLLMBridge
             lock (RefreshGate)
             {
                 var scope = ObserveLocked(out shouldResetCaches);
-                if (scope != null) current = _cachedGodView ?? _lastObserverGodView;
+                if (scope != null) current = ObserverCacheLocked(includeHexes);
             }
             FlushDeferredSessionResetsIfUnlocked(shouldResetCaches);
             if (current?.Overview == null) return null;
