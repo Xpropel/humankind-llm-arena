@@ -489,7 +489,12 @@ public sealed partial class SimulationOrderToolHandler
         if (domainResult.HasValue)
         {
             if (domainResult.Value.VerifiedOk)
-                return (OrderOutcomeKind.Applied, domainResult.Value.Feedback);
+            {
+                var feedback=domainResult.Value.Feedback;
+                if(act=="toggle_auto_explore")
+                    feedback+=ExistingExploreRoute(empireIndex,cmd,bridgeRes,before,after,feedback);
+                return (OrderOutcomeKind.Applied,feedback);
+            }
             // A covered action was actively state-diffed and did not mutate as expected: that is a definitive
             // in-turn failure — UNLESS the bridge timed out, in which case the order may still land later.
             if (isTimeout)

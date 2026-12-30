@@ -41,6 +41,13 @@ internal static class FoundingMovement
 
     // A pair of own observations is not a sampled path. Never reconstruct intermediate cells.
     internal static string MoveOrderLine(EmpireCompleteHumanView before,EmpireCompleteHumanView after,ulong id,int target)
+        => ReadMovePair(before,after,id,target,false);
+
+    // Only WithMovePair after a bound AutoExplore transition. Never used to carry a route into history.
+    internal static string ManualTransitLine(EmpireCompleteHumanView before,EmpireCompleteHumanView after,ulong id,int target)
+        => ReadMovePair(before,after,id,target,true);
+
+    private static string ReadMovePair(EmpireCompleteHumanView before,EmpireCompleteHumanView after,ulong id,int target,bool fromExplore)
     {
         if(before?.Meta is not {} a || after?.Meta is not {} b || !PlayerViewBoundary.SameFrameScope(before,after) ||
             a.WorldSeed.HasValue || b.WorldSeed.HasValue || !a.IsAlive || !b.IsAlive || a.EmpireGuid==0 || a.EmpireGuid!=b.EmpireGuid ||
@@ -50,13 +57,15 @@ internal static class FoundingMovement
             b.CapturedAtUtc<=a.CapturedAtUtc || b.SandboxFrame<=a.SandboxFrame ||
             a.WorldWidth<=0 || a.WorldHeight<=0 || target<0 || target>=(long)a.WorldWidth*a.WorldHeight ||
             FieldIdentity.Army(before,id) is not {} first || FieldIdentity.Army(after,id) is not {} last ||
-            first.TileIndex==target || first.IsAutoExplore!=false || last.IsAutoExplore!=false ||
+            first.TileIndex==target || first.IsAutoExplore!=fromExplore || last.IsAutoExplore!=false ||
             first.OwnCondition is not {HasGoToAction:bool prior,IsLockedByBattle:false} ||
             last.OwnCondition is not {HasGoToAction:bool active,IsLockedByBattle:false,CanFurtherGoToAction:bool next} ||
             prior!=first.GoToDestinationTileIndex.HasValue ||
             !RouteDisclosure.CurrentCell(before,first.TileIndex) || !RouteDisclosure.CurrentCell(after,last.TileIndex) ||
             Read(before,id,first.TileIndex) is not {} x || Read(after,id,last.TileIndex) is not {} y ||
             !x.Units.SequenceEqual(y.Units))return "";
+        if(fromExplore && (prior || first.GoToDestinationTurn!=null || first.OwnCondition.CanFurtherGoToAction!=false ||
+            !active || next || first.TileIndex==last.TileIndex || last.GoToDestinationTurn is not (>=0 and <int.MaxValue)))return "";
         int width=a.WorldWidth;int? old=first.GoToDestinationTileIndex;
         if(old is int cell && (cell<0 || cell>=(long)width*a.WorldHeight || cell==first.TileIndex))return "";
         // Only in-transit moves and arrivals replacing a different observed target.

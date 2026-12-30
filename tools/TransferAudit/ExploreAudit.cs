@@ -76,7 +76,8 @@ internal sealed partial class Trial
         CheckValue("GameEffect",w.T,w.Seat,w.Round,w.Frame,"ExplorerStateChange","bound",shown?"bound":"",
             shown?null:"UnboundArmyOrReceipt");
         if(!shown || pair is not {} x)return;
-        bool message=ExploreBody(x.Before,x.After,true)==w.Body || ExploreBody(x.Before,x.After,false)==w.Body;
+        bool message=ExploreBody(x.Before,x.After,true)==w.Body || ExploreBody(x.Before,x.After,false)==w.Body ||
+            ExploreRouteReceipt(w,tool,x.Before,x.After);
         CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,"ExplorerSettingAndLocation","exact",message?"exact":"",w.Delivery);
     }
     static TargetAssessment ExploreTarget(ActionWitness w,SimulationWitness a,SimulationWitness b,Check[] proof)

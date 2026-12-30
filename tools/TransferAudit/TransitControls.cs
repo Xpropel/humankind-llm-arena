@@ -135,6 +135,7 @@ internal sealed partial class Trial
   var observed=new Outcome(8,1,4,41,0,"move_army","move_army",25,"Match","InTransit","Match","FullBody",true,2,4,1,20,before,after);
   TransitDelayControls(check,w,command,tool,facts,link,echo!,a,b,observed);
   MoveWire280Controls(check,edit);
+  ManualMoveControls(check,edit);
   MoveSegmentControls280(check,edit);
   RetreatingRouteControls(check,edit,w,command,tool,facts);
   trial.directTargets.Add((observed,result));

@@ -8,7 +8,8 @@ internal sealed partial class Trial
     // An order summary reports two own observations. It never creates a March
     // sample, a native proof, a travelled path, or an arrival at an active goal.
     sealed record MovePairFact(string Text,string Id,bool Active,string OldLabel,string At,string Goal);
-    static MovePairFact? ReadMovePair(ActionWitness w)
+    static MovePairFact? ReadMovePair(ActionWitness w)=>ReadMovePairValues(w,false);
+    static MovePairFact? ReadMovePairValues(ActionWitness w,bool autoAtInput)
     {
         var a=w.Before.P("Meta");var b=w.After.P("Meta");int width=a.I("WorldWidth"),height=a.I("WorldHeight");
         string id=w.Parameters.S("armyGuid");var native=w.Primary;
@@ -27,13 +28,13 @@ internal sealed partial class Trial
             view.P("Map").List("ExploredHexTiles").All(h=>h.Known()) &&
             view.P("Map").List("ExploredHexTiles").Where(h=>h.I("TileIndex")==tile).Take(2).ToArray() is [var x] &&
             x.S("VisibilityState")=="LiveVisible" && x.I("Column")==tile%width && x.I("Row")==tile/width;
-        (J Army,string Mp,string[] Units)? Endpoint(J v){
+        (J Army,string Mp,string[] Units)? Endpoint(J v,bool automatic){
             var m=v.P("Meta");var all=v.P("Military").List("OwnArmies").ToArray();
             if(!m.B("IsAlive") || m.P("WorldSeed").Known() || m.I("EmpireIndex")!=w.Seat || m.I("Turn")!=w.T ||
                 m.I("WorldWidth")!=width || m.I("WorldHeight")!=height || !HasRows(v,"UnavailableSections") ||
                 v.List("UnavailableSections").Any() || all.Where(x=>x.P("ArmyGuid").Value()==id).ToArray() is not [var own] ||
                 !KnownPosition(ArmyMark(own),width,height,w.Seat) || !Cell(v,own.I("TileIndex")) ||
-                own.P("IsAutoExplore").ValueKind!=JsonValueKind.False || !own.P("OwnCondition").B("OwnRosterVerified") ||
+                own.P("IsAutoExplore").ValueKind!=(automatic?JsonValueKind.True:JsonValueKind.False) || !own.P("OwnCondition").B("OwnRosterVerified") ||
                 own.At("OwnCondition.IsLockedByBattle").ValueKind!=JsonValueKind.False ||
                 !IsReadyFlag(own.P("OwnCondition"),"HasGoToAction") || own.P("MovementSpeed").D() is not decimal speed ||
                 speed<=0 || speed>int.MaxValue || !HasRows(own,"Units"))return null;
@@ -52,7 +53,7 @@ internal sealed partial class Trial
             string Plain(decimal n)=>n.ToString("0.############################",CultureInfo.InvariantCulture);
             return (own,Plain(min*speed)+"/"+Plain(speed),ids);
         }
-        if(Endpoint(w.Before) is not {} first || Endpoint(w.After) is not {} last ||
+        if(Endpoint(w.Before,autoAtInput) is not {} first || Endpoint(w.After,false) is not {} last ||
             !first.Units.SequenceEqual(last.Units))return null;
         var from=first.Army;var to=last.Army;
         int pos=from.I("TileIndex"),end=to.I("TileIndex"),old=from.I("GoToDestinationTileIndex");
@@ -133,10 +134,11 @@ internal sealed partial class Trial
     {
         bool declared=tool.At("Delivery.MovePairVersion").ValueKind!=JsonValueKind.Undefined;
         bool line=w.Body.Contains("Own order ",StringComparison.Ordinal);
-        if(!declared && !line)return;
-        var fact=ReadMovePair(w);
-        if(fact==null && !line && tool.P("Delivery").I("MovePairVersion")==1)return;
-        bool ok=fact!=null && MovePairReceipt(w,tool,fact);
+        bool manual=ManualMoveClaim(w);
+        if(!declared && !line && !manual)return;
+        var fact=manual?ReadMovePairValues(w,true):ReadMovePair(w);
+        if(fact==null && !line && !manual && tool.P("Delivery").I("MovePairVersion")==1)return;
+        bool ok=fact!=null && MovePairReceipt(w,tool,fact) && (!manual || ManualMoveBound(w,tool,fact));
         CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,"move_army.OwnOrderPair","verified",ok?"verified":"different",w.Delivery);
     }
 }

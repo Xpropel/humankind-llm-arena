@@ -22,6 +22,7 @@ public static partial class ArchitectureUnitTests
             Parameters=new(){{"armyGuid","33"},{"enabled",value?"true":"false"}}};
         static GameActionResultDto Ticket()=>new(){ActionId="turn",ActionType="toggle_auto_explore",
             OrderType="OrderToggleAutoExplore",OrderResponse="Valid",PostOrderResponse="Valid",Succeeded=true,PostOrderResponseValue=1};
+        RunExploreRoute287(Run,View,Command,Ticket);
         Run("T43 exploration requires a real transition or the native wake effect on the chosen army",()=>{
             var a=View(false,18);var b=View(true,19);var r=Ticket();var cmd=Command(true);
             bool Ok()=>SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1,cmd,r,a,b).Outcome==OrderOutcomeKind.Applied;
@@ -180,6 +181,218 @@ public static partial class ArchitectureUnitTests
                 SimulationOrderToolHandler.TranslateToBridgeCommand("id","auto_explore",
                     new(){{"armyId","500"},{"enabled","true"}},a).Cmd==null,
                 "Repeatability removed an ownership or intent check.");
+        });
+    }
+
+    private static void RunExploreRoute287(Action<string,Action> run,
+        Func<bool?,int,string,EmpireCompleteHumanView> view,
+        Func<bool,GameActionCommandDto> command,Func<GameActionResultDto> ticket)
+    {
+        const string setting="Army `33` AutoExplore=`True` @ `(1,2)` Terr#11. Setting False -> True (F8 -> F11). "+
+            "No displacement observed between these readings. This confirms the setting only. Check movement separately.";
+        const string notice=" Existing destination (8,2) remains active in both readings. "+
+            "Check the route before ordering another move.";
+        static ArmyCompleteState Own(EmpireCompleteHumanView v)=>v.Military.OwnArmies.Single(a=>a.ArmyGuid==33);
+        static HexTileCompleteState Hex(EmpireCompleteHumanView v,int i)=>v.Map.ExploredHexTiles.Single(h=>h.TileIndex==i);
+        EmpireCompleteHumanView Page(bool enabled,int frame,string awake="Awake")
+        {
+            var v=view(enabled,frame,awake);
+            var m=v.Meta;
+            m.EmpireGuid=631;m.IsAlive=true;m.IsReady=false;m.WorldSeed=null;m.Turn=12;
+            m.WorldWidth=10;m.WorldHeight=6;m.WorldWrap=true;m.SeatObservationSequence=frame-2;
+            var a=Own(v);
+            a.TileIndex=21;a.Row=2;a.Column=1;a.TerritoryIndex=11;a.State="Idle";a.MovementSpeed=4;
+            a.IsIntelGatherer=false;a.IsLocked=false;a.IsRetreating=false;a.ViewerBattleSlot=a.NativeBattleIndex=null;
+            a.OwnCondition.OwnRosterVerified=true;a.OwnCondition.IsLockedByBattle=false;
+            a.OwnCondition.HasGoToAction=true;a.OwnCondition.CanFurtherGoToAction=true;
+            a.GoToDestinationTileIndex=28;a.GoToDestinationTurn=2;
+            a.UnitsTotalCount=a.Units.Count;
+            foreach(var u in a.Units){u.MovementRatioExact=1;u.MovementRatio=1;}
+            var side=v.Military;
+            side.OwnArmies=[a];side.OwnArmyCount=side.OwnArmiesTotalCount=1;
+            side.OwnSquadrons=[];side.VisibleForeignArmies=[];side.ActiveBattles=[];
+            // A stoppable strip with unexplored neighbours avoids the separate frontier warning.
+            v.Map.ExploredHexTiles=[];v.Map.TotalWorldTiles=60;v.Map.ExploredTileCount=v.Map.VisibleTileCount=10;
+            for(int i=20;i<30;i++)v.Map.ExploredHexTiles.Add(new(){TileIndex=i,Column=i%10,Row=2,TerritoryIndex=11,
+                VisibilityState="LiveVisible",NodeFlags="Stoppable",TerrainType="Plain",VisibleArmyGuid=i==21?33UL:0UL});
+            return v;
+        }
+
+        (OrderOutcomeKind Outcome,string Feedback) Read(EmpireCompleteHumanView a,EmpireCompleteHumanView b,
+            GameActionCommandDto? cmd=null,GameActionResultDto? result=null,int seat=1)=>
+            SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(seat,cmd??command(true),result??ticket(),a,b);
+
+        // Only suppress the new claim. The toggle can be verified without an observable route.
+        static bool Omitted(string text)=>!text.Contains("Existing destination",StringComparison.Ordinal) &&
+            !text.Contains("Check the route before ordering another move.",StringComparison.Ordinal) &&
+            !text.Contains("(8,2)",StringComparison.Ordinal);
+        void Both(string label,Action<EmpireCompleteHumanView> change,bool sameSetting=true)
+        {
+            foreach(bool first in new[]{true,false}){
+                var a=Page(false,8);var b=Page(true,11);
+                change(first?a:b);
+                var r=Read(a,b);
+                Assert(Omitted(r.Feedback) && (!sameSetting || r.Outcome==OrderOutcomeKind.Applied && r.Feedback==setting),
+                    label+(first?" before":" after"));
+            }
+        }
+
+        run("R287 exploration reports only the selected existing route after enabling",()=>{
+            var a=Page(false,8);var b=Page(true,11);
+            var result=Read(a,b);
+            Assert(result.Outcome==OrderOutcomeKind.Applied && result.Feedback==setting+notice,"missing exact route feedback");
+            foreach(var v in new[]{a,b})Own(v).GoToDestinationTurn=0;
+            Assert(Read(a,b)==result,"a zero estimate is not an arrival");
+        });
+        run("R287 exploration never borrows a route from a second army at the same destination",()=>{
+            var a=Page(false,8);var b=Page(true,11);
+            foreach(var v in new[]{a,b}){
+                var side=v.Military;
+                for(int n=0;n<4;n++){
+                    int i=22+n;ulong id=(ulong)(61+n);
+                    Hex(v,i).VisibleArmyGuid=id;
+                    side.OwnArmies.Add(new(){ArmyGuid=id,OwnerEmpireIndex=1,TileIndex=i,Column=i%10,Row=2,TerritoryIndex=11,
+                        State="Idle",IsLocked=false,IsAutoExplore=false,MovementSpeed=4,GoToDestinationTileIndex=28,
+                        GoToDestinationTurn=2,UnitsTotalCount=1,Units=[new(){UnitGuid=id+20,MovementRatio=1,MovementRatioExact=1}],
+                        OwnCondition=new(){OwnRosterVerified=true,IsLockedByBattle=false,HasGoToAction=true,CanFurtherGoToAction=true}});
+                }
+                side.OwnArmyCount=side.OwnArmiesTotalCount=side.OwnArmies.Count;
+            }
+            b.Military.OwnArmies.Reverse();
+            Assert(Read(a,b)==(OrderOutcomeKind.Applied,setting+notice),"army identity depended on list order");
+            foreach(var v in new[]{a,b}){
+                var own=Own(v);
+                own.OwnCondition.HasGoToAction=own.OwnCondition.CanFurtherGoToAction=false;
+                own.GoToDestinationTileIndex=own.GoToDestinationTurn=null;
+            }
+            Assert(Read(a,b)==(OrderOutcomeKind.Applied,setting),"another army supplied the target");
+        });
+        run("R287 exploration requires a continuing active destination in both readings",()=>{
+            Both("inactive",v=>Own(v).OwnCondition.HasGoToAction=false);
+            Both("unknown route",v=>Own(v).OwnCondition.HasGoToAction=null);
+            Both("continuation off",v=>Own(v).OwnCondition.CanFurtherGoToAction=false);
+            Both("unknown continuation",v=>Own(v).OwnCondition.CanFurtherGoToAction=null);
+            Both("missing goal",v=>Own(v).GoToDestinationTileIndex=null);
+            Both("changed goal",v=>Own(v).GoToDestinationTileIndex=26);
+            Both("missing estimate",v=>Own(v).GoToDestinationTurn=null);
+            Both("changed estimate",v=>Own(v).GoToDestinationTurn=1);
+            foreach(var negative in new[]{true,false}){
+                var a=Page(false,8);var b=Page(true,11);
+                foreach(var v in new[]{a,b}){
+                    if(negative)Own(v).GoToDestinationTurn=-1;
+                    else Own(v).GoToDestinationTileIndex=21;
+                }
+                Assert(Read(a,b)==(OrderOutcomeKind.Applied,setting),"invalid route or already on listed tile");
+            }
+            var old=Page(false,8);var now=Page(true,11);
+            Hex(now,21).VisibleArmyGuid=0;Hex(now,22).VisibleArmyGuid=33;
+            Own(now).TileIndex=22;Own(now).Column=2;
+            var moved=Read(old,now);
+            Assert(moved.Outcome==OrderOutcomeKind.Applied && moved.Feedback.Contains("Previously at (1,2).") &&
+                Omitted(moved.Feedback),"displacement attributed to the setting");
+        });
+        run("R287 exploration withholds a route on fog, ambiguity or a missing own marker",()=>{
+            Both("fogged target",v=>Hex(v,28).VisibilityState="ExploredFogged");
+            Both("detected target",v=>Hex(v,28).VisibilityState="Detected");
+            Both("absent target",v=>v.Map.ExploredHexTiles.Remove(Hex(v,28)));
+            Both("ambiguous target",v=>v.Map.ExploredHexTiles.Add(Hex(v,28)));
+            Both("target coordinates",v=>Hex(v,28).Column++);
+            Both("ambiguous position",v=>v.Map.ExploredHexTiles.Add(Hex(v,21)),false);
+            Both("fogged position",v=>Hex(v,21).VisibilityState="ExploredFogged",false);
+            Both("missing tile page",v=>v.Map.HexTilesIncluded=false,false);
+            Both("absent own marker",v=>Hex(v,21).VisibleArmyGuid=0);
+            Both("foreign marker",v=>Hex(v,21).VisibleArmyGuid=79);
+            Both("two own markers",v=>Hex(v,22).VisibleArmyGuid=33);
+        });
+        run("R287 exploration does not carry a route through a roster change, lock or battle",()=>{
+            Both("army count",v=>v.Military.OwnArmyCount++);
+            Both("roster page",v=>v.Military.OwnArmiesTotalCount++);
+            Both("unverified",v=>Own(v).OwnCondition.OwnRosterVerified=false);
+            Both("unknown roster",v=>Own(v).OwnCondition.OwnRosterVerified=null);
+            Both("duplicate army",v=>{
+                v.Military.OwnArmies.Add(Own(v));
+                v.Military.OwnArmyCount=v.Military.OwnArmiesTotalCount=2;
+            },false);
+            Both("unit count",v=>Own(v).UnitsTotalCount++);
+            Both("missing member",v=>Own(v).Units[0].UnitGuid=null);
+            Both("different member",v=>Own(v).Units[0].UnitGuid=101);
+            Both("duplicate member",v=>Own(v).Units[0].UnitGuid=Own(v).Units[1].UnitGuid);
+            Both("locked",v=>Own(v).IsLocked=true);
+            Both("unknown army lock",v=>Own(v).IsLocked=null);
+            Both("battle lock",v=>Own(v).OwnCondition.IsLockedByBattle=true);
+            Both("unknown lock",v=>Own(v).OwnCondition.IsLockedByBattle=null);
+            Both("battle slot",v=>Own(v).ViewerBattleSlot=0);
+            Both("retreat",v=>Own(v).IsRetreating=true);
+            Both("busy",v=>Own(v).State="Fighting");
+            foreach(bool attacker in new[]{true,false}){
+                var a=Page(false,8);var b=Page(true,11);
+                foreach(var v in new[]{a,b})v.Military.ActiveBattles.Add(new(){BattleGuid=777,
+                    BattleType="Normal",BattleState="Confirmation",IsFinished=false,ViewerBattleSlot=0,
+                    AttackerEmpireIndex=attacker?1:2,DefenderEmpireIndex=attacker?2:1,
+                    AttackerMainArmyGuid=attacker?33UL:45UL,DefenderMainArmyGuid=attacker?45UL:33UL});
+                Assert(Read(a,b)==(OrderOutcomeKind.Applied,setting),"main army with stale unlocked fields");
+            }
+        });
+        run("R287 exploration requires same-seat scoped observations and native UTC clocks",()=>{
+            Both("offset",v=>v.Meta.CapturedAtUtc=v.Meta.CapturedAtUtc.ToOffset(TimeSpan.FromHours(2)));
+            Both("identity",v=>v.Meta.EmpireGuid=0,false);
+            Both("owner",v=>Own(v).OwnerEmpireIndex=2,false);
+            Both("game",v=>v.Meta.GameId="other",false);
+            Both("load",v=>v.Meta.LoadId="other",false);
+            Both("turn",v=>v.Meta.Turn++,false);
+            Both("seat",v=>v.Meta.EmpireIndex=2,false);
+            Both("incomplete",v=>v.UnavailableSections.Add("Military"),false);
+            Both("no seat-local sequence",v=>{v.Meta.ObservationSequence=90;v.Meta.SeatObservationSequence=null;},false);
+            Both("missing sequence",v=>v.Meta.SeatObservationSequence=null,false);
+            Both("mixed bridge",v=>v.Meta.BridgeVersion="0.6.19",false);
+            var a=Page(false,8);
+            foreach(var kind in new[]{"frame","observation","clock","seat"}){
+                var b=Page(true,11);
+                if(kind=="frame")b.Meta.SandboxFrame=a.Meta.SandboxFrame;
+                if(kind=="observation")b.Meta.SeatObservationSequence=a.Meta.SeatObservationSequence;
+                if(kind=="clock")b.Meta.CapturedAtUtc=a.Meta.CapturedAtUtc;
+                var r=Read(a,b,seat:kind=="seat"?2:1);
+                Assert(r.Outcome!=OrderOutcomeKind.Applied && Omitted(r.Feedback),"unbound "+kind);
+            }
+        });
+        run("R287 exploration keeps rejection and no-change outcomes separate from the route",()=>{
+            var a=Page(false,8);var b=Page(true,11);
+            foreach(var mutate in new Action<GameActionResultDto>[]{
+                r=>r.Succeeded=false,r=>r.IsTimeout=true,r=>r.ActionId="other",r=>r.ActionType="move_army",
+                r=>r.OrderType="OrderGoTo",r=>r.OrderResponse="Invalid",r=>r.PostOrderResponse="Rejected",
+                r=>r.PostOrderResponseValue=null,r=>r.FailureCode="Invalid",r=>r.EngineFailureFlags=["Blocked"]}){
+                var native=ticket();mutate(native);
+                var res=Read(a,b,result:native);
+                Assert(res.Outcome!=OrderOutcomeKind.Applied && Omitted(res.Feedback),"unbound toggle result");
+            }
+            foreach(var value in new[]{"034","34","033"}){
+                var cmd=command(true);cmd.Parameters["armyGuid"]=value;
+                var res=Read(a,b,cmd);
+                Assert(res.Outcome!=OrderOutcomeKind.Applied && Omitted(res.Feedback),"selector "+value);
+            }
+            var same=Read(Page(true,8),b);
+            Assert(same.Outcome==OrderOutcomeKind.PendingOrUnverified && Omitted(same.Feedback) &&
+                same.Feedback.Contains("Do not repeat this order."),"unchanged setting overstated");
+            var wake=Read(Page(true,8,"Sleep"),b);
+            Assert(wake==(OrderOutcomeKind.Applied,"Army 33 AutoExplore remained enabled. AwakeState=Sleep -> Awake."),
+                "a wake was reclassified as newly enabled");
+        });
+        run("R287 disabling, older bridge readouts and independent frontier alerts are preserved",()=>{
+            var off=Read(Page(true,8),Page(false,11),command(false));
+            Assert(off==(OrderOutcomeKind.Applied,"Army `33` AutoExplore=`False` @ `(1,2)` Terr#11. "+
+                "Setting True -> False (F8 -> F11). No displacement observed between these readings. "+
+                "This confirms the setting only. Check movement separately."),"disable text changed");
+            var a=Page(false,8);var b=Page(true,11);
+            a.Meta.BridgeVersion=b.Meta.BridgeVersion="0.6.19";
+            Assert(Read(a,b)==(OrderOutcomeKind.Applied,"Army `33` AutoExplore=`True` @ `(1,2)` Terr#11."),
+                "legacy view gained a route");
+            a=Page(false,8);b=Page(true,11);
+            foreach(var v in new[]{a,b})foreach(var tile in v.Map.ExploredHexTiles)tile.NodeFlags="None";
+            var warning=Read(a,b);
+            const string alert=" Note: Your explored map currently has `0` remaining unexplored frontier gateways.";
+            Assert(warning.Outcome==OrderOutcomeKind.Applied &&
+                (warning.Feedback==setting+alert || warning.Feedback==setting+notice+alert ||
+                 warning.Feedback==setting+alert+notice),"lost a frontier warning or changed the setting");
         });
     }
 }

@@ -66,6 +66,7 @@ public sealed partial class SimulationOrderToolHandler
                         }
                         string zeroStepReason = liveGoal ? FormatPartialMpQueuedGoToReason(after, aArmy, aArmy.GoToDestinationTileIndex!.Value, afterMp) : "";
                         return (true, $"Army `{aGuid}` {goToAction}. No displacement observed for this order. Current MP={EnginePanelInspector.FormatArmyMpDisplay(afterMp, aArmy.MovementSpeed)}; Army remains at `({aArmy.Column},{aArmy.Row})` in Terr#{aArmy.TerritoryIndex}{seaTag}. Arrival is unconfirmed. Check the army next turn.{zeroStepReason}"+
+                            QueuedExploreTransition(cmd,bridgeRes,before,after,aGuid)+
                             DeepWaterReceipt(cmd,bridgeRes,before,after));
                     }
                     // Stationary receipts do not render map pins or reveal counts.

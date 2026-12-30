@@ -10,6 +10,7 @@ public static partial class ArchitectureUnitTests
     private static void RunMarchReadings(Action<string,Action> run)
     {
         RunOngoingMove277Tests(run);
+        RunManualMove287(run);
         RunPartialMove285(run);
         RunContinuationFlags283(run);
         RunMoveWire280(run);

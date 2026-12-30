@@ -15,7 +15,10 @@ public sealed partial class SimulationOrderToolHandler
             cmd.Parameters["armyGuid"]!=actor.ToString(CultureInfo.InvariantCulture) ||
             cmd.Parameters["tileIndex"]!=target.ToString(CultureInfo.InvariantCulture))return feedback;
         var summary=FoundingMovement.MoveOrderLine(before,after,actor,target);
-        if(summary.Length!=0 && QualifyTransitPosition(before,after,actor,target,feedback))
+        bool warn;
+        if(summary.Length==0)summary=ManualTransitPair(feedback,cmd,primary,before,after,actor,target,out warn);
+        else warn=QualifyTransitPosition(before,after,actor,target,feedback);
+        if(warn)
             summary+=" Map marker unconfirmed at the reported position. Check the military panel and map_hex there before targeting. Do not repeat move_army to check progress.";
         return summary.Length==0?feedback:feedback+"\n"+summary;
     }
@@ -39,18 +42,21 @@ public sealed partial class SimulationOrderToolHandler
            lead.Split("MultiTurnGoTo=`"+goal+"`",StringSplitOptions.None).Length!=2 ||
            lead.Split("Destination "+goal+" remains active. Arrival is unconfirmed.",StringSplitOptions.None).Length!=2 ||
            feedback.Contains("Map marker unconfirmed at the reported position.",StringComparison.Ordinal))return false;
-        bool Clear(EmpireCompleteHumanView v,ArmyCompleteState own,bool end){
-            var side=v.Military;var cells=v.Map.ExploredHexTiles;
-            var ids=own.Units.Select(u=>u.UnitGuid).ToHashSet();
-            return side.VisibleForeignArmies!=null && side.OwnSquadrons!=null &&
-              !side.VisibleForeignArmies.Any(x=>x==null || x.TileIndex==own.TileIndex || x.ArmyGuid==actor) &&
-              side.OwnArmies.Count(x=>x?.TileIndex==own.TileIndex || x?.ArmyGuid==actor)==1 &&
-              !side.OwnSquadrons.Any(s=>s?.Units==null || s.Units.Any(u=>u?.UnitGuid is not >0 || ids.Contains(u.UnitGuid))) &&
-              cells!=null && cells.All(h=>h!=null) &&
-              cells.Count(h=>h.TileIndex==own.TileIndex)==1 &&
-              FieldIdentity.Visible(v,own.TileIndex)?.VisibleArmyGuid==(end?0UL:actor) &&
-              cells.Count(h=>h.VisibilityState=="LiveVisible" && h.VisibleArmyGuid==actor)==(end?0:1);
-        }
-        return Clear(before,first,false) && Clear(after,last,true);
+        return ClearTransitCell(before,first,false) && ClearTransitCell(after,last,true);
+    }
+
+    private static bool ClearTransitCell(EmpireCompleteHumanView v,ArmyCompleteState own,bool end)
+    {
+        var actor=own.ArmyGuid;
+        var side=v.Military;var cells=v.Map.ExploredHexTiles;
+        var ids=own.Units.Select(u=>u.UnitGuid).ToHashSet();
+        return side.VisibleForeignArmies!=null && side.OwnSquadrons!=null &&
+          !side.VisibleForeignArmies.Any(x=>x==null || x.TileIndex==own.TileIndex || x.ArmyGuid==actor) &&
+          side.OwnArmies.Count(x=>x?.TileIndex==own.TileIndex || x?.ArmyGuid==actor)==1 &&
+          !side.OwnSquadrons.Any(s=>s?.Units==null || s.Units.Any(u=>u?.UnitGuid is not >0 || ids.Contains(u.UnitGuid))) &&
+          cells!=null && cells.All(h=>h!=null) &&
+          cells.Count(h=>h.TileIndex==own.TileIndex)==1 &&
+          FieldIdentity.Visible(v,own.TileIndex)?.VisibleArmyGuid==(end?0UL:actor) &&
+          cells.Count(h=>h.VisibilityState=="LiveVisible" && h.VisibleArmyGuid==actor)==(end?0:1);
     }
 }

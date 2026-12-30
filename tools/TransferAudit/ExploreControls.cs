@@ -32,6 +32,7 @@ internal sealed partial class Trial
         check(Exploration(w)!=null,"65.explore-flag");
         var state=Exploration(w)!.Value;var a=state.Before;var b=state.After;
         check(ExploreEcho(w,tool,a,b),"65.explore-bound");
+        ExploreRouteControls(check,edit,w,tool);
         check(ExploreBody(a,b,false)=="SUCCESS: Army `693` AutoExplore=`True` @ `(42,11)` Terr#40." &&
             ExploreBody(a,b,true).EndsWith("Setting False -> True (F214 -> F217). No displacement observed between these readings. This confirms the setting only. Check movement separately."),
             "65.explore-receipt");
