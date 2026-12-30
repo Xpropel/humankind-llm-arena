@@ -11,7 +11,7 @@ internal sealed class FinalBatchObservations
 {
     long current;
     string? game,load;
-    private readonly List<FinalToolObservation> facts=[];
+    private readonly List<(FinalToolObservation Row,ulong Owner,long? Observation,DateTimeOffset At)> facts=[];
 
     public void Observe(long sequence,int seat,int turn,string? name,EmpireCompleteHumanView? input,ToolProcessOutcome outcome)
     {
@@ -49,12 +49,74 @@ internal sealed class FinalBatchObservations
         if(spec.Name=="diplomacy" && rows.Count==1 && string.IsNullOrEmpty(outcome.ErrorCode) &&
             outcome.Feedback=="SUCCESS: "+rows[0].Res.VerificationMessage)
             recorded=InformationOffer(recorded,rows[0].Cmd,rows[0].Res,input!,v!);
+        if(spec.Name=="auto_explore" && rows.Count==1 && string.IsNullOrEmpty(outcome.ErrorCode))
+            recorded=ExploreChange(recorded,rows[0].Cmd,rows[0].Res,input!,v!,outcome);
         if(partialCity){
             if(recorded.QueueChanges==null || recorded.OriginalSlot!=null ||
                 rows.Any(pair=>pair.Cmd.ActionType!="enqueue_construction"))return;
             recorded=recorded with{QueueStop=outcome.ErrorCode,NotSubmitted=outcome.UnsubmittedSites};
         }
-        facts.Add(recorded);
+        facts.Add((recorded,after.EmpireGuid,after.SeatObservationSequence,after.CapturedAtUtc));
+    }
+
+    // The shared checks above bind the action ID, native verdict, player, load, turn and advancing frame.
+    // Only a plain, stationary toggle qualifies. Wake-only effects and extra warnings keep the old summary.
+    private static FinalToolObservation ExploreChange(FinalToolObservation row,GameActionCommandDto cmd,
+        GameActionResultDto ticket,EmpireCompleteHumanView input,EmpireCompleteHumanView result,ToolProcessOutcome outcome)
+    {
+        var a=input.Meta;var b=result.Meta;
+        if(a.BridgeVersion!="0.6.20" || !a.IsAlive || !b.IsAlive || a.WorldSeed.HasValue || b.WorldSeed.HasValue ||
+           a.EmpireGuid==0 || a.EmpireGuid!=b.EmpireGuid || row.Turn<=0 || row.Seat>=a.NumberOfMajorEmpires ||
+           a.NumberOfMajorEmpires!=b.NumberOfMajorEmpires || a.SeatObservationSequence is not >0 ||
+           !(b.SeatObservationSequence>a.SeatObservationSequence) || a.CapturedAtUtc==default ||
+           a.CapturedAtUtc.Offset!=TimeSpan.Zero || b.CapturedAtUtc.Offset!=TimeSpan.Zero || b.CapturedAtUtc<=a.CapturedAtUtc ||
+           cmd.ActionType!="toggle_auto_explore" || ticket.OrderType!="OrderToggleAutoExplore" ||
+           outcome.ReadAlert!=null || outcome.TurnAlert!=null || ticket.ValidationReadings is {Count:>0} ||
+           ticket.ValidationFrame.HasValue || !string.IsNullOrEmpty(ticket.ValidationStatus) ||
+           cmd.Parameters is not {Count:2} p || p.Keys.Any(k=>k is not ("armyGuid" or "enabled")) ||
+           !ulong.TryParse(p["armyGuid"],NumberStyles.None,CultureInfo.InvariantCulture,out ulong id) ||
+           id==0 || p["armyGuid"]!=id.ToString(CultureInfo.InvariantCulture) || p["enabled"] is not ("true" or "false") ||
+           outcome.TargetKey!=$"auto_explore:{p["armyGuid"]}:{p["enabled"]}" ||
+           FieldIdentity.Army(input,id) is not {IsAutoExplore:bool was} first ||
+           FieldIdentity.Army(result,id) is not {IsAutoExplore:bool now} last ||
+           was==now || now!=(p["enabled"]=="true") || first.TileIndex!=last.TileIndex ||
+           first.TerritoryIndex!=last.TerritoryIndex || Members(input,first) is not {} old ||
+           Members(result,last) is not {} current || !old.SequenceEqual(current))return row;
+
+        string expected=$"Army `{id}` AutoExplore=`{now}` @ `({last.Column},{last.Row})` Terr#{last.TerritoryIndex}. "+
+            $"Setting {was} -> {now} (F{a.SandboxFrame} -> F{b.SandboxFrame}). "+
+            "No displacement observed between these readings. This confirms the setting only. Check movement separately.";
+        if(ticket.VerificationMessage!=expected || outcome.Feedback!="SUCCESS: "+expected)return row;
+        return row with{ArmyId=id,Exploration=new(row.Turn,row.Seat,row.Frame,id,was,now)};
+
+        static ulong[]? Members(EmpireCompleteHumanView view,ArmyCompleteState army)
+        {
+            var side=view.Military;int w=view.Meta.WorldWidth;
+            if(w<=0 || view.Meta.WorldHeight<=0 || army.TerritoryIndex<0 || army.OwnCondition?.OwnRosterVerified!=true ||
+               army.Units is not {Count:>0} || army.Units.Count!=army.UnitsTotalCount ||
+               side.OwnArmyCount!=side.OwnArmies.Count || side.OwnArmiesTotalCount!=side.OwnArmies.Count ||
+               FormationRoster.Select(view,false,army.ArmyGuid) is not {} formation ||
+               army.Column!=army.TileIndex%w || army.Row!=army.TileIndex/w ||
+               view.Map is not {HexTilesIncluded:true,ExploredHexTiles:{} cells} ||
+               view.Map.TotalWorldTiles!=(long)w*view.Meta.WorldHeight || view.Map.ExploredTileCount!=cells.Count)return null;
+            // Require a single tile, coordinate and army marker to identify the same visible cell.
+            int found=0;
+            foreach(var cell in cells){
+                if(cell==null)return null;
+                bool here=cell.TileIndex==army.TileIndex;
+                if(here!=(cell.Column==army.Column && cell.Row==army.Row) || here!=(cell.VisibleArmyGuid==army.ArmyGuid))return null;
+                if(!here)continue;
+                if(++found>1 || cell.VisibilityState!="LiveVisible" || cell.TerritoryIndex!=army.TerritoryIndex)return null;
+            }
+            if(found!=1 || side.VisibleForeignArmies?.Any(x=>x==null || x.ArmyGuid==army.ArmyGuid ||
+                   x.TileIndex==army.TileIndex || x.Column==army.Column && x.Row==army.Row)!=false ||
+               side.OwnArmies.Any(x=>x==null || x.OwnerEmpireIndex!=view.Meta.EmpireIndex || x.ArmyGuid==0 ||
+                   x!=army && (x.TileIndex==army.TileIndex || x.Column==army.Column && x.Row==army.Row || x.Units==null ||
+                   x.Units.Any(u=>u?.UnitGuid is not >0 || formation.Units.Contains(u.UnitGuid.Value)))) ||
+               side.OwnSquadrons?.Any(s=>s?.Units==null || s.SquadronGuid==army.ArmyGuid ||
+                   s.Units.Any(u=>u?.UnitGuid is not >0 || formation.Units.Contains(u.UnitGuid.Value)))!=false)return null;
+            return formation.Units;
+        }
     }
     // The same approved human-facing pending terms must still be available.
     // Retain only the peer and levels from the observation. Never replay text.
@@ -122,8 +184,15 @@ internal sealed class FinalBatchObservations
             ticket.OrderType!="OrderChangeFaction" || !bool.TryParse(cmd.Parameters.GetValueOrDefault("confirm"),out confirm))return row;
         return Matches(now,target,true,confirm)?row with {NextCulture=target,Selection=confirm?"confirmed":"reserved"}:row;
     }
-    public FinalToolObservation[] For(long sequence,EmpireCompleteHumanView view) =>
-        sequence==current && sequence>0 && view?.Meta is {} m && m.GameId==game && m.LoadId==load
-            ? facts.Where(row=>row.Turn==m.Turn && row.Seat==m.EmpireIndex && row.Frame<=m.SandboxFrame).ToArray()
-            : [];
+    public FinalToolObservation[] For(long sequence,EmpireCompleteHumanView view)
+    {
+        if(sequence!=current || sequence<=0 || view?.Meta is not {} m || m.GameId!=game || m.LoadId!=load)return [];
+        // A closing view must be the same reading or a later one. Never borrow its setting.
+        return facts.Where(x=>x.Row.Turn==m.Turn && x.Row.Seat==m.EmpireIndex && x.Row.Frame<=m.SandboxFrame)
+            .Select(x=>x.Row.Exploration==null || m.IsAlive && m.WorldSeed==null && m.EmpireGuid==x.Owner &&
+                m.BridgeVersion=="0.6.20" && m.CapturedAtUtc.Offset==TimeSpan.Zero && view.UnavailableSections is {Count:0} &&
+                (m.SandboxFrame==x.Row.Frame && m.SeatObservationSequence==x.Observation && m.CapturedAtUtc==x.At ||
+                 m.SeatObservationSequence>x.Observation && m.CapturedAtUtc>x.At)
+                ? x.Row : x.Row with{ArmyId=null,Exploration=null}).ToArray();
+    }
 }

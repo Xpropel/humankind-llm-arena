@@ -8,6 +8,7 @@ internal sealed partial class Trial
     {
         ResearchConstraintControls(check);
         ScienceChildControls(check);
+        ResearchOrderWindowControls(check);
         const string start="R|1:G|1:L|2|93|3|6:Parent|5:Child|5:Other|Links|1|0|1|";
         static J Data(string[] names,int frame,bool link=true,int viewer=2){
             var q=names.Select((DefinitionName,QueueIndex)=>new{DefinitionName,QueueIndex,EraIndex=2,CostExact=9.1m,InvestedScienceExact=0m}).ToArray();

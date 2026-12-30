@@ -128,8 +128,78 @@ public static partial class LiveMapDatabase
                " (components overlap, use EngineNetDelta directly)" + PlacementComponents(tile, pollutionDisabled);
     }
 
+    private static string ReplacementWorkplaces(SettlementCompleteState city, string? definition, bool current)
+    {
+        // Both readers take the first matching offer. Require the same unique source before using either.
+        string? key = definition?.Trim();
+        if (current && (string.IsNullOrEmpty(key) || !EnginePanelInspector.IsLiveSettlement(city) ||
+            city.AvailableConstructions?.Count(c => c != null &&
+                string.Equals(c.DefinitionName, key, StringComparison.OrdinalIgnoreCase)) != 1)) return "";
+        string note = EnginePanelInspector.FormatDistrictWorkplaceSlotsNote(definition, current ? city : null);
+        if (current && note.Length == 0) return "";
+        return (note.Length == 0 ? "" : $"[{note}]") +
+            EnginePanelInspector.FormatFullSlotDisplacementWarning(city, definition);
+    }
+
+    private const string ComponentLegend =
+        "- E#tile 1/0[raw terrain] = existing exploitation district yes/no. Link D/N = synergy on district/neighbour with live sight. " +
+        "Terrain estimates use explored tiles and provider masks before city/empire modifiers.";
+    private const string TerrainScope =
+        "- Terrain inputs can include explored tiles outside current sight. Synergy links require live sight.";
+
+    // Only unselected rows on the actual output page can pay for the key. Keep the ordinary
+    // alternative until the savings exceed the key and its newline. All substitutions shorten.
+    private static string?[]? PlacementListComponents(StringBuilder output, List<DistrictPlacementOptionDto> sites,
+        DistrictPlacementOptionDto? selected, bool pollutionDisabled, bool compact,
+        IReadOnlyDictionary<int, HexTileCompleteState> hexes)
+    {
+        // The shared long labels also occur in signed tooltips. Clarify their scope at page level.
+        bool Mapped(int? id) => id is int at && hexes.TryGetValue(at, out var tile) &&
+            tile.VisibilityState is "ExploredFogged" or "Detected";
+        bool UsesMappedTerrain(DistrictPlacementOptionDto row) => row.ExploitationTiles?.Any(cell =>
+            Mapped(cell?.TileIndex) || cell?.Providers?.Any(provider => Mapped(provider?.TileIndex)) == true) == true;
+        bool explain = selected is { BreakdownRequestStatus: "Completed", BreakdownDistrictGain: not null } &&
+            UsesMappedTerrain(selected);
+        if (compact)
+        {
+            if (explain) output.AppendLine(TerrainScope);
+            return null;
+        }
+        var rows = new string?[sites.Count];
+        var original = new List<(int Index, string Text)>();
+        int cost = ComponentLegend.Length + Environment.NewLine.Length;
+        for (int i = 0; i < sites.Count; i++)
+        {
+            var row = sites[i];
+            if (!explain && cost >= 0 && row.RelocationLoss == null && row.BreakdownDistrictGain == null)
+                explain = UsesMappedTerrain(row);
+            if (row.TileIndex == selected?.TileIndex || row.BreakdownRequestStatus != null ||
+                row.RelocationLoss != null || row.BreakdownDistrictGain != null ||
+                row.ExploitationTiles is not { Count: > 0 } && row.Synergies is not { Count: > 0 }) continue;
+            string? estimate = PlacementTerrainEstimate(row);
+            string brief = ComponentText(row, pollutionDisabled, estimate, true);
+            if (cost >= 0)
+            {
+                string full = ComponentText(row, pollutionDisabled, estimate, false);
+                cost -= full.Length - brief.Length;
+                if (cost >= 0 && full.Length != brief.Length) original.Add((i, full));
+            }
+            rows[i] = brief;
+        }
+        if (cost < 0) output.AppendLine(ComponentLegend);
+        else
+        {
+            if (explain) output.AppendLine(TerrainScope);
+            foreach (var (index, text) in original) rows[index] = text;
+        }
+        return rows;
+    }
+
     // Scope comes from the Bridge. Do not infer the number or direction of invisible neighbours.
-    public static string PlacementComponents(DistrictPlacementOptionDto row, bool pollutionDisabled = false)
+    public static string PlacementComponents(DistrictPlacementOptionDto row, bool pollutionDisabled = false) =>
+        ComponentText(row, pollutionDisabled, PlacementTerrainEstimate(row), false);
+
+    private static string ComponentText(DistrictPlacementOptionDto row, bool pollutionDisabled, string? estimate, bool brief)
     {
         var parts = new List<string>();
         if (row.BreakdownDistrictGain == null)
@@ -140,19 +210,28 @@ public static partial class LiveMapDatabase
         if (row.ExploitationTiles != null)
         {
             foreach (var cell in row.ExploitationTiles)
-                parts.Add($"Exploit #{cell.TileIndex} existing={cell.HasExploitationDistrict} " +
-                    (cell.RawTerrain!=null ? $"raw terrain [{FormatFimsWithStability(cell.RawTerrain)}]" :
-                    $"terrain [{FormatFimsWithStability(cell.PreviousTerrainGains)}] -> [{FormatFimsWithStability(cell.TerrainGains)}]"));
-            if (PlacementTerrainEstimate(row) is string estimate)
-                parts.Add($"Client terrain estimate [{estimate}] from visible tiles and provider masks, before city and empire modifiers");
+            {
+                if (brief && cell.RawTerrain != null)
+                    parts.Add($"E#{cell.TileIndex} {(cell.HasExploitationDistrict ? 1 : 0)}[{FormatFimsWithStability(cell.RawTerrain)}]");
+                else
+                    parts.Add($"Exploit #{cell.TileIndex} existing={cell.HasExploitationDistrict} " +
+                        (cell.RawTerrain!=null ? $"raw terrain [{FormatFimsWithStability(cell.RawTerrain)}]" :
+                        $"terrain [{FormatFimsWithStability(cell.PreviousTerrainGains)}] -> [{FormatFimsWithStability(cell.TerrainGains)}]"));
+            }
+            if (estimate != null)
+                parts.Add($"Client terrain estimate [{estimate}]" +
+                    (brief ? "" : " from visible tiles and provider masks, before city and empire modifiers"));
         }
         if (row.Synergies != null)
             foreach (var link in row.Synergies)
             {
                 if (link.SynergyState == "None" && !HasAnyNonZeroFimsOrStability(link.NewDistrictGains) &&
                     !HasAnyNonZeroFimsOrStability(link.NeighbourGains)) continue;
-                parts.Add($"Synergy {link.Direction} #{link.TileIndex} {link.SynergyState} " +
-                    $"district [{FormatFimsWithStability(link.NewDistrictGains)}], neighbour [{FormatFimsWithStability(link.NeighbourGains)}]");
+                string district = FormatFimsWithStability(link.NewDistrictGains);
+                string neighbour = FormatFimsWithStability(link.NeighbourGains);
+                parts.Add(brief
+                    ? $"Link {link.Direction} #{link.TileIndex} {link.SynergyState} D[{district}] N[{neighbour}]"
+                    : $"Synergy {link.Direction} #{link.TileIndex} {link.SynergyState} district [{district}], neighbour [{neighbour}]");
             }
         return parts.Count == 0 ? "" : " | Visible components · " + string.Join(" | ", parts);
     }

@@ -79,6 +79,7 @@ internal sealed partial class Trial
 
     void NoteQueueRecipient(ActionWitness w,J tool,TargetAssessment proof,int count,Check[] facts,ScienceChild? step)
     {
+        if(w.Kind=="move_technology" && count==1 && step!=null)RememberResearchOrder(w,tool,proof,step);
         bool move=w.Kind=="move_army";
         if(proof.State!="Match" || proof.Pre==null || proof.Post==null || w.Delivery!=null ||
             !directByView.TryGetValue(proof.Pre,out var left) || !directByView.TryGetValue(proof.Post,out var right) ||

@@ -26,10 +26,14 @@ public sealed record FinalToolObservation(int Turn,int Seat,int Frame,string Too
     public int? ObservedY {get;init;}
     public int? TargetX {get;init;}
     public int? TargetY {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PriorExploreChange? Exploration {get;init;}
     private string Detail()
     {
         if(Tool is "research_queue" or "city_queue")return PriorQueueRow.Render(this);
         if(Verified!=1)return "";
+        if(Tool=="auto_explore" && Exploration is {} change && change.Matches(this))
+            return FormattableString.Invariant($" armyId={ArmyId} AutoExplore={change.Before}->{change.After}");
         if(Tool=="diplomacy")return InformationOffer?.Detail(this)??"";
         if(Tool=="city_workers")return WorkerTransfer?.Detail()??"";
         if(Tool=="city_admin" && CityId is >0 && ExpertPriority is {Length:>0 and <40} order &&
@@ -72,6 +76,15 @@ public sealed record FinalToolObservation(int Turn,int Seat,int Frame,string Too
         return $"- [Final batch T{notebook.LastUpdatedTurn} E{notebook.EmpireIndex}] "+string.Join(" | ",details)+extra+
             ". Prior observations only. Check the current state for arrival and completion.";
     }
+}
+
+// A prior setting change says nothing about movement or the current setting.
+public sealed record PriorExploreChange(int Turn,int Seat,int Frame,ulong Army,bool? Before,bool? After)
+{
+    internal bool Matches(FinalToolObservation row) =>
+        Turn>0 && Seat>=0 && Frame>0 && Army>0 && Before.HasValue && After.HasValue && Before!=After &&
+        row.Tool=="auto_explore" && row.Verified==1 && row.Turn==Turn && row.Seat==Seat &&
+        row.Frame==Frame && row.ArmyId==Army;
 }
 
 // A proposal is a dated observation. Never store a message or arbitrary level label.

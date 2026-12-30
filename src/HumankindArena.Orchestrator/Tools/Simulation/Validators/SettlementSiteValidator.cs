@@ -124,6 +124,8 @@ public sealed partial class SimulationOrderToolHandler
         string response=$"Settlement response={ticket.OrderResponse}, post={ticket.PostOrderResponse??"unavailable"}.";
         if (cmd.Parameters.ContainsKey(SettlementCursorBinding.Evidence))
             return FogRejection+SiteSelectionNote(cmd,v);
+        if (UnpostedCampSearch(cmd, ticket, v) is {} selection)
+            return selection;
         string route=SitePathObservation(cmd,ticket,v);
         string site=SiteFailure(cmd,ticket,v);
         return response+route+(site.Length>0 ? site :

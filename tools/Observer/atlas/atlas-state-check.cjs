@@ -213,6 +213,39 @@ module.exports=({sample,pendingSample})=>{
   assert.equal(mapReceipt(board,board,earlier,first,13000),null);
  });
 
+ test('A failed diplomacy section withholds only its own counters and preserves a verified zero',()=>{
+  const {m,g,v}=sample(),grid=atlas(m,g),p=g.MajorEmpireViews[0];
+  v.MajorEmpires[1].IsAlive=true;
+  p.Diplomacy={NumberOfWars:0,NumberOfAlliances:1};
+  const peer={Meta:{...p.Meta,EmpireIndex:1},Military:{OwnArmies:[]},Diplomacy:{NumberOfWars:2,NumberOfAlliances:0}};
+  const read=patch=>project(m,grid,{...g,MajorEmpireViews:[{...p,...patch},peer]}).details;
+  assert.deepEqual(read({}).empires[0],{wars:0,allies:1});
+  assert.deepEqual(read({UnavailableSections:['Domain8.Map'],DiagnosticsWarnings:['Diplomacy.WarScoreUnavailable: sample']}).empires[0],read({}).empires[0]);
+  for(const bad of [['Domain10.Diplomacy'],['Domain10.Diplomacy: sample'],null,{},'other',[null],[' ']]){
+   for(const key of ['UnavailableSections','DiagnosticsWarnings']){
+    const d=read({[key]:bad});
+    assert.deepEqual(d.empires,[{wars:null,allies:null},{wars:2,allies:0}]);
+    assert(d.pieces.length===1&&d.battlesKnown&&!JSON.stringify(d).includes('Domain10'));
+   }
+  }
+ });
+
+ test('A failed battle scan supplies neither a false zero nor a partial battle list',()=>{
+  const {m,g}=sample(),grid=atlas(m,g),fight={IsFinished:false,AttackerEmpireIndex:0,BattleTileIndex:1};
+  const read=patch=>project(m,grid,{...g,...patch}).details;
+  const complete=read({AllActiveBattles:[fight],DiagnosticsWarnings:['GodView.AllTerritories: sample']});
+  assert(complete.battlesKnown&&complete.battles.length===1);
+  assert(read({DiagnosticsWarnings:[]}).battlesKnown&&read({}).battles.length===0);
+  const fault=['GodView.AllActiveBattles: sample'];
+  for(const patch of [{DiagnosticsWarnings:fault},{DiagnosticsWarnings:fault,AllActiveBattles:[fight]},
+   {DiagnosticsWarnings:null},{DiagnosticsWarnings:['']},{DiagnosticsWarnings:[false]},{DiagnosticsWarnings:{}},
+   {AllActiveBattles:{}},{AllActiveBattles:null},{AllActiveBattles:[fight,{IsFinished:0}]}]){
+   const d=read(patch);
+   assert(!d.battlesKnown&&d.battles.length===0&&!JSON.stringify(d).includes('GodView'));
+   assert.deepEqual(d.pieces,complete.pieces);
+  }
+ });
+
  test('Same-frame battle contradictions withdraw stale combat controls without hiding the map',()=>{
   const {m,g,v}=sample(),grid=atlas(m,g);
   const source={IsFinished:false,AttackerEmpireIndex:0,DefenderEmpireIndex:-1,BattleTileIndex:1,

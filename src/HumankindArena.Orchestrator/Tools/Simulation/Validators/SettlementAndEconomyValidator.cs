@@ -60,12 +60,9 @@ public sealed partial class SimulationOrderToolHandler
                 }
                 if (BuyoutLedger.Paused(item))
                 {
-                    var liveBattles = view.Military?.ActiveBattles?.Where(b => b != null && !b.IsFinished).ToList()
-                        ?? new List<BattleCompleteState>();
-                    string bNote = liveBattles.Count > 0
-                        ? $" Active overlapping battle(s): {string.Join("; ", liveBattles.Take(2).Select(b => $"`battleId={b.BattleGuid}` ({b.BattleType} @ ({b.BattleColumn},{b.BattleRow}))"))}."
-                        : " If a nearby battle just finished mid-turn, retry after the next simulation tick or next turn.";
-                    return $"ERROR [BuyoutBlockedByActiveBattle]: Cannot buy out `{item.DefinitionName}` in {MapIdentity.Name(city.Name)} (`cityId={sGuid}`) while blocked by `FailureFlags={item.FailureFlags}` — HUMANKIND pauses buyouts and production inside an active Battle/Siege Arena until combat clears.{bNote}";
+                    return $"ERROR [BuyoutBlockedByActiveBattle]: No buyout order sent. `cityId={sGuid}` [0] `{item.DefinitionName}` reports "+
+                        $"`FailureFlags={item.FailureFlags}`. "+QueueBattleLocation(view,city,item)+
+                        " Recheck this queue and price before buying. Do not repeat while blocked.";
                 }
                 var population=CityReadings.Population(city);
                 var moneyCost=BuyoutLedger.MoneyAmount(item);

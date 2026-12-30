@@ -110,6 +110,13 @@ public sealed partial class SimulationOrderToolHandler
                         Number("maxTurns")>0 && ticket.PostOrderResponseValue==1 && ticket.PathResultStatus=="Success"));
             if (action == "goto_and_settle" && RememberedApproach(cmd, ticket, before, after, founder, tile) is {} reading)
                 return (OrderOutcomeKind.PendingOrUnverified, reading);
+            if (action == "goto_and_settle" && FoundingBattleNotice(cmd, ticket, before, after, actor, tile) is {} notice)
+                return (OrderOutcomeKind.PendingOrUnverified, notice);
+            if (action == "goto_and_settle" && actor.GoToDestinationTileIndex == tile &&
+                ExistingCampDestination(cmd, ticket, before, after) is {} unchanged)
+                return (OrderOutcomeKind.PendingOrUnverified, unchanged);
+            if (action == "goto_and_settle" && CampStride(cmd, ticket, before, after) is {} stride)
+                return (OrderOutcomeKind.PendingOrUnverified, stride);
             // OrderArmySettle sets no GoTo state; BeingSettled can appear after the post_verify frame window.
             if (IsLikelyCommittedArmySettle(cmd,ticket,before,after))
                 return (OrderOutcomeKind.PendingOrUnverified,$"[{SettleTurnPendingTag}] Army {founder} committed movement and Influence for OrderArmySettle at tile {tile}, but the BeingSettled camp is not visible on this frame yet. Check the next frame or turn before retrying.");

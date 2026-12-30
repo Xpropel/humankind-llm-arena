@@ -9,6 +9,7 @@ namespace HumankindArena.Orchestrator;
 public sealed partial class EmpireTurnToolSession
 {
     private readonly FinalBatchObservations _finalObservations=new();
+    internal EarlierMoveGoal EarlierGoals {get;}=new();
     private SameTurnQueueNote? _queueSource;
 
     internal static bool IsManualTacticalActionType(string? actionType) =>
@@ -103,9 +104,8 @@ public sealed partial class EmpireTurnToolSession
         if ((!trackPreview || outcome.Succeeded) && !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError))
         {
             // Only the carry-over reminder changes. Preserve the signed body and the audit excerpt.
-            string history = !pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null &&
-                tc.Name=="move_army" && errCode=="PlayerPathUnavailable"
-                ? SimulationOrderToolHandler.FogMoveMemory(tc,toolInput,outcome,_ctx) : brief;
+            string history = EarlierGoals.Record(tc,toolInput,outcome,_ctx,brief,
+                !pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null);
             _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
         }
         var toolLine = new ToolCallAuditLine

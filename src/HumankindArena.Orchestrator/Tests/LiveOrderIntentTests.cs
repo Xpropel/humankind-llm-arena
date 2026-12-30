@@ -8,6 +8,9 @@ public static partial class ArchitectureUnitTests
     private static void RunLiveOrderIntentTests(Action<string,Action> Run)
     {
         RunSettlementSite19Tests(Run);
+        RunSettlementBattle296Tests(Run);
+        RunCampRouteSelection296Tests(Run);
+        RunCampStride296Tests(Run);
         static GameActionCommandDto? Choose(EmpireCompleteHumanView v,string action,params string[] kv)
         {
             var args=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);

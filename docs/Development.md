@@ -89,6 +89,18 @@ Check the army, target and visibility in the issuing player's view. A cleared de
 
 For imports, count link upkeep once per partner. Keep the purchase price, the change in link upkeep and the empire total separate. For a city upgrade compare the district field, the sum of the district rows and the independent city total. Preserve the values when they disagree.
 
+### Review an outpost order
+
+Match the seat, turn, action identifier and receipt. Compare the same army and members before and after the order. Record their coordinates, movement points, visible destination and the target territory. Keep the result pending if the army moved without a confirmed foundation. A separate move or a later site must keep its own observation time.
+
+For a split, retain the selected members and the exact edge. Use the tactical deployment view to check a unit and its available destinations. A cell on the strategic map can be unavailable to the battle interface.
+
+### Interpret partial data
+
+Verify each declared sample in an observer window. A null summary indicates an omitted observation. A declared file that cannot be verified invalidates the window. A sector of unexplored or fogged terrain cannot supply current tactical facts.
+
+Compare research by technology identity before comparing the amounts in two queue slots. Record the observation sequence alongside the frame. Review `science-order-windows.json` and `retired-research-panels.json` separately from the original checks. Both reports are diagnostic only.
+
 ## Verify a reply
 
 A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.

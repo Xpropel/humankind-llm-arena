@@ -95,11 +95,11 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             return new ToolProcessOutcome(false,validationError+DecisionReadback(lower,view)+annex+WorkerStopNote(lower,vCode,ctx,call.Id,cmd,view),
                 audited,view,vCode,targetScopeKey);
         }
-
         if (decision?.Check(cmd,view) is {} rejectedTerms) return rejectedTerms;
         string b1Suffix = FormatB1BuyAllWarningForCommand(cmd, view) is string b1W ? " " + b1W : string.Empty;
         ctx.Recorder?.RecordActionView(ctx.Turn, ctx.EmpireIndex, lower, cmd.ActionType, "pre_action", view, cmd.ActionId);
         var plainMove=lower=="move_army" ? PlainMoveRead.Capture(ctx,view,call.Id,cmd) : null;
+        var split=lower=="army_transfer" ? SplitEdgeRead.Capture(ctx,view,call.Id,cmd) : null;
         GameActionResultDto primaryRes;
         try { primaryRes=await ctx.DispatchSingleBridgeCommandAsync(cmd,ct); }
         catch (Exception e) when (ToolSessionContext.UnresolvedTransport(e,ct))
@@ -127,7 +127,6 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             return new ToolProcessOutcome(false,AppendUnique("WARNING [PendingOrUnverified] "+message,b1Suffix),
                 audited,observed,"PendingOrUnverified",targetScopeKey);
         }
-
         if (!primaryRes.Succeeded && !IsTimeoutResult(primaryRes))
         {
             // Present only the original result. A later observation can never turn a rejected order into a success.
@@ -156,6 +155,7 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             string purchase=PurchaseReadback(cmd,primaryRes,view,observed?.View,ctx.LastRefreshFailed);
             if(site!=null)site+=CampRejectionDetail(cmd,primaryRes,view,observed?.View,ctx.LastRefreshFailed);
             string readback=DecisionReadback(lower,view,nextView,ctx.LastRefreshFailed);
+            if(split!=null && observed is {EarlyError:null,ErrorCode:null})readback+=split.Hint(ctx,view,call.Id,cmd,primaryRes,nextView);
             if(lower=="battle_command")readback+=BattleCommandRejection(code,cmd,primaryRes,view,ctx);
             ctx.Recorder?.RecordActionView(ctx.Turn, ctx.EmpireIndex, lower, cmd.ActionType, "post_reject", nextView, cmd.ActionId);
             return new ToolProcessOutcome(false,AppendUnique($"ERROR [{code}]{purchase} {site??primaryRes.Message}{flags}{validationDiag}{route}{readback}",b1Suffix),

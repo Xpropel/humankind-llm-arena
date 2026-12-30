@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
     private static void RunOrderObservation17Tests(Action<string,Action> Run)
     {
         RunMovement11Tests(Run);
+        RunSplitEdge296Tests(Run);
         RunCityOrderObservationTests(Run);
         RunBattleOrderObservationTests(Run);
         static PlayerOrderObservation? Note(EmpireCompleteHumanView a,EmpireCompleteHumanView b,string kind="move_army")

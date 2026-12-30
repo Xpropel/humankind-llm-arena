@@ -51,6 +51,7 @@ internal sealed partial class Trial
         CampAssetControls(check,Change);
         OwnConfirmationControls(check,Change);
         ConfirmationInterleavingControls(check,Change);
+        ResearchPanelHistoryControls(check,Change);
         UpgradeFaithControls(check,Change);
         UpgradeFaithBindingControls(check,Change);
         SampleCostControls(check,Change);

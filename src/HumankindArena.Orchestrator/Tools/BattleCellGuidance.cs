@@ -322,11 +322,22 @@ internal static class BattleCellGuidance
             problem="Outside currently confirmed battlefield sight. (reason=cell_not_visible) "+
                 "An earlier preview, including deployment, cannot confirm this cell now. Attack line of sight was not checked.";
         string tag=approach?"approach":"target";
-        string choice=actor.HasValue?$"battle:{id}:unit:{actor} for move candidates":$"battle:{id}:targets for visible contacts";
         string seq=v.Meta.SeatObservationSequence is {} obs?$" SeatObsSeq={obs}.":"";
-        return new(false,$"ERROR [BattleCellUnavailable] Battle {id} {b.BattleState} F{v.Meta.SandboxFrame}.{seq} "+
-            $"Selected {tag} ({pos%width},{pos/width}). {problem} Check {choice}. "+
-            "Do not repeat the same selector until the view changes. No preview requested. No order sent.\n"+
+        string prefix=$"ERROR [BattleCellUnavailable] Battle {id} {b.BattleState} F{v.Meta.SandboxFrame}.{seq} "+
+            $"Selected {tag} ({pos%width},{pos/width}). {problem} ";
+        const string stop="Do not repeat the same selector until the view changes. No preview requested. No order sent.";
+        // The unqualified unit selector reads the group's area. Sight bands are not placement options.
+        if (!target && via==null && !contactOnly && actor is {} unit && BoundDeployment(v,b) &&
+            b.ViewerTurn.ViewerDeploymentTiles is {Count:>0} &&
+            b.Report.Units.FirstOrDefault(u=>u.BattleUnitGuid==unit) is {BattleUnitState:"Deployed",UnitGuid:>0} own &&
+            own.Column==own.TileIndex%width && own.Row==own.TileIndex/width &&
+            TacticalRules.LiveCell(v,b,own.TileIndex) && TacticalRules.UnitAt(b,own.TileIndex)==own &&
+            b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)==1)
+            return new(false,prefix+$"Check battle:{id}:unit:{unit} for your visible deployment area. "+
+                "Inspect a listed cell for a move or swap. Sight alone does not confirm placement. "+stop,
+                new(),v,"BattleCellUnavailable","military");
+        string choice=actor.HasValue?$"battle:{id}:unit:{actor} for move candidates":$"battle:{id}:targets for visible contacts";
+        return new(false,prefix+$"Check {choice}. "+stop+"\n"+
             Bands(v,b),new(),v,"BattleCellUnavailable","military");
     }
 }

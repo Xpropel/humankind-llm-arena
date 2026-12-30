@@ -653,27 +653,29 @@ public static partial class LiveMapDatabase
                     if(live==null && ac.ValidPlacementTileOrder!="EngineFimsSorted" && ac.ValidPlacementTileOrder!="EngineEvaluation")
                         sb.AppendLine("- Placement snapshot only. Missing replacement sites are inconclusive.");
                     if(pages>1)sb.AppendLine($"- Placement page {page}/{pages}"+(page<pages?$" | next page={page+1}":""));
+                    var pageOptions = orderedOptions.Skip((page-1)*size).Take(size).ToList();
+                    bool pollDisabled = pageOptions.Count > 0 && EnginePanelInspector.IsPollutionDisabledInMatch(view);
+                    var components = live != null && m.BridgeVersion == "0.6.20"
+                        ? PlacementListComponents(sb, pageOptions, live.Selected, pollDisabled, compact, hexMap) : null;
                     if(extra is {Count:>0})AppendSnapshotSites(sb,extra,page,size,requiresLiveVis,hexMap,
                         ownedTerrDtos,m.EmpireIndex,ownSettlement.SettlementGuid);
                     int? boroughSiteCap=highCapacity ? (int?)null : BoroughImpact.DefaultSoleNeighborSampleLimit;
                     if(live?.Selected is {} marked && ownBuiltExtByTile.ContainsKey(marked.TileIndex) && impact!=null)
                         sb.AppendLine("- Selected replacement · "+impact.Describe(marked.TileIndex,boroughSiteCap,highCapacity));
-                    var pageOptions = orderedOptions.Skip((page-1)*size).Take(size).ToList();
                     if (pageOptions.Any(o => ownBuiltExtByTile.ContainsKey(o.TileIndex) || HasOverbuildLossData(o)))
                         sb.AppendLine("- " + OverbuildSignClarityNote);
-                    foreach (var opt in pageOptions)
+                    for (int index = 0; index < pageOptions.Count; index++)
                     {
+                        var opt = pageOptions[index];
                         hexMap.TryGetValue(opt.TileIndex, out var oh);
                         string terrTag = oh != null ? StripPrefix(oh.TerrainType, "TerrainType_") + (NormalizeHasRiver(oh) ? "+River" : "") : "Hex";
                         string visTag = oh != null ? $", {NormalizeHexVisibilityState(oh.VisibilityState)}" : string.Empty;
                         string replaceTag = string.Empty;
                         if (ownBuiltExtByTile.TryGetValue(opt.TileIndex, out var exBuilt))
                         {
-                            string slotNote = EnginePanelInspector.FormatDistrictWorkplaceSlotsNote(exBuilt.DefinitionName);
-                            string slotBracket = string.IsNullOrEmpty(slotNote) ? string.Empty : $"[{slotNote}]";
-                            string displacedTag = EnginePanelInspector.FormatFullSlotDisplacementWarning(ownSettlement, exBuilt.DefinitionName);
+                            string slots = ReplacementWorkplaces(ownSettlement, exBuilt.DefinitionName, live0620);
                             string occupiedSiloTag = FormatAirfieldOccupiedSiloWarning(view, ac.DefinitionName, exBuilt);
-                            replaceTag = $", ReplacesBuilt:{OfficialEnglishLocalization.ResolveOfficialTitle(exBuilt.DefinitionName, exBuilt.LocalizedName) ?? exBuilt.DefinitionName}(LiveOut:{FormatFimsCompact(exBuilt.Yields)}){slotBracket}{displacedTag}{occupiedSiloTag}";
+                            replaceTag = $", ReplacesBuilt:{OfficialEnglishLocalization.ResolveOfficialTitle(exBuilt.DefinitionName, exBuilt.LocalizedName) ?? exBuilt.DefinitionName}(LiveOut:{FormatFimsCompact(exBuilt.Yields)}){slots}{occupiedSiloTag}";
                             if (impact!=null)replaceTag+=" | "+impact.Describe(opt.TileIndex,boroughSiteCap,highCapacity);
                             else if(exBuilt.AllowsBoroughExtension==true && ac.AllowsBoroughExtension==false)
                                 replaceTag+=" | Removes one extending district · whole borough unknown";
@@ -693,9 +695,8 @@ public static partial class LiveMapDatabase
                                     : $"TileRawEndowment: [{FormatFimsCompact(opt.RawTileFims ?? oh?.BaseFims)}]"));
                         // Batch 2 (P0-B) exact engine breakdown pieces (hydrated placement preview only):
                         // ReplacedTileLoss = ValidTile.PreviousFimsOnTile; NewDistrictFims = ValidTile.FimsOnTile.
-                        bool pollDisabled = EnginePanelInspector.IsPollutionDisabledInMatch(view);
                         if (!compact && opt.RelocationLoss == null && opt.BreakdownDistrictGain == null)
-                            engineData += PlacementComponents(opt, pollDisabled);
+                            engineData += components?[index] ?? PlacementComponents(opt, pollDisabled);
                         else if (compact && opt.RelocationLoss == null && (opt.BreakdownDistrictGain == null || hasSeatSafeComponents) && HasOverbuildLossData(opt, pollDisabled))
                         {
                             string lostMetrics = FormatOverbuildLossMetrics(opt, pollDisabled);
@@ -836,4 +837,3 @@ public static partial class LiveMapDatabase
     // NOTE (Batch 2 P0-B): ResolveMissingCatalogReason(...) moved to the partial file
     // MapCityLens.CatalogReason.cs to keep every Map/ source below the 1,000-line hygiene cap.
 }
-

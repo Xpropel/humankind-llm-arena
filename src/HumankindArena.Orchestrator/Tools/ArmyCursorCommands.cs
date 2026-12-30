@@ -177,10 +177,10 @@ internal static class ArmyCursorCommands
         if(answer.PathResult=="Success" && answer.ActionAtPosition==q.Cursor &&
             answer.PathFailures.Concat(answer.ArmyFailures).All(f=>f.Names.Length==0))
         {
-            if(q.Cursor is "Move" or "Transfer" && answer.Steps.Count<=1)
-                sb.Append($"This route is a single step. Use army_transfer for a direct {(q.Cursor=="Move"?"split":"merge")}.");
-            else if(answer.Conditions[0].Names.Contains("NeedToDeclareWar"))
+            if(answer.Conditions[0].Names.Contains("NeedToDeclareWar"))
                 sb.Append("A separate diplomatic decision is required.");
+            else if(q.Cursor is "Move" or "Transfer" && answer.Steps.Count<=1)
+                sb.Append($"This route is a single step. Use army_transfer for a direct {(q.Cursor=="Move"?"split":"merge")}. The game must validate the order.");
             else sb.Append($"To request the combined order use army_cursor_order with the same inputs and acceptConditions=\"{conditions}\". The engine will check again.");
         }
         return sb.ToString();

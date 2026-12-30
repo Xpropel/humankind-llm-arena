@@ -19,6 +19,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r293` | Opening observations, player readiness, tactical pauses and terrain visibility. | 3,767 |
 | `sr37-r294` | Spectator clocks, tactical and diplomatic receipts, settlement feedback and queue diagnostics. | 3,782 |
 | `sr37-r295` | Player opening timing, settlement and trade feedback, tactical menus and receipt checks. | 3,798 |
+| `sr37-r296` | Settlement progress, deployment guidance, city placement details and research diagnostics. | 3,815 |
 
 ### SHA-256 of the original packages
 
@@ -39,6 +40,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R293 | `90A1C85B17047E5EFFF8F56497E8F83203612976C8C33F274D7395F69D7DE6DC` |
 | R294 | `5D44BCA89AB4D90DF6EA4D18DA7D0051D557FD5F5329C61B3AACF4407C237BB9` |
 | R295 | `1222499FF63E7F0BFAF4F27AA0074A6EF1EBFCA2C32339650561211A7F3E5E7C` |
+| R296 | `C094F5BBFECD0ADB21339E39467C5AE5E8D77D26FCFAF290A4D28F41A3D8B9EB` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -289,6 +291,26 @@ The audit records discrepancies between the settlement list and the surveillance
 - Five offline release checks passed. The sealed source archive matched 3,798 file digests.
 
 These counts describe different checks and overlap. The private archive hash identifies the source before public filtering. It does not identify the Git tree. `FormalResearchGate=false`.
+
+## R296 changes
+
+Settlement replies distinguish movement with no active route, a destination that was already set, a changed destination and a battle on arrival. A position change can explain spent movement points. Only a confirmed settlement establishes a new site. A prior fogged goal can appear once in the next ordinary session if a later move went elsewhere and the army identity still matches.
+
+Split orders can report observed terrain at the attempted edge without inferring why the engine refused a split. Deployment guidance explains how to inspect a unit when the tactical cell is unavailable. A final batch can report the observed change in automatic exploration. The city placement list shares a short legend and suppresses displacement estimates when district offers disagree.
+
+The spectator withholds counts for an unavailable diplomacy section or an interrupted battle list. Research diagnostics retain differences across successive observations and identify earlier panels. The original comparisons and scores remain unchanged.
+
+### R296 verification
+
+- The private build passed 7,274 managed checks, 212 native checks and 22,131 transfer checks. The public spectator passed 46 tests.
+- All 411 matrix entries matched. Strict fallback review covered 4,520 sites. Six fog comparisons and eight archive replays passed.
+- Five offline release checks passed. The sealed archive matched 3,815 file digests.
+
+Offline checks with prior captures confirmed two distinct movement reports, a later independent move and a battle blocking a purchase. The historical audit retained discrepancies in queue, faith and feedback comparisons. These results do not establish a live victory, a reliability percentage or complete coverage of command types.
+
+A short reminder can still show an unrelated alert ahead of the order or truncate the final instruction. Inspect the complete signed reply when reviewing a pending order or a split refusal.
+
+The counts overlap. The archive digest describes the private source before filtering. Git identifies the published files separately. `FormalResearchGate=false`.
 
 ## Import policy
 

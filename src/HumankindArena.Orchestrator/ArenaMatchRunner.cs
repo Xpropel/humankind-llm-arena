@@ -52,7 +52,7 @@ public sealed partial class ArenaMatchRunner
         var llmEmpireIndices = Replies?.Controllers.ToList() ?? _config.SelectPlayerSeats(overview);
         if (llmEmpireIndices.Count == 0) throw new InvalidOperationException("No live player seats selected.");
         _previousTurnRejections.Clear();
-        var districtNotes=new System.Collections.Concurrent.ConcurrentDictionary<int,PriorDistrictHistory>();
+        var priorNotes=new System.Collections.Concurrent.ConcurrentDictionary<int,(PriorDistrictHistory Sites,EarlierMoveGoal Goals)>();
         _proposalHistory.Clear();
         foreach (int seat in llmEmpireIndices) _proposalHistory.Add(seat, new());
         if (Replies?.Boundary is {} checkpoint)
@@ -270,8 +270,11 @@ public sealed partial class ArenaMatchRunner
                             toolSession.InspectInput=CheckSeatBeforeCallAsync;
                             if (pause!=null)toolSession.ContinueWithReadNotice(resumed!,pause,view);
                             var opening=pause==null?recorder.PreviewIssues.Opening(prevRej,view,emp.EmpireIndex,currentTurn):prevRej;
-                            if (districtNotes.TryRemove(emp.EmpireIndex,out var earlierSite) && pause==null)
-                                opening=earlierSite.Opening(opening,view,emp.EmpireIndex,currentTurn);
+                            if (priorNotes.TryRemove(emp.EmpireIndex,out var notes) && pause==null)
+                            {
+                                opening=notes.Sites.Opening(opening,view,emp.EmpireIndex,currentTurn);
+                                opening=notes.Goals.Opening(opening,view,emp.EmpireIndex,currentTurn);
+                            }
                             var sessionRes = await toolSession.ExecuteInteractiveTurnAsync(view, opening, ct,
                                 maxRoundsOverride:Math.Clamp(_config.PlayerRoundsPerTurn,1,100));
 
@@ -301,7 +304,7 @@ public sealed partial class ArenaMatchRunner
                                 if (pause==null && !zeroTokenProviderFailure && sessionRes.CalledEndTurnCleanly &&
                                     !sessionRes.UsedSoftGateDegradation && !sessionRes.ProviderFailed &&
                                     !sessionRes.ReplyExpired && !sessionRes.InactiveFrame.HasValue)
-                                    districtNotes[emp.EmpireIndex]=toolSession.DistrictHistory;
+                                    priorNotes[emp.EmpireIndex]=(toolSession.DistrictHistory,toolSession.EarlierGoals);
                             }
 
                             Console.WriteLine($"  [Session T{currentTurn} E{emp.EmpireIndex}] Rounds={sessionRes.TotalRounds}, VerifiedActions={sessionRes.VerifiedSucceededActions}, FailedToolCalls={sessionRes.FailedToolAttempts}, EndTurnClean={sessionRes.CalledEndTurnCleanly}{(sessionRes.SkippedPassiveBattleWaitPolls > 0 ? $", SkippedWaitPolls={sessionRes.SkippedPassiveBattleWaitPolls}" : string.Empty)}");

@@ -33,6 +33,19 @@ function options(){
 const num=x=>Number.isFinite(x)?x:null;
 const flag=x=>typeof x==='boolean'?x:null;
 const count=x=>nonnegative(x)?x:null;
+// Older recordings can omit these lists. A malformed list cannot clear a section.
+// Match only the source tag. Diagnostic text stays out of the viewer projection.
+function sectionClear(row,key,section){
+ if(!Object.hasOwn(row,key))return true;
+ const entries=row[key];
+ if(!Array.isArray(entries))return false;
+ for(const entry of entries){
+  if(typeof entry!=='string')return false;
+  const tag=entry.split(':',1)[0].trim();
+  if(!tag||tag===section)return false;
+ }
+ return true;
+}
 const stamp=v=>typeof v.CapturedAtUtc==='string'&&Number.isFinite(Date.parse(v.CapturedAtUtc))?Date.parse(v.CapturedAtUtc):null;
 // Keep exact recorder clocks inside the server. JSON receives the existing display time only.
 const captured=Symbol('capture');
@@ -130,7 +143,9 @@ function project(m,world,g){
    partialArmies=true;continue;
   }
   rows.set(s,p);
-  empires[s]={wars:count(p.Diplomacy?.NumberOfWars),allies:count(p.Diplomacy?.NumberOfAlliances)};
+  const dip=sectionClear(p,'UnavailableSections','Domain10.Diplomacy')&&
+   sectionClear(p,'DiagnosticsWarnings','Domain10.Diplomacy')?p.Diplomacy:null;
+  empires[s]={wars:count(dip?.NumberOfWars),allies:count(dip?.NumberOfAlliances)};
   const list=p.Military?.OwnArmies;
   if(!Array.isArray(list)){partialArmies=true;continue}
   if(b.roster[s].armies!==null&&list.length!==b.roster[s].armies)partialArmies=true;
@@ -180,8 +195,10 @@ function project(m,world,g){
   settlements.push({s,t,city:a.SettlementStatus==='City',pop:count(city?.Population),capital:city?.IsCapital===true});
  }
  for(const e of b.roster)if(e.cities!=null&&settlements.filter(c=>c.s===e.seat&&c.city).length!==e.cities)partialCities=true;
- const battlesKnown=Array.isArray(g.AllActiveBattles)&&g.AllActiveBattles.every(x=>typeof x?.IsFinished==='boolean');
- for(const v of g.AllActiveBattles||[])if(v?.IsFinished===false){
+ // An interrupted extraction can leave an empty list or a plausible partial list.
+ const battlesKnown=sectionClear(g,'DiagnosticsWarnings','GodView.AllActiveBattles')&&
+  Array.isArray(g.AllActiveBattles)&&g.AllActiveBattles.every(x=>typeof x?.IsFinished==='boolean');
+ if(battlesKnown)for(const v of g.AllActiveBattles)if(v?.IsFinished===false){
   const a=v.AttackerEmpireIndex,d=v.DefenderEmpireIndex;
   const atk=seat(a)?a:-1,def=seat(d)?d:-1;
   const t=v.BattleTileIndex;

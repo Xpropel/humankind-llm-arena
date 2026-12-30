@@ -84,6 +84,112 @@ public static partial class ArchitectureUnitTests
             }
         });
 
+        run("R296 a move to another goal cannot verify the earlier hidden destination",()=>{
+            static (LlmToolCall call, ToolProcessOutcome outcome) Arrive(EmpireCompleteHumanView v, int goal)
+            {
+                var actor=v.Military.OwnArmies.Single();
+                v.Map.ExploredHexTiles[0].VisibleArmyGuid=0;
+                var end=v.Map.ExploredHexTiles[goal];
+                end.VisibilityState="LiveVisible";
+                end.VisibleArmyGuid=actor.ArmyGuid;
+                actor.TileIndex=end.TileIndex;
+                actor.Column=end.Column;actor.Row=end.Row;
+                var a=new LlmToolCall {Name="move_army",Id="new",ArgumentsJson=JsonSerializer.Serialize(
+                    new{armyId="33",x=goal,y=0,maxTurns=1})};
+                var cmd=new GameActionCommandDto {ActionId=a.Id,ActionType=a.Name,
+                    Parameters=new(){{"armyGuid","33"},{"tileIndex",goal.ToString(CultureInfo.InvariantCulture)},{"maxTurns","1"}}};
+                var result=new GameActionResultDto {ActionId=a.Id,ActionType=a.Name,OrderType="OrderGoTo",
+                    PostOrderResponse="Valid",OrderResponse="Valid",PostOrderResponseValue=1,
+                    PathResultStatus="Success",OutcomeKind=OrderOutcomeKind.Applied,Succeeded=true};
+                return (a,new(true,"SUCCESS: Arrived.",[(cmd,result)],v,"","33"));
+            }
+            List<string> After(string change)
+            {
+                var (ctx,call,v,o)=Fixture();
+                var ledger=new EarlierMoveGoal();
+                if(change=="unsigned")o=o with{Feedback=o.Feedback+" edited"};
+                string memory=ledger.Record(call,v,o,ctx,"fallback",change!="wake");
+                ctx.RecordToolOutcomeForRejectionFeedback(call.Name,o.TargetKey,false,o.ErrorCode,memory);
+                var next=Page();
+                next.Meta.SandboxFrame++;next.Meta.SeatObservationSequence++;
+                next.Meta.CapturedAtUtc=next.Meta.CapturedAtUtc.AddMinutes(1);
+                int goal=change=="same"?3:1;
+                var (a,ok)=Arrive(next,goal);
+                var ticket=ok.AuditedActions[0].Res;
+                switch(change){
+                    case "ticket":ticket.ActionId="other";break;
+                    case "failure":ticket.OrderResponse="Invalid";break;
+                    case "timeout":ticket.IsTimeout=true;break;
+                    case "clock":next.Meta.CapturedAtUtc=v.Meta.CapturedAtUtc;break;
+                    case "frame":next.Meta.SandboxFrame=v.Meta.SandboxFrame;break;
+                    case "sequence":next.Meta.SeatObservationSequence=v.Meta.SeatObservationSequence;break;
+                    case "seat":next.Meta.EmpireIndex++;break;
+                    case "identity":next.Meta.EmpireGuid++;break;
+                    case "load":next.Meta.LoadId="changed";break;
+                    case "game":next.Meta.GameId="changed";break;
+                    case "turn":next.Meta.Turn++;break;
+                    case "seed":next.Meta.WorldSeed=41;break;
+                    case "status":ticket.PathResultStatus=null;break;
+                    case "flag":
+                    case "delayed":
+                    case "elsewhere":
+                    case "duplicate flag":
+                        next.Map.ExploredHexTiles[1].VisibleArmyGuid=0;
+                        if(change=="duplicate flag")next.Map.ExploredHexTiles[0].VisibleArmyGuid=33;
+                        break;
+                    case "occupied":next.Map.ExploredHexTiles[1].VisibleArmyGuid=88;break;
+                    case "actor":next.Military.OwnArmies[0].Units[0].UnitGuid=902;break;
+                    case "new sight":next.Map.ExploredHexTiles[3].VisibilityState="LiveVisible";break;
+                    case "duplicate":next.Map.ExploredHexTiles.Add(next.Map.ExploredHexTiles[3]);break;
+                    case "changed":a.ArgumentsJson="{}";break;
+                }
+                ctx.CurrentRoundIndex++;
+                string prior=ledger.Record(a,v,ok,ctx,"successful",true);
+                Assert(prior=="successful","The normal success result changed.");
+                ctx.RecordToolOutcomeForRejectionFeedback(a.Name,ok.TargetKey,true,"",prior);
+                var errors=ctx.CollectTopUnrecoverableRejections();
+                Assert(errors.Count==0,"The original army scope did not clear.");
+                if(change=="limit")errors.AddRange(Enumerable.Repeat("active",5));
+                if(change=="battle")errors.AddRange(["one","two","three","four","[BattlePreviewUnavailable] Check first."]);
+                if(change=="space")errors.AddRange(["one","two","three","four"]);
+                if(change=="repeated")errors.Add(prefix+"active");
+                if(change!="same turn")next.Meta.Turn++;
+                next.Meta.SandboxFrame++;
+                if(change!="late clock")next.Meta.SeatObservationSequence++;
+                next.Meta.CapturedAtUtc=next.Meta.CapturedAtUtc.AddMinutes(1);
+                if(change=="handoff")next.Meta.LoadId="new";
+                if(change is "delayed" or "duplicate flag" or "occupied"){
+                    next.Map.ExploredHexTiles[1].VisibleArmyGuid=33;
+                    next.Map.ExploredHexTiles[0].VisibleArmyGuid=0;
+                }
+                if(change=="elsewhere"){
+                    next.Map.ExploredHexTiles[0].VisibleArmyGuid=33;
+                    next.Military.OwnArmies[0].Column=next.Military.OwnArmies[0].TileIndex=0;
+                }
+                if(change=="late sight")next.Map.ExploredHexTiles[3].VisibilityState="LiveVisible";
+                if(change=="new route")next.Military.OwnArmies.Single().GoToDestinationTileIndex=3;
+                string[] original=errors.ToArray();
+                var notes=ledger.Opening(errors,next,1,128);
+                Assert(errors.SequenceEqual(original) && ledger.Opening(null,next,1,128)==null,
+                    "Opening modified previous errors or reused history.");
+                return notes!.ToList();
+            }
+            var facts=After("valid");
+            Assert(facts.Count==1 && facts[0].StartsWith(prefix+"T127 F332. Goal (3,0), maxTurns=2.") &&
+                facts[0].Contains("Fogged then. No order sent. Later move used another goal.") && facts[0].Length<=180,
+                "The original hidden goal was dropped or a later goal leaked.");
+            Assert(After("delayed").SequenceEqual(facts),"A later matching marker was ignored.");
+            foreach(string change in new[]{"same","unsigned","wake","ticket","failure","timeout","clock","frame",
+                "sequence","seat","identity","load","game","turn","seed","status","flag","actor","new sight",
+                "duplicate","changed","late sight","new route","same turn","late clock","handoff",
+                "duplicate flag","occupied","elsewhere"})
+                Assert(After(change).Count==0,"Ineligible goal memory "+change);
+            Assert(After("battle").SequenceEqual(new[]{"one","two","three","four","[BattlePreviewUnavailable] Check first."})
+                && After("space").Last()==facts[0],"Optional memory displaced a battle notice or skipped an empty slot.");
+            Assert(After("limit").SequenceEqual(Enumerable.Repeat("active",5)) &&
+                After("repeated").SequenceEqual(new[]{prefix+"active"}),"Current errors lost priority.");
+        });
+
         run("R295 fog memory uses input sight only and preserves the existing slot limit",()=>{
             var (ctx,call,v,o)=Fixture();
             var next=Page();next.Meta.CapturedAtUtc=next.Meta.CapturedAtUtc.AddSeconds(1);

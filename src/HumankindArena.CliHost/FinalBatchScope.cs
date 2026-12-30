@@ -16,6 +16,7 @@ internal static class FinalBatchScope
     private static bool Valid(FinalToolObservation? row,EmpireStrategicNotebookDto book,int frame) =>
         row!=null && row.Turn==book.LastUpdatedTurn && row.Seat==book.EmpireIndex && row.Verified>0 &&
         row.Frame>=0 && row.Frame<=frame && row.Tool is {Length:>0 and <=64} &&
+        (row.Exploration==null || row.Exploration.Matches(row)) &&
         row.Tool.All(c=>c=='_' || c is >= 'a' and <= 'z' || char.IsAsciiDigit(c)) &&
         row.Tool is not ("end_turn" or "save_notes" or "send_message" or "send_feedback" or "read_manual" or "map_ping");
 

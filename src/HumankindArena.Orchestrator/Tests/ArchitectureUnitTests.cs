@@ -120,6 +120,7 @@ public static partial class ArchitectureUnitTests
         RunBattleBudget17Tests(Run);
         RunMemoryEvents17Tests(Run);
         RunArmyCursor17Tests(Run);
+        RunArmyCursorDiplomacyTests(Run);
         RunMobilization17Tests(Run);
         RunWarDiplomacyReaudit17Tests(Run);
         RunLedger17Tests(Run);
@@ -129,6 +130,7 @@ public static partial class ArchitectureUnitTests
         RunMilitaryPreviewReceipt17Tests(Run);
         RunMapIdentity17Tests(Run);
         RunPlacementRefresh17Tests(Run);
+        RunMapCityComponents296Tests(Run);
         RunPreviewOwner17Tests(Run);
         RunEnemyRouteParity277Tests(Run);
         RunResourceBinding17Tests(Run);
@@ -283,6 +285,7 @@ public static partial class ArchitectureUnitTests
         RunCityInput20Tests(Run);
         RunWonderClaim20Tests(Run);
         RunExplorationState20Tests(Run);
+        RunFinalExploreChangeTests(Run);
         RunMapPingTests(Run);
         TrialBoundaryPauseTests(Run);
         RunResourceSelectorTests(Run);
