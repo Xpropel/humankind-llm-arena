@@ -62,9 +62,9 @@ internal static class BattleObservation
                 :"No unit control during Confirmation. Review battle:"+battle+". Available responses "+
                     (options.AllowedBattleCommands.Count==0?"none":string.Join(", ",options.AllowedBattleCommands))+".";
         }
-        else if (finished)next=$"Unit finished this round. Check battle:{battle}:roster for another unit or end the round.";
+        else if (finished && ours)next=$"Unit finished this round. Check battle:{battle}:roster for another unit or end the round.";
         else if (ours)next=$"Inspect battle:{battle}:unit:{unit} for destinations.";
-        else next=$"No current unit input for your side. See battle:{battle}:roster.";
+        else next=(finished ? "Unit finished this round. " : "")+$"No current unit input for your side. See battle:{battle}:roster.";
         string health=current.HealthRatio is >=0 and <=1?FormattableString.Invariant($" HP={current.HealthRatio*100:0.#}%."):"";
         return $"Read only. Battle {battle} · {b.BattleState} · own battleUnitId={unit} at ({current.Column},{current.Row})."+
             health+occupancy+" "+next+" No action or damage preview was requested from the engine.";

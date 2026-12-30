@@ -182,7 +182,7 @@ public sealed partial class MatchTelemetryRecorder
     public void RecordTurnStartSnapshots(int turn, GameOverviewDto overview, SpectatorGodViewDto? godViewSummary, SpectatorGodViewDto? godViewFullHexes)
     {
         string turnDir = EnsureTurnDirectory(turn);
-        WriteUtf8Atomic(Path.Combine(turnDir, "overview_start.json"), JsonSerializer.Serialize(overview, PrettyJson));
+        WriteOpeningHeader(turnDir, overview);
 
         if (godViewSummary != null)
             WriteSpectatorSnapshot(turnDir, "god_view_summary.json.gz", godViewSummary);
@@ -708,9 +708,9 @@ public sealed partial class MatchTelemetryRecorder
         else LedgerWriter.AppendAllText(path, line, Utf8NoBom, beforeWrite);
     }
 
-    internal static void WriteGzipJson<T>(string path, T obj)
+    internal static void WriteGzipJson<T>(string path, T obj) => WriteGzipBytes(path, JsonSerializer.SerializeToUtf8Bytes(obj, PlayerArchiveJson.Write));
+    internal static void WriteGzipBytes(string path, byte[] raw)
     {
-        byte[] raw = JsonSerializer.SerializeToUtf8Bytes(obj, PlayerArchiveJson.Write);
         string dir = Path.GetDirectoryName(path) ?? ".";
         string temp = Path.Combine(dir, "." + Guid.NewGuid().ToString("N") + ".tmp");
         try

@@ -143,6 +143,7 @@ internal static class LiveBattleChoices
             new(),v,"InvalidPage","military");
         var text=new StringBuilder($"Battle {id} | own unit → visible cell | cursor page {index}/{pages}\n");
         int known=0;
+        var clock=(v.Meta.SandboxFrame,v.Meta.SeatObservationSequence,v.Meta.CapturedAtUtc,b.CurrentRound,b.ViewerTurn.CurrentTurn);
         var selected=options.Skip((index-1)*Size).Take(Size).ToArray();
         var answers=await InspectPageAsync(selected,inspect,ct,inspectBatch);
         foreach(var (q,a) in selected.Zip(answers))
@@ -167,6 +168,19 @@ internal static class LiveBattleChoices
         if (quality.Length!=0)text.AppendLine(quality);
         if (options.Length==0)text.AppendLine("No known actor and contact pair available for inspection. "+
             "An empty preview list does not show whether enemy units remain deployed. Refresh the current roster when control changes.");
+        // Offer only a different page. Recheck its first candidate against this
+        // participant's observation without requesting another engine cursor.
+        if (known==0 && index<pages && options[index*Size] is {} next &&
+            v.Meta.EmpireIndex==seat && v.Meta.Turn==turn && v.UnavailableSections is {Count:0} &&
+            ReferenceEquals(TacticalRules.Find(v,id),b) && TacticalRules.IsOurPhase(b,seat) &&
+            clock==(v.Meta.SandboxFrame,v.Meta.SeatObservationSequence,v.Meta.CapturedAtUtc,b.CurrentRound,b.ViewerTurn.CurrentTurn) &&
+            b.Report?.Units?.Where(u=>u?.BattleUnitGuid==next.Unit).Take(2).ToArray() is [var actor] &&
+            (TacticalRules.CanSelect(b,actor,seat,TacticalRules.Attack) || TacticalRules.CanSelect(b,actor,seat,TacticalRules.Breach)) &&
+            TacticalRules.Same(next,TacticalRules.Select(v,id,next.Unit,next.To,"inspect")) &&
+            TacticalRules.VisibleAttackTarget(v,next))
+            return new(false,$"ERROR [BattleCellUnavailable] frame=F{clock.SandboxFrame} No cursor result confirmed on page {index}/{pages}. "+
+                $"(reason=no_usable_cursor) Do not repeat this page on this frame. Check other candidates with page={index+1}. No order sent.",
+                new(),v,"BattleCellUnavailable","military");
         if (known==0 && options.Length!=0)
             return new(false,$"ERROR [BattleCellUnavailable] frame=F{v.Meta.SandboxFrame} No cursor result confirmed. (reason=no_usable_cursor) Do not repeat this same query on this same frame; refresh battle:"+id+
                 ":roster before selecting again. No order sent.",new(),v,"BattleCellUnavailable","military");

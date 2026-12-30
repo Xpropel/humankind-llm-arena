@@ -17,12 +17,41 @@ internal sealed partial class Trial
         const string later=" Later cityId=97 F32 | Queue empty.\n- **[ERA STAR PROGRESS]**: other facts";
         const string key="11111111111111111111111111111111";
         const string kind="evolve_outpost_to_city",native="OrderSettlementEvolveToCity";
-        J Run(string mode){
+        const string normal=" F29 to F32, settlement 97 population 0 (camp) to 0 (city). City population across your empire 11 to 11, excluding camps.";
+        const string jobs=" Later cityId=97 F32 | Jobs assigned/slots Food 0/4, Industry 0/4, Money 0/2, Science 0/2 | Queue empty.";
+        const string star="\n- **[ERA STAR PROGRESS]**: Expansionist Stars `2 -> 3/5` (need `+2` L0/3) | EraStars=`1/7` (live anytime via `view_panel(tab=\"cultures\")`).";
+        const string notices="\n- **Updated this turn** Influence=9, CityCap=2/3"+
+            "\n  - *Affected City Shifts vs previous observation `[L2.4]`*: Village: FoodNet `+3.0->+4.0/t`"+
+            "\n  - *Empire Macro Shift vs previous observation `[L2.3]`*: MoneyNet `+2.0->+3.0/t`, SciNet `+3.0->+5.0/t`";
+        J Run(string mode,bool populationFirst=false){
             J If(J x,string when,Action<JsonNode> change)=>mode==when?edit(x,change):x;
-            bool population=mode.StartsWith("pop-",StringComparison.Ordinal);
+            bool population=populationFirst || mode.StartsWith("pop-",StringComparison.Ordinal);
+            bool matching=mode=="aligned-rows";
             string vm=head+detail+(population?gap:"")+later;
             string suffix="\n- **Updated this turn** Influence=9";
+            if(populationFirst){
+                vm=head+normal+detail+jobs+star;
+                if(matching)vm=vm.Replace("The 2 shown district rows sum to 7. The separate city total is 9.",
+                    "The 14 shown district rows sum to 2. The separate city total is 2.");
+                suffix=notices;
+            }
             switch(mode){
+                case "aligned-prior":vm=vm.Replace("F29 to F32","F28 to F32");break;
+                case "aligned-city":vm=vm.Replace("settlement 97","settlement 99");break;
+                case "aligned-value":vm=vm.Replace("to 0 (city)","to 1 (city)");break;
+                case "aligned-total":vm=vm.Replace("11 to 11","11 to 12");break;
+                case "aligned-double":vm=head+normal+normal+detail+jobs+star;break;
+                case "aligned-wrap":vm=head+normal+" Earlier:"+detail+jobs+star;break;
+                case "aligned-after":vm=head+normal+jobs+detail+star;break;
+                case "aligned-notice":vm=head+normal+jobs+star;suffix+="\n"+detail;break;
+                case "aligned-market":vm=vm.Replace("Food 0/4","Food 1/4");break;
+                case "aligned-progress":vm=vm.Replace("3/5","3/6");break;
+                case "aligned-junk":vm+=" Extra observation.";break;
+                case "aligned-notes":suffix+="\n- Unrelated.";break;
+                case "aligned-shifts":suffix=suffix.Replace("+4.0/t","+7.0/t");break;
+                case "aligned-macro":suffix=suffix.Replace("+5.0/t","+8.0/t");break;
+                case "aligned-cap":suffix=suffix.Replace("CityCap=2/3","CityCap=1/3");break;
+                case "aligned-short":suffix="";break;
                 case "pop-frame":vm=vm.Replace("F32 the new","F33 the new");break;
                 case "pop-total":vm=vm.Replace("sum to 16","sum to 15");break;
                 case "pop-empire":vm=vm.Replace("shows 11.","shows 10.");break;
@@ -79,10 +108,58 @@ internal sealed partial class Trial
                         new{TerritoryIndex=8,OwnerEmpireIndex=1,SettlementGuid=98,SettlementCenterTileIndex=46,SettlementStatus="City"}});
                 });
                 before=Add(before,false);after=Add(after,true);
+                if(populationFirst){
+                    J Align(J v,bool city)=>edit(v,n=>{
+                        var town=Town(n);var other=n["Settlements"]![1]!;var ec=n["Economy"]!;
+                        town["Population"]=0;town["LiveMeasures"]!["ExactYields"]!["Population"]=0;
+                        other["Name"]="Village";
+                        other["LiveMeasures"]!["Growth"]=JsonSerializer.SerializeToNode(new{Net=city?4:3});
+                        other["LiveMeasures"]!["ExactYields"]!["Industry"]=6;
+                        other["LiveMeasures"]!["ExactYields"]!["StabilityTarget"]=70;
+                        ec["CityCountingTowardCap"]=city?2:1;ec["CityCap"]=3;
+                        ec["MoneyNetExact"]=city?3:2;ec["ResearchNetExact"]=city?5:3;
+                        n["EraAndCulture"]=JsonSerializer.SerializeToNode(new{CurrentEraIndex=1,EraStarsEarned=1,EraStarsRequired=7,
+                            EraStars=new[]{new{DefinitionName="Fame_EraStar_Expansionist",Orientation="Expansionist",
+                                LocalizedName="Expansionist Stars",UnlockedLevel=0,MaxLevel=3,
+                                CurrentScoreExact=city?3:2,NextThresholdExact=5,ExtraThresholdExact=(decimal?)null}}});
+                        if(!city)return;
+                        town["UiInputs"]=JsonSerializer.SerializeToNode(new{AssignedPopulation=0});
+                        town["Workplaces"]=JsonSerializer.SerializeToNode(new[]{"Food","Industry","Money","Science"}
+                            .Select(job=>new{WorkplaceType=job,AssignedPopulation=0,MaxSlots=(job is "Food" or "Industry")?4:2}).ToArray());
+                        town["ConstructionQueue"]=new JsonArray();town["ObservedConstructionQueueLength"]=0;
+                        if(matching){
+                            town["LiveMeasures"]!["SumOfFaithInSettlementExact"]=2;
+                            town["LiveMeasures"]!["SumOfFaithInSettlement"]=2;
+                            town["Districts"]=JsonSerializer.SerializeToNode(Enumerable.Range(0,14)
+                                .Select(i=>new{DistrictGuid=200+i,DefinitionName="Farm",Column=i==0?3:i,Row=i==0?2:1,
+                                    TileIndex=i==0?43:20+i,Yields=new{Faith=i<2?1:0}}).ToArray());
+                        }
+                    });
+                    before=Align(before,false);after=Align(after,true);
+                    before=If(before,"aligned-no-prior",n=>Town(n)["Population"]=null);
+                    after=If(after,"aligned-no-current",n=>Town(n)["Population"]=null);
+                    after=If(after,"aligned-other",n=>{
+                        n["Settlements"]![1]!["Population"]=12;
+                        n["Settlements"]![1]!["LiveMeasures"]!["ExactYields"]!["Population"]=12;
+                        n["Economy"]!["TotalCitiesPopulation"]=12;
+                    });
+                    after=If(after,"aligned-extra-job",n=>Town(n)["Workplaces"]!.AsArray().Add(new JsonObject()));
+                    after=If(after,"aligned-queue",n=>Town(n)["ObservedConstructionQueueLength"]=1);
+                    after=If(after,"aligned-label",n=>n["EraAndCulture"]!["EraStars"]![0]!["LocalizedName"]="Other");
+                    after=If(after,"aligned-star",n=>n["EraAndCulture"]!["EraStars"]![0]!["CurrentScoreExact"]=4);
+                }
                 before=If(before,"pop-prior",n=>n["Economy"]!["TotalCitiesPopulation"]=12);
                 after=If(after,"pop-missing",n=>Town(n)["LiveMeasures"]!["ExactYields"]!["Population"]=null);
                 after=If(after,"pop-counter",n=>n["Economy"]!["TotalCitiesPopulation"]=16);
                 after=If(after,"pop-coverage",n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=3);
+                if(mode=="whole-decimal"){
+                    before=edit(before,n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=JsonNode.Parse("2.0"));
+                    after=edit(after,n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=JsonNode.Parse("2.00"));
+                }
+                after=If(after,"fraction",n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=2.001m);
+                after=If(after,"quoted",n=>n["Economy"]!["CityCounts"]!["SettlementCount"]="2.0");
+                before=If(before,"no-count",n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=null);
+                before=If(before,"boolean-count",n=>n["Economy"]!["CityCounts"]!["SettlementCount"]=true);
                 after=If(after,"pop-cities",n=>n["Economy"]!["CityCounts"]!["CityCount"]=1);
                 after=If(after,"pop-cities-unknown",n=>n["Economy"]!["CityCounts"]!["CityCount"]=null);
                 after=If(after,"pop-cities-text",n=>n["Economy"]!["CityCounts"]!["CityCount"]="2");
@@ -152,6 +229,9 @@ internal sealed partial class Trial
                     Seats=new[]{new{Seat=1,IsAlive=true,OwnSites=new[]{site},Simulation=sim}}});
                 JsonNode Slot(JsonNode n)=>n["Seats"]![0]!;
                 if(last){
+                    if(matching)frame=edit(frame,n=>Town(Slot(n)["Simulation"]!)["Belief"]=JsonSerializer.SerializeToNode(new{
+                        Total=2000,DistrictSum=2000,Rows=Enumerable.Range(0,14)
+                            .Select(i=>new[]{i==0?3:i,i==0?2:1,i<2?1000:0}).ToArray()}));
                     frame=If(frame,"native-overlap",n=>n["BeganUtc"]=Time(6));
                     frame=If(frame,"native-late",n=>n["Utc"]=Time(13));
                     frame=If(frame,"native-token",n=>n["Token"]="other");
@@ -209,6 +289,52 @@ internal sealed partial class Trial
             hit.At("NativeAfter.Meters.Total").D()==9,"separate-meters");
         Test(Run("pop-exact").B("JointEvidence"),"exact-intervening-population");
         Test(Run("other-notice").B("JointEvidence"),"subsequent-notice");
+        var alignedHit=Run("ok",true);
+        var scope=alignedHit.P("PopulationFirst");var span=scope.P("VerifiedRange");
+        Test(alignedHit.B("OrderBound") && alignedHit.S("Legacy")=="Match" &&
+            alignedHit.S("Verification")=="OutsideOrderClause" && !alignedHit.B("FaithInBoundVM") &&
+            !alignedHit.B("JointEvidence") && alignedHit.I("Receiver")==14 && alignedHit.I("Slot")==2 &&
+            scope.S("State")=="PopulationBeforeThreeMeters" && scope.B("DiagnosticOnly") &&
+            scope.I("ScoreCredit")==0 && scope.P("CausalAttribution").ValueKind==JsonValueKind.False &&
+            span.I("VmOffset")==head.Length+normal.Length && span.I("SignedOffset")==span.I("VmOffset")+9 &&
+            span.I("FaithChars")==detail.Length && span.I("ExcludedVmTailChars")==jobs.Length+star.Length &&
+            span.I("ExcludedNoticeChars")==notices.Length && !alignedHit.GetRawText().Contains("Village",StringComparison.Ordinal),
+            "population-first-zero-with-no-legacy-upgrade");
+        Test(!hit.P("PopulationFirst").Known(),"old-position-only");
+        var decimalCount=Run("whole-decimal",true);
+        Test(decimalCount.At("PopulationFirst.State").Value()=="PopulationBeforeThreeMeters" &&
+            !decimalCount.B("JointEvidence") && decimalCount.At("PopulationFirst.ScoreCredit").D()==0,
+            "population-first-whole-decimal");
+        foreach(string variant in new[]{"fraction","quoted","no-count","boolean-count"}){
+            var unverified=Run(variant,true);
+            Test(unverified.At("PopulationFirst.State").Value()=="UnverifiedClause" &&
+                !unverified.At("PopulationFirst.VerifiedRange").Known() && !unverified.B("JointEvidence"),
+                "population-first-wrong-count-"+variant);
+        }
+        var fourteen=Run("aligned-rows",true);
+        Test(fourteen.At("PopulationFirst.State").Value()=="PopulationBeforeThreeMeters" &&
+            fourteen.At("NativeAfter.Meters.Rows").D()==14 && fourteen.At("NativeAfter.Meters.Field").D()==0 &&
+            fourteen.At("NativeAfter.Meters.Total").D()==2 && fourteen.At("NativeAfter.Meters.Districts").D()==2 &&
+            !fourteen.B("JointEvidence") && !fourteen.B("FaithInBoundVM"),"population-first-matching-rows-and-total");
+        foreach(string mode in new[]{"aligned-prior","aligned-city","aligned-value","aligned-total","aligned-double",
+            "aligned-wrap","aligned-after","aligned-notice","aligned-market","aligned-progress","aligned-junk","aligned-notes",
+            "aligned-shifts","aligned-macro","aligned-cap","aligned-short","aligned-no-prior","aligned-no-current",
+            "aligned-other","aligned-extra-job","aligned-queue","aligned-label","aligned-star",
+            "pop-prior","pop-missing","pop-counter","pop-coverage","pop-cities","pop-cities-unknown","pop-cities-text","pop-owner",
+            "pop-clock","pop-mirror","pop-other","duplicate","wrong-frame","wrong-money","second-result","missing-zero","no-total",
+            "no-vm","wrong-ticket","different-vm","receipt","clock","observation","hash","two-actions","unknown-framing",
+            "seat","phase","round","gap","twice","unsigned-11","unsigned-14","typed","reordered","another-tool","tail",
+            "repeat-reply","repeat-binding","native-overlap","native-late","native-token","native-meter","native-total","native-city",
+            "wrong-camp","native-origin","before-late","later-only","other-digest","no-pair"}){
+            var report=Run(mode,true);var candidate=report.P("PopulationFirst");
+            Test(!candidate.P("VerifiedRange").Known() && candidate.S("State")!="PopulationBeforeThreeMeters" &&
+                !report.B("FaithInBoundVM") && !report.B("JointEvidence"),"population-first-deny-"+mode);
+            string? reason=mode switch {
+                "aligned-value"=>"UnverifiedClause","aligned-market"=>"UnverifiedVmTail",
+                "aligned-macro"=>"UnverifiedNotice","repeat-binding"=>"UnverifiedReceiver",
+                "native-late"=>"UnverifiedNative",_=>null};
+            if(reason!=null)Test(candidate.S("State")==reason,"population-first-reason-"+mode);
+        }
         var old=Run("historic");
         Test(old.S("Legacy")=="Missing" && !old.B("JointEvidence") && old.I("Receiver")==14 &&
             old.P("NativeAfter").Known() && !old.B("FaithInBoundVM"),"no-backfill");

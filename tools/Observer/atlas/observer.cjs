@@ -274,7 +274,10 @@ function groundView(probe,current,map){
     layer.frame>map.frame||!current[captured]||!map[captured]||!layer.utc||
     layer.utc>current[captured]||layer.utc>map[captured])return {status:'sync'};
  const {turn,frame,rows,changed,unknown,partial,holy}=layer;
- return {status:'ready',turn,frame,revision:layer.revision??0,rows,changed,unknown,partial,holy};
+ const out={status:'ready',turn,frame,revision:layer.revision??0,rows,changed,unknown,partial,holy};
+ if(nonnegative(layer.beforePlayerFrame)&&layer.beforePlayerFrame>=frame)
+  out.beforePlayerFrame=layer.beforePlayerFrame;
+ return out;
 }
 function source(input,bridge){
  let current=null,layer=null,beat=0,received=0,checking=false,nextPoll=0,nextMap=0;

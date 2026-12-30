@@ -222,7 +222,7 @@ public sealed partial class EmpireTurnToolSession
                    PreviewHistoryMenu(palette,currentView,messages,round,maxRounds,subPhaseIndex) ??
                    (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null) ??
                    (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null) ??
-                   (ordinaryOpening && cueEligible?AgreementReplyMenu.For(palette,initialView,currentView,messages,_empireIndex,_turn,round,maxRounds,previousInput):null)) is {} marked)
+                   (ordinaryOpening && cueEligible?OpeningAdvice(palette,initialView,currentView,messages,round,maxRounds,previousInput):null)) is {} marked)
                 FitSeatMenu(sysPrompt,cb,profile,roundBudget,messages,marked,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);

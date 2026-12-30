@@ -7,6 +7,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunR289AdjacentStepTests(Action<string,Action> run)
     {
+        RunR295FogMoveMemory(run);
         const string fail="Direct adjacent step failed with native PathResultStatus=Fail (0 steps returned). No order sent.";
         const string missing="A complete player route could not be confirmed. No order sent.";
         const string hint=" Own army 641 at (1,0) on input F332. This failed step does not establish whether a detour is possible.";

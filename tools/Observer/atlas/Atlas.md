@@ -8,7 +8,7 @@ The map centre is stored in tile coordinates. Resizing the panel preserves that 
 
 Check the map's observation time when the overview advances. Repeated copies of an older observation do not renew its freshness. Temporary read failures allow a bounded retry on a later poll. A duplicated army identifier cannot add troops twice. A settlement's capital and population labels require a matching owner, location, status and identity.
 
-Use a current Node.js LTS release. The viewer uses only built-in modules. Keep `observer.cjs`, `survey.cjs`, `landscape.cjs`, `arena.html`, `arena.css` and `arena.js` together.
+Use a current Node.js LTS release. The viewer uses only built-in modules. Keep `observer.cjs`, `survey.cjs`, `observer-window.cjs`, `landscape.cjs`, `arena.html`, `arena.css` and `arena.js` together.
 
 From that directory, pass a local run directory and a **new** cache directory outside the source and run trees. The cache's parent must already exist. The examples use shell variables for paths you supply.
 
@@ -36,16 +36,24 @@ Every segment must identify the same game, world seed, dimensions and wrap setti
 
 The viewer checks the grid coordinates and reciprocal edges, derives the row offset from the recorded neighbors and renders the **last segment's first recorded turn** as the fixed terrain base. Relief, vegetation and river curves are illustrative. The tile grid and observed ownership determine borders. The opening overview and full snapshot must agree on identity and turn. The base uses the full snapshot's own frame.
 
+### Spectator capture order
+
+Some turns publish an `observer_window.json` beside the opening. The viewer accepts schema 1 in `BeforePlayerOpening` mode. It verifies the exact bytes of `overview_start.json` and the expanded bytes of each declared `god_view_summary.json.gz` and `god_view_full_hexes.json.gz` against their SHA-256 digests. A pending, malformed or inconsistent window cannot authorize a layer. An explicit null omits that sample even if its old file remains on disk. The first turn of a segment still needs a full grid.
+
+The basis supplies the lower time bound only. There is no separate basis roster or hash to verify. From basis through summary, grid and player opening, frames and exact UTC capture times must never regress. Advancing a frame requires a later time. The recorded samples must agree on the game, load, plugin, world and four seats. A seat can be eliminated at a later capture but cannot reappear. A spectator grid captured before the player opening keeps its own frame and is labeled as earlier even if both captures share a frame. Its territory and unit observations do not replace the live map.
+
+Without a window, the legacy rules still apply. A grid cannot precede the player opening by frame or by an available pair of capture times. A grid without a timestamp can supply a fixed base only. These local checks detect mismatched files. They cannot authenticate an entire replaced recording.
+
 ### Recorded terrain and construction
 
 In recording mode the viewer reuses the last segment's verified opening, including its site markers. It does not scan later turns. Live mode can add an overlay from the same file layout for the current turn of the last segment. The overlay needs a fresh map and overview, a matching world and topology, and a recording no later than either observation by frame and UTC time. Missing, invalid or future recordings leave the overlay pending. The map shows the base turn, map frame and grid snapshot frame separately. Construction may have changed since that snapshot.
 
 - A ring marks a known terrain difference from the base. A star marks a confirmed holy site. Squares appear at higher zoom for other confirmed extensions and wonders. Hover over a tile to inspect its recorded surface. An unknown terrain code never counts as a change.
 - Each site needs a district row with a positive identity, matching coordinates and the same definition on the recorded grid. Any positive district marker must agree. A city surface alone or a queued project cannot create a pin. Conflicting observations can hide pins. The construction count excludes administrative districts and cannot establish the length of the district list.
-- The spectator overview must include the matching world seed. A player view may omit or redact its seed, but any explicit seed must agree. Its game, load, turn, frame, dimensions, wrapping and four-seat world must match before the viewer uses that player's observations.
-- A single background worker validates a new or changed grid under a 30-second deadline. The viewer normally checks file metadata every 12 seconds and retries missing files after about 3.5 seconds. An unchanged file is not repeatedly decompressed. No extra bridge requests are made.
+- The spectator overview must include the matching world seed. A window requires redacted player seeds. Legacy or live player views may omit the seed or supply the exact matching value. Game, load, turn, frame, dimensions, wrapping and the four-seat world must match before the viewer uses that player's observations.
+- A single background worker validates a changed set of recorded files under a 30-second deadline. It checks the window and player header first when loading a new window. The live viewer checks file metadata before reusing a ready layer and hides it if a file has changed. The background refresh normally runs every 12 seconds and retries missing legacy files after about 3.5 seconds. An unchanged set is not repeatedly decompressed. No extra bridge requests are made.
 
-The viewer supports up to 64 segments, maps up to 512 cells per axis with at most 20,000 tiles and a 20-million-pixel rendering limit. It accepts manifests and opening overviews up to 8 MiB each and full snapshots up to 96 MiB compressed or 384 MiB expanded. Large maps require time and memory to render.
+The viewer supports up to 64 segments, maps up to 512 cells per axis with at most 20,000 tiles and a 20-million-pixel rendering limit. It accepts manifests and opening overviews up to 8 MiB each, window metadata up to 8 KiB and each spectator snapshot up to 96 MiB compressed or 384 MiB expanded. Large maps require time and memory to render.
 
 ## What the page reports
 
@@ -69,7 +77,7 @@ The viewer reads no model request, response or event journals. It projects only 
 
 From this directory, use `node --test atlas-check.cjs` to run the in-memory checks. They cover record parsing, opening identity, both PNG resolutions, topology, ordered continuations, clock precision, redacted player metadata, district conflicts, terrain changes, pending outposts and battle locations. They use no run directories, bridge traffic, browser or cache files.
 
-These checks exercise the data and rendering functions. Separate integration checks are still needed for file and HTTP boundaries, real recordings and browser behavior.
+The same entry point loads `atlas-state-check.cjs` and `atlas-window-check.cjs`. The latter covers capture order, digest mismatches, missing or stale files, seat changes, same-frame precision and changes during validation. Separate integration checks are still needed for file and HTTP boundaries, real recordings and browser behavior.
 
 ## Suggested checks before use
 

@@ -64,10 +64,10 @@ function anchoredPan(pan,k,ratio,x,y){
  const shift=(1/ratio-1)/k;
  return {x:pan.x+x*shift,y:pan.y+y*shift};
 }
-
-// Node-based checks import only the pure label and interaction helpers.
+const groundTime=g=>'第 '+g.turn+' 回合地格快照 · 帧 '+g.frame+(Number.isSafeInteger(g.beforePlayerFrame)?
+ ' · 早于玩家开局（'+(g.frame===g.beforePlayerFrame?'同帧':'帧 '+g.beforePlayerFrame)+'）':'');
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan};
+ if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime};
 }else startAtlas();
 
 function startAtlas(){
@@ -177,14 +177,14 @@ function visibleGround(){
 function groundLegend(){
  const g=visibleGround();
  const phase=data?.ground?.status;
- const pending=
+ const pending=phase==='omitted'?'本回合未归档地格快照':
   phase==='loading'?'正在核对本回合地格':phase==='sync'?'地格快照与当前画面待同步':
   phase==='invalid'?'本回合地格未通过核对':phase==='unavailable'?'等待读取本回合地格':'本回合地格待核';
  const sites=g?.holy>0?' · 已核圣地 '+fmt(g.holy)+' 处':'';
- txt('groundStamp',g?'第 '+g.turn+' 回合地格快照 · 帧 '+g.frame+' · 已核地形差异 '+fmt(g.changed)+' 格'+sites+
+ txt('groundStamp',g?groundTime(g)+' · 已核地形差异 '+fmt(g.changed)+' 格'+sites+
   (g.unknown?' · 地形待核 '+fmt(g.unknown)+' 格':'')+
   (g.partial?' · 城区记录不全':''):pending);
- $('groundStamp').classList.toggle('mapWarn',!g||g.partial||g.unknown>0);
+ $('groundStamp').classList.toggle('mapWarn',!g||g.partial||g.unknown>0||g.beforePlayerFrame!=null);
 }
 const groundIndex=new WeakMap();
 function groundAt(t,name,water){
@@ -194,7 +194,7 @@ function groundAt(t,name,water){
  const row=groundIndex.get(g).get(t),current=row?.[2],kind=row?.[1];
  const surface=current<0?'底图 '+original+' · 地形差异待核':current>0?
   '底图 '+original+' → '+translated(world.types[current],'其他地形'):original+'（地形与底图相同）';
- return '第 '+g.turn+' 回合快照 · 帧 '+g.frame+' · '+surface+(siteLabel(kind)?' · '+siteLabel(kind):'');
+ return groundTime(g)+' · '+surface+(siteLabel(kind)?' · '+siteLabel(kind):'');
 }
 function paintGround(w,H,k,boxes,markers){
  const g=visibleGround();if(!g)return;

@@ -139,7 +139,7 @@ public static partial class EnginePanelInspector
                 sb.AppendLine($"Current leaders: attacking {V065FollowupRenderFacts.FormatBattleReportActorLabel(view, battle.AttackerEmpireIndex)}, defending {V065FollowupRenderFacts.FormatBattleReportActorLabel(view, battle.DefenderEmpireIndex)}.");
             if (leader && turn?.EmpireIndex == viewer && turn.OwnContenderVerified==true && report?.WaitingForThirdPartyReinforcement==true)
                 sb.AppendLine("Third-party reinforcement wait is active. The game controls this transition.");
-            AppendBattlefield(sb, view, battle, alreadyPrintedDeployment: false, alreadyPrintedEdges: false, includeTerrainGrid: true);
+            AppendBattlefield(sb, view, battle, alreadyPrintedDeployment: false, alreadyPrintedEdges: false, includeTerrainGrid: true, replyOnly: replyOnly);
             sb.AppendLine(FormatBattleRoundCapNote(battle, isAmbush));
             string terrainHints = FormatOptionalBattleTileTerrainHints(battle, view, policy);
             if (terrainHints.Length > 0)

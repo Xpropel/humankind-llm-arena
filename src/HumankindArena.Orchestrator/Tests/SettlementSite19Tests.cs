@@ -35,6 +35,7 @@ public static partial class ArchitectureUnitTests
             if (mode=="move")args["maxTurns"]="1";
             return SimulationOrderToolHandler.TranslateToBridgeCommand("target", "found_outpost",args,v).Cmd;
         }
+        RememberedApproachTests(Run, Site, Select);
         Run("Site19 P08 direct and moving settlement preserve actor, target, mode and city selection",()=>
         {
             foreach(bool city in new[]{false,true})

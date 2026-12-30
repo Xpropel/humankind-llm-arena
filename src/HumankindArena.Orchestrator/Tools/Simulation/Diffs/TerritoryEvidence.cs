@@ -108,6 +108,8 @@ public sealed partial class SimulationOrderToolHandler
                     "Arrival and settlement remain unconfirmed. Check progress before another order."+
                     FoundingMovement.Travelling(before,after,founder,tile,camp:!convert && cmd.Parameters.Count==4 &&
                         Number("maxTurns")>0 && ticket.PostOrderResponseValue==1 && ticket.PathResultStatus=="Success"));
+            if (action == "goto_and_settle" && RememberedApproach(cmd, ticket, before, after, founder, tile) is {} reading)
+                return (OrderOutcomeKind.PendingOrUnverified, reading);
             // OrderArmySettle sets no GoTo state; BeingSettled can appear after the post_verify frame window.
             if (IsLikelyCommittedArmySettle(cmd,ticket,before,after))
                 return (OrderOutcomeKind.PendingOrUnverified,$"[{SettleTurnPendingTag}] Army {founder} committed movement and Influence for OrderArmySettle at tile {tile}, but the BeingSettled camp is not visible on this frame yet. Check the next frame or turn before retrying.");

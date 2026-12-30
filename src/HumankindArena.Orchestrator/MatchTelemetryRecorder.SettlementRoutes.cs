@@ -8,7 +8,7 @@ namespace HumankindArena.Orchestrator;
 
 // Follow the seat's own accepted requests. A second pending ticket cannot cancel the first.
 // The immutable action hash keeps simultaneous requests for the same army separate.
-internal sealed class SettlementRoutes
+internal sealed partial class SettlementRoutes
 {
     internal sealed record Origin(string Game,string Load,int Seat,int Turn,string Action,string Hash,ulong Army,int Target,bool City,
         int? ValidationFrame=null);
@@ -52,6 +52,7 @@ internal sealed class SettlementRoutes
                 var reading=new Reading(older,a.Turn,a.ValidationFrame,cancel?"Cancelled":"Superseded",direct?alternate:null,
                     a.ActionId,a.Hash);
                 active.Remove(older);
+                campOpenings.Remove(older);
                 last[older]=reading;
                 events.Add(reading);
             }
@@ -61,7 +62,11 @@ internal sealed class SettlementRoutes
             !int.TryParse(a.Parameters.GetValueOrDefault("tileIndex"), NumberStyles.None,CultureInfo.InvariantCulture,out int tile) ||
             !bool.TryParse(a.Parameters.GetValueOrDefault("convertIntoCity"),out bool city)) return [];
         var origin=new Origin(game,load,a.EmpireIndex,a.Turn,a.ActionId,a.Hash,army,tile,city,a.ValidationFrame);
-        if (active.Add(origin)) last.Remove(origin);
+        if (active.Add(origin))
+        {
+            last.Remove(origin);
+            RememberPendingCamp(origin,a);
+        }
         return [];
     }
 
@@ -102,7 +107,11 @@ internal sealed class SettlementRoutes
             var next=Evaluate(source,v);
             if (next==null || last.TryGetValue(source,out var prev) && (prev.Turn>next.Turn ||
                 prev.Turn==next.Turn && prev.Frame>=next.Frame)) continue;
-            if (next.State is "RouteChanged" or "SiteObserved") active.Remove(source);
+            if (next.State is "RouteChanged" or "SiteObserved")
+            {
+                active.Remove(source);
+                campOpenings.Remove(source);
+            }
             last[source]=next;
             yield return next;
         }

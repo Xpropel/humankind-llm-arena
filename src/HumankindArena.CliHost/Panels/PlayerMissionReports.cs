@@ -35,12 +35,16 @@ public static class PlayerMissionReports
     public static string Summary(EmpireCompleteHumanView v)
     {
         var rows=Visible(v).ToList();
-        int receipts=Pending(v).Count();
+        var pending=Pending(v).ToArray();
+        int receipts=pending.Length;
         if (rows.Count==0 && receipts==0)return "";
         var victims=rows.Where(r=>!r.AsInitiator).ToList();
         string detail=victims.Count==0 ? "" :
             $" Your reported losses include land {victims.Sum(x=>(long)x.OwnLandLosses!.Value)}, naval {victims.Sum(x=>(long)x.OwnNavalLosses!.Value)}, "+
             $"air {victims.Sum(x=>(long)x.OwnAirLosses)}, districts {victims.Sum(x=>(long)x.OwnDistrictLosses!.Value)}.";
+        int pins=pending.Count(a=>a.Action==BattlePin.Action);
+        if(pins>0)return $"- Strike reports: {rows.Count} on file, {victims.Count} affecting your side.{detail} "+
+            $"Pending acknowledgements: {receipts}. Battle pins: {pins}. IDs: view_panel(tab=\"military\", targetId=\"reports\").";
         return $"- Military reports visible now · {rows.Count} on file, {victims.Count} affecting your side. {receipts} acknowledgements pending.{detail} "+
             "Read view_panel(tab=\"military\", targetId=\"reports\").";
     }

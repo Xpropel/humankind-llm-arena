@@ -165,15 +165,25 @@ public sealed partial class LiveTelemetryService
 
         var godEmpires = new Dictionary<int, GodEmpireMetrics>();
         var turnIssues = new List<string>();
-        var opening = ParityClock.Opening(turnDir);
-        ParityClock? spectator = null;
+        var window = ParityWindow.Read(turnDir, dirTurn, godSource, godEmpires);
+        (bool Expected, ParityClock? Start) opening = window == null ? ParityClock.Opening(turnDir) : default;
+        ParityClock? spectator = window?.Spectator;
         if (ambiguousTurn)
         {
             turnIssues.Add("Ambiguous turn directory.");
             frameMismatches++;
         }
 
-        if (godPath != null)
+        if (window != null)
+        {
+            hasGodView = godPath != null;
+            if (!window.Verified)
+            {
+                turnIssues.Add("Unverified observer window.");
+                frameMismatches++;
+            }
+        }
+        else if (godPath != null)
         {
             try
             {
@@ -189,27 +199,7 @@ public sealed partial class LiveTelemetryService
                     if (!ParityClock.Unique(doc.RootElement) ||
                         ((opening.Expected || spectator.HasTime) && !spectator.CompleteRoster(ov)))
                         throw new InvalidDataException("Incomplete or ambiguous spectator identity.");
-                    if (TryGetArr(ov, "MajorEmpires", "majorEmpires", out var majors))
-                    {
-                        foreach (var emp in majors.EnumerateArray())
-                        {
-                            if (emp.ValueKind != JsonValueKind.Object) continue;
-                            int? idx = ParityClock.Index(emp);
-                            if (!idx.HasValue || idx.Value is < 0 or >= 10) continue;
-                            if (godEmpires.ContainsKey(idx.Value)) throw new InvalidDataException("Ambiguous spectator seat.");
-                            godEmpires[idx.Value] = new GodEmpireMetrics(
-                                ReadJsonNumberPreferExact(emp, "FameExact", "Fame"),
-                                ReadJsonNumberPreferExact(emp, "MoneyStockExact", "MoneyStock"),
-                                ReadJsonNumberPreferExact(emp, "MoneyNetExact", "MoneyNet"),
-                                ReadJsonNumberPreferExact(emp, "InfluenceStockExact", "InfluenceStock"),
-                                ReadJsonNumberPreferExact(emp, "InfluenceNetExact", "InfluenceNet"),
-                                ReadJsonNumberPreferExact(emp, "ResearchNetExact", "ResearchNet"),
-                                ReadJsonNumber(emp, "Stability", "stability"),
-                                ReadJsonInt(emp, "EraIndex", "eraIndex"),
-                                ReadJsonInt(emp, "CityCount", "cityCount"),
-                                ReadJsonInt(emp, "ArmyCount", "armyCount"));
-                        }
-                    }
+                    ReadParityMetrics(ov, godEmpires);
                 }
                 else
                 {
@@ -243,7 +233,8 @@ public sealed partial class LiveTelemetryService
             var sFowIssues = new List<string>();
             int? seatFrame = null;
             int? frameDelta = null;
-            string captureAlignment = hasGodView ? "UnverifiedClock" : "NoSpectator";
+            string captureAlignment = window is { Verified: false } ? "UnverifiedWindow" :
+                hasGodView ? "UnverifiedClock" : "NoSpectator";
             bool yieldCompared = false;
 
             try
@@ -277,14 +268,16 @@ public sealed partial class LiveTelemetryService
                         if (frameDelta.Value != 0)
                             sFrameIssues.Add($"SandboxFrame drift: god={godSandboxFrame.Value}, seat={seatFrame.Value}, delta={frameDelta.Value}.");
                     }
-                    if (spectator != null && turnIssues.Count == 0)
+                    if (window is { Verified: true } && turnIssues.Count == 0)
+                        captureAlignment = validSeat ? window.Alignment(meta, seat, seatIdx) : "IdentityMismatch";
+                    else if (window == null && spectator != null && turnIssues.Count == 0)
                         captureAlignment = validSeat ? spectator.Alignment(seat, opening, dirTurn) : "IdentityMismatch";
                 }
 
-                // A delayed spectator sample remains useful for display. Only a bound
-                // reading can establish an exact comparison against the player.
+                // Before and after samples both retain their own clocks and independent visibility checks.
                 bool legacy = captureAlignment == "LegacyFrameOnly";
-                if (hasGodView && !legacy && captureAlignment != "ExactCapture" && sFrameIssues.Count == 0)
+                if ((hasGodView || window != null) && !legacy && captureAlignment is not ("ExactCapture" or "NoSpectator") &&
+                    sFrameIssues.Count == 0)
                     sFrameIssues.Add($"Separate spectator observation ({captureAlignment}).");
                 if ((legacy || captureAlignment == "ExactCapture" && sFrameIssues.Count == 0) &&
                     godEmpires.TryGetValue(seatIdx, out var ge))

@@ -279,6 +279,7 @@ internal sealed partial class Trial
         Store("split-movement.json",SplitReport());
         Store("outpost-routes.json",new{Scope="Route evidence and later cancellation only. No attribution of arrival or settlement.",Rows=siteJourneyRows});
         Store("city-index.json",sitePanels);
+        Store("continuation-site-gaps.json",ContinuationSiteReport());
         Store("city-mode-panels.json",modeReceipts);
         Store("deferred-sites.json",new{Scope="Later proof only. No original result or immediate count is replaced.",Rows=delayedSites});
         Store("range-to-move.json",rangeHistory);

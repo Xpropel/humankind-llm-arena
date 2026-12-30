@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HumankindArena.Contracts;
 using HumankindArena.CliHost;
 using HumankindArena.Orchestrator.Tools;
@@ -27,6 +28,81 @@ public static partial class ArchitectureUnitTests
             new(){Succeeded=false,TerrainOnly=true,ViewerEmpireIndex=1,ArmyGuid=3699,OriginTileIndex=0,
                 TargetTileIndex=1,LoadId=v.Meta.LoadId,Turn=v.Meta.Turn,TotalSteps=0,
                 UnexploredBoundaryTileIndex=-1,Steps=[],StepTileIndices=[]});
+        static EmpireCompleteHumanView Scout(bool automatic=false)
+        {
+            var v=FieldView();var m=v.Meta;
+            m.BridgeVersion="0.6.20";m.IsAlive=true;m.IsReady=false;m.EmpireGuid=77;m.WorldSeed=null;
+            m.SeatObservationSequence=9;m.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddMinutes(5);
+            var a=v.Military.OwnArmies.Single();
+            a.IsAutoExplore=automatic;a.State="Idle";a.MovementSpeed=4;a.UnitsTotalCount=a.Units.Count;
+            a.Units.ForEach(u=>{u.MovementRatio=1;u.MovementRatioExact=1;});
+            v.Military.OwnArmyCount=v.Military.OwnArmiesTotalCount=1;
+            v.Map.ExploredHexTiles[0].VisibleArmyGuid=a.ArmyGuid;
+            return v;
+        }
+        run("R295 visible path guidance offers another stop or fresh sight without changing order access",()=>{
+            string Hint(EmpireCompleteHumanView v){
+                var tools=EmpireTurnToolSession.PlayerPalette(v,new HashSet<string>(),true,false);
+                return JsonSerializer.SerializeToNode(tools.OpenAiTools)!.AsArray().Select(t=>t!["function"]!)
+                    .Single(f=>f["name"]!.GetValue<string>()=="move_army")
+                    ["parameters"]!["properties"]!["maxTurns"]!["description"]!.GetValue<string>();
+            }
+            var v=Scout();string hint=Hint(v);
+            Assert(hint.Contains("For a fogged goal, wait for fresh sight") &&
+                hint.Contains("range:<armyId>:1, then map_route for a listed visible stop.") &&
+                hint.Contains("Review a deferred end_turn. No move retry required.") &&
+                !hint.Contains("then map_route.") && hint.Split(" Live note:").Length==2,
+                "The ordinary menu suggested checking the same fogged goal again.");
+            v.Map.ExploredHexTiles[3].NodeFlags="HiddenRoad";
+            Assert(Hint(v)==hint && Hint(Scout(true))==hint &&
+                !EmpireTurnToolSession.PlayerPalette(v,new HashSet<string>(),true,true).ActiveToolNames.Contains("move_army"),
+                "A hidden field or automatic exploration changed the advice, or a reply gained a move.");
+        });
+        run("R295 visible path guidance retains the exact fog denial and ordinary exploration preflight",()=>{
+            foreach(bool automatic in new[]{true,false})
+            foreach(int target in new[]{1,3})
+            foreach(int turns in new[]{1,2}){
+                var v=Scout(automatic);var cell=v.Map.ExploredHexTiles[target];
+                if(target==1){cell.VisibilityState="ExploredFogged";v.Map.VisibleTileCount--;}
+                cell.NodeFlags="HiddenRoad";cell.DistrictName="HiddenDistrict";
+                var cmd=new GameActionCommandDto{ActionType="move_army",ActionId="scout",
+                    Parameters=new(){{"armyGuid","33"},{"tileIndex",target.ToString()},{"maxTurns",turns.ToString()}}};
+                var result=new GameActionResultDto{ActionType="move_army",ActionId=cmd.ActionId,
+                    OutcomeKind=OrderOutcomeKind.Failed,OrderResponse="PlayerPathUnavailable",
+                    Message="A complete player route could not be confirmed. No order sent."};
+                string expected=$" You selected maxTurns={turns}. Own army 33 at (0,0) on input F332."+
+                    $" Your input map showed ({target},0) outside live sight (`OutsideLiveSight`)."+
+                    $" Check range:33:{turns} for visible waypoints. The missing path status does not establish a blocker or travel time. "+
+                    "Only you can choose a new destination or search horizon. No automatic retry.";
+                string? Check()=>SimulationOrderToolHandler.ValidateAgainstLiveState(cmd,v);
+                Assert(Check()==null && SimulationOrderToolHandler.PathFailureDetail(cmd,result,v)==expected,
+                    "A normal selection was blocked or a denial claimed a hidden cause.");
+                cmd.Parameters["acceptDirectTransition"]="false";
+                Assert(Check()?.Contains("EndpointNotVisible")==true,"A route option bypassed the visibility check.");
+                cell.VisibilityState="LiveVisible";v.Map.VisibleTileCount++;
+                Assert(Check()==null,"A visible selection with explicit route options was blocked.");
+            }
+        });
+        run("R295 visible path guidance only offers a candidate check for a nonempty verified range",()=>{
+            var v=Scout();
+            const string hint="Use map_route with the same maxTurns for a listed candidate.";
+            foreach(bool reply in new[]{false,true}){
+                int reads=0;
+                ToolProcessOutcome Read(bool empty,params int[] stops)=>LiveMovementPanel.ReadAsync(v,1,127,"range:33:2",null,
+                    (q,_)=>{reads++;return Task.FromResult<MovementRange?>(new(){Selection=q,SandboxFrame=333,
+                        RequestStatus="Completed",PathResultStatus=empty?"Fail":"Success",
+                        NoReachableTiles=empty?true:null,VisibleStops=stops.ToList()});},default,reply).GetAwaiter().GetResult();
+                var good=Read(false,1);
+                Assert(good.Succeeded && good.Range is {Horizon:2,Candidates:1,InputFrame:332,SearchFrame:333} &&
+                    good.AuditedActions.Count==0 && good.Feedback.Contains(hint) && good.Feedback.Contains("(1,0)") &&
+                    !good.Feedback.Contains("move_army") && !good.Feedback.Contains("(3,0)"),
+                    "The range suggested an order, disclosed a hidden stop or lost the search horizon.");
+                var filtered=Read(false);var none=Read(true);var fog=Read(false,3);
+                Assert(filtered.Succeeded && none.Succeeded && !fog.Succeeded && fog.Range==null && reads==4 &&
+                    new[]{filtered,none,fog}.All(r=>!r.Feedback.Contains("map_route") && r.AuditedActions.Count==0),
+                    "An empty or inconsistent range offered an endpoint or issued another request.");
+            }
+        });
         run("RangeRecovery separates a failed path read from a withheld route",()=>{
             var v=Current();v.Meta.BridgeVersion="0.6.20";
             var cell=v.Map.ExploredHexTiles[1];cell.HasRiver=true;cell.NodeFlags="MovingOnRiver";

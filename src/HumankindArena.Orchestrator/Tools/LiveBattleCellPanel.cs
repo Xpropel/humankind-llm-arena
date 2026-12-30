@@ -140,6 +140,7 @@ internal static class LiveBattleCellPanel
             new(), view, "BattleCellUnavailable", key);
         if(inspect!=null && BattleCellGuidance.RoundAcknowledgement(view,seat,turn,parts) is {} ack)return ack;
         if(inspect!=null && BattleCellGuidance.PausedList(view,seat,turn,parts,page) is {} paused)return paused;
+        if(inspect!=null && BattleCellGuidance.WaitingForInput(view,seat,turn,parts,page) is {} wait)return wait;
         bool around=parts[^1].Equals("around",StringComparison.OrdinalIgnoreCase);
         if (parts.Length==5 && inspect!=null && (around && highlights!=null ||
             parts[4].Equals("targets",StringComparison.OrdinalIgnoreCase) ||

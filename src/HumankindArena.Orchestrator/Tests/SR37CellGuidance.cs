@@ -7,6 +7,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunSR37CellGuidance(Action<string,Action> run)
     {
+        RunR295BattleTurnHints(run);
         static EmpireCompleteHumanView Fresh()
         {
             var v=TacticalView(2);v.Meta.IsAlive=true;v.Meta.BridgeVersion=ArenaRelease.Current;

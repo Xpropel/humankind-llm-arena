@@ -64,7 +64,7 @@ internal static class LiveMovementPanel
         else if (result.VisibleStops.Count==0)
             sb.AppendLine("No visible movement destinations remain in this result.");
         else
-            sb.AppendLine("Search limited to live sight. Use map_route with the same maxTurns to check an endpoint.");
+            sb.AppendLine("Search limited to live sight. Use map_route with the same maxTurns for a listed candidate.");
         string reinforcement=ReinforcementReadout.ForRange(view,selected,result,replyOnly);
         if (reinforcement.Length>0)sb.AppendLine(reinforcement);
         sb.AppendLine($"Listed candidates {result.VisibleStops.Count}.");

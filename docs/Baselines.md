@@ -18,6 +18,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r292` | Complete player rosters, deployment guidance, observation times and final standings. | 3,756 |
 | `sr37-r293` | Opening observations, player readiness, tactical pauses and terrain visibility. | 3,767 |
 | `sr37-r294` | Spectator clocks, tactical and diplomatic receipts, settlement feedback and queue diagnostics. | 3,782 |
+| `sr37-r295` | Player opening timing, settlement and trade feedback, tactical menus and receipt checks. | 3,798 |
 
 ### SHA-256 of the original packages
 
@@ -37,6 +38,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R292 | `285D6F3ED7A26C556F895EB35D501E362CFD3BFB26761DB98EAC52E2FBBDFB08` |
 | R293 | `90A1C85B17047E5EFFF8F56497E8F83203612976C8C33F274D7395F69D7DE6DC` |
 | R294 | `5D44BCA89AB4D90DF6EA4D18DA7D0051D557FD5F5329C61B3AACF4407C237BB9` |
+| R295 | `1222499FF63E7F0BFAF4F27AA0074A6EF1EBFCA2C32339650561211A7F3E5E7C` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -271,6 +273,22 @@ A movement attack can enter acknowledgement before its reply is read. The new ch
 - All 21,773 transfer controls passed. The strict fallback audit examined 4,503 sites. The 411-entry matrix matched. Six fog-of-war pairs passed across 24 seat trials. Historical tests replayed 36 frames from eight runs.
 - Five offline release checks passed. The sealed source archive matched 3,782 file digests. A read-only replay of a prior movement attack retained the pending result with missing or contradictory evidence and confirmed the action with the complete record. This replay did not change its original ledger.
 - The queue review reports separate counts for shared investment and technology projections. It leaves raw conflicts, exit status and scoring intact. The formal research gate remains closed. A full live match, complete order coverage and a fresh public build require independent evidence.
+
+## R295 changes
+
+Ordinary turns capture spectator data before the final shared player publication. The recording identifies each sample by time and verifies its bytes before using the map. Player prompts and actions remain limited to the acting seat.
+
+An army may reach a tile before its outpost appears. The receipt keeps the observed position separate from successful settlement. Movement errors preserve the earlier sight, target and search horizon in the next turn's existing reminder. Trade pages identify the partner as the unit for import upkeep. Battle guidance distinguishes tactical decisions, contact pages and report acknowledgements.
+
+The audit records discrepancies between the settlement list and the surveillance list. It also checks a receipt where a population summary precedes several faith measurements. These diagnostics grant no extra score.
+
+### R295 verification
+
+- The private build passed 7,126 managed checks, 212 native checks and 21,917 transfer checks. The public spectator passed 44 tests.
+- All 411 matrix entries matched. Strict fallback review covered 4,510 sites. Six fog comparisons and eight archive replays passed.
+- Five offline release checks passed. The sealed source archive matched 3,798 file digests.
+
+These counts describe different checks and overlap. The private archive hash identifies the source before public filtering. It does not identify the Git tree. `FormalResearchGate=false`.
 
 ## Import policy
 

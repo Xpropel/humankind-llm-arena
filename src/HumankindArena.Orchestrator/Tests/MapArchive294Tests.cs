@@ -27,6 +27,7 @@ public static partial class ArchitectureUnitTests
 
     private static void MapArchive294Tests(Action<string, Action> run)
     {
+        OpeningFreshness295Tests(run);
         const string latest = "god_world_map_latest.json";
         const string first = "god_static_topography_turn0001.json";
         const string atlas = "god_world_atlas_latest.md";

@@ -8,7 +8,7 @@ internal sealed partial class Trial
     // Supplemental evidence only. Never promote a historical whole-body match or
     // replace either the signed text or the observation with a later reading.
     sealed record UpgradeFaithNote(int Turn,int Seat,int Round,int Call,int InputFrame,int Frame,
-        string Legacy,string Verification,bool OrderBound,FaithSide? NativeAfter);
+        string Legacy,string Verification,bool OrderBound,FaithSide? NativeAfter,PopulationFirstSpan? Position);
     readonly List<(J Tool,UpgradeFaithNote Note)> upgradeFaithNotes=[];
     readonly Dictionary<J,RouteRelease?> upgradeFaithReleases=[];
 
@@ -44,10 +44,20 @@ internal sealed partial class Trial
     // No inference about population is made from the faith readings.
     static string? UpgradePopulationGap(ActionWitness w)
     {
+        int prior=w.Before.P("Economy").I("TotalCitiesPopulation");
+        if(prior<=0 || w.After.P("Economy").I("TotalCitiesPopulation")!=prior ||
+           UpgradePopulationLedger(w) is not {} values || values.Now<=0)return null;
+        return FormattableString.Invariant($" At F{w.Frame} the new city shows population {values.Now}. Your listed city populations sum to {values.Total}, but the empire field shows {prior}. Refresh before using the total.");
+    }
+
+    // A zero population is valid in the balanced branch only. The original
+    // gap rule above still requires positive residents and an unchanged counter.
+    static (int Was,int Now,int Prior,int Total)? UpgradePopulationLedger(ActionWitness w)
+    {
         string selected=w.Parameters.S("settlementGuid");
         var x=w.Before.P("Meta");var y=w.After.P("Meta");
         int width=x.I("WorldWidth"),height=x.I("WorldHeight"),prior=w.Before.P("Economy").I("TotalCitiesPopulation");
-        if(prior<=0 || w.After.P("Economy").I("TotalCitiesPopulation")!=prior ||
+        if(prior<=0 ||
            x.P("ObservationSequence").D() is not >0 || !(y.P("ObservationSequence").D()>x.P("ObservationSequence").D()) ||
            x.I("NumberOfMajorEmpires")<=w.Seat || y.I("NumberOfMajorEmpires")!=x.I("NumberOfMajorEmpires"))return null;
         Dictionary<string,(int Tile,int Region,int Residents)>? Read(J view,out long sum,out int persons){
@@ -55,7 +65,9 @@ internal sealed partial class Trial
             var counts=view.At("Economy.CityCounts");var map=view.P("Map");var rows=view.List("Settlements").ToArray();
             if(!map.B("HexTilesIncluded") || !HasRows(map,"ExploredTerritories") ||
                counts.I("ViewerEmpireIndex")!=w.Seat || counts.I("Turn")!=w.T ||
-               counts.I("SandboxFrame")!=view.P("Meta").I("SandboxFrame") || counts.I("SettlementCount")!=rows.Length ||
+               counts.I("SandboxFrame")!=view.P("Meta").I("SandboxFrame") ||
+               // A whole decimal count is valid. Text, absent fields and fractional counts are not.
+               counts.P("SettlementCount").ValueKind!=JsonValueKind.Number || counts.P("SettlementCount").D()!=rows.Length ||
                counts.P("CityCount").ValueKind!=JsonValueKind.Number ||
                counts.P("CityCount").D()!=rows.Count(s=>s.S("Status")=="City"))return null;
             var sites=new HashSet<int>();var regions=new HashSet<int>();
@@ -87,9 +99,9 @@ internal sealed partial class Trial
             return entries;
         }
         if(Read(w.Before,out long old,out int was) is not {} first || was<0 || old!=prior ||
-           Read(w.After,out long current,out int now) is not {} last || now<=0 || current>=int.MaxValue ||
+           Read(w.After,out long current,out int now) is not {} last || now<0 || current>=int.MaxValue ||
            current!=old+now || first.Count!=last.Count || first.Any(p=>!last.TryGetValue(p.Key,out var other) || other!=p.Value))return null;
-        return FormattableString.Invariant($" At F{w.Frame} the new city shows population {now}. Your listed city populations sum to {current}, but the empire field shows {prior}. Refresh before using the total.");
+        return (was,now,prior,(int)current);
     }
 
     // For this narrow form the faith clause immediately follows the balance sentence.
@@ -191,9 +203,10 @@ internal sealed partial class Trial
             list is [{Slot:0,Count:1,State:"ExactToolBody"} link] &&
             link.Call==tool.I("ProviderCallSequence") && link.Digest==Digest(tool.S("ReceiptId"));
         string status=!bound?"UnboundOrder":!delivered?"NoSignedBody":UpgradeFaithPosition(w,city,legacy,label);
+        var position=status=="OutsideOrderClause"?PopulationFirstClause(w,tool,order,city,label):null;
         upgradeFaithNotes.Add((tool,new(w.T,w.Seat,w.Round,tool.I("ProviderCallSequence"),
             w.Before.P("Meta").I("SandboxFrame"),w.Frame,w.Delivery??legacy,status,bound,
-            bound?UpgradeFaithNative(w,camp,city,proof):null)));
+            bound?UpgradeFaithNative(w,camp,city,proof):null,position)));
     }
 
     object UpgradeFaithReport()
@@ -212,7 +225,7 @@ internal sealed partial class Trial
                 return new{n.Turn,n.Seat,n.Round,n.Call,n.InputFrame,n.Frame,n.Legacy,n.OrderBound,n.Verification,
                     Receiver=receipt?.Receiver,Slot=receipt?.Slot,Tools=receipt?.Count,SignedChars=receipt?.SignedChars,
                     ClockChars=receipt?.ClockChars,FaithInBoundVM=shown,n.NativeAfter,
-                    JointEvidence=shown && n.NativeAfter!=null};
+                    JointEvidence=shown && n.NativeAfter!=null,PopulationFirst=PopulationFirstNote(n,receipt)};
             }).ToArray()};
     }
 }

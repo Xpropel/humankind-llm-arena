@@ -77,6 +77,18 @@ A player opening and a spectator map can describe different moments of the same 
 
 Check `seatsCompared` and each seat's `yieldCompared` alongside the mismatch counts. A seat with no common measurements contributes no comparison. The inspector still checks that seat for information hidden by fog of war.
 
+### Check an earlier map
+
+During a normal turn, inspect `observer_window.json` before interpreting a map with a timestamp earlier than the player opening. A completed window records the collection order and the uncompressed digests of the available spectator samples and the common player overview. Initial setup and handover use their existing capture order.
+
+A `Pending` window is incomplete. If a declared file is missing or its bytes, seat list, world or timestamps disagree, leave that window unverified. A verified earlier map can be displayed with its own time. Compare income only for matching captures. When two reads share a frame, check their observation sequence and UTC time before interpreting any difference.
+
+### Review delayed results
+
+Check the army, target and visibility in the issuing player's view. A cleared destination is not proof of arrival. A new entry in the surveillance list alone has no location or construction status. Keep the original result when a later observation confirms a foundation, and verify any subsequent direct order separately.
+
+For imports, count link upkeep once per partner. Keep the purchase price, the change in link upkeep and the empire total separate. For a city upgrade compare the district field, the sum of the district rows and the independent city total. Preserve the values when they disagree.
+
 ## Verify a reply
 
 A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.

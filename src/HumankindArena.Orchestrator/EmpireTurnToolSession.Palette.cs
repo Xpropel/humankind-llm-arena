@@ -39,10 +39,10 @@ public sealed partial class EmpireTurnToolSession
         // This player may reclaim an existing AI or auto-deployment setting, never enable it.
         if (func["parameters"]?["properties"]?["enabled"] is System.Text.Json.Nodes.JsonObject enObj)
             enObj["enum"] = System.Text.Json.JsonSerializer.SerializeToNode(new[] { false });
-        func["description"] = "Manual battle control. Inspect a participant battle using military targetId=battle:<battleId>. " +
-            "Use confirm to fight, then handle deployment and your own round. Inspect :unit:<battleUnitId>:<x>:<y> for a live action. " +
-            "Send one battle_command per battle per response. A confirmed or pending change stops later commands for that battle (HaltedForRefresh). " +
-            "Refresh after each order. End phases explicitly. An enabled flag may only be false in this experiment.";
+        func["description"] = "Manual battle. Military battle:<battleId> full view, :roster units/phase, :targets combat contacts. " +
+            "Use confirm to fight. Manage deployment and your round. Check a live cell via :unit:<battleUnitId>:<x>:<y>. " +
+            "Send one battle_command per battle per response. A confirmed or pending change halts later orders there (HaltedForRefresh). " +
+            "Refresh after each order. End phases explicitly. If set, enabled must be false.";
         palette.OpenAiTools[index] = copy;
     }
 
@@ -137,7 +137,7 @@ public sealed partial class EmpireTurnToolSession
         var copy = original.DeepClone();
         var function = copy["function"]!;
         function["description"] = usage.Replace("Refresh after each order.",
-            "Avoid pairing view_panel with end_round. This wake may close before you see those panel results.", StringComparison.Ordinal);
+            "Consider remaining units. A listed end_round needs no preview. Avoid pairing view_panel with end_round. This wake may close before results.", StringComparison.Ordinal);
         function["parameters"]!["properties"]!["action"]!["description"] = choices.Replace("Refresh after each phase change.",
             "After a phase change, refresh if you act again.", StringComparison.Ordinal);
         palette.OpenAiTools[index] = copy;

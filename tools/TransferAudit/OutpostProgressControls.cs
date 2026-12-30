@@ -132,6 +132,7 @@ internal sealed partial class Trial
    Case(Result(full,full,true,n=>n["ToolCallId"]="other").Effect=="UnboundContinuation","listed-action-mismatch");
   }
   AtGoal();
+  ContinuationSiteControls(check,edit);
   var start=View(22,138,40,2133,null,false,1000);var post=View(22,143,41,2057,1828,false,0);
   var opening=View(23,576,78,2057,1828,true,1000);var prior=Sim(22,143,2057,1828,0);var open=Sim(23,576,2057,1828,1000);
   var pre=View(23,679,94,2057,1828,true,1000);var end=View(23,689,95,1981,1828,false,0);

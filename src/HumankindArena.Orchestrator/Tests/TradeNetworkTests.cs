@@ -84,6 +84,52 @@ public static partial class ArchitectureUnitTests
                 "A shared source was assigned to the purchased copies.");
         });
 
+        Run("Trade20 | route counts distinguish resource rows from the buyer's single partner total",()=>
+        {
+            var v=TradeFrame();
+            var link=v.Diplomacy.MajorRelations.Single().ExternalTrade!;
+            link.RoadStatus="Active";link.TradeFailureFlags="None";
+            link.CurrentUpkeepExact=13.125m;link.CurrentUpkeep=13.125f;
+            link.Offers.Clear();v.Economy.Resources.Clear();
+            var net=new ViewerTradeNetworkDto{ViewerEmpireIndex=1};
+            v.Diplomacy.TradeNetwork=net;
+            foreach(string suffix in new[]{"12","13","14"})
+            {
+                bool import=suffix!="14";
+                string name="Luxury"+suffix, key="Resource"+suffix;
+                v.Economy.Resources.Add(new(){Name=name,MapResourceName=key,HaveGodAccess=false,
+                    HasAppeared=true,IsDiscovered=true});
+                link.Offers.Add(new(){ResourceType=key,ResourceName=name,AvailableCount=1,
+                    PurchasedCount=import?1:0,OtherPurchasedCount=import?0:1,MoneyCostExact=17m});
+                net.ActiveTradeRoutes.Add(new(){OriginEmpireIndex=import?2:1,DestinationEmpireIndex=import?1:2,
+                    ResourceName=name,ResourceType=key,TradeRoadStatus="Active",TradedAccessCount=1,
+                    DeliveredAccessCount=1,SetupCostExact=import?17m:null,
+                    LinkUpkeepExact=import?13.125m:null,PartnerLinkUpkeepExact=import?13.125m:null});
+            }
+            string Page()=>EnginePanelInspector.InspectPanel(v,"trade","2");
+            const string scope="Route counts refer to resource rows. Count import upkeep once per partner.";
+            string page=Page();
+            Assert(page.Contains(scope) && page.Contains("#### Imports <- E2 (2 route(s))") &&
+                page.Contains("#### Exports -> E2 (1 route(s))") && page.Contains("Price=17 ") &&
+                page.Contains("- Link upkeep | Current=13.125/t | Base=") && page.Split("13.125/t").Length==2 &&
+                !page.Contains("LinkUpkeep=") && !page.Contains("26.25/t"),
+                "Import rows share one buyer-side total. A reverse export must not add a second charge.");
+            link.CurrentUpkeepExact=null;link.CurrentUpkeep=null;
+            string missing=Page();
+            Assert(missing.Contains("Current=unknown") && !missing.Contains("13.125/t"),
+                "Route aliases cannot replace a missing market reading.");
+            link.CurrentUpkeepExact=0;
+            Assert(Page().Contains("Current=0/t"),"An explicit zero must stay visible.");
+            Assert(!EnginePanelInspector.InspectPanel(v,"trade","internal").Contains(scope),
+                "Partner guidance appeared on the domestic page.");
+            net.ViewerEmpireIndex=2;
+            Assert(!Page().Contains(scope),"A foreign network triggered a route heading.");
+            net.ViewerEmpireIndex=1;v.Meta.BridgeVersion="0.6.18";
+            string legacy=Page();
+            Assert(!legacy.Contains(scope) && legacy.Contains("LinkUpkeep=13.125/t"),
+                "The historical route format changed.");
+        });
+
         Run("Trade20 | exchange warnings are distinct from individual receipts",()=>
         {
             var v=TradeFrame();var link=v.Diplomacy.MajorRelations.Single().ExternalTrade!;

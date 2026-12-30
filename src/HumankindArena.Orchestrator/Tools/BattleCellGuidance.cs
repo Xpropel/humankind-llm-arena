@@ -1,3 +1,4 @@
+using System.Globalization;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator.Tools;
@@ -109,6 +110,49 @@ internal static class BattleCellGuidance
         return new(false,$"ERROR [BattleCellUnavailable] Battle {id} F{v.Meta.SandboxFrame} is in ContenderRoundAcknowledge. "+
             "(reason=wrong_phase) No ack is needed. Skip all unit target previews for this battle until a fresh "+
             $"battle:{id}:roster shows ContenderRound and ActingSide=own. No preview requested. No order sent.",
+            new(),v,"BattleCellUnavailable","military");
+    }
+
+    // Only combat selectors that already fail without a cursor belong here.
+    // A bare unit or a single cell can still have a read-only observation.
+    internal static ToolProcessOutcome? WaitingForInput(EmpireCompleteHumanView v,int seat,int turn,string[] parts,string? page)
+    {
+        if(parts.Length is not (5 or 7 or 9) ||
+            page!=null && (!int.TryParse(page.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out int n) || n<1) ||
+            !parts[0].Equals("battle",StringComparison.OrdinalIgnoreCase) ||
+            !ulong.TryParse(parts[1],NumberStyles.None,CultureInfo.InvariantCulture,out var id) || id==0 ||
+            !BoundList(v,seat,turn) || v.Meta.BridgeVersion!="0.6.20" ||
+            TacticalRules.Find(v,id) is not {NativeBattleIndex:null,ViewerBattleSlot:int slot,
+                ViewerTurn:{PlayerControlEnabled:true,ForceAIControl:false}} b ||
+            slot<0 || slot>=v.Military.ActiveBattles.Count || !ReferenceEquals(v.Military.ActiveBattles[slot],b) ||
+            v.Military.ActiveBattles.Count(row=>row.ViewerBattleSlot==slot)!=1 ||
+            b.AttackerEmpireIndex==b.DefenderEmpireIndex || !BattleCellVisibility.Current(b,seat) ||
+            TacticalRules.IsOurPhase(b,seat))return null;
+
+        bool transition=b.BattleState==BattlePhase.StateContenderRoundAcknowledge;
+        if(!transition && (b.BattleState!=BattlePhase.StateContenderRound || b.EmpirePlayingIndex<0 ||
+            b.EmpirePlayingIndex==seat || b.EmpirePlayingIndex!=b.AttackerEmpireIndex &&
+            b.EmpirePlayingIndex!=b.DefenderEmpireIndex))return null;
+
+        // Check only syntax. The phase says nothing about the selected unit or the cell.
+        bool Is(int i,string word)=>parts[i].Equals(word,StringComparison.OrdinalIgnoreCase);
+        bool Cell(int i)=>int.TryParse(parts[i],NumberStyles.None,CultureInfo.InvariantCulture,out int x) &&
+            int.TryParse(parts[i+1],NumberStyles.None,CultureInfo.InvariantCulture,out int y) &&
+            x<v.Meta.WorldWidth && y<v.Meta.WorldHeight && (long)y*v.Meta.WorldWidth+x<=int.MaxValue;
+        bool valid=Is(2,"attacks") ? parts.Length==5 && Cell(3) :
+            Is(2,"unit") && ulong.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var actor) &&
+            actor>0 && (parts.Length switch
+            {
+                5 => Is(4,"moves") || !transition && Is(4,"targets"),
+                7 => Is(6,"approaches") && Cell(4),
+                9 => Is(6,"via") && Cell(4) && Cell(7),
+                _ => false
+            });
+        if(!valid)return null;
+        string phase=transition ? "The game is advancing the round. No ack is needed." : "Another participant is acting.";
+        return new(false,$"ERROR [BattleCellUnavailable] (reason=wrong_phase) F{v.Meta.SandboxFrame}."+
+            LiveBattleCellPanel.ObservedBattlePhaseContext(v,seat,turn,parts)+
+            $" {phase} No unit input now. Check battle:{id}:roster after control changes. No preview requested. No order sent.",
             new(),v,"BattleCellUnavailable","military");
     }
 

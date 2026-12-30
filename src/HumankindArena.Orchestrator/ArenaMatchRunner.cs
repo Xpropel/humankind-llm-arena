@@ -128,8 +128,8 @@ public sealed partial class ArenaMatchRunner
                 Console.WriteLine($"==================== TURN {currentTurn} / {_config.MaxTurns} ====================");
 
                 var resumed=Replies?.Turn==currentTurn && Replies.Boundary==null ? Replies : null;
-                var start=await CaptureSeatOpeningAsync(overview,llmEmpireIndices,initialSeats,handoff,
-                    resumed!=null || turnsExecuted==0 && resumeRunDirectory!=null,ct);
+                var start=await CaptureTurnOpeningAsync(recorder,overview,llmEmpireIndices,initialSeats,handoff,
+                    resumed!=null,turnsExecuted==0 && resumeRunDirectory!=null,turnsExecuted,ct);
                 overview=start.Game;
                 if (!IsMatchOngoing(overview.EndGameStatus,overview.CurrentSandboxState))
                 {
@@ -146,12 +146,6 @@ public sealed partial class ArenaMatchRunner
                     completionReason = "No alive LLM-controlled empires remaining.";
                     break;
                 }
-
-                // Capture start-of-turn God View & Overview + live Host-Only God-View Map Archive
-                bool captureFullHexes = turnsExecuted == 0 ||
-                                        (_config.FullHexSnapshotEveryNTurns > 0 && currentTurn % _config.FullHexSnapshotEveryNTurns == 0);
-                if (resumed==null)
-                    await CaptureSpectatorOpeningAsync(recorder, overview, currentTurn, captureFullHexes, ct);
 
                 int turnPromptTokens = 0;
                 int turnCompletionTokens = 0;

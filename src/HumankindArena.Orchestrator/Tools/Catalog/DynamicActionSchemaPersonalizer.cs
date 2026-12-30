@@ -621,7 +621,7 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (props["maxTurns"] is JsonObject maxTurnsProp)
         {
             string baseDesc = StripLiveNote(maxTurnsProp["description"]?.GetValue<string>() ?? string.Empty);
-            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} PlayerPathUnavailable leaves hidden causes unconfirmed. Check military range:<armyId>:1, then map_route. Review a deferred end_turn. No move retry required.";
+            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} PlayerPathUnavailable leaves hidden causes unconfirmed. For a fogged goal, wait for fresh sight or check military range:<armyId>:1, then map_route for a listed visible stop. Review a deferred end_turn. No move retry required.";
         }
 
         if (props["armyId"] is JsonObject armyProp)

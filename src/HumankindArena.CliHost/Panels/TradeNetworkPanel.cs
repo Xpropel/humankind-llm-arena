@@ -293,7 +293,7 @@ public static partial class EnginePanelInspector
             r.IsPathIntercepted == true || r.IsShortSupplied == true;
 
         sb.AppendLine(market
-            ? "### Active trade routes | disruption and delivery. See the partner market below for licenses, shared copies, current quotes and link upkeep."
+            ? "### Active trade routes | Route counts refer to resource rows. Count import upkeep once per partner. See licenses, sharing and quotes below."
             : "### Active trade routes | legacy estimates, disruption status & transit paths");
         int vulnerableCount = entries.Count(e => IsVulnerable(e.Route));
         if (vulnerableCount > 0)

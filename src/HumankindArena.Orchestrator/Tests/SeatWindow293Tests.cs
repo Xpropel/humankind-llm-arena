@@ -71,7 +71,8 @@ public static partial class ArchitectureUnitTests
                 bool full=req.RequestUri.Query.Contains("includeHexes=true");
                 if (full)FullViews++;
                 var view=LifeView();
-                view.Meta.SandboxFrame=publication!.ReadFrame();
+                if (publication is null) throw new InvalidDataException("Expected a seat publication before the view.");
+                view.Meta.SandboxFrame=publication.ReadFrame();
                 view.Meta.CapturedAtUtc=publication.CapturedAtUtc;
                 view.Meta.EmpireIndex=seat;view.Meta.NumberOfMajorEmpires=4;
                 view.Meta.IsAlive=publication.MajorEmpires.Single(e=>e.EmpireIndex==seat).IsAlive;

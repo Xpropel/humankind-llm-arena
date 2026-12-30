@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const {createHash}=require('node:crypto');
 const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
+const {windowRecord,publishedLayer}=require('./observer-window.cjs');
 const integer=Number.isSafeInteger;
 const nonnegative=x=>integer(x)&&x>=0;
 const check=(ok,msg)=>{if(!ok)throw new Error(msg)};
@@ -265,23 +266,30 @@ function turnPath(turn){
  check(nonnegative(turn),'turn');
  return path.join('turns','turn_'+String(turn).padStart(4,'0'),'god_view_full_hexes.json.gz');
 }
-const openingPath=turn=>path.join(path.dirname(turnPath(turn)),'overview_start.json');
+function turnFiles(turn){
+ const Grid=turnPath(turn),dir=path.dirname(Grid);
+ return {Grid,Player:path.join(dir,'overview_start.json'),Window:path.join(dir,'observer_window.json'),
+  Summary:path.join(dir,'god_view_summary.json.gz')};
+}
 function fileStamp(s){
- if(!s.isFile()||s.size<=0n||s.size>96n*1024n*1024n)throw Error('turn grid file');
+ // Unreferenced leftovers need only an identity. localFile bounds every actual read.
+ if(!s.isFile())throw Error('turn grid file');
  return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
 }
 async function checkedStamp(file){
+ // A dangling link or an invalid marker must never select the legacy reader.
+ const stamp=fileStamp(await fs.promises.lstat(file,{bigint:true}));
  const actual=await fs.promises.realpath(file);
  if(path.relative(path.resolve(file),actual)!=='')throw Error('turn grid scope');
- return fileStamp(await fs.promises.lstat(file,{bigint:true}));
+ return stamp;
 }
-// A retry can replace only the opening header. Read it after the grid bytes
-// and validate it before expanding the grid, including on the initial survey.
-function snapshotFiles(root,turn,stamp=null){
- const [grid,head]=stamp===null?[null,null]:stamp.split('|');
- const packed=localFile(root,turnPath(turn),96*mib,grid);
- const header=localFile(root,openingPath(turn),8*mib,head);
- return {packed,header};
+function snapshotFiles(root,turn,stamp){
+ const files=turnFiles(turn),versions=JSON.parse(stamp);
+ return name=>{
+  check(versions[name],'missing publication');
+  const limit=name==='Window'?8192:name==='Player'?8*mib:96*mib;
+  return localFile(root,files[name],limit,versions[name]);
+ };
 }
 function recordedGrid(packed,header,m,turn){
  const initial=opening(m,parse(header),turn);
@@ -302,10 +310,36 @@ function decodeSnapshot(packed,m,base,turn,header){
  try{return turnLayer(m,base,recordedGrid(packed,header,m,turn),turn)}
  catch{return null}
 }
+function markOpening(layer,earlier){
+ if(layer&&nonnegative(earlier))layer.beforePlayerFrame=earlier;
+ return layer;
+}
+// Initial survey and subsequent workers use the same publication validator.
+// A loader failure is transient. Invalid content can be cached for this version.
+function readPublication(m,turn,stamp,read,base=null){
+ const versions=JSON.parse(stamp);
+ if(versions.Window===null){
+  const packed=read('Grid'),header=read('Player');
+  return base?decodeSnapshot(packed,m,base,turn,header):{g:recordedGrid(packed,header,m,turn)};
+ }
+ let loading=false;
+ function take(key){
+  loading=true;
+  const value=read(key);
+  loading=false;
+  return value;
+ }
+ try{
+  const record=windowRecord(take('Window'),take,m,turn,{opening,playerBound,utcKey},versions);
+  if(!base)return record;
+  return record.g?markOpening(turnLayer(m,base,record.g,turn),record.earlier):{omitted:true};
+ }catch(error){
+  if(loading||!base)throw error;
+  return null;
+ }
+}
 function decodeLayer({root,m,base,turn,stamp}){
- // Keep file and identity failures outside the content validator.
- const {packed,header}=snapshotFiles(root,turn,stamp);
- return decodeSnapshot(packed,m,base,turn,header);
+ return readPublication(m,turn,stamp,snapshotFiles(root,turn,stamp),base);
 }
 if(!isMainThread&&require.main===module)parentPort.postMessage(decodeLayer(workerData));
 function decodeInWorker(input){
@@ -337,6 +371,7 @@ function layerCache(stampAt,decode,clock=Date.now){
   if(checked!==stamp){probe.status='waiting';probe.failures=0;return}
   probe.stamp=stamp;probe.failures=0;
   if(layer===null){probe.status='invalid';return}
+  if(layer.omitted){probe.status='omitted';return}
   probe.layer={...layer,revision:++revision};probe.status='ready';
  }
  function poll(turn,now){
@@ -358,12 +393,29 @@ function layerCache(stampAt,decode,clock=Date.now){
  return {poll,settled:()=>reading};
 }
 async function turnStamp(turn,read){
- const stamps=await Promise.all([read(turnPath(turn)),read(openingPath(turn))]);
- return stamps.join('|');
+ const files=turnFiles(turn);
+ async function optional(file){
+  try{return await read(file)}catch(e){if(e?.code==='ENOENT')return null;throw e}
+ }
+ const Window=await optional(files.Window);
+ const [Player,Grid,Summary]=await Promise.all([read(files.Player),
+  Window?optional(files.Grid):read(files.Grid),Window?optional(files.Summary):null]);
+ return JSON.stringify({Window,Player,Grid,Summary});
 }
-function turnReader(root,m,base){
- const stampAt=turn=>turnStamp(turn,file=>checkedStamp(path.join(root,file)));
- return layerCache(stampAt,(turn,stamp)=>decodeInWorker({root,m,base,turn,stamp})).poll;
+function publicationClock(read,initialTurn,initialStamp){
+ let marked=JSON.parse(initialStamp).Window===null?null:initialTurn;
+ return async turn=>{
+  const version=await turnStamp(turn,read);
+  if(JSON.parse(version).Window!==null)marked=turn;
+  else check(marked!==turn,'missing observer window');
+  return version;
+ };
+}
+function turnReader(root,m,base,first,openingLayer){
+ const stampAt=publicationClock(file=>checkedStamp(path.join(root,file)),m.start,first);
+ const poll=layerCache(stampAt,(turn,stamp)=>turn===m.start&&stamp===first&&openingLayer?
+  openingLayer:decodeInWorker({root,m,base,turn,stamp})).poll;
+ return (turn,now)=>publishedLayer(poll(turn,now),()=>versionAt(root,turn));
 }
 
 function opening(m,v,turn=m.start){
@@ -371,9 +423,20 @@ function opening(m,v,turn=m.start){
  check(v.Turn===turn,'opening turn');
  return v;
 }
+function versionAt(run,turn){
+ const files=turnFiles(turn);
+ const read=name=>{
+  const s=fs.lstatSync(path.join(run,files[name]),{bigint:true,throwIfNoEntry:false});
+  return s?fileStamp(s):null;
+ };
+ const Window=read('Window');
+ return JSON.stringify({Window,Player:read('Player'),Grid:read('Grid'),Summary:Window?read('Summary'):null});
+}
 function firstView(run,m){
- const {packed,header}=snapshotFiles(run,m.start);
- return recordedGrid(packed,header,m,m.start);
+ const stamp=versionAt(run,m.start);
+ const record=readPublication(m,m.start,stamp,snapshotFiles(run,m.start,stamp));
+ check(record.g&&stamp===versionAt(run,m.start),'opening grid');
+ return {...record,stamp};
 }
 // Check load identity before opening the compressed grid. Check topology
 // independently after deriving it from the full recording.
@@ -392,7 +455,7 @@ function survey(roots,project){
   const m=manifest(run);
   admit(previous,m,known);
   known.add(m.load);
-  const g=firstView(run,m),world=atlas(m,g),shape=topology(world);
+  const {g,earlier,stamp}=firstView(run,m),world=atlas(m,g),shape=topology(world);
   checkTopology(fingerprint,shape);
   fingerprint=shape;
   last={world,recorded:project(m,world,g)};
@@ -400,8 +463,8 @@ function survey(roots,project){
    const base=reference(world);
    // Archive mode reuses the verified opening in memory, even when newer files exist.
    const utc=utcKey(g.Overview.CapturedAtUtc);
-   last.openingLayer=utc?projectLayer(m,base,g,world,utc):null;
-   last.layerAt=turnReader(run,m,base);
+   last.openingLayer=utc?markOpening(projectLayer(m,base,g,world,utc),earlier):null;
+   last.layerAt=turnReader(run,m,base,stamp,last.openingLayer);
   }
   history.push(m);
   previous=m;
@@ -429,4 +492,4 @@ function survey(roots,project){
 }
 module.exports={directory,newCache,saveCache,localFile,survey,overview,seat,tile,bound,nonnegative,parse,
  manifestData,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer,recordedGrid,
- decodeSnapshot,turnStamp,layerCache};
+ decodeSnapshot,turnStamp,layerCache,readPublication,publicationClock};

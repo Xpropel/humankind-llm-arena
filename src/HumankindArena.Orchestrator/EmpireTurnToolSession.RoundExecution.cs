@@ -101,7 +101,13 @@ public sealed partial class EmpireTurnToolSession
             brief=SimulationOrderToolHandler.SiteRejectionBrief(tc,toolInput,outcome,_empireIndex,_turn);
         bool trackPreview=outcome.PreviewIssue!=null && !isWakeUpSubPhase && subPhaseIndex==1 && !_ctx.InputClosed && !_ctx.LastRefreshFailed;
         if ((!trackPreview || outcome.Succeeded) && !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError))
-            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, brief);
+        {
+            // Only the carry-over reminder changes. Preserve the signed body and the audit excerpt.
+            string history = !pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null &&
+                tc.Name=="move_army" && errCode=="PlayerPathUnavailable"
+                ? SimulationOrderToolHandler.FogMoveMemory(tc,toolInput,outcome,_ctx) : brief;
+            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
+        }
         var toolLine = new ToolCallAuditLine
         {
             Turn = _turn,

@@ -67,8 +67,12 @@ public sealed partial class ArenaMatchRunner
             : !data.HexTilesIncluded && data.AllGodHexTiles is { Count: 0 };
     }
 
-    internal async Task CaptureSpectatorOpeningAsync(MatchTelemetryRecorder recorder, GameOverviewDto opening,
-        int turn, bool captureFullHexes, CancellationToken ct)
+    internal Task CaptureSpectatorOpeningAsync(MatchTelemetryRecorder recorder, GameOverviewDto opening,
+        int turn, bool captureFullHexes, CancellationToken ct) =>
+        CaptureMapSamplesAsync(recorder, opening, turn, captureFullHexes, ct, null);
+
+    private async Task CaptureMapSamplesAsync(MatchTelemetryRecorder recorder, GameOverviewDto opening,
+        int turn, bool captureFullHexes, CancellationToken ct, OpeningObserverDraft? draft)
     {
         async Task<SpectatorGodViewDto?> Read(bool full)
         {
@@ -99,6 +103,11 @@ public sealed partial class ArenaMatchRunner
             map = null;
 
         ct.ThrowIfCancellationRequested();
+        if (draft != null)
+        {
+            draft.Stage(summary, map, captureFullHexes, ct);
+            return;
+        }
         // Only the opening is mandatory. The summary and grid keep their own
         // overview, frame and UTC. Neither one becomes a player observation.
         recorder.RecordTurnStartSnapshots(turn, opening, summary, captureFullHexes ? map : null);

@@ -77,7 +77,8 @@ public sealed partial class ArenaMatchRunner
     // The controller list remains fixed. Only an ordinary opening can lose a living seat
     // during the automatic move window. Never take over an unselected surviving empire.
     internal async Task<SeatOpening> CaptureSeatOpeningAsync(GameOverviewDto initial,List<int> assigned,
-        int[] allSeats,bool handoff,bool recovering,CancellationToken ct)
+        int[] allSeats,bool handoff,bool recovering,CancellationToken ct,
+        Func<GameOverviewDto,Task>? beforePlayerBatch=null)
     {
         int turn=initial.ReadTurn(), floor=initial.ReadFrame();
         RequireCompleteRoster(initial,allSeats.Length);
@@ -115,9 +116,18 @@ public sealed partial class ArenaMatchRunner
             return full && handoff ? allSeats : living.Select(e=>e.EmpireIndex).ToArray();
         }
 
+        GameOverviewDto? settled=null;
         await Tools.TurnStartMovementSettler.AwaitTurnStartMovementSettledAsync(_bridge,original,turn,ct,
-            f=>Select(f,false));
+            f=>{settled=f;return Select(f,false);});
         if (boundary!=null)return new(boundary,new(),new(),null);
+
+        // The completed compact probe is a lower bound, never an input to the model.
+        // Optional observer work runs only once, outside both player retry loops.
+        if (beforePlayerBatch!=null && !pinned && turn>1 && living.Count>0)
+        {
+            await beforePlayerBatch(settled ?? throw RegisterError("OpeningBasis"));
+            ct.ThrowIfCancellationRequested();
+        }
 
         for (int attempt=0;attempt<3;attempt++)
         {

@@ -43,6 +43,7 @@ internal sealed partial class Trial
 
  // Called only with the two hash-verified action views. Keep no text or view object.
  void NoteSitePlayerStep(J order,J tool,ActionWitness w,TargetAssessment ev){
+  ObserveContinuationRosters(order,tool,w,ev);
   var p=w.Before.P("Meta");var q=w.After.P("Meta");int f=p.I("SandboxFrame");
   if(ev is not {State:"Unavailable",Evidence:"NoScopedSimulationPair",Pre:{Length:64},Post:{Length:64},NativeBefore:null,NativeAfter:null} ||
      ev.Pre.Same(ev.Post) || !AttemptIds(order,tool,w.Phase,0,1) || !tool.B("Succeeded") ||

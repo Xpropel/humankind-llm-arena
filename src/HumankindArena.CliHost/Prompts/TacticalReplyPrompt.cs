@@ -180,7 +180,7 @@ public static partial class TurnPromptAssembler
                 ? $" @ ({tile % meta.WorldWidth},{tile / meta.WorldWidth})"
                 : string.Empty;
             string battleTag = pin.ResultBattleGuid is ulong bGuid ? $"Battle `{bGuid}`" : "Battle result";
-            state.AppendLine($"- **[PENDING | Battle Result Pin]** {battleTag} (notification `{pin.Phase}`){coord} => Call `acknowledge_report(reportId=\"{pin.ReportId}\")` | Details: `view_panel(tab=\"military\", targetId=\"reports\")`");
+            state.AppendLine($"- **[PENDING | Battle Result Pin]** {battleTag} (notification `{pin.Phase}`){coord} | Dismiss pin only: `acknowledge_report(reportId=\"{pin.ReportId}\")` | Pin IDs: `view_panel(tab=\"military\", targetId=\"reports\")`");
         }
         foreach (var blocker in extraBlockers)
         {
@@ -208,8 +208,8 @@ public static partial class TurnPromptAssembler
                     $"`view_panel(tab=\"military\", targetId=\"battle:{id}:roster\")` / `:targets` / `:terrain`");
             state.AppendLine(selected);
             if (activeBattlesById.TryGetValue(id, out var battle) && TacticalRules.IsOurPhase(battle, seat))
-                state.AppendLine("Use the current acting unit and a visible target. After a command, check its receipt and any change of phase. An absent contact does not establish the outcome.");
-            state.AppendLine($"To refresh or inspect full terrain/targets/support, call `view_panel(tab=\"military\", targetId=\"battle:{id}\")` (or `:roster` / `:targets` / `:terrain` / `:support`).");
+                state.AppendLine("For unit orders, verify the actor and visible target. Check receipts and phase changes. A missing contact does not establish the outcome.");
+            state.AppendLine($"Military `battle:{id}:roster` for units/phase, {(battle?.BattleState==BattlePhase.StateContenderRound ? "`:targets` for contacts, " : "")}`:terrain`, `:support`. Full: `view_panel(tab=\"military\", targetId=\"battle:{id}\")`.");
             state.AppendLine();
             if (charter.Length + state.Length > softBudgetChars)
                 return null;
@@ -229,7 +229,7 @@ public static partial class TurnPromptAssembler
             {
                 state.AppendLine("### Battle Result Summaries (`acknowledge_report`)");
                 foreach (var row in aftermathRows)
-                    state.AppendLine($"- {row.Summary}");
+                    state.AppendLine($"- {row.Summary}" + (row.Result is "Victory" or "Defeat" or "Draw" ? $" Own result: military `battle:{row.Id}`." : ""));
                 state.AppendLine();
             }
         }

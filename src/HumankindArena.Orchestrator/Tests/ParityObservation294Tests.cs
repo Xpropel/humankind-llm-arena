@@ -205,7 +205,7 @@ public static partial class ArchitectureUnitTests
             }
         }
 
-        static JsonElement Report(string mode, int? seat = null, int? limit = null)
+        static JsonElement Report(string mode, int? seat = null, int? limit = null, Action<string>? writeWindow = null)
         {
             const string runId = "parity_synthetic";
             var root = Directory.CreateTempSubdirectory("parity294-");
@@ -217,7 +217,8 @@ public static partial class ArchitectureUnitTests
                 {
                     Status = "Completed", GameId = "synthetic-game", LastLoadId = "synthetic-load"
                 }));
-                if (mode != "empty") WriteTurn(folder, 1, mode == "mixed" ? "exact" : mode);
+                if (writeWindow != null) writeWindow(folder);
+                else if (mode != "empty") WriteTurn(folder, 1, mode == "mixed" ? "exact" : mode);
                 if (mode == "mixed") WriteTurn(folder, 2, "no-spectator");
                 if (mode == "id-turn-dir") WriteTurn(folder, 1, mode, alias: true);
 
@@ -238,6 +239,8 @@ public static partial class ArchitectureUnitTests
             }
             finally { root.Delete(recursive: true); }
         }
+
+        RunParityWindow295Tests(run, (write, seat) => Report("window", seat, writeWindow: write));
 
         static JsonElement Row(JsonElement result, int turn = 1, int seat = 0) =>
             result.GetProperty("turns").EnumerateArray().Single(t => t.GetProperty("turn").GetInt32() == turn)

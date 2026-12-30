@@ -459,8 +459,8 @@ internal static partial class DynamicActionSchemaPersonalizer
         extraParts.AddRange(confirmAiNotes);
         extraParts.AddRange(approachExamples);
         if (!replyOnly && live.Values.Any(actions => actions.Contains("end_round")))
-            extraParts.Add(" Read target previews before end_round. Do not queue :unit or :attacks after it in the same response for that battle." +
-                " Resume target previews only when a fresh :roster shows ContenderRound and ActingSide=own.");
+            extraParts.Add(" Consider remaining units. A listed end_round needs no preview. Do not queue :unit or :attacks behind it for that battle." +
+                " Resume previews only when a fresh :roster shows ContenderRound and ActingSide=own.");
         string? confirmAiNote = extraParts.Count > 0 ? string.Concat(extraParts) : null;
         ApplyCombatEnrichment(props, actionProp, live, enforceManual, confirmAiNote);
     }

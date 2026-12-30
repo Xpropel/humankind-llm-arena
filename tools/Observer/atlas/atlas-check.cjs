@@ -497,3 +497,4 @@ test('Order counts stay separate, site categories avoid invented names and taps 
 });
 }
 require('./atlas-state-check.cjs')({sample,pendingSample});
+require('./atlas-window-check.cjs')({construction});
