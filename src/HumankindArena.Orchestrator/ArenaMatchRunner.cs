@@ -40,109 +40,10 @@ public sealed partial class ArenaMatchRunner
         string? resumeRunDirectory = null,
         bool startFresh = false)
     {
-        Console.WriteLine($"[Arena] Starting match with {_config.EmpireCount} major seats (Cap={_config.MaxTurns}, ExposeLimitToLlm={_config.ExposeMatchMaxTurnsToLlm}, Mode={_config.RenderMode}, EndGame={_config.NewGameOptions?.EndGameConditions ?? "Default"}, NativeTools=True)");
-        for (int i = 0; i < _config.EmpireCount; i++)
-        {
-            if (_config.PlayerSeats!=null && !_config.PlayerSeats.Contains(i))continue;
-            var ep = _config.ResolveProfileForEmpire(i);
-            Console.WriteLine($"[Arena]   Empire #{i}: Model={ep.Model} | reasoning_effort={ep.ReasoningEffort} | max_tokens={ep.MaxOutputTokens} | parallel_tools={ep.ParallelToolCalls}");
-        }
-
-        if (startFresh && !string.IsNullOrWhiteSpace(resumeRunDirectory))
-            throw new ArgumentException("--start-fresh and --resume-run refer to different match lifetimes.");
-
-        // 1. Wait for HumankindLLMBridge to respond
-        var health = await WaitForBridgeHealthAsync(waitForGameSeconds, ct);
-        if (health == null)
-        {
-            throw new TimeoutException(
-                $"HumankindLLMBridge at {_config.BridgeBaseUrl} did not respond within {waitForGameSeconds}s. " +
-                "Please launch HUMANKIND from Epic Games Launcher first.");
-        }
-
-        Console.WriteLine($"[Arena] Bridge Connected: Plugin v{health.PluginVersion}, Game v{health.GameVersion}, RenderMode={health.Render?.Mode}, InGame={health.IsInGame}, Turn={health.Turn}");
-        string pv = health.PluginVersion?.Trim() ?? string.Empty;
-        if (pv!=ArenaRelease.Current || health.Modules?.Contracts!=typeof(GameOverviewDto).Assembly.ManifestModule.ModuleVersionId.ToString("N"))
-            throw new InvalidOperationException($"Live player inputs require matching HumankindLLMBridge {ArenaRelease.Current} and Contracts binaries.");
-
-        // 2. Start a new match (leaving any old match first when --start-fresh is set) BEFORE switching to ZeroRender
-        var overview = startFresh ? await _bridge.GetOverviewAsync(fresh:true,ct)
-            : await _bridge.ReadControllerOverviewAsync(ct);
-        int? previousWorldSeed = overview.WorldSeed;
-        if (Prepared==null && (overview.Session?.PreparationState=="Held" ||
-            resumeRunDirectory!=null && File.Exists(Path.Combine(resumeRunDirectory,"scenario_reference.json"))))
-            throw new InvalidDataException("Use scenario --handoff for a held experiment. Continuing a blocked end requires --resume-trial.");
-        if (Replies!=null && (Prepared==null || resumeRunDirectory==null || startFresh || !attachExisting ||
-            !Replies.Matches(overview,await _bridge.GetTurnBarrierStatusAsync(ct),_config)))
-            throw new InvalidDataException("Trial continuation cannot replace a player or start another game.");
-        if (startFresh && overview.IsInGame)
-        {
-            Console.WriteLine($"[Arena] --start-fresh requested while at Turn {overview.Turn} (Seed={previousWorldSeed}); disabling Turn Barrier and leaving active match to OutGame...");
-            await _bridge.SetTurnBarrierConfigAsync(new TurnBarrierConfigUpdateRequest
-            {
-                Enabled = false,
-                HoldTurnUntilLlmReady = false,
-                SuppressNativeAiBrainOnLlmEmpires = false
-            }, ct);
-            if (!(await _bridge.LeaveGameAsync(ct)).Accepted)
-                throw new InvalidOperationException("The current game could not be closed. No new game was started.");
-
-            var leaveDeadline = DateTimeOffset.UtcNow.AddSeconds(60);
-            while (DateTimeOffset.UtcNow < leaveDeadline && !ct.IsCancellationRequested)
-            {
-                await Task.Delay(1500, ct);
-                var st = await _bridge.GetSessionStatusAsync(ct);
-                overview = await _bridge.GetOverviewAsync(fresh: true, ct);
-                if (!overview.IsInGame && !st.SandboxStarted && st.RuntimeState == "RuntimeState_OutGame")
-                    break;
-            }
-            ct.ThrowIfCancellationRequested();
-            if (overview.IsInGame || (await _bridge.TryGetHealthAsync(ct))?.CanQuitFromMenu!=true)
-                throw new InvalidOperationException("The return to the main menu was not confirmed. No players were attached.");
-        }
-
-        if (!overview.IsInGame)
-        {
-            if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
-                throw new InvalidOperationException("Resume requires the original active load. No game was started.");
-            if (attachExisting && !startFresh)
-                throw new InvalidOperationException("--attach-existing was specified, but no active match is currently running in HUMANKIND.");
-
-            await WaitForOutGameAndStartNewMatchAsync(ct);
-            overview = await WaitForMatchInGameAsync(180, startFresh ? previousWorldSeed : null, ct);
-        }
-        else
-        {
-            Console.WriteLine($"[Arena] Attached to active match: Turn={overview.Turn}, MajorEmpires={overview.MajorEmpires?.Count}, World={overview.WorldWidth}x{overview.WorldHeight}");
-        }
-
-        if (IsMatchOngoing(overview.EndGameStatus,overview.CurrentSandboxState))
-            RequireCompleteRoster(overview,overview.ReadSeatCount());
-        _bridge.BindLiveMatch(overview);
+        var overview=await ConnectMatchAsync(waitForGameSeconds,attachExisting,ct,resumeRunDirectory,startFresh);
         if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
             MatchTelemetryRecorder.ValidateResume(resumeRunDirectory, overview, _config);
-
-        // 3. Apply Approach 2 ZeroRender mode (or configured mode) once safely InGame
-        var postStartHealth = await _bridge.TryGetHealthAsync(ct);
-        if (!string.IsNullOrWhiteSpace(_config.RenderMode) &&
-            !string.Equals(postStartHealth?.Render?.Mode, _config.RenderMode, StringComparison.OrdinalIgnoreCase))
-        {
-            var renderResp = await _bridge.SetRenderConfigAsync(new RenderConfigUpdateRequest { Mode = _config.RenderMode }, ct);
-            Console.WriteLine($"[Arena] RenderMode configured: {renderResp.Mode} ({renderResp.Note})");
-        }
-
-        if (Replies?.OfficialContinuation==true)
-        {
-            var switchLog=Path.Combine(resumeRunDirectory!,"provider_changes.jsonl");
-            var audit=new { Turn=Replies.Turn,Frame=overview.ReadFrame(),Time=DateTimeOffset.UtcNow,
-                Reason="EmptyProviderFailure",Interrupted=Replies.Interrupted.Select(p=>new{Seat=p.Key,RoundsUsed=p.Value.Spent}),
-                Previous="XS",Next="DeepSeek",_config.DefaultModelProfile.Model,StrictComparison=false };
-            File.AppendAllText(switchLog,System.Text.Json.JsonSerializer.Serialize(audit)+Environment.NewLine);
-            Console.WriteLine("[Arena] Operator selected official DeepSeek for outage recovery. Excluded from matched comparisons.");
-        }
-        else if (_config.ResumeOnOfficialDeepSeek)
-            throw new InvalidDataException("The recovery profile requires the original interrupted trial.");
-        if (Replies?.Boundary is {} stop)stop.Claim(resumeRunDirectory!);
+        await PrepareRunAsync(overview,resumeRunDirectory,ct);
         var recorder = new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
         recorder.UpdateGameMetadata(overview);
         Console.WriteLine($"[Arena] Telemetry Archive Directory: {recorder.RunDirectory}{(!string.IsNullOrWhiteSpace(resumeRunDirectory) ? " (RESUMED IN-PLACE)" : "")}");
@@ -168,23 +69,6 @@ public sealed partial class ArenaMatchRunner
                     Environment.NewLine);
         }
 
-        async Task<TurnBarrierStatusDto> ReserveAsync(List<int> seats)
-        {
-            var status=await _bridge.SetTurnBarrierConfigAsync(new TurnBarrierConfigUpdateRequest
-            {
-                Enabled=true,LlmControlledEmpireIndices=seats,HoldTurnUntilLlmReady=true,
-                SuppressNativeAiBrainOnLlmEmpires=true,AutoDelegateActiveBattlesOnEndTurn=false,
-                EnableTacticalBattles=_config.EnableTacticalBattles,RequireManualBattles=_config.RequireManualBattles
-            },ct);
-            if (!status.BarrierEnabled || !status.Config.HoldTurnUntilLlmReady ||
-                !status.Config.SuppressNativeAiBrainOnLlmEmpires ||
-                status.Config.EnableTacticalBattles!=_config.EnableTacticalBattles ||
-                status.Config.RequireManualBattles!=_config.RequireManualBattles ||
-                status.Config.AutoDelegateActiveBattlesOnEndTurn ||
-                !status.Config.LlmControlledEmpireIndices.Order().SequenceEqual(seats.Order()))
-                throw new InvalidOperationException("Active seats or battle controls differ from the requested run. No player calls.");
-            return status;
-        }
         bool handoff=Prepared!=null && Replies==null;
         var initialSeats=Enumerable.Range(0,overview.ReadSeatCount()).ToArray();
         if (handoff)
@@ -196,7 +80,7 @@ public sealed partial class ArenaMatchRunner
         }
         // Keep all seats held until the first group of player observations has been captured.
         // Otherwise, unselected native players can play before a selected model sees the starting state.
-        var barrierStatus=Replies==null ? await ReserveAsync(handoff?initialSeats.ToList():llmEmpireIndices)
+        var barrierStatus=Replies==null ? await ReserveAsync(handoff?initialSeats.ToList():llmEmpireIndices,ct)
             : await _bridge.GetTurnBarrierStatusAsync(ct);
         if (handoff && !ScenarioOutcome.AtBoundary(await _bridge.GetSessionStatusAsync(ct),Prepared!,_config.MaxTurns+1,false))
             throw new InvalidDataException("The bridge did not reserve the experiment result. No player calls.");
@@ -243,12 +127,18 @@ public sealed partial class ArenaMatchRunner
                 Console.WriteLine();
                 Console.WriteLine($"==================== TURN {currentTurn} / {_config.MaxTurns} ====================");
 
-                RequireCompleteRoster(overview,initialSeats.Length);
-                var aliveLlmEmpires = overview.MajorEmpires
-                    .Where(e => e.IsAlive && llmEmpireIndices.Contains(e.EmpireIndex))
-                    .OrderBy(e => e.EmpireIndex)
-                    .ToList();
-
+                var resumed=Replies?.Turn==currentTurn && Replies.Boundary==null ? Replies : null;
+                var start=await CaptureSeatOpeningAsync(overview,llmEmpireIndices,initialSeats,handoff,
+                    resumed!=null || turnsExecuted==0 && resumeRunDirectory!=null,ct);
+                overview=start.Game;
+                if (!IsMatchOngoing(overview.EndGameStatus,overview.CurrentSandboxState))
+                {
+                    var terminal=await PublishedEndAsync(overview,ct);
+                    recorder.RecordTurnMetrics(currentTurn,0,terminal,0,0,0,played:false);
+                    (finalStatus,completionReason)=RecordEnd(recorder,terminal,overview);
+                    break;
+                }
+                var aliveLlmEmpires=start.Living;
                 if (aliveLlmEmpires.Count == 0)
                 {
                     await VerifyNoLiveControllersAsync(overview,llmEmpireIndices,ct);
@@ -257,15 +147,9 @@ public sealed partial class ArenaMatchRunner
                     break;
                 }
 
-                // Allow queued MultiTurnGoTo / AutoExplore turn-start steps to settle across 15-FPS frames
-                // so [L2.9], view_panel(military), map_hex, and move_army read identical authoritative coordinates & MP.
-                await Tools.TurnStartMovementSettler.AwaitTurnStartMovementSettledAsync(_bridge, aliveLlmEmpires.Select(e => e.EmpireIndex).ToList(), currentTurn, ct);
-                overview = await _bridge.GetOverviewAsync(fresh: true, ct);
-
                 // Capture start-of-turn God View & Overview + live Host-Only God-View Map Archive
                 bool captureFullHexes = turnsExecuted == 0 ||
                                         (_config.FullHexSnapshotEveryNTurns > 0 && currentTurn % _config.FullHexSnapshotEveryNTurns == 0);
-                var resumed=Replies?.Turn==currentTurn && Replies.Boundary==null ? Replies : null;
                 if (resumed==null)
                 {
                     var godSummary = await _bridge.GetGodViewAsync(includeHexes: false, fresh: false, ct);
@@ -293,8 +177,8 @@ public sealed partial class ArenaMatchRunner
 
                 // Capture individually filtered player views at a common frame.
                 var modelSeats=aliveLlmEmpires.Select(e=>e.EmpireIndex).ToArray();
-                var (playerStart,turnStartViews) = await PlayerFrameBatch.CaptureAsync(_bridge,currentTurn,
-                    handoff?initialSeats:modelSeats,ct,requireCompleteLivingViews:Prepared!=null);
+                var playerStart=start.Game;
+                var turnStartViews=start.Views;
                 if (handoff)
                 {
                     ScenarioRunner.RequireBarrier(await _bridge.GetTurnBarrierStatusAsync(ct),playerStart,initialSeats);
@@ -320,7 +204,7 @@ public sealed partial class ArenaMatchRunner
                             _config.RequireManualBattles,Build=TrialBuild.Current(playerStart.Modules,_manuals),Verified=true }));
                     if (modelSeats.Length!=initialSeats.Length)
                     {
-                        var handover=await ReserveAsync(llmEmpireIndices);
+                        var handover=await ReserveAsync(llmEmpireIndices,ct);
                         if (handover.Turn!=currentTurn)throw new InvalidDataException("Scenario changed at handoff.");
                     }
                     handoff=false;
@@ -349,7 +233,7 @@ public sealed partial class ArenaMatchRunner
                 }
 
                 // Step A+B: Interactive Multi-Round Native Tool-Calling Turn Sessions across all alive LLM empires
-                var authority=await _bridge.GetTurnBarrierStatusAsync(ct);
+                var authority=start.Authority ?? await _bridge.GetTurnBarrierStatusAsync(ct);
                 var closedAtStart = ObserveClosedSeats(authority,currentTurn,modelSeats,_config);
                 if (Prepared!=null && playerStart.PluginVersion==ArenaRelease.Current)
                 {
@@ -465,15 +349,24 @@ public sealed partial class ArenaMatchRunner
                 if (!beforeRelease.IsInGame || (advanced || beforeRelease.Turn != currentTurn) &&
                     (beforeRelease.Turn != currentTurn + 1 || closedAtStart.Count != modelSeats.Length))
                     throw new InvalidDataException("Unexpected game transition before end_turn dispatch. No completed turn recorded.");
-                if (beforeRelease.Turn == currentTurn)
-                    beforeRelease=await SubmitPlayerEndsAsync(beforeRelease,modelSeats.Union(inputs.Withdrawn).Order().ToArray(),recorder,ct,inputs.Withdrawn);
+                GameOverviewDto? observedBoundary=null;
+                if (!IsMatchOngoing(beforeRelease.EndGameStatus,beforeRelease.CurrentSandboxState))
+                    observedBoundary=beforeRelease;
+                else if (beforeRelease.Turn==currentTurn)
+                {
+                    var release=await ReleaseWithChecksAsync(beforeRelease,modelSeats.Union(inputs.Withdrawn).Order().ToArray(),
+                        recorder,ct,inputs.Withdrawn,llmEmpireIndices);
+                    beforeRelease=release.Before;
+                    observedBoundary=release.Boundary;
+                }
 
-                // Record newly sent diplomatic telegrams
-                var tgFeed = await TryReadTelegramsWithRetryAsync(currentTurn, ct);
-                if (tgFeed != null) recorder.RecordNewTelegrams(tgFeed, currentTurn);
-
-                // Step E: Wait for engine turn transition to Turn > currentTurn
-                var nextOverview = await WaitForTurnAdvanceAsync(currentTurn, aliveLlmEmpires, recorder, inputs, AddUsage, ct);
+                if (observedBoundary==null)
+                {
+                    var tgFeed=await TryReadTelegramsWithRetryAsync(currentTurn,ct);
+                    if (tgFeed!=null)recorder.RecordNewTelegrams(tgFeed,currentTurn);
+                }
+                var nextOverview=observedBoundary ??
+                    await WaitForTurnAdvanceAsync(currentTurn,aliveLlmEmpires,recorder,inputs,AddUsage,ct);
                 turnSw.Stop();
 
                 if (nextOverview==null || !nextOverview.IsInGame)
@@ -488,7 +381,8 @@ public sealed partial class ArenaMatchRunner
                 {
                     // If cancelled, keep the already observed transition and every real ticket.
                     recorder.RecordTurnMetrics(currentTurn,turnSw.Elapsed.TotalMilliseconds,resumed?.OriginalOpening??playerStart,
-                        turnPromptTokens,turnCompletionTokens,turnReasoningTokens,beforeRelease.Turn == currentTurn ? beforeRelease : null,nextOverview);
+                        turnPromptTokens,turnCompletionTokens,turnReasoningTokens,
+                        beforeRelease.Turn==currentTurn && !ReferenceEquals(beforeRelease,boundary) ? beforeRelease : null,nextOverview);
                 }
                 turnsExecuted++;
 
@@ -566,27 +460,6 @@ public sealed partial class ArenaMatchRunner
         return recorder.RunDirectory;
     }
 
-    private async Task<BridgeHealthDto?> WaitForBridgeHealthAsync(int timeoutSeconds, CancellationToken ct)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Max(5, timeoutSeconds));
-        bool loggedWait = false;
-
-        while (DateTimeOffset.UtcNow < deadline && !ct.IsCancellationRequested)
-        {
-            var h = await _bridge.TryGetHealthAsync(ct);
-            if (h != null) return h;
-
-            if (!loggedWait)
-            {
-                loggedWait = true;
-                Console.WriteLine($"[Arena] Waiting up to {timeoutSeconds}s for HumankindLLMBridge at {_config.BridgeBaseUrl} (please launch HUMANKIND from Epic Games Launcher)...");
-            }
-            await Task.Delay(1500, ct);
-        }
-
-        return null;
-    }
-
     private async Task WaitForOutGameAndStartNewMatchAsync(CancellationToken ct)
     {
         Console.WriteLine("[Arena] Waiting for HUMANKIND main menu (RuntimeState_OutGame)...");
@@ -603,36 +476,5 @@ public sealed partial class ArenaMatchRunner
         Console.WriteLine($"[Arena] Launching New Game: Slots={_config.NewGameOptions.SlotCount}, World={_config.NewGameOptions.WorldSize}, Speed={_config.NewGameOptions.GameSpeed}, Diff={_config.NewGameOptions.Difficulty}, EndGame={_config.NewGameOptions.EndGameConditions ?? "Default"}");
         var resp = await _bridge.StartNewGameAsync(_config.NewGameOptions, ct);
         Console.WriteLine($"[Arena] StartNewGame response: Accepted={resp.Accepted} | {resp.Message}");
-    }
-
-    private async Task<GameOverviewDto> WaitForMatchInGameAsync(int timeoutSec, int? oldWorldSeedToAvoid, CancellationToken ct)
-    {
-        Console.WriteLine("[Arena] Waiting for world generation & match start (InGame=True)...");
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(timeoutSec);
-        while (DateTimeOffset.UtcNow < deadline && !ct.IsCancellationRequested)
-        {
-            var ov = await _bridge.ReadControllerOverviewAsync(ct);
-            if (ov.IsInGame && ov.MajorEmpires is {Count:>0} &&
-                (!oldWorldSeedToAvoid.HasValue || (ov.WorldSeed.HasValue && ov.WorldSeed != oldWorldSeedToAvoid.Value && ov.Turn is >=0 and <=2)))
-            {
-                Console.WriteLine($"[Arena] Match Started! Turn={ov.Turn}, World={ov.WorldWidth}x{ov.WorldHeight}, Seed={ov.WorldSeed}, MajorEmpires={ov.MajorEmpires.Count}");
-                return ov;
-            }
-            await Task.Delay(2000, ct);
-        }
-        throw new TimeoutException($"Timed out waiting {timeoutSec}s for new match to reach InGame=True.");
-    }
-
-    internal static void WriteHandoffDiagnostics(
-        string runDirectory, bool prepIdMatch, bool prepStateHeld, bool turnMatch,
-        bool fingerprintMatch, bool seatCountMatch, int? frame, TrialBuild? build)
-    {
-        Directory.CreateDirectory(runDirectory);
-        string path = Path.Combine(runDirectory, "handoff_diagnostics.json");
-        string json = System.Text.Json.JsonSerializer.Serialize(new
-        {
-            prepIdMatch, prepStateHeld, turnMatch, fingerprintMatch, seatCountMatch, frame, build
-        });
-        File.WriteAllText(path, json, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 }

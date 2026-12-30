@@ -194,5 +194,6 @@ public static partial class ArchitectureUnitTests
                 NoReads(v,"battle:99:unit:88:1:0:via:2:0").Feedback.Contains("battle:99:targets.") &&
                 !EnginePanelInspector.FormatBattleTelemetryLine(b,v).Contains(note),"Combat advice changed.");
         });
+        BattleTurnPause293Tests(run);
     }
 }

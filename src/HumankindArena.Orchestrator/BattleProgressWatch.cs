@@ -21,6 +21,10 @@ internal sealed class BattleProgressWatch
         expires = normal;
     }
     internal bool CanWait(double elapsed) => elapsed < expires;
+    // The slow sequential refresh can still include eliminated seats with a retained battle.
+    internal bool ObserveLiving(double elapsed, EmpireCompleteHumanView? view,int turn) =>
+        view?.Meta is {IsAlive:true} m && m.Turn==turn && Observe(elapsed,view);
+
     internal bool Observe(double elapsed, EmpireCompleteHumanView view)
     {
         if (!CanWait(elapsed) || view?.Meta == null || view.UnavailableSections.Count != 0) return false;

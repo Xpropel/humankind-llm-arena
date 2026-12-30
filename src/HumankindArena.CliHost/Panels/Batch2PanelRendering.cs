@@ -212,7 +212,7 @@ public static partial class EnginePanelInspector
                 (decision.AllowedBattleCommands.Contains(BattleActionPolicy.BattleCommandAutoDeploy)
                     ? " The optional auto_deploy control changes your empire preference only." : "");
         if (decision.AllowedBattleCommands.Count == 0)
-            return decision.ReasonTag == "ViewerAlreadyConfirmed"
+            return BattleTurnPause.Current(view,battle) ? BattleTurnPause.Routing : decision.ReasonTag == "ViewerAlreadyConfirmed"
                 ? "Your confirmation has been recorded. No further confirmation needed."
                 : $"No `battle_command` available ({decision.ReasonTag}).";
         string battleAllowed = string.Join("|", decision.AllowedBattleCommands);

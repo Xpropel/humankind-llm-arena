@@ -218,6 +218,7 @@ internal sealed partial class Trial
         Store("definition-receipts.json",new{DiagnosticOnly=true,Rows=definitionTraces});
         Store("era-player-receipts.json",EraEntryReport(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("end-turn-evidence.json",new{Scope="Provider decisions and successful game posts. Markers and native receipts verified separately in TurnRelease.",Rows=gateProofs});
+        Store("release-loss-diagnostics.json",ReleaseLossReport());
         Store("released-signing.json",new{DiagnosticOnly=true,Rows=ReleasedSignatures(Request,DecodeVerifiedView)});
         Store("peace-openings.json",PeaceHistoryReport(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("procession-openings.json",ProcessionOpenings(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));

@@ -422,7 +422,7 @@ public sealed partial class ArenaMatchRunner
                 foreach (var v in group)
                 {
                     if (v == null || v.Meta.Turn!=currentTurn || !v.Meta.IsAlive) continue;
-                    watch.Observe(elapsed.Elapsed.TotalSeconds,v);
+                    watch.ObserveLiving(elapsed.Elapsed.TotalSeconds,v,currentTurn);
                     if (MandatoryDecisionService.EvaluateSameTurnWakeUpItems(v).Count>0) reply=true;
                 }
                 if (reply)
@@ -442,7 +442,7 @@ public sealed partial class ArenaMatchRunner
                     var refreshed = await TryPollTurnAdvanceViewsAsync(currentTurn, aliveLlmEmpires, requestFresh: true, sequential: true, ct);
                     if (refreshed == null) continue;
                     foreach (var v in refreshed)
-                        if (v != null && v.Meta.Turn == currentTurn) watch.Observe(elapsed.Elapsed.TotalSeconds, v);
+                        watch.ObserveLiving(elapsed.Elapsed.TotalSeconds,v,currentTurn);
                     string sig = ActiveBattlePhaseSignature(refreshed, currentTurn, out bool activeNow);
                     if (sig != lastPhaseSig) phaseChanged = true;
                     lastPhaseSig = sig;

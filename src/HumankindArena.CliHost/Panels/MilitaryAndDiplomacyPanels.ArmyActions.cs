@@ -471,7 +471,7 @@ public static partial class EnginePanelInspector
         return SanitizePlayerText(sb.ToString().TrimEnd());
     }
 
-    internal static string FormatOwnBattleUnitActionFlags(BattleCompleteState battle, int viewerEmpireIndex)
+    internal static string FormatOwnBattleUnitActionFlags(BattleCompleteState battle, int viewerEmpireIndex, bool paused=false)
     {
         if (battle?.BattleUnits == null || viewerEmpireIndex < 0) return string.Empty;
         var items = new List<string>();
@@ -483,7 +483,7 @@ public static partial class EnginePanelInspector
                 continue;
             items.Add($"bu={bu.OwnBattleUnitGuid.Value}:{bu.OwnActionDoneInBattleFlags}");
         }
-        return items.Count == 0 ? string.Empty : $", OwnBattleActionFlags=[{string.Join(", ", items)}] (cumulative across battle rounds. Check the current roster and cursor for available actions.)";
+        return items.Count == 0 ? string.Empty : $", OwnBattleActionFlags=[{string.Join(", ", items)}] (cumulative across battle rounds.{(paused ? "" : " Check the current roster and cursor for available actions.")})";
     }
 
     internal static string FormatTurnTimer(int? remaining, int? total = null)

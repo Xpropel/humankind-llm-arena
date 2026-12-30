@@ -46,7 +46,7 @@ public static partial class TurnPromptAssembler
         {
             foreach (var battle in view.Military.ActiveBattles.Take(maxBattleTelemetry))
             {
-                string title=TacticalGuard.Participant(battle,m.EmpireIndex)
+                string title=BattleTurnPause.Current(view,battle) ? "Paused battle (recheck next turn)" : TacticalGuard.Participant(battle,m.EmpireIndex)
                     ? "Active Battle Telemetry (`battle_command`)" : EnginePanelInspector.ObservedThirdPartyBattle(view,battle)
                     ? "Observed battle (third party, no control)" : "Visible battle (control unconfirmed)";
                 sb.AppendLine($"- **{title}** {EnginePanelInspector.FormatBattleTelemetryLine(battle, view, ctx.BudgetPolicy.IsHighCapacity)}{V065FollowupRenderFacts.FormatBattleReportPromptSuffix(battle, m.EmpireIndex)}");

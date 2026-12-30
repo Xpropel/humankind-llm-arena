@@ -352,7 +352,7 @@ namespace HumankindLLMBridge
                 {
                     if (p.Count!=0) throw new PlayerInputError("end_turn has no parameters.");
                     var scope=SnapshotSyncHook.CacheKey;
-                    var res = PostAndWaitOrder(empireIndex, actionId, actionType, new OrderEmpireReady());
+                    var res = PostAndWaitOrder(empireIndex, actionId, actionType, new OrderEmpireReady(), stillCurrent:ReadyLifeReview(empireIndex,currentTurn,scope));
                     markedReady = res.Succeeded;
                     res.PathResultStatus=activeCommand.PathResult;
                     if (markedReady) LlmTurnBarrierController.RecordAcceptedReady(empireIndex, currentTurn, scope);

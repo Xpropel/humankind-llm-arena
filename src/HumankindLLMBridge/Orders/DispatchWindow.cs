@@ -211,4 +211,44 @@ namespace HumankindLLMBridge
         internal bool HasRoster(ulong id,int origin,ICollection<ulong> live) =>
             armies.TryGetValue(id,out var army) && army.Origin==origin && army.HasRoster(live);
     }
+
+    // Only the authenticated end_turn path uses this decision. Ordinary native
+    // orders and the already posted ticket have separate identity checks.
+    internal enum ReadyLifeMode { Unbound, Ordinary, Manual, Busy }
+
+    internal static class ManualReadyCheck
+    {
+        internal static ReadyLifeMode Mode(bool manualSeat,bool reserved,int turn,int? tracked,
+            string key,string heldLoad,string tacticalLoad)
+        {
+            if (!manualSeat)return ReadyLifeMode.Ordinary;
+            return reserved && turn>=0 && tracked==turn && !string.IsNullOrEmpty(key) &&
+                heldLoad==key && tacticalLoad==key ? ReadyLifeMode.Manual : ReadyLifeMode.Unbound;
+        }
+
+        internal static string Gate(ReadyLifeMode request,ReadyLifeMode now)
+        {
+            if (request!=ReadyLifeMode.Manual && request!=ReadyLifeMode.Ordinary)return "SnapshotUnavailable";
+            if (now==ReadyLifeMode.Busy)return "SnapshotBusy";
+            return request==now ? null : "SnapshotUnavailable";
+        }
+
+        // Roster order is not seat identity. Missing and ambiguous observations
+        // must not be mistaken for either a live seat or a proven elimination.
+        internal static string Life<T>(T[] rows,int seat,Func<T,int> index,Func<T,bool?> alive) where T:class
+        {
+            if (rows==null || seat<0 || seat>=rows.Length)return "SnapshotUnavailable";
+            T selected=null;
+            foreach (var row in rows)
+            {
+                if (row==null || index(row)!=seat)continue;
+                if (selected!=null)return "SnapshotUnavailable";
+                selected=row;
+            }
+            if (selected==null)return "SnapshotUnavailable";
+            bool? living=alive(selected);
+            if (!living.HasValue)return "SnapshotUnavailable";
+            return living.Value ? null : "PlayerTurnUnavailable";
+        }
+    }
 }

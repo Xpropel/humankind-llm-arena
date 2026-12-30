@@ -35,6 +35,29 @@ internal static class BattleCellGuidance
         BoundObservation(v,seat,turn) && v.Military?.ActiveBattles is {} list &&
         list.All(b=>b!=null && b.BattleGuid!=0) && list.Select(b=>b.BattleGuid).Distinct().Count()==list.Count;
 
+    // Target and move pages already fail during this pause. Preserve that error,
+    // and leave single-cell and roster reads on their existing observation paths.
+    internal static ToolProcessOutcome? PausedList(EmpireCompleteHumanView v,int seat,int turn,string[] parts,string? page)
+    {
+        if (parts.Length!=5 || page!=null && page.Trim()!="1" ||
+            !parts[0].Equals("battle",StringComparison.OrdinalIgnoreCase) ||
+            !parts[2].Equals("unit",StringComparison.OrdinalIgnoreCase) ||
+            !ulong.TryParse(parts[1],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out var id) ||
+            !ulong.TryParse(parts[3],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out var actor) ||
+            id==0 || actor==0 || !BoundObservation(v,seat,turn) || TacticalRules.Find(v,id) is not {} b ||
+            !HumankindArena.CliHost.BattleTurnPause.Current(v,b) || b.Report.Warnings is not {Count:0} ||
+            b.Report.Units is not {} rows || rows.Any(u=>u==null) ||
+            rows.Where(u=>u.BattleUnitGuid==actor).Take(2).ToArray() is not [var unit] ||
+            unit.EmpireIndex!=seat || unit.UnitGuid==0 || !unit.IsVisibleToViewer || unit.IsDead || unit.IsUndeployed ||
+            unit.BattleUnitState!="Deployed" || rows.Count(u=>u.UnitGuid==unit.UnitGuid)!=1)return null;
+
+        bool targets=parts[4].Equals("targets",StringComparison.OrdinalIgnoreCase);
+        if (!targets && !parts[4].Equals("moves",StringComparison.OrdinalIgnoreCase))return null;
+        string context=targets ? LiveBattleCellPanel.ObservedBattlePhaseContext(v,seat,turn,parts) : "";
+        return new(false,$"ERROR [BattleCellUnavailable] (reason=wrong_phase) T{turn} battle {id} paused until next turn."+
+            context+" No preview requested. No order sent.",new(),v,"BattleCellUnavailable","military");
+    }
+
     // Acknowledgement has a public report but no unit input. Give the current
     // phase before the model retries a whole list of units on this same frame.
     internal static ToolProcessOutcome? RoundAcknowledgement(EmpireCompleteHumanView v,int seat,int turn,string[] parts)
@@ -180,7 +203,7 @@ internal static class BattleCellGuidance
         }
         string cells=string.Join(" | ",rows);
         if (cells.Length==0 || cells.Length>510)return $"Refresh battle:{b.BattleGuid}:terrain for observed cells.";
-        return $"Sight only F{v.Meta.SandboxFrame}, inclusive x per y (includes battle-only sight, no movement or attack guarantee): {cells}";
+        return $"Sight only F{v.Meta.SandboxFrame}, inclusive x per y (world map or battlefield). Check contacts and moves separately. {cells}";
     }
 
     // Rejecting a single cursor request says nothing by itself about whose
@@ -220,12 +243,12 @@ internal static class BattleCellGuidance
         if(tile<0 || Current(v,id,actor) is not {} b || !TacticalRules.LiveCell(v,b,tile) ||
             via is int other && !TacticalRules.LiveCell(v,b,other))return null;
         // Do not diagnose occupancy from partial or contradictory views. The
-        // public request could not be bound, even though the cell is in sight.
+        // player can see the terrain without detecting a unit on that cell.
         string hint=BoundDeployment(v,b)
             ? $"Check battle:{id}:roster for placement. Attack previews require your combat round."
             : needOpponent
             ? $"A visible attack or approach target could not be confirmed. Check battle:{id}:targets."
-            : $"This cell is in sight. No matching cursor action was confirmed. Check battle:{id}:unit:{actor} for move candidates or battle:{id}:targets for visible contacts.";
+            : $"Terrain alone cannot confirm a target or a move. Check battle:{id}:unit:{actor} for move candidates or battle:{id}:targets for visible contacts.";
         int width=v.Meta.WorldWidth;
         return new(false,$"ERROR [BattleCellUnavailable] Battle {id} {b.BattleState} F{v.Meta.SandboxFrame}. "+
             $"Your side has input. Unit {actor}, selected cell ({tile%width},{tile/width}). {hint} "+

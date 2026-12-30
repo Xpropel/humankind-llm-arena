@@ -482,9 +482,6 @@ public static partial class EnginePanelInspector
         b.ViewerTurn?.EmpireIndex == viewer ||
         b.AttackerEmpireIndex == viewer ||
         b.DefenderEmpireIndex == viewer;
-
-
-
     /// <summary>
     /// Unified viewer-owned read-only inspection card for a tactical battle-unit GUID (<c>[bu=&lt;id&gt;]</c>)
     /// found in <see cref="BattleCompleteState.BattleUnits"/> or <see cref="BattleReportDto.Units"/>.
@@ -528,7 +525,9 @@ public static partial class EnginePanelInspector
             : string.Empty;
         var sb = new StringBuilder(512);
         sb.AppendLine($"## Tactical Battle Unit [bu={unitId}] (Read-Only) | battleId={b.BattleGuid} ({battleType}, State={battleState}{roundPart})");
-        sb.AppendLine($"- Note: `[bu={unitId}]` is a tactical battle-unit ID inside `battle:{b.BattleGuid}`, not a strategic roster `unit:<id>`. For full tactical state and commands, call `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
+        bool paused = BattleTurnPause.Current(view,b);
+        sb.AppendLine(paused ? $"- Tactical ID [bu={unitId}] in battle:{b.BattleGuid}. {BattleTurnPause.Notice}" :
+            $"- Note: `[bu={unitId}]` is a tactical battle-unit ID inside `battle:{b.BattleGuid}`, not a strategic roster `unit:<id>`. For full tactical state and commands, call `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
 
         string defName = !string.IsNullOrWhiteSpace(ru?.DefinitionName) ? ru!.DefinitionName : (bu?.DefinitionName ?? string.Empty);
         string locName = !string.IsNullOrWhiteSpace(ru?.LocalizedName) ? ru!.LocalizedName : (bu?.LocalizedName ?? string.Empty);
@@ -600,9 +599,9 @@ public static partial class EnginePanelInspector
             $"HasMoved=`{Flag("HasMoved")}`", $"HasAttacked=`{Flag("HasAttacked")}`" };
         if (ru?.CanMove.HasValue == true) roundActionParts.Add($"CanMove=`{ru.CanMove.Value}`");
         if (ru?.CanAttack.HasValue == true) roundActionParts.Add($"CanAttack=`{ru.CanAttack.Value}`");
-        sb.AppendLine("- RoundActions: " + string.Join(", ", roundActionParts));
+        sb.AppendLine((paused ? "- RoundActions (no unit input): " : "- RoundActions: ") + string.Join(", ", roundActionParts));
         if (!string.IsNullOrWhiteSpace(bu?.OwnActionDoneInBattleFlags))
-            sb.AppendLine($"- Battle history (cumulative)={bu.OwnActionDoneInBattleFlags.Trim()}. Use this round's actions, TurnFinished and current cursor for availability.");
+            sb.AppendLine($"- Battle history (cumulative)={bu.OwnActionDoneInBattleFlags.Trim()}."+(paused ? "" : " Use this round's actions, TurnFinished and current cursor for availability."));
 
         var refParts = new List<string>(2);
         bool inOwnArmies = ru != null && ru.ArmyGuid > 0UL &&
@@ -686,7 +685,8 @@ public static partial class EnginePanelInspector
         string maxRnd = matchedBattle.MaximumRoundCount is int mRnd && mRnd > 0 ? mRnd.ToString(CultureInfo.InvariantCulture) : "?";
         var sb = new StringBuilder(512);
         sb.AppendLine($"## Virtual Garrison / Militia Battle Army #{armyId} (Read-Only) | battleId={matchedBattle.BattleGuid} ({battleType}, State={battleState}, Round {curRnd}/{maxRnd})");
-        sb.AppendLine($"- Scope: `armyId={armyId}` is a virtual city militia/garrison battle army inside `battle:{matchedBattle.BattleGuid}`, not a strategic `OwnArmies` entity — cannot receive strategic orders (`move_army`/`army_transfer`); command member units tactically via `battle_command` using `[bu=<id>]`.");
+        sb.AppendLine(BattleTurnPause.Current(view,matchedBattle) ? $"- Virtual militia/garrison army {armyId}. No strategic orders. {BattleTurnPause.Notice}" :
+            $"- Scope: `armyId={armyId}` is a virtual city militia/garrison battle army inside `battle:{matchedBattle.BattleGuid}`, not a strategic `OwnArmies` entity — cannot receive strategic orders (`move_army`/`army_transfer`); command member units tactically via `battle_command` using `[bu=<id>]`.");
 
         var sieges = view.Military.ActiveSieges?.Where(s => s != null && s.BattleGuid == matchedBattle.BattleGuid &&
             BridgeViewerSafetyRules.CanExposeSiegeFullFields(s.ViewerRole) &&

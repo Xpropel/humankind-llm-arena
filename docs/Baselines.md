@@ -16,6 +16,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r290` | Updated battle reserve and diplomatic gift checks, lookup feedback and the local spectator. See the verification scope below. | 3,731 |
 | `sr37-r291` | Focused tactical reads, catalog paging, controller checks and comparisons between player views and simulation data. | 3,747 |
 | `sr37-r292` | Complete player rosters, deployment guidance, observation times and final standings. | 3,756 |
+| `sr37-r293` | Opening observations, player readiness, tactical pauses and terrain visibility. | 3,767 |
 
 ### SHA-256 of the original packages
 
@@ -33,6 +34,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R290 | `4A86B7DA4CF09FAD799D8106CFEB1B9EA14E0C290CD5DD88630B57E94E6748CF` |
 | R291 | `AE76B23D51976DCA58C411C9EC49FEFFB83D77017C7E53AF26C159C9808A053F` |
 | R292 | `285D6F3ED7A26C556F895EB35D501E362CFD3BFB26761DB98EAC52E2FBBDFB08` |
+| R293 | `90A1C85B17047E5EFFF8F56497E8F83203612976C8C33F274D7395F69D7DE6DC` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -238,6 +240,20 @@ The game may announce its end before publishing the standings. The native and ma
 - All six fog-of-war pairs passed across 24 seat trials, including detection of the deliberately exposed data. The 411-entry matrix matched and the strict scan found no unapproved fallbacks across 4,496 sites. Historical checks covered 36 frames from eight earlier recordings.
 - Five offline release checks and five checks against the installed bridge and contracts passed. The source archive matched 3,756 digests. The spectator passed 18 synthetic checks.
 - These results cover the original build and the named offline checks. They do not certify an entire live match, every order in the game or a fresh build of the public checkout. The formal research gate stays closed.
+
+## R293 changes
+
+The runner samples the living roster after automatic movement. It can repeat the opening reads when the engine reports a busy snapshot and the expected control policy still holds. Every decision requires a complete matching observation. The handoff and continuation checks remain in force.
+
+Before each end-turn submission, the host rechecks the relevant seat. The bridge also checks the manual player's life state before native dispatch. If a later seat is eliminated during release, a separate diagnostic can relate its unconsumed decision to the preceding ticket. The diagnostic cannot independently prove the elimination or grant credit for an order.
+
+When a battle has paused until the next world turn, players can check other pending tasks. Terrain descriptions distinguish the world map from combat detection. Action availability still depends on the player's own view and the native cursor.
+
+### R293 verification
+
+- The private build passed 6,686 managed checks, including 31 new checks of player state, dispatch, tactical pauses and sight. All 212 native checks passed using the same 61 native inputs as R292. The transfer audit passed 21,733 synthetic controls.
+- The observer and scenario tools each passed 47 self-tests. The spectator passed 18 synthetic checks. The 411-entry matrix matched, the strict scan examined 4,502 sites with no unapproved fallbacks, and all six fog-of-war pairs passed across 24 seat trials. Historical replay checked 36 frames from eight earlier runs.
+- Five offline release checks passed. The original archive matched 3,767 file digests. This release record covers offline validation. Live elimination timing, an entire match, every possible order and a fresh build of the public checkout require separate evidence. The formal research gate stays closed.
 
 ## Import policy
 

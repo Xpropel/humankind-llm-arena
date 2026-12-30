@@ -575,8 +575,8 @@ public static partial class EnginePanelInspector
         var mil = view.Military;
         if (mil.ActiveBattles.Count == 0) return;
 
-        sb.AppendLine(mil.ActiveBattles.Any(b => TacticalGuard.Participant(b, view.Meta.EmpireIndex))
-            ? "### Active Battles (`battle_command` / `siege_command`)"
+        sb.AppendLine(BattleTurnPause.OnlyPausedParticipants(view) ? "### Active Battles (your battles paused)" :
+            mil.ActiveBattles.Any(b => TacticalGuard.Participant(b, view.Meta.EmpireIndex)) ? "### Active Battles (`battle_command` / `siege_command`)"
             : mil.ActiveBattles.All(b => ObservedThirdPartyBattle(view, b))
                 ? "### Observed battles (third party, no control)" : "### Visible battles (control unconfirmed)");
         foreach (var b in mil.ActiveBattles)
@@ -598,13 +598,13 @@ public static partial class EnginePanelInspector
                 : (string.Equals(ownRetreat.Trim(), "Invalid", StringComparison.OrdinalIgnoreCase)
                     ? ", YourRetreatFlags=`Invalid` (retreat not permitted in current battle state/role)"
                     : $", YourRetreatFlags=`{ownRetreat}`");
+            bool paused = BattleTurnPause.Current(view,b);
             string battleTypeDisplay = string.IsNullOrWhiteSpace(b.BattleType) ? "Unknown" : b.BattleType;
-            sb.AppendLine($"- **`battleId={b.BattleGuid}`**{coordTag} | Type=`{battleTypeDisplay}`, State=`{b.BattleState}`, Finished=`{b.IsFinished}`, Attacker={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.AttackerEmpireIndex)} vs Defender={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.DefenderEmpireIndex)}, {FormatBattleRoundTag(b)}{confirmTag}{visibleUnitsTag}{retreatTag}{FormatOwnBattleUnitActionFlags(b, view.Meta.EmpireIndex)}");
+            sb.AppendLine($"- **`battleId={b.BattleGuid}`**{coordTag} | Type=`{battleTypeDisplay}`, State=`{b.BattleState}`, Finished=`{b.IsFinished}`, Attacker={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.AttackerEmpireIndex)} vs Defender={OfficialEnglishLocalization.FormatEmpireActorLabel(view, b.DefenderEmpireIndex)}, {FormatBattleRoundTag(b)}{confirmTag}{visibleUnitsTag}{retreatTag}{FormatOwnBattleUnitActionFlags(b, view.Meta.EmpireIndex, paused)}");
             foreach (string reportLine in V065FollowupRenderFacts.BuildBattleReportPanelLines(b, view, highCapacity: highCapacity))
                 sb.AppendLine(reportLine);
             AppendBattleExternalSupportDetails(sb, b, view.Meta.EmpireIndex);
-            if (CanInspectBattleTurn(b, view.Meta.EmpireIndex))
-                sb.AppendLine($"  - Own unit turns in `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
+            if (CanInspectBattleTurn(b, view.Meta.EmpireIndex)) sb.AppendLine(paused ? $"  - Roster: battle:{b.BattleGuid}:roster." : $"  - Own unit turns in `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
             string commandHint = replyOnly && TacticalGuard.AllyReinforcementCandidate(b, view.Meta.EmpireIndex)
                 ? $"Ally reinforcement candidate (not a participant). Inspect battle:{b.BattleGuid}:join:<armyId>:<tile>. Reinforcement orders are unavailable in this reply."
                 : FormatBattleCommandRoutingHint(b, view);

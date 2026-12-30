@@ -214,6 +214,8 @@ public static partial class EnginePanelInspector
                 var arenaCells = t.VisibleArenaTiles.Where(Live).Distinct().Select(i => map[i].First())
                     .OrderBy(h => h.Row).ThenBy(h => h.Column).ToList();
                 var arenaRows = arenaCells.GroupBy(h => h.Row).ToList();
+                if (arenaCells.Count > 0)
+                    sb.AppendLine("World map terrain only. Unit detection and legal moves require separate checks.");
                 if (!includeTerrainGrid)
                 {
                     sb.AppendLine(

@@ -21,6 +21,24 @@ public static partial class ArchitectureUnitTests
             LiveBattleCellPanel.ReadAsync(v,seat,turn,"battle:99:"+target,null,
                 (_,_)=>throw new Exception("No native cursor expected"),default,
                 (_,_)=>throw new Exception("No highlight expected")).GetAwaiter().GetResult();
+        run("R293 sight separates the world map from target detection on both terrain pages",()=>{
+            var v=Fresh();
+            foreach (string id in new[]{"battle:99","battle:99:terrain"})
+            {
+                string page=HumankindArena.CliHost.EnginePanelInspector.InspectPanel(v,"military",id);
+                Assert(page.Contains("World map terrain only.") && page.Contains("Unit detection") &&
+                    !page.Contains("3/Plain"),"Missing terrain scope or exposed fog on "+id);
+            }
+        });
+        run("R293 sight keeps a failed selection separate from a verified contact",()=>{
+            var v=Fresh();
+            v.Military.ActiveBattles.Single().BattleUnits.Add(
+                new(){EmpireIndex=3,TileIndex=1,Column=1,Row=0,IsVisibleToViewer=true});
+            var r=Read(v,"unit:88:1:0");
+            Assert(!r.Succeeded && r.AuditedActions.Count==0 && r.Feedback.Contains("selection_unconfirmed") &&
+                !r.Feedback.Contains("This cell is in sight") && !r.Feedback.Contains("occupied") &&
+                r.Feedback.Contains("battle:99:targets") && r.Feedback.Contains("No order sent."),r.Feedback);
+        });
         run("SR37 cursor rejection preserves a current acting window and never guesses occupancy",()=>{
             var v=Fresh();var b=v.Military.ActiveBattles.Single();
             b.BattleUnits.Add(new(){EmpireIndex=3,TileIndex=1,Column=1,Row=0,IsVisibleToViewer=true});
@@ -207,7 +225,8 @@ public static partial class ArchitectureUnitTests
                 (q,_)=>{seen++;return Task.FromResult<BattleCellResult?>(new(){Succeeded=true,Selection=q,SandboxFrame=332,Reachable=[1]});},
                 default).GetAwaiter().GetResult();
             Assert(r.Succeeded && seen==1 && r.Feedback.Contains("y0 x0-2,4-5,7") &&
-                r.Feedback.Contains("Sight only") && r.Feedback.Contains("Visible reachable cells per engine cursor.") &&
+                r.Feedback.Contains("Sight only") && r.Feedback.Contains("world map or battlefield") &&
+                r.Feedback.Contains("Visible reachable cells per engine cursor.") &&
                 r.Feedback.Contains("(1,0)") && !r.Feedback.Contains("(4,0)"),r.Feedback);
         });
     }

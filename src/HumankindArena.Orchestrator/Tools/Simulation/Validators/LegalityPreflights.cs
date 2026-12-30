@@ -561,18 +561,18 @@ public sealed partial class SimulationOrderToolHandler
         if (actionKey==BattleActionPolicy.BattleCommandAck &&
             BattlePhase.NativeResultTransition(battle.BattleState,battle.ViewerTurn))
             return "ERROR [NativeResultAcknowledgement] "+BattleActionPolicy.NativeResultText;
-        // Keep the Batch 1 explicit ack guard for a still-running battle (policy echoes the same reason).
+        bool paused = BattleTurnPause.Current(view,battle);
         if (actionKey == BattleActionPolicy.BattleCommandAck &&
             !battle.IsFinished &&
             !battle.BattleState.Contains("Result", StringComparison.OrdinalIgnoreCase))
         {
+            if (paused)return $"ERROR [BattleNotFinished]: T{view.Meta.Turn} battle {bGuid}. No ack required. {BattleTurnPause.Notice}";
             return $"ERROR [BattleNotFinished]: `action=\"ack\"` requires an explicitly available result action. Your `battleId={bGuid}` is still active (`State={battle.BattleState}`, `Finished=False`). Check the available actions for your current phase. {BattleActionPolicy.FormatEcho(decision, battle)}";
         }
-
-        // Decisive states only: reject when the shared policy knows this action is impossible right now.
         bool knownState = BattleActionPolicy.IsKnownBattleState(decision.BattleState);
         if (knownState && !BattleActionPolicy.IsBattleCommandAllowed(decision, actionKey))
         {
+            if (paused)return $"ERROR [BattleActionNotAllowed]: T{view.Meta.Turn} battle {bGuid}. AllowedBattle=[]. {BattleTurnPause.Notice}";
             string reason = BattleActionPolicy.GetBattleCommandDisallowReason(decision, actionKey);
             string allowed = decision.AllowedBattleCommands.Count == 0
                 ? "none (do not issue battle_command in this state)"

@@ -65,6 +65,12 @@ Compare the declared player count with the distinct seat indices in the overview
 
 Record the first game-end signal and the later publication of standings separately. Check the order of both observations against the release of the last played turn. Compare seat identities, life states and exact fame before comparing zero-based and one-based ranks. Preserve the original records if any comparison fails.
 
+## Distinguish a busy snapshot from a changed player
+
+An HTTP success can still return an unreadable turn barrier. During an ordinary opening, a matching control policy and the exact empty `AiApiMutexBusy` response permit another sample. Keep the overview, seats and barrier together. After three unsuccessful samples, stop. Never issue an order from a busy response.
+
+When a seat disappears during release, check both life readings, the original decision, the preceding native order and the absence of a new dispatch. The release diagnostic records the correlation separately. Preserve its source journal for independent review. An existing ticket keeps its original outcome.
+
 ## Model configuration and test coverage
 
 The [sample profiles](../scripts/profiles) document the parameter structure, including a [four-seat example](../scripts/profiles/xs-deepseek-1214.example.json). They contain no user credentials. The reserved host `relay.example.invalid` cannot serve live requests. A separate runtime environment manages real endpoints, model permissions and credentials.

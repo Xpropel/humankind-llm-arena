@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 using HumankindArena.Orchestrator.Tools;
 
@@ -94,12 +95,22 @@ public sealed partial class EmpireTurnToolSession
         }
         if (!CombatInputAllowed(spec.Name, args, view))
         {
+            // Explain a proven pause only after the unchanged per-battle permission check.
+            string? paused = spec.Name=="battle_command" && view.Meta.EmpireIndex==_empireIndex && view.Meta.Turn==_turn &&
+                args.TryGetValue("action",out var action) &&
+                (action is "confirm" or "retreat" or "instant" or "surrender" or "ack" || TacticalRules.IsTactical(action)) &&
+                ulong.TryParse(args.GetValueOrDefault("battleId"),System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out var id) &&
+                args["battleId"]==id.ToString(System.Globalization.CultureInfo.InvariantCulture) &&
+                BattleTurnPause.Current(view,TacticalRules.Find(view,id))
+                ? $"ERROR [BattleSelectionUnavailable] T{_turn} battle {id}. {BattleTurnPause.Notice} No order sent." : null;
             immediateReject = new ToolProcessOutcome(false,
+                paused ?? (
                 spec.Name=="siege_command" && args.Count==2 &&
                     string.Equals(args.GetValueOrDefault("action")?.Trim(),"continue",StringComparison.OrdinalIgnoreCase)
                     ? "ERROR [BattleSelectionUnavailable] No order sent. Use continue only when listed for this siege. "+
                       "Waiting outside that window needs no siege order. Check the current battle phase and any required input."
-                    : "ERROR [BattleSelectionUnavailable] Refresh the current actions for that battle.",
+                    : "ERROR [BattleSelectionUnavailable] Refresh the current actions for that battle."),
                 emptyAudited, view, "BattleSelectionUnavailable");
             return false;
         }

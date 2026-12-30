@@ -74,7 +74,7 @@ internal static class TurnStartMovementSettler
         BridgeApiClient bridge,
         IReadOnlyList<int> empireIndices,
         int turn,
-        CancellationToken ct)
+        CancellationToken ct, Func<GameOverviewDto,int[]>? selectOpeningSeats = null)
     {
         if (empireIndices.Count == 0) return;
         int[] seats = empireIndices.ToArray();
@@ -84,7 +84,7 @@ internal static class TurnStartMovementSettler
         var prevPositions = new Dictionary<ulong, (int Tile, float? Movement, int? GoToTile)>();
         bool anyPendingAutoMove = false;
 
-        var (_, first) = await PlayerFrameBatch.CaptureAsync(bridge,turn,seats,ct,includeHexes:false);
+        var (_, first) = await PlayerFrameBatch.CaptureAsync(bridge,turn,seats,ct,includeHexes:false,selectOpeningSeats:selectOpeningSeats);
         foreach (var v in first.Values)
         {
             foreach (var a in v.Military.OwnArmies)
@@ -106,7 +106,7 @@ internal static class TurnStartMovementSettler
             await Task.Delay(PollIntervalMs, ct);
             bool anyChanged = false;
             bool stillPending = false;
-            var (_, current) = await PlayerFrameBatch.CaptureAsync(bridge,turn,seats,ct,includeHexes:false);
+            var (_, current) = await PlayerFrameBatch.CaptureAsync(bridge,turn,seats,ct,includeHexes:false,selectOpeningSeats:selectOpeningSeats);
             foreach (var v in current.Values)
             {
                 foreach (var a in v.Military.OwnArmies)

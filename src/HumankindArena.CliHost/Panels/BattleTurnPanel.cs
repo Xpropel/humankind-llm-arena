@@ -64,6 +64,7 @@ public static partial class EnginePanelInspector
         string phase = BattleActionPolicy.NormalizeStateName(battle.BattleState);
         var turn = battle.ViewerTurn;
         var report = battle.Report;
+        bool paused = BattleTurnPause.Current(view,battle);
         bool? isAmbush = battle.IsAmbush ?? report?.IsAmbush;
         string ambushTag = isAmbush.HasValue ? $" | IsAmbush={isAmbush.Value}" : string.Empty;
         string? arenaConfig = ReadOptionalBattleArenaConfigKind(battle);
@@ -186,8 +187,9 @@ public static partial class EnginePanelInspector
                     sb.AppendLine(BattleActionPolicy.NativeResultText);
                     sb.AppendLine($"Native validators (permission flags, not live state) | AI control={BattleFlag(turn.CanSetAiControlNow)} empire auto-deployment={BattleFlag(turn.CanSetAutoDeployNow)}. Combat delegation is closed.");
                 }
+                else if (paused)sb.AppendLine($"Validator flags only | ai={BattleFlag(turn.CanSetAiControlNow)} auto_deploy={BattleFlag(turn.CanSetAutoDeployNow)}. No toggle offered.");
                 else sb.AppendLine($"AllowedControls (permission flags, not live state) | ai={BattleFlag(turn.CanSetAiControlNow)} auto_deploy={BattleFlag(turn.CanSetAutoDeployNow)}. Each toggle requires enabled=true or false. Auto-deployment changes your empire setting.");
-                if (turn.RequireManualBattles)sb.AppendLine("This experiment only permits disabling automation.");
+                if (turn.RequireManualBattles && !paused)sb.AppendLine("This experiment only permits disabling automation.");
                 if (leader && phase=="Siege")sb.AppendLine($"Native siege validators | continue={BattleFlag(turn.CanContinueSiegeNow)} abandon={BattleFlag(turn.CanAbandonSiegeNow)}. Use only the listed siege options.");
                 if (phase==BattleActionPolicy.StateUnstack)
                     sb.AppendLine($"Deployment transition | native ready={BattleFlag(turn.UnstackReady)}");
@@ -204,7 +206,7 @@ public static partial class EnginePanelInspector
                         : isSiegeNonTacticalPhase
                             ? " (engine flag only — Siege/WaitTurn requires Assault/Sortie first; `instant` is unavailable during Siege prep)"
                             : turn.RequireManualBattles
-                                ? " (engine flag only — disabled in manual-battles mode; fight manually)"
+                                ? (paused ? " (engine flag only — disabled in manual-battles mode)" : " (engine flag only — disabled in manual-battles mode; fight manually)")
                                 : string.Empty)
                     : string.Empty;
                 sb.AppendLine($"Engine instant resolution={BattleFlag(battle.CanHumanInstantResolve)}, manual seats only={turn.RequireManualBattles}{instantClarification}");
@@ -248,7 +250,7 @@ public static partial class EnginePanelInspector
         if (turn!=null && turn.PlayerControlEnabled)
         {
             AppendOwnBattleRoster(sb,view,battle);
-            if (section=="")sb.AppendLine($"Focused views battle:{guid}:targets, battle:{guid}:roster, battle:{guid}:terrain.");
+            if (section=="")sb.AppendLine(paused ? $"Focused views battle:{guid}:roster, battle:{guid}:terrain." : $"Focused views battle:{guid}:targets, battle:{guid}:roster, battle:{guid}:terrain.");
         }
         if (section == "targets")
         {
@@ -259,8 +261,7 @@ public static partial class EnginePanelInspector
                     $"Tactical unit attack targets (`battle:{guid}:attacks:<x>:<y>` / `battle:{guid}:unit:<battleUnitId>:targets`) " +
                     $"are only evaluated during `{BattleActionPolicy.StateContenderRound}` (not in `{phase}`).");
                 string routingHint = FormatBattleCommandRoutingHint(battle, view);
-                if (!string.IsNullOrWhiteSpace(routingHint))
-                    sb.AppendLine(routingHint);
+                if (!string.IsNullOrWhiteSpace(routingHint))sb.AppendLine(routingHint);
             }
             else if (turn == null || !turn.PlayerControlEnabled)
             {
@@ -270,8 +271,7 @@ public static partial class EnginePanelInspector
                 else
                     sb.AppendLine("Live tactical unit targets are currently unavailable for this seat.");
                 string routingHint = FormatBattleCommandRoutingHint(battle, view);
-                if (!string.IsNullOrWhiteSpace(routingHint))
-                    sb.AppendLine(routingHint);
+                if (!string.IsNullOrWhiteSpace(routingHint))sb.AppendLine(routingHint);
             }
             return sb.ToString();
         }
