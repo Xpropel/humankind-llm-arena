@@ -6,13 +6,23 @@ public sealed partial class EditableQueueToolHandler
 {
     private sealed record Slot(string Definition, int Tile, ulong Id);
 
-    private static bool ReadQueue(EmpireCompleteHumanView view, ulong city, bool research, out List<Slot> rows)
+    private static bool ReadQueue(EmpireCompleteHumanView view, ulong city, bool research, out List<Slot> rows,
+        EmpireCompleteHumanView? previous = null)
     {
         rows = new();
         if (research)
         {
             if (view?.Technology?.Queue == null || view.Technology.QueueObserved == false) return false;
-            if (view.Technology.Queue.Any(x => x == null)) return false;
+            var t = view.Technology;
+            if (t.AllTechnologies == null || t.AllTechnologies.Any(n => n == null || n.Prerequisites?.Any(p => p == null) == true) ||
+                t.QueueConstraints?.Any(link => link == null) == true || t.Queue.Any(x => x == null) ||
+                t.QueueViewerEmpireIndex is int viewer && viewer != view.Meta.EmpireIndex) return false;
+            // Legacy pairs may omit all publication metadata. Once present it must
+            // still identify a queue visible to this player on the returned page.
+            if (previous?.Technology?.QueueObserved == true && t.QueueObserved != true ||
+                (t.QueueObserved.HasValue || t.QueueSource != null || t.QueueViewerEmpireIndex.HasValue) &&
+                !HumankindArena.CliHost.ResearchQueueTiming.Observed(view))
+                return false;
             foreach (var row in view.Technology.Queue.OrderBy(x => x.QueueIndex))
             {
                 if (row.QueueIndex != rows.Count || string.IsNullOrWhiteSpace(row.DefinitionName)) return false;
@@ -102,7 +112,7 @@ public sealed partial class EditableQueueToolHandler
             if(next.Length!=1 || string.IsNullOrWhiteSpace(next[0]) || chain.Contains(next[0]) ||
                 !order.Contains(next[0]) || order.IndexOf(next[0])>=order.IndexOf(chain[^1]))return false;
             var item=after.Technology.AllTechnologies.Where(t=>t.DefinitionName==chain[^1]).Take(2).ToArray();
-            if(item.Length!=1 || item[0].IsInQueue!=true || !item[0].Prerequisites.Contains(next[0]))return false;
+            if(item.Length!=1 || item[0].IsInQueue!=true || item[0].Prerequisites?.Contains(next[0])!=true)return false;
             chain.Add(next[0]);
             if(!top && old.Contains(next[0]))break;
         }
@@ -152,7 +162,7 @@ public sealed partial class EditableQueueToolHandler
         var p = cmd.Parameters;
         ulong city = 0;
         if (!research && !ulong.TryParse(p.GetValueOrDefault("settlementGuid"),out city)) return false;
-        if (!ReadQueue(before,city,research,out var start) || !ReadQueue(after,city,research,out var finish)) return false;
+        if (!ReadQueue(before,city,research,out var start) || !ReadQueue(after,city,research,out var finish,before)) return false;
         if (!research && !CityEditCounts(before,after,cmd,city))return false;
         if(!research && cmd.ActionType is ("remove_construction" or "reorder_construction") &&
             (!HumankindArena.CliHost.RepeatedQueueRows.CanIndex(before,city) ||

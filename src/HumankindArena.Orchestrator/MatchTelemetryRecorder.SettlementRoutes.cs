@@ -132,7 +132,7 @@ internal sealed partial class SettlementRoutes
             if (record.State is "Cancelled" or "Superseded")
             {
                 string replacement=record.CurrentTile is int tile && tile>=0 && tile<(long)m.WorldWidth*m.WorldHeight
-                    ? $" A separate order built an outpost at ({tile%m.WorldWidth},{tile/m.WorldWidth}). Original site unconfirmed." : "";
+                    ? $" A separate order requested an outpost at ({tile%m.WorldWidth},{tile/m.WorldWidth}). Original site unconfirmed." : "";
                 lines.Add($"T{o.Turn} army {o.Army}, requested ({o.Target%m.WorldWidth},{o.Target/m.WorldWidth}): "+
                     $"movement {record.State} on T{record.Turn}."+replacement);
                 continue;
@@ -152,7 +152,7 @@ internal sealed partial class SettlementRoutes
     {
         var m=v.Meta;
         var o=shown.Order;
-        if(shown.State is not ("SettlementStarted" or "SiteObserved") || o.City || o.Seat<0 ||
+        if(shown.State is not ("SettlementStarted" or "SiteObserved" or "ArrivedWithoutSite") || o.City || o.Seat<0 ||
            opening.State is not ("InTransit" or "ArrivedWithoutSite" or "SettlementStarted" or "SiteObserved") ||
            opening.Frame is not int f || f>m.SandboxFrame || opening.Turn!=m.Turn || shown.Frame!=m.SandboxFrame ||
            shown.CurrentTile!=o.Target || m is not {IsAlive:true,EmpireGuid:>0,SeatObservationSequence:>0,
@@ -161,6 +161,10 @@ internal sealed partial class SettlementRoutes
         bool Overlaps(Origin x)=>x!=o && x.Seat==o.Seat && x.Game==o.Game && x.Load==o.Load &&
             (x.Army==o.Army || x.Target==o.Target);
         if(active.Any(Overlaps) || last.Values.Any(x=>x.Turn==m.Turn && Overlaps(x.Order)))return "";
+
+        if(shown.State=="ArrivedWithoutSite")
+            return active.Contains(o) && opening.State is ("InTransit" or "ArrivedWithoutSite")
+                ? AttachedSiteAdvice(v,o) : "";
 
         int tile=o.Target,col=tile%m.WorldWidth,row=tile/m.WorldWidth;
         if(v.Settlements.Where(s=>s.TileIndex==tile || s.Column==col && s.Row==row).Take(2).ToArray() is not [var site] ||
@@ -190,6 +194,56 @@ internal sealed partial class SettlementRoutes
         string status=site.Status=="BeingSettled"?"BeingSettled (camp in progress)":"Camp (outpost)";
         return $" Own {status}, cityId={site.SettlementGuid}, territory {land.TerritoryIndex}. "+
             $"Inspect view_panel(tab=\"cities\",targetId=\"{site.SettlementGuid}:overview\").";
+    }
+
+    // An administrative center can occupy the selected tile while the city
+    // is centered elsewhere. Describe this reading without inferring its cause.
+    private static string AttachedSiteAdvice(EmpireCompleteHumanView v,Origin o)
+    {
+        var m=v.Meta;
+        int tile=o.Target,w=m.WorldWidth;
+        if(m.IsReady!=false || m.EmpireIndex>=m.NumberOfMajorEmpires || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+           v.Map.ExploredHexTiles is not {} cells || cells.Any(h=>h==null) ||
+           v.Map.ExploredTerritories is not {} lands || lands.Any(t=>t==null) ||
+           v.Settlements.Any(s=>s.AttachedTerritoryIndices==null || s.Column==tile%w && s.Row==tile/w))return "";
+
+        HexTileCompleteState? Visible(int pos)
+        {
+            if(pos<0 || pos>=(long)w*m.WorldHeight ||
+               cells.Where(h=>h.TileIndex==pos || h.Column==pos%w && h.Row==pos/w).Take(2).ToArray()
+                   is not [{VisibilityState:"LiveVisible",TerritoryIndex:>=0} cell] ||
+               cell.TileIndex!=pos || cell.Column!=pos%w || cell.Row!=pos/w)return null;
+            return cell;
+        }
+        TerritoryCompleteState? Holding(HexTileCompleteState cell)
+        {
+            if(lands.Where(t=>t.TerritoryIndex==cell.TerritoryIndex || t.AdminCenterTileIndex==cell.TileIndex)
+                    .Take(2).ToArray() is not [{Claimed:true,IsOwnedByCity:true,SettlementStatus:"City",SettlementGuid:>0} land] ||
+               land.OwnerEmpireIndex!=o.Seat || land.TerritoryIndex!=cell.TerritoryIndex ||
+               land.AdminCenterTileIndex!=cell.TileIndex)return null;
+            return land;
+        }
+
+        if(Visible(tile) is not {} here || here.VisibleArmyGuid!=o.Army ||
+           cells.Any(h=>h!=here && h.VisibilityState=="LiveVisible" && h.VisibleArmyGuid==o.Army) ||
+           HumankindArena.PlayerScope.FieldIdentity.Army(v,o.Army) is not {OwnCondition.OwnRosterVerified:true} army ||
+           army.TileIndex!=tile || army.Column!=here.Column || army.Row!=here.Row || army.TerritoryIndex!=here.TerritoryIndex ||
+           v.Military.OwnArmies.Any(x=>x!=army && (x.TileIndex==tile || x.Column==here.Column && x.Row==here.Row)) ||
+           v.Military.VisibleForeignArmies?.Any(x=>x==null || x.ArmyGuid==o.Army)!=false ||
+           Holding(here) is not {} area || lands.Any(t=>t.SettlementCenterTileIndex==tile) ||
+           Visible(area.SettlementCenterTileIndex) is not {} center || center.TerritoryIndex==area.TerritoryIndex ||
+           Holding(center) is not {} main || main.SettlementGuid!=area.SettlementGuid ||
+           main.SettlementCenterTileIndex!=center.TileIndex)return "";
+
+        bool Covers(SettlementCompleteState s,int t)=>s.MainTerritoryIndex==t || s.AttachedTerritoryIndices.Contains(t);
+        if(v.Settlements.Where(s=>s.SettlementGuid==area.SettlementGuid || s.TileIndex==center.TileIndex ||
+                s.Column==center.Column && s.Row==center.Row || Covers(s,area.TerritoryIndex) || Covers(s,main.TerritoryIndex))
+                .Take(2).ToArray() is not [{Status:"City",CityFlags:"None"} city] ||
+           city.SettlementGuid!=area.SettlementGuid || city.TileIndex!=center.TileIndex ||
+           city.Column!=center.Column || city.Row!=center.Row || city.MainTerritoryIndex!=main.TerritoryIndex ||
+           city.AttachedTerritoryIndices.Count(t=>t==area.TerritoryIndex)!=1 ||
+           city.AttachedTerritoryIndices.Count(t=>t==main.TerritoryIndex)!=1)return "";
+        return FormattableString.Invariant($" This tile is the administrative center of territory {area.TerritoryIndex}, attached to your city (cityId={city.SettlementGuid}).");
     }
 
     // A later view may change both sight and the set of resumable armies. Never reuse a previous selection.

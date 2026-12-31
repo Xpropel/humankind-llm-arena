@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunResearchMove20Tests(Run);
         RunResearchRefresh273(Run);
         RunResearchParent299Tests(Run);
+        RunQueueAccess300Tests(Run);
         Run("Research275 deferred gate distinguishes pending receipts from pure refusal",DeferredNotice275);
         // T92 order names, seat and queue shape. Intermediate frames are synthetic.
         const string first="Technology_Era3_05",second="Technology_Era3_06",third="Technology_Era3_07";

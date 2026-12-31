@@ -23,6 +23,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r297` | Reserve selection, short military reminders, battle overlap at placement and faith diagnostics. | 3,822 |
 | `sr37-r298` | Camp arrivals, reserve eligibility, route previews and verification of trade and turn-end replies. | 3,825 |
 | `sr37-r299` | City placement guidance, in-transit reminders, military counteroffers and separate exploration diagnostics. | 3,835 |
+| `sr37-r300` | Attached-territory settlement notes, research queue confirmation, ideology limit replies, spectator filters and shared-project diagnostics. | 3,837 |
 
 ### SHA-256 of the original packages
 
@@ -47,6 +48,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R297 | `38205F6BB34DFEF3E03CBAFD808CA15C17C1A0E9A5FFFF62029381631A1CD70A` |
 | R298 | `31823D6DE017C1696EB97962C405B8F3279912AA3BB192E4FF9108F3AA6EFA61` |
 | R299 | `065EF5F4F4D9B176C035366709BD20F516DC024D2A96AD88252E355C90912B14` |
+| R300 | `2F94386B7E97E1C6EB9090DE4F691C9EE604ECE2E4FC6C29DB01A2319A7A9C67` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -370,6 +372,21 @@ The next turn can include a short reminder of an army's earlier route, an earlie
 - Thirteen offline checks used two historical routes to verify signed bodies, pending results, the shorter reminders and refusal to reuse modified replies. No provider request was sent.
 
 The five-turn comparison kept all 108 earlier reports unchanged except the summary timestamp. A new diagnostic confirmed one exploration setting in the next opening. Independent samples were missing, so the original feedback discrepancy remains. Five technology counts also differed between an internal projection and the department. The player queue matched the department.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R300 changes
+
+Unconfirmed settlement arrivals identify an already attached territory center on the requested tile without granting order credit. Research queue edits fail closed when queue source metadata is incomplete, preventing a missing read from looking like an empty queue. Civic replies separate an enacted choice from an ideology axis that is already at a boundary.
+
+Built district summaries, quotes, event choices and osmosis panels refine localized labels and preserve entity boundary checks. The local spectator updates viewport interaction and window checks. The transfer auditor reports a diagnostic shared-project queue summary while leaving raw conflicts and scoring unchanged.
+
+## R300 verification
+
+- The primary test suite passed 7,405 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22,776 in-memory controls. The strict fallback review found no unresolved violations across 4,530 sites.
+- All 806 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,837 file digests. Agreement pairs and closed-window queue diagnostics remained read-only with zero score credit.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

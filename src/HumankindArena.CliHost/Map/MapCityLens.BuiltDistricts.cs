@@ -65,9 +65,7 @@ public static partial class LiveMapDatabase
         }
         string xy = col >= 0 && row >= 0 ? $"({col},{row})" : $"tile#{d.TileIndex}";
 
-        string resTitle = !string.IsNullOrWhiteSpace(d.LocalizedResourceName)
-            ? d.LocalizedResourceName.Trim()
-            : (!string.IsNullOrWhiteSpace(d.ResourceName) ? d.ResourceName.Trim() : "UnknownResource");
+        string resTitle = CatalogQuote.DepositTitle(d);
         var resMeta = new List<string>(3);
         if (!string.IsNullOrWhiteSpace(d.NormalizedResourceId) &&
             !string.Equals(d.NormalizedResourceId, resTitle, StringComparison.OrdinalIgnoreCase))
@@ -82,9 +80,12 @@ public static partial class LiveMapDatabase
         string extDef = !string.IsNullOrWhiteSpace(builtExtractor?.DefinitionName)
             ? builtExtractor!.DefinitionName.Trim()
             : (d.ExtractorDefinitionName?.Trim() ?? string.Empty);
-        string extLoc = !string.IsNullOrWhiteSpace(builtExtractor?.LocalizedName)
-            ? builtExtractor!.LocalizedName.Trim()
-            : (d.ExtractorLocalizedName?.Trim() ?? string.Empty);
+        // A deposit's development option can still name the ordinary extractor after an upgrade.
+        string? local = builtExtractor?.LocalizedName;
+        if (string.IsNullOrWhiteSpace(local) && (builtExtractor == null ||
+            string.Equals(extDef, d.ExtractorDefinitionName?.Trim(), StringComparison.Ordinal)))
+            local = d.ExtractorLocalizedName;
+        string extLoc = CatalogQuote.SystemTitle(local, extDef)?.Trim() ?? string.Empty;
         string extLabel = !string.IsNullOrEmpty(extLoc) && !string.Equals(extLoc, extDef, StringComparison.OrdinalIgnoreCase) && extDef.Length > 0
             ? $"{extLoc} (`{extDef}`)"
             : (extDef.Length > 0 ? $"`{extDef}`" : (extLoc.Length > 0 ? extLoc : "Extractor"));

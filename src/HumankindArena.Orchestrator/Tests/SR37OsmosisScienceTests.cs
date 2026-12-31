@@ -1,3 +1,4 @@
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 using HumankindArena.Orchestrator.Tools;
 
@@ -60,6 +61,38 @@ public static partial class ArchitectureUnitTests
                 Operation="Sub",Gain=-50,GainRaw=-50000,GainExact=-50});
             return v;
         }
+        run("R300 osmosis. Preview an event rule using the same popup on both panels",()=>{
+            const string pointer="Event rule. Preview via view_panel(tab=\"events\", targetId=eventId).";
+            foreach(var v in new[]{Shakedown(false),Frame(false)}){
+                var row=v.CultureAndCivics.ActiveOsmosisEvents[0];
+                if(row.OsmosisType=="TechnologyForSale")row.EffectsDefinition="OfferEffects";
+                foreach(string tab in new[]{"events","cultures"}){
+                    var text=EnginePanelInspector.InspectPanel(v,tab,null);
+                    Assert(text.Contains(row.EffectsDefinition) && text.Contains($"eventId=\"{id}\"") &&
+                        text.Split(pointer,StringSplitOptions.None).Length==2 &&
+                        text.Contains("resolve_event(") && text.Contains("discard"),"lost preview or choice on "+tab);
+                }
+            }
+        });
+        run("R300 osmosis. Withhold preview advice without an observed, scoped offer",()=>{
+            for(int n=0;n<8;n++){
+                var v=Shakedown(false);
+                var row=v.CultureAndCivics.ActiveOsmosisEvents[0];
+                switch(n){
+                    case 0:row.IsChoice=false;break;
+                    case 1:row.EffectsDefinition=" ";break;
+                    case 2:v.CultureAndCivics.OsmosisListComplete=false;break;
+                    case 3:row.OsmosisType="ScientificOsmosis";break;
+                    case 4:row.Receiver=1;break;
+                    case 5:row.PlayerEventId="osmosis:0";break;
+                    case 6:v.CultureAndCivics.ActiveOsmosisEvents.Add(row);break;
+                    default:v.Meta.BridgeVersion="0.6.19";break;
+                }
+                foreach(string tab in new[]{"events","cultures"})
+                    Assert(!EnginePanelInspector.InspectPanel(v,tab,null).Contains("Event rule. Preview via"),
+                        "unbound preview on "+tab+" case "+n);
+            }
+        });
         run("SR37 civic pressure distinguishes a retained law, Defiant penalty, current and target stability",()=>{
             var v=Shakedown(false);var w=Shakedown(true);
             string text=SimulationOrderToolHandler.OsmosisCivicEvidence(c,r,v,w);

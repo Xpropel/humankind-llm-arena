@@ -15,7 +15,7 @@ public sealed partial class EmpireTurnToolSession
            _ctx.InputClosed || _ctx.LastRefreshFailed || _strikeRound is not {} token || input==null ||
            row.EmpireIndex!=_empireIndex || row.Turn!=_turn || source.Round!=round || source.SubPhaseIndex!=phase ||
            committed.Count!=1 || !committed.TryGetValue(row.ToolCallId,out var text) ||
-           receipts.OnlyWakeSignature is not {Category:"Military"} signed)return;
+           receipts.OnlyWakeSignature is not {Category:"Military" or "Cultural"} signed)return;
         _recorder.ExpiredPanels.StageSignedMoney(token,signed,profile,source,batch,row,input,outcome,text);
     }
 
@@ -80,7 +80,8 @@ internal sealed partial class ExpiredPanelReads
         ToolProcessOutcome outcome,string text)
     {
         int seat=signed.Seat,turn=signed.Turn,peer=signed.Peer;
-        if(signed is not {Category:"Military",From:"Skirmish",To:"NonAggression"} ||
+        if(signed is not ({Category:"Military",From:"Skirmish",To:"NonAggression"} or
+            {Category:"Cultural",From:"ClosedBorder",To:"OpenBorder"}) ||
            source is not {PhaseKind:"WakeUp",SubPhaseIndex:>1,Round:>0,CallSequence:>0,CommandCount:1,
                Succeeded:true,ParseSucceeded:true,WireMatches:true,Attempts:1,StreamRequested:false,HttpStatusCode:200,
                FinishReason:"tool_calls",RequestSha256:{Length:64},ReturnedToolDigests:{Length:1},
@@ -115,7 +116,8 @@ internal sealed partial class ExpiredPanelReads
            last.GetRawText()!=captured.GetRawText())return null;
 
         if(SignedLevelReceipt.Read(input,peer) is not {DiplomaticState:"Peace",PendingAgreementProposition:
-               {Status:"Countered",Category:"Military",TurnRefused:null,BribeExact:decimal price} offer} old ||
+               {Status:"Countered",TurnRefused:null,BribeExact:decimal price} offer} old ||
+           offer.Category!=signed.Category ||
            offer.InitiatorEmpireIndex!=seat || offer.SignerEmpireIndex!=seat || offer.TurnProposed!=turn ||
            price<=0 || price>=int.MaxValue || price*1000>=int.MaxValue || decimal.Round(price,3)!=price ||
            !BalanceReading.Consistent(offer.Bribe,price) || EmbassyBinding.SigningTransfer(input.Meta,old,"SignAgreement")!=price ||
@@ -136,7 +138,7 @@ internal sealed partial class ExpiredPanelReads
         try{fact=ReadSignedMoney(signed,profile,source,batch,row,input,outcome,body);}
         catch(Exception e) when(e is not (OperationCanceledException or OutOfMemoryException))
         {
-            System.Diagnostics.Trace.TraceWarning("Skipped signing balance evidence ({0}).",e.GetType().Name);
+            WarnCounterOmitted("signing balance capture");
         }
         lock(strikes){
             if(!strikes.TryGetValue(signed.Seat,out var slot) || slot.Closed || !ReferenceEquals(slot.Token,request))return;
@@ -163,47 +165,62 @@ internal sealed partial class ExpiredPanelReads
         string assembled,PromptSectionReport report)
     {
         WalletFact note;
+        LastCall owner;
         lock(strikes){
             if(!wallets.TryGetValue(receiving,out var slot))return false;
             wallets.Remove(receiving);
             if(slot.Fact is not {} item || !strikes.TryGetValue(seat,out var now) ||
                now.Closed || !ReferenceEquals(now.Token,request))return false;
+            owner=now;
             note=item;
         }
         try{
             var signature=note.Signature;
+            string original=prompt;
             if(!ReferenceEquals(signature,receiving.OnlyOpeningSignature) || receiving.AgreementIds is not [var id] ||
                id!=signature.Id || (long)signature.Turn+1!=turn || profile.Model!=note.Model ||
                Read(view,profile) is not {} opened || opened.Scope!=note.End.Scope || !signature.Applies(view,seat,turn) ||
                view.Meta.IsReady!=false || opened.At<=note.Committed || !OwnEmbassy(view,signature.Peer) ||
                SignedLevelReceipt.Read(view,signature.Peer) is not {DiplomaticState:"Peace",IsAtWar:false,
-                   PendingAgreementProposition:null,Conflict.Agreement:null,CurrentLevels.Military:"NonAggression"} ||
-               messages is not [{Role:"system",Content:{Length:>0} system},{Role:"user",Content:{} user}] ||
-               user!=prompt || offset<assembled.Length || offset>=prompt.Length || string.IsNullOrWhiteSpace(assembled) ||
-               !prompt.StartsWith(assembled,StringComparison.Ordinal) || report.TotalChars!=assembled.Length ||
+                   PendingAgreementProposition:null,Conflict.Agreement:null} relation ||
+               relation.CurrentLevels?.Level(signature.Category)!=signature.To ||
+               messages is not [{Role:"system",Content:{Length:>0} system} root,{Role:"user",Content:{} user} target] ||
+               user!=original || offset<assembled.Length || offset>=original.Length || string.IsNullOrWhiteSpace(assembled) ||
+               !original.StartsWith(assembled,StringComparison.Ordinal) || report.TotalChars!=assembled.Length ||
                report.GuardLevel!=0 || report.GuardDemotions.Count!=0 || !report.WithinSoftBudget || !report.WithinTarget ||
                budget.BudgetMode!="EqualBudgetResearch" || !budget.Policy.IsHighCapacity || window is not >0 ||
-               tools is not {Count:>0} || prompt[offset..]!="\n"+signature.HistoricalLine+"\n")return false;
-            string prefix=prompt[..offset];
+               tools is not {Count:>0} || original[offset..]!="\n"+signature.HistoricalLine+"\n")return false;
+            string prefix=original[..offset];
             foreach(string marker in new[]{id,WalletHeader,"[Earlier agreement result","[Earlier battle result","[Earlier queue result"})
                 if(prefix.Contains(marker,StringComparison.OrdinalIgnoreCase) || system.Contains(marker,StringComparison.OrdinalIgnoreCase))
                     return false;
             string line=FormattableString.Invariant(
-                $"\n{WalletHeader}{signature.Turn} E{seat} F{note.Start}-F{signature.Frame}] Military counteroffer with E{signature.Peer} quoted {note.Price:G29} Money. Your Money then changed from {note.Before:G29} to {note.After:G29}. Cause unverified.");
-            long length=(long)prompt.Length+line.Length;
+                $"\n{WalletHeader}{signature.Turn} E{seat} F{note.Start}-F{signature.Frame}] {signature.Category} counteroffer with E{signature.Peer} quoted {note.Price:G29} Money. Your Money then changed from {note.Before:G29} to {note.After:G29}. Cause unverified.");
+            long length=(long)original.Length+line.Length;
             if(line.Length>210 || length>Math.Min(budget.Policy.TargetUserPromptChars,budget.Policy.SoftBudgetChars) ||
                length>Math.Min(report.EffectiveSoftBudgetChars,report.EffectiveTargetUserPromptChars) ||
                length>Math.Min(budget.Policy.ContinuationTriggerChars,budget.Policy.ContinuationHardBudgetChars))return false;
-            string next=prompt.Insert(offset,line);
+            string next=original.Insert(offset,line);
             string wire=OpenAiStreamingClient.BuildChatCompletionsPayloadJson(profile,
-                [messages[0],new LlmChatMessage{Role="user",Content=next}],false,tools,"auto",true);
+                [new LlmChatMessage{Role="system",Content=system},new LlmChatMessage{Role="user",Content=next}],false,tools,"auto",true);
             if(RequestBudgetCheck.Measure(budget,window,profile,wire) is not {Enforced:true,PreflightViolation:null})return false;
-            messages[1].Content=prompt=next;
-            return true;
+            // Serialization can outlive a request. Commit only to the exact, unchanged opening.
+            static bool Same(LlmChatMessage actual,LlmChatMessage saved,string role,string content)=>
+                ReferenceEquals(actual,saved) && saved.Role==role && ReferenceEquals(saved.Content,content) &&
+                saved.ToolCalls==null && saved.ToolCallId==null && saved.Name==null && saved.ReasoningContent==null;
+            lock(strikes){
+                if(!strikes.TryGetValue(seat,out var current) || current.Closed ||
+                   !ReferenceEquals(current,owner) || !ReferenceEquals(current.Token,request) ||
+                   !ReferenceEquals(receiving.OnlyOpeningSignature,signature) || !ReferenceEquals(prompt,original) ||
+                   messages.Count!=2 || !Same(messages[0],root,"system",system) || !Same(messages[1],target,"user",user))
+                    return false;
+                target.Content=prompt=next;
+                return true;
+            }
         }
         catch(Exception e) when(e is not (OperationCanceledException or OutOfMemoryException))
         {
-            System.Diagnostics.Trace.TraceWarning("Kept the original signing history ({0}).",e.GetType().Name);
+            WarnCounterOmitted("signing balance opening");
             return false;
         }
     }

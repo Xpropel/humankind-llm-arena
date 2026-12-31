@@ -7,8 +7,8 @@ const {createHash}=require('node:crypto');
 const {gzipSync}=require('node:zlib');
 const {readPublication,layerCache,publicationClock,turnStamp}=require('./survey.cjs');
 const {publishedLayer}=require('./observer-window.cjs');
-const {project,groundView}=require('./observer.cjs');
-const {groundTime}=require('./arena.js');
+const {project,groundView,source,warmHome,battleView}=require('./observer.cjs');
+const {groundTime,firstMapPeek,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges}=require('./arena.js');
 const clone=x=>JSON.parse(JSON.stringify(x));
 const bytes=x=>Buffer.from(JSON.stringify(x));
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
@@ -36,6 +36,194 @@ module.exports=({construction})=>{
   const player=Object.assign(clone(v),point(10,4));
   return {m,world,base,Basis:point(7,1),Player:player,Summary:compact,Grid:g};
  }
+ // Drive the real projection and freshness rules with a synthetic clock and a local transport.
+ function viewer(bridge=1){
+  const {m,world,Grid}=fixture();
+  const s={now:100000,view:clone(Grid.Overview),map:Grid,summary:{ended:false},requests:[]};
+  const data={current:m,world,recorded:project(m,world,Grid),counters:()=>s.summary,layerAt:()=>null};
+  const request=async(port,route)=>{
+   assert.equal(port,bridge);
+   const kind=route.includes('/game/overview?')?'view':'map';
+   s.requests.push(kind);
+   if(s.fail===kind)throw Error('synthetic failure');
+   return clone(s[kind]);
+  };
+  return Object.assign(s,source(data,bridge,request,()=>s.now));
+ }
+ test('Home preheating is asynchronous, document-only and shared with in-flight state reads',async()=>{
+  const s=viewer(),jobs=[];
+  const home=(url,headers)=>warmHome(url,headers,s.warm,job=>jobs.push(job));
+  home('/state',{});home('/?v=old',{});home('/arena.js',{});
+  home('/',{purpose:'prefetch'});home('/',{'sec-purpose':'prefetch;prerender'});
+  home('/',{'sec-fetch-dest':'image'});home('/',{'x-moz':'prefetch'});
+  assert.equal(jobs.length,0);
+  home('/',{'sec-fetch-dest':'document'});home('/',{});
+  assert.equal(jobs.length,2);
+  assert.deepEqual(s.requests,[]);
+  const first=jobs[0]();
+  assert.equal(jobs[1](),first);
+  assert.equal(s.getState().source,'waiting');
+  assert.deepEqual(s.requests,['view']);
+  await first;
+  assert.equal(s.getState().details.frame,s.view.SandboxFrame);
+  s.now+=3000;await s.warm();
+  assert.deepEqual(s.requests,['view','map']);
+  const archive=viewer(0);
+  await archive.warm();
+  assert.equal(archive.getState().source,'archive');
+  assert.deepEqual(archive.requests,[]);
+ });
+ test('An idle spectator withholds an expired map until the shared refresh completes',async()=>{
+  const s=viewer();
+  await s.warm();
+  s.now+=25000;
+  assert.ok(s.getState(true).details);
+  s.now++;
+  const old=s.getState(true);
+  assert.equal(old.source,'last');
+  assert.equal(old.details,null);
+  assert.deepEqual(s.requests,['view','map']);
+  const update=s.warm();
+  assert.equal(s.getState().details,null);
+  assert.equal(s.warm(),update);
+  await update;
+  const current=s.getState(true);
+  assert.equal(current.source,'live');
+  assert.equal(current.details.frame,s.view.SandboxFrame);
+  assert.equal(current.received,s.now);
+  s.now+=3000;
+  assert.ok(s.getState(true).details);
+  assert.deepEqual(s.requests,['view','map','view','map']);
+ });
+ test('Failed or foreign preheating cannot renew an expired map or bypass the cooldown',async()=>{
+  for(const error of ['view','map','foreign']){
+   const s=viewer();
+   await s.warm();s.now+=26000;
+   s.fail=error;
+   if(error==='foreign')s.map.Overview.LoadId='other';
+   await s.warm();
+   const count=s.requests.length,page=s.getState(true);
+   assert.equal(page.details,null);
+   assert.equal(page.received,100000);
+   if(error==='view')assert.equal(page.source,'last');
+   else assert.equal(page.mapIssue,true);
+   s.now+=2799;
+   assert.equal(s.getState().details,null);
+   assert.equal(s.requests.length,count);
+  }
+ });
+ test('A terminal map keeps the verified capture and a recorded end suppresses preheating',async()=>{
+  const s=viewer();
+  s.view.EndGameStatus=s.map.Overview.EndGameStatus='EndGame';
+  await s.warm();
+  const final=s.getState(true);
+  assert.ok(final.board.end&&final.details);
+  s.now+=90000;await s.warm();
+  const again=s.getState(true);
+  assert.equal(again.board.at,final.board.at);
+  assert.equal(again.received,final.received);
+  assert.deepEqual(again.details,final.details);
+  assert.deepEqual(s.requests,['view','map']);
+  const pending=viewer();pending.summary.ended=true;
+  await pending.warm();assert.deepEqual(pending.requests,[]);
+ });
+ test('The browser peeks once only for a visible initial empty live map',()=>{
+  function attempt(change={},later=()=>{},visible=true){
+   const d={page:{source:'live',summary:{ended:false},board:{turn:2,frame:8,end:false},
+    details:null,now:50000,beat:49000,mapIssue:false,...change},visible,time:0};
+   let count=0;const jobs=[];
+   const check=firstMapPeek(()=>d.page,()=>d.visible,()=>count++,(fn,ms)=>{
+    assert.equal(ms,700);jobs.push(fn);
+   },()=>d.time);
+   check();check();d.time=700;later(d);
+   for(const job of jobs)job();
+   check();
+   assert.ok(jobs.length<=1);
+   return count;
+  }
+  assert.equal(attempt(),1);
+  assert.equal(attempt({source:'last',beat:10000}),1);
+  for(const change of [{source:'archive'},{source:'waiting'},{source:'offline'},{source:'last'},
+   {summary:{ended:true}},{board:null},{board:{end:true,turn:2,frame:8}},{details:{}},{mapIssue:true},
+   {details:undefined},{summary:null},{beat:0}])assert.equal(attempt(change),0);
+  assert.equal(attempt({},()=>{},false),0);
+  assert.equal(attempt({},d=>d.visible=false),0);
+  assert.equal(attempt({},d=>d.time=1500),0);
+  assert.equal(attempt({},d=>d.page={...d.page}),0);
+  assert.equal(attempt({},d=>d.page.board.end=true),0);
+  assert.equal(attempt({},d=>d.page.details={}),0);
+ });
+ test('A withdrawn same-frame battle invalidates the tile note even when the map is retained',()=>{
+  const s={board:{turn:2,frame:8,end:false,roster:[{seat:1,battle:true}]},received:20,source:'live',
+   details:{turn:2,frame:8,at:15,battlesKnown:true,battles:[{t:2,atk:1,def:3}]}};
+  const board={...s.board,roster:[{seat:1,battle:false}]};
+  const next={...s,board,details:battleView(board,s.details)};
+  assert.equal(next.details.battlesKnown,false);assert.equal(next.details.at,s.details.at);
+  assert.equal(tileNoteChanged(s,clone(s)),false);
+  assert.ok(tileNoteChanged(s,next));assert.ok(tileNoteChanged(next,s));
+  assert.ok(tileNoteChanged(s,{...s,details:null}));
+  assert.ok(tileNoteChanged(s,{...s,board:{...board,end:true}}));
+ });
+ test('A cold roster selection can locate on the next click without queuing a camera move',()=>{
+  const world={cells:[0,1,2,3]},view={board:{turn:2,frame:8},details:null};
+  const first=seatFocus(view,world,1,-1,null);
+  assert.equal(first.reset,false);assert.equal(first.t,null);
+  assert.match(first.hint,/地图待更新/);
+  const d=view.details={turn:2,frame:8,settlements:[{s:0,t:2},{s:1,t:0,capital:true,city:true}],
+   pieces:[{s:0,t:3},{s:1,t:1}]};
+  const original=JSON.stringify(view),second=seatFocus(view,world,1,1,null);
+  assert.deepEqual([second.reset,second.t],[false,0]);assert.match(second.hint,/再点本席定位/);
+  assert.equal(JSON.stringify(view),original);
+  assert.ok(seatFocus(view,world,1,1,2).reset);
+  assert.equal(seatFocus({...view,details:null},world,1,1,2).hint,'');
+  assert.equal(seatFocus({...view,details:null},world,1,1,null).reset,true);
+  assert.equal(seatFocus(view,world,0,1,2).t,3);
+  assert.equal(seatFocus(view,world,3,1,2).t,null);
+  assert.equal(seatFocus(view,world,4,1,2),null);
+  assert.equal(seatFocus(view,null,1,1,null).t,null);
+  view.board.turn++;
+  assert.equal(seatFocus(view,world,1,1,2).t,null);
+  d.turn++;d.frame++;
+  assert.equal(seatFocus(view,world,1,1,2).t,null);
+  view.board.frame++;d.settlements=[];
+  const later=seatFocus(view,world,1,1,2);
+  assert.equal(later.t,1);assert.equal(later.reset,false);assert.match(later.hint,/再点本席定位/);
+ });
+ test('Army badges retain their own seat and tile through a city and battle stack',()=>{
+  const place={kind:'place',t:0,s:0,x:60,y:60,city:true};
+  const a={kind:'army',t:0,s:1,x:60,y:60,units:null},b={...a,s:2,units:0};
+  const markers=[a,b,place],sites=[{t:0,x:60,y:60}],original=JSON.stringify([markers,sites]);
+  for(const list of [[],sites]){
+   const boxes=[],pins=stackBadges(markers,list,boxes,120,120,2);
+   assert.deepEqual([...pins.keys()],[b,a]);assert.equal(boxes.length,2);
+   assert.equal(badgeTile(pins,60,60),null);
+   for(const [unit,pin] of pins){
+    assert.equal(pin.s,unit.s);
+    assert.equal(badgeTile(pins,pin.x,pin.y),0);
+    assert.equal(badgeTile(pins,pin.x+3,pin.y+3),null);
+    assert.ok(Math.hypot(pin.x-60,pin.y-60)>(list.length?13:8));
+   }
+   const fills=[];
+   const ctx={save(){},restore(){},setLineDash(){},beginPath(){},moveTo(){},lineTo(){},
+    closePath(){},stroke(){},fill(){fills.push(this.fillStyle)}};
+   paintBadges(ctx,pins,['city','first','second'],2);
+   assert.deepEqual(fills,['second','first']);
+  }
+  assert.equal(JSON.stringify([markers,sites]),original);
+ });
+ test('Army badges leave other seats, controls and the viewport edge unobstructed',()=>{
+  const a={kind:'army',s:0,t:2,x:60,y:60},b={...a,s:3};
+  const city={...a,kind:'place',city:true},near={...city,t:3,x:68,y:52};
+  const plan=(items,boxes=[])=>stackBadges(items,[],boxes,120,120,3);
+  assert.equal(plan([a]).size,0);
+  assert.equal(plan([a,near]).size,0);
+  assert.deepEqual([...plan([a,b]).keys()],[a]);
+  assert.equal(plan([city,a],[{x:35,y:35,w:50,h:50}]).size,0);
+  const shifted=plan([city,a,near]).get(a);
+  assert.ok(Math.hypot(shifted.x-near.x,shifted.y-near.y)>=14);
+  const edge={...a,x:1,y:1},pin=plan([edge,{...city,x:1,y:1}]).get(edge);
+  assert.ok(pin.x>=6&&pin.y>=6);
+ });
  function pack(f){
   const w={Schema:1,Mode:'BeforePlayerOpening',Turn:2,Basis:f.Basis};
   const files={},reads=[];

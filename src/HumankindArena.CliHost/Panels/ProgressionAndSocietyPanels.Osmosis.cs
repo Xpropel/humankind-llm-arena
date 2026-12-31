@@ -25,7 +25,7 @@ public static partial class EnginePanelInspector
         if (os.SettlementGuid > 0UL)
             sb.Append($", cityId={os.SettlementGuid}");
         if (!string.IsNullOrWhiteSpace(os.EffectsDefinition))
-            sb.Append($", Effects=`{os.EffectsDefinition}`");
+            sb.Append($", Effects=`{os.EffectsDefinition}`{PlayerEventReadings.OsmosisPreviewHint(view, os)}");
 
         bool hasTerms = os.AcceptMoneyCostExact.HasValue || os.AcceptMoneyCost.HasValue ||
                         os.DiscardInfluenceCostExact.HasValue || os.DiscardInfluenceCost.HasValue ||

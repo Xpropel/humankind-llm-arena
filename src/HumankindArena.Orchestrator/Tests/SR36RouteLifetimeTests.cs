@@ -336,6 +336,7 @@ public static class SR36RouteLifetimeTests
     public static void Register(Action<string,Action> run)
     {
         RegisterArrivalMenu(run);
+        AttachedSite300Tests.Register(run);
         run("SR36 T96 direct outpost at a different tile retires the earlier march through resume",()=>
         {
             using var c=new Case();
@@ -350,7 +351,7 @@ public static class SR36RouteLifetimeTests
             c.Resume();
             var v=c.Opening(9,2);
             var msg=c.Recorder.SettlementProgress(v,1,9);
-            Check(msg.Contains("Superseded") && msg.Contains("outpost at (3,0)") && !msg.Contains("InTransit") &&
+            Check(msg.Contains("Superseded") && msg.Contains("requested an outpost at (3,0)") && !msg.Contains("InTransit") &&
                 c.Read().Length==2 && c.Recorder.SettlementProgress(v,0,9)=="","Recovered route or viewer was wrong.");
         });
         run("SR36 only an applied, bound, different outpost closes a previous march without frame data",()=>

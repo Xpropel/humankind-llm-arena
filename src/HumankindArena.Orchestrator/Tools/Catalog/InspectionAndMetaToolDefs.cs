@@ -83,7 +83,7 @@ public static partial class TurnToolCatalog
                     ["x"] = Prop("integer", "Optional tooltip x with previewItem and y. Check queued progress via view_panel(tab=\"cities\",targetId=\"<cityId>:queue\")."),
                     ["y"] = Prop("integer", "Optional tooltip hex y."),
                     ["compact"] = Prop("boolean", "With previewItem, omit the footprint and neighbor details. Add x,y for one tooltip."),
-                    ["page"] = Prop("integer", "1-based page (keep filters unchanged)."),
+                    ["page"] = Prop("integer", "1-based for previewItem. Same filters."),
                     ["freeOnly"] = Prop("boolean", "With previewItem, exclude sites that replace a built quarter.")
                 },
                 required: new[] { "cityId" }),

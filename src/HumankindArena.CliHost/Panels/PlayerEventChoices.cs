@@ -75,6 +75,19 @@ public static class PlayerEventReadings
         return string.Equals(flags.Trim(),"None",StringComparison.OrdinalIgnoreCase);
     }
 
+    // The published name belongs to the osmosis rules. The events preview
+    // takes the current player event ID, even when both buttons are blocked.
+    internal static string OsmosisPreviewHint(EmpireCompleteHumanView v, CulturalOsmosisDto row)
+    {
+        if (row.IsChoice != true || string.IsNullOrWhiteSpace(row.EffectsDefinition) ||
+            v.Meta == null || row.Receiver != v.Meta.EmpireIndex || v.UnavailableSections is not { Count: 0 } ||
+            !ActionAvailabilityEvaluator.SupportsBridgeVersion(v, 0, 6, 20) ||
+            Osmosis(v) != true || !PlayerEventIdentity.Scoped(v) ||
+            !v.CultureAndCivics.ActiveOsmosisEvents.Contains(row) ||
+            !EmpirePreviewChecks.OwnsSaleOsmosisEvent(v, row.PlayerEventId)) return "";
+        return " [Event rule. Preview via view_panel(tab=\"events\", targetId=eventId).]";
+    }
+
     public static bool? Osmosis(EmpireCompleteHumanView v) =>
         v.CultureAndCivics?.ActiveOsmosisEvents==null || v.UnavailableSections.Contains("Domain6.CultureAndCivics")
             ? false : v.CultureAndCivics.OsmosisListComplete;

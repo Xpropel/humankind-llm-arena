@@ -81,6 +81,108 @@ public static partial class ArchitectureUnitTests
             OutcomeKind = OrderOutcomeKind.Failed, Message = "Synthetic private diagnostic"
         };
 
+        static GameActionResultDto Claimed() => new()
+        {
+            ActionId = second, ActionType = "goto_and_settle", OrderType = "OrderGoToAndSettle",
+            OrderResponse = "Invalid", PostOrderResponse = "Invalid", PostOrderResponseValue = 2,
+            OutcomeKind = OrderOutcomeKind.Failed, PathResultStatus = "Success", Message = "Untrusted camp name",
+            ValidationFrame = 76, ValidationStatus = "Rechecked", EngineFailureFlags = ["TerritoryAlreadyClaimed"],
+            ValidationReadings = [new() { Source = "ArmyActionHelper.FillCreateCampFailures", Masks = [
+                new() { EnumType = "ArmyActionFailureFlags_Part1", MaskHex = "0x1", Names = ["TerritoryAlreadyClaimed"] },
+                new() { EnumType = "ArmyActionFailureFlags_Part2", MaskHex = "0x0", Names = [] }] }]
+        };
+
+        run("R300 camp claim keeps a successful path, a rejected order and a neighboring center separate", () =>
+        {
+            var before = View(75);
+            var after = View(76);
+            var area = after.Map.ExploredTerritories.Single();
+            area.Claimed = true; area.OwnerEmpireIndex = 2;
+            area.SettlementGuid = 805; area.SettlementName = "Test camp";
+            area.SettlementStatus = "BeingSettled";
+            area.SettlementCenterTileIndex = 13;
+            PlayerViewBoundary.Check(before, 1, before.Meta.GameId, 8);
+            PlayerViewBoundary.Check(after, 1, before.Meta.GameId, 8);
+            string Map(EmpireCompleteHumanView page) => LiveMapDatabase.ExecuteMapHex(page, 2, 1, null, null, 0);
+            Assert(Map(before).Contains("Unclaimed(suitability unknown)") &&
+                after.Map.ExploredHexTiles.Count(h => h.TileIndex is 13 or 14 && h.TerritoryIndex == area.TerritoryIndex) == 2,
+                "The two sites must share a territory with an initially unclaimed border.");
+            var wire = new ScriptedObservations();
+            wire.Add(new GameActionBatchResponse { EmpireIndex = 1, Turn = 8, TotalCommands = 1, FailedCount = 1, Results = [Claimed()] });
+            wire.Add(after);
+            using var bridge = new BridgeApiClient(new HttpClient(wire) { BaseAddress = new Uri("http://test.invalid") });
+            bridge.BindLiveMatch(new() { IsInGame = true, GameId = before.Meta.GameId, LoadId = before.Meta.LoadId,
+                PluginVersion = before.Meta.BridgeVersion, Turn = 8, NumberOfMajorEmpires = 4 });
+            bridge.BindPlayerTurn(8);
+            var ctx = new ToolSessionContext(8, 1, new() { MapDiskSyncMode = "Disabled" }, bridge, null!, null!);
+            var call = Select(second, "61", 2, 1);
+            var args = TurnToolCatalog.ParseArgumentsToStringMap(tool, call.ArgumentsJson);
+            var outcome = new Orders().ExecuteAsync(ctx, call, TurnToolCatalog.AllSpecs[tool], args, before, default)
+                .GetAwaiter().GetResult();
+            var (cmd, ticket) = outcome.AuditedActions.Single();
+            Assert(cmd.Parameters["armyGuid"] == "61" && cmd.Parameters["tileIndex"] == "14" &&
+                cmd.ActionId == second && ticket.ActionId == second && ticket.PostOrderResponseValue == 2 &&
+                !outcome.Succeeded && outcome.ErrorCode == "Invalid" && OrderAudit.Kind(ticket) == OrderAudit.Rejected &&
+                OrderAudit.VerifiedActions([ticket]) == 0 && wire.Replies.Count == 0 &&
+                wire.Requests.Select(x => x.Split(' ')[0]).SequenceEqual(new[] { "POST", "GET" }),
+                "The failed order gained credit, changed sites or was retried.");
+            string text = outcome.Feedback;
+            var proof = ToolDeliveryProof.Capture(text, 1, 8, before, outcome.UpdatedView, tool, call.ArgumentsJson, action: second);
+            Assert(text == "ERROR [Invalid] " + Orders.SiteRejection(cmd, ticket, before) &&
+                text.Contains("Player path to (2,1) with maxTurns=1 returned Success. The combined order was rejected.") &&
+                text.Contains("Rechecked camp site (2,1) at F76. ArmyActionHelper.FillCreateCampFailures flags=TerritoryAlreadyClaimed.") &&
+                !text.Contains("E2") && !text.Contains("BeingSettled") && !text.Contains("camp name") && !text.Contains("Test camp") &&
+                !text.Contains("805") && !text.Contains("(1,1)") && !text.Contains("No order sent.") &&
+                proof is { InputFrame: 75, ReturnedFrame: 76, InputObservation: 15, ReturnedObservation: 16 } &&
+                proof.HasFullBody(text) && !proof.HasFullBody(text.Replace("F76", "F75")),
+                "A later map reading displaced the original refusal or its recheck clock.");
+            var next = Map(outcome.UpdatedView!);
+            Assert(next.Contains("Owner=E2(BeingSettled,settlementId=805") && !next.Contains("Owner=E2(Camp"),
+                "The refreshed map lost the visible neighboring site or reported a completed camp.");
+        });
+
+        run("R300 camp claim hides foreign center details behind fog and preserves the public border", () =>
+        {
+            var v = View(76);
+            var area = v.Map.ExploredTerritories.Single();
+            area.Claimed = true; area.OwnerEmpireIndex = null;
+            v.Map.ExploredHexTiles.Single(h => h.TileIndex == 13).VisibilityState = "ExploredFogged";
+            v.Map.VisibleTileCount--;
+            PlayerViewBoundary.Check(v, 1, v.Meta.GameId, 8);
+            Assert(LiveMapDatabase.ExecuteMapHex(v, 2, 1, null, null, 0).Contains("Owner=Unknown (claimed)"),
+                "An unidentified border acquired a claimant or became unclaimed.");
+            area.OwnerEmpireIndex = 2;
+            PlayerViewBoundary.Check(v, 1, v.Meta.GameId, 8);
+            string map = LiveMapDatabase.ExecuteMapHex(v, 2, 1, null, null, 0);
+            Assert(map.Contains("Owner=E2(Unknown") && !map.Contains("BeingSettled") && !map.Contains("settlementId="),
+                "The visible target supplied a hidden center.");
+            area.SettlementCenterTileIndex = 13;
+            area.SettlementGuid = 805;
+            area.SettlementStatus = "BeingSettled";
+            try { PlayerViewBoundary.Check(v, 1, v.Meta.GameId, 8); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("A foreign center under fog passed the player boundary.");
+        });
+
+        run("R300 camp claim requires a visible target and a single current safe recheck", () =>
+        {
+            var v = View(75);
+            var cmd = Command(v, Select(second, "61", 2, 1));
+            foreach (var alter in new Action<GameActionResultDto>[] { t => t.ActionId = first, t => t.ValidationFrame = 74,
+                t => t.ValidationReadings.Add(t.ValidationReadings.Single()), t => t.ValidationStatus = "Unavailable",
+                t => t.ValidationReadings[0].Masks[0].Names = ["TerritoryAlreadyClaimed", "TileIsOccupied"] })
+            {
+                var t = Claimed();
+                alter(t);
+                string line = Orders.SiteRejection(cmd, t, v)!;
+                Assert(!line.Contains("TerritoryAlreadyClaimed") && !line.Contains("TileIsOccupied") &&
+                    !line.Contains(t.Message), "An unsafe or unrelated recheck supplied a claim.");
+            }
+            v.Map.ExploredHexTiles.Single(h => h.TileIndex == 14).VisibilityState = "ExploredFogged";
+            string fog = Orders.SiteRejection(cmd, Claimed(), v)!;
+            Assert(!fog.Contains("TerritoryAlreadyClaimed") && !fog.Contains("Player path"), "Fog exposed a path or a site.");
+        });
+
         run("R296 camp selection keeps two orders, two scopes and their original responses separate", () =>
         {
             // The first formation has exhausted movement, so normal arrival polling can stop on its next frame.

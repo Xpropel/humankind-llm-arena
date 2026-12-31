@@ -112,6 +112,26 @@ public static class CatalogQuote
             ", met="+(owner.HasResourceSupremacy?.ToString()??"unknown");
     }
 
+    // Only for system-supplied catalog labels. Player names have their own literal and alias rules.
+    // Use an observed definition's English title, never a reverse lookup by an ambiguous translated name.
+    internal static string? SystemTitle(string? localized, string? key, bool resource = false)
+    {
+        static bool NeedsTranslation(string value) => OfficialEnglishLocalization.ContainsCjk(value) ||
+            value.Any(c => char.IsSurrogate(c) || char.IsLetter(c) && c > '\u024F' && c is not (>= '\u1E00' and <= '\u1EFF'));
+        if (string.IsNullOrWhiteSpace(localized) || localized.Any(char.IsControl)) return null;
+        if (!NeedsTranslation(localized)) return localized;
+        if (string.IsNullOrWhiteSpace(key) || key.Any(char.IsControl)) return null;
+        string? title = resource
+            ? OfficialEnglishLocalization.TryResolveExactEnKey($"%{key}Title", $"%Resource_{key}Title")
+            : OfficialEnglishLocalization.TryResolveExactEnKey($"%{key}Title", $"%Constructible{key}Title", $"%Constructible_{key}Title");
+        return string.IsNullOrWhiteSpace(title) || title.Any(char.IsControl) || NeedsTranslation(title) ? null : title;
+    }
+
+    internal static string DepositTitle(DepositDevelopmentOptionDto row) =>
+        SystemTitle(row.LocalizedResourceName, string.IsNullOrWhiteSpace(row.NormalizedResourceId)
+            ? row.ResourceName : row.NormalizedResourceId, resource: true)?.Trim() ??
+        (string.IsNullOrWhiteSpace(row.ResourceName) ? "UnknownResource" : row.ResourceName.Trim());
+
     public static string Access(EmpireCompleteHumanView view,AvailableConstructionDto row,bool full=false)
     {
         if (row.RequiredResources is not {Count:>0})return "";
@@ -120,7 +140,7 @@ public static class CatalogQuote
         {
             var r=ConstructionResources.Match(view.Economy.Resources,req);
             if(r==null)continue;
-            string name=string.IsNullOrWhiteSpace(r.LocalizedName)?r.Name:r.LocalizedName;
+            string name=SystemTitle(r.LocalizedName,r.Name,resource:true)??r.Name;
             string val(float? x)=>x is float n && n>=0 && float.IsFinite(n)?n.ToString("R"):"?";
             decimal? access=ResourceLedger.Access(r);
             string have=access.HasValue ? ResourceLedger.Text(access) : "?";

@@ -83,7 +83,7 @@ public sealed partial class EditableQueueToolHandler
                 throw new QueueInputException("CityProductionLocked", HumankindArena.CliHost.OccupationReading.FormatProductionUnavailableBrief(v, city));
         }
         bool live = PlayerViewBoundary.SupportsLiveOrders(v.Meta.BridgeVersion);
-        if (live && (v.UnavailableSections.Count != 0 || !ReadQueue(v, id, research, out _)))
+        if ((live || research) && (v.UnavailableSections?.Count != 0 || !ReadQueue(v, id, research, out _)))
             throw new QueueInputException("QueueUnverified","Refresh the current queue. Its row identities or positions are incomplete.");
         var plan = new QueuePlan(research, id, op, new());
         if (op == "leave_shared")
@@ -105,7 +105,7 @@ public sealed partial class EditableQueueToolHandler
             if (op == "remove") keys.Add("index");
             if (op == "move") keys.AddRange(["from", "to"]);
             Only(args, keys.ToArray());
-            if (!live && !ReadQueue(v,id,research,out _))
+            if (!live && !research && !ReadQueue(v,id,false,out _))
                 throw new QueueInputException("QueueUnverified","Refresh the current queue. Its row identities or positions are incomplete.");
             int length = city?.ConstructionQueue.Count ?? v.Technology.Queue.Count;
             int Index(string key)

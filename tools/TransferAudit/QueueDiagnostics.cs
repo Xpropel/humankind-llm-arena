@@ -7,16 +7,22 @@ internal sealed partial class Trial
     // Count existing mismatches only. A repeat has its own raw row and can
     // share the first view's native revision. No sample is selected here.
     enum QueueReviewKind { Unresolved, SharedHead, TechnologyPrefix, CountDisagreement }
-    sealed record QueueReviewEntry(ProjectViewKey Origin,QueueReviewKind Kind);
+    sealed record QueueReviewEntry(ProjectViewKey Origin,QueueReviewKind Kind)
+    {
+        public bool SharedNonHead {get;init;}
+    }
     sealed record QueueTotals(int Rows,int RepeatRows,int BoundRows,int DistinctBoundViews,int DistinctSeatRevisions);
     sealed record QueueReview(QueueTotals All,QueueTotals SharedHeadAmounts,QueueTotals TechnologyProjectionPrefix,
-        QueueTotals SameFrameCountDisagreement,QueueTotals Unresolved)
+        QueueTotals SameFrameCountDisagreement,QueueTotals Unresolved,QueueTotals SharedNonHeadWithinUnresolved)
     {
+        public int OtherUnresolvedRows=>Unresolved.Rows-SharedNonHeadWithinUnresolved.Rows;
         public bool DiagnosticOnly=>true;
         public int ScoreCredit=>0;
         public string Scope=>"NativeQueue and NativeQueueRepeat mismatch rows only. Repeat rows are included. " +
             "Bound rows have a unique view and as-of seat revision. Their evidence may still be incomplete. " +
             "Views and seat revisions are distinct within each group, not additive. Unbound rows are unresolved. " +
+            "SharedNonHeadWithinUnresolved is a subset of the original unresolved rows. It compares local and " +
+            "project amounts at the same nonzero slot. It does not verify current production, progress or a pause. " +
             "A count disagreement compares the department and the player queue. No attribution, delivery or score.";
     }
 
@@ -111,14 +117,16 @@ internal sealed partial class Trial
             if(c.Status=="Mismatch" && c.Stage is ("NativeQueue" or "NativeQueueRepeat"))
                 items.Add((c.Stage=="NativeQueueRepeat",review.GetValueOrDefault(i+1)));
         }
-        QueueTotals Count(QueueReviewKind? kind=null){
-            var unit=items.Where(x=>kind==null || (x.Reading?.Kind??QueueReviewKind.Unresolved)==kind).ToArray();
+        QueueTotals Count(QueueReviewKind? kind=null,bool nonHead=false){
+            var unit=items.Where(x=>(kind==null || (x.Reading?.Kind??QueueReviewKind.Unresolved)==kind) &&
+                (!nonHead || x.Reading?.SharedNonHead==true)).ToArray();
             var keys=unit.Where(x=>x.Reading!=null).Select(x=>x.Reading!.Origin).ToArray();
             return new(unit.Length,unit.Count(x=>x.Repeat),keys.Length,
                 keys.Select(x=>x.ViewSha256).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 keys.Select(x=>(x.Turn,x.Seat,x.Frame,x.Revision)).Distinct().Count());
         }
         return (shared,new(Count(),Count(QueueReviewKind.SharedHead),Count(QueueReviewKind.TechnologyPrefix),
-            Count(QueueReviewKind.CountDisagreement),Count(QueueReviewKind.Unresolved)));
+            Count(QueueReviewKind.CountDisagreement),Count(QueueReviewKind.Unresolved),
+            Count(QueueReviewKind.Unresolved,nonHead:true)));
     }
 }

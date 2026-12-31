@@ -296,40 +296,52 @@ function groundView(probe,current,map){
   out.beforePlayerFrame=layer.beforePlayerFrame;
  return out;
 }
-function source(input,bridge){
- let current=null,layer=null,beat=0,received=0,checking=false,nextPoll=0,nextMap=0;
+// Only the validated, unversioned document can request a warm-up. Ignore speculative loads.
+function warmHome(url,headers,warm,schedule=setImmediate){
+ if(url!=='/'||headers['sec-purpose']||headers.purpose||headers['x-moz']||
+    (headers['sec-fetch-dest']&&headers['sec-fetch-dest']!=='document'))return;
+ schedule(warm);
+}
+function source(input,bridge,request=readBridge,clock=Date.now){
+ let current=null,layer=null,beat=0,received=0,checking=null,nextPoll=0,nextMap=0;
  let summary=input.counters(),nextStats=0,offline=false,mapIssue=false;
  const recorded=input.recorded;
  const opening=groundView({layer:input.openingLayer,status:'sync'},recorded.board,recorded.board);
  const read=async()=>{
-  const data=await readBridge(bridge,OVERVIEW);
+  const data=await request(bridge,OVERVIEW);
   const fresh=board(input.current,data);
   if((data.IsInGame!==true&&!fresh.end)||(current?.end&&!fresh.end)||
     (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current))))throw Error('clock');
-  current=fresh;beat=Date.now();offline=false;
+  current=fresh;beat=clock();offline=false;
   if(beat<nextMap)return;
   nextMap=beat+12000;
   try{
-   const g=await readBridge(bridge,MAP);
+   const g=await request(bridge,MAP);
    const page=project(input.current,input.world,g);
    const frame=page.board;
-   const time=Date.now(),accepted=mapReceipt(fresh,layer?.board,frame,received,time);
+   const time=clock(),accepted=mapReceipt(fresh,layer?.board,frame,received,time);
    if((g.Overview.IsInGame!==true&&!frame.end)||accepted===null)throw Error('map clock');
    current=mapOverview(fresh,frame);
    if(current===frame)beat=time;
    layer=page;received=accepted;mapIssue=false;
   }catch{mapIssue=true}
  };
- return ()=>{
-  const now=Date.now();
+ // Every tab and the regular state endpoint share this in-flight read and cooldown.
+ function refresh(){
+  if(!bridge||checking||clock()<nextPoll)return checking;
+  checking=read().catch(()=>{offline=true}).finally(()=>{checking=null;nextPoll=clock()+2800});
+  return checking;
+ }
+ function warm(){
+  if(!current?.end&&summary?.ended!==true&&(!current||clock()-beat>25000))return refresh();
+ }
+ function getState(peek=false){
+  const now=clock();
   if(now>=nextStats){
    nextStats=now+3000;
    try{summary=input.counters()}catch{summary=null}
   }
-  if(bridge&&!checking&&now>=nextPoll){
-   checking=true;
-   void read().catch(()=>{offline=true}).finally(()=>{checking=false;nextPoll=Date.now()+2800});
-  }
+  if(!peek)void refresh();
   if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary,...recorded,ground:opening};
   const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
   const show=layer&&!stale&&mapCurrent(current,layer.board,now-received);
@@ -337,7 +349,8 @@ function source(input,bridge){
   const ground=details&&summary&&!mapIssue&&!offline?
    groundView(input.layerAt(current.turn,now),current,layer.board):{status:'waiting'};
   return {now,source:stale?'last':'live',summary,board:current,details,ground,beat,received,mapIssue};
- };
+ }
+ return {getState,warm};
 }
 
 function filesFor(world,images){
@@ -362,7 +375,7 @@ function start(){
  const opts=options(),input=survey(opts.roots,project);
  const images=landscape(input.world);
  const {assets,revision,suffix}=filesFor(input.world,images);
- const getState=source(input,opts.bridge);
+ const {getState,warm}=source(input,opts.bridge);
  // This is the only write. The server serves immutable buffers, never a path.
  saveCache(opts.cache,{...images,'atlas-map.json':assets.get('/map').body});
  const server=http.createServer((req,res)=>{
@@ -381,20 +394,21 @@ function start(){
     (req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])))
    return send(403,'拒绝访问');
   try{
-   if(req.url==='/state')return send(200,JSON.stringify({...getState(),revision}),'application/json; charset=utf-8');
+   if(req.url==='/state')return send(200,JSON.stringify({...getState(req.headers['x-atlas-peek']==='1'),revision}),'application/json; charset=utf-8');
    const versioned=req.url.endsWith(suffix);
    const key=versioned?req.url.slice(0,-suffix.length):req.url;
    const file=assets.get(key);
    if(!file||(key==='/'&&versioned))return send(404,'页面不存在');
    if(versioned&&key!=='/map')res.setHeader('Cache-Control','private, max-age=3600, immutable');
-   return send(200,file.body,file.mime);
+   send(200,file.body,file.mime);
+   if(key==='/')warmHome(req.url,req.headers,warm);
   }catch{return send(503,'暂时无法读取')}
  });
  server.requestTimeout=6000;server.headersTimeout=6000;server.maxConnections=24;
  server.on('error',()=>{console.error('Unable to bind the local spectator.');process.exitCode=1});
  server.listen(opts.web,HOST,()=>console.log('Local spectator: http://'+HOST+':'+server.address().port+'/'));
 }
-module.exports={project,mapCurrent,mapReceipt,mapOverview,battleView,groundView};
+module.exports={project,mapCurrent,mapReceipt,mapOverview,battleView,groundView,source,warmHome};
 if(require.main===module){
  try{start()}catch{
   console.error('Unable to prepare the spectator. Check the run sequence, complete maps and unused cache path.');

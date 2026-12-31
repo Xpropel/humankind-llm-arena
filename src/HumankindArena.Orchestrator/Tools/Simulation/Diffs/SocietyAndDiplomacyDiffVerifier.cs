@@ -73,11 +73,9 @@ public sealed partial class SimulationOrderToolHandler
                             string axTitle = OfficialEnglishLocalization.ResolveOfficialTitle(aAx.AxisName, aAx.LocalizedAxisName) ?? aAx.AxisName;
                             if (aAx.Sections is { Count: > 0 })
                             {
-                                int minPole = aAx.Sections.Min(s => s.Minimum);
-                                int maxPole = aAx.Sections.Max(s => s.Maximum);
-                                string poleNote = aAx.Value <= minPole || aAx.Value >= maxPole ? $", clamped at axis pole `[{minPole:+0;-0;0}..{maxPole:+0;-0;0}]`" : string.Empty;
+                                string scale = CivicAxisNote(before, after, oldCivic, aCiv, p, bAx, aAx);
                                 string liveAxis = LiveSocietyReadout.Axis(aAx, detailed: false, skipLegacyFallback: liveSociety || after.CultureAndCivics.CivicEffectsPopulatedByBridge == true);
-                                axisDiffs.Add($"Previous value={bAx?.Value.ToString() ?? "unknown"} -> {liveAxis} (Sections={aAx.Sections.Count}{poleNote})");
+                                axisDiffs.Add($"Previous value={bAx?.Value.ToString() ?? "unknown"} -> {liveAxis} {scale}");
                                 continue;
                             }
                             if (liveSociety || LiveSocietyReadout.UsesGameRules(after.CultureAndCivics))
@@ -112,6 +110,8 @@ public sealed partial class SimulationOrderToolHandler
                     decimal? paidInf = BalanceReading.Influence(after.Economy) - BalanceReading.Influence(before.Economy);
                     string nextCostTag = $" | Net Influence change=`{paidInf?.ToString("G29") ?? "unknown"}`, Remaining Influence=`{LiveSocietyReadout.Influence(after)}`, NextCivicEnactCost=`{LiveSocietyReadout.Price(after.CultureAndCivics)}` Inf (CanAffordAnother=`{LiveSocietyReadout.Afford(after.CultureAndCivics.CanAffordEnactCivic)}`)";
                     string axisPart = axisDiffs.Count > 0 ? $" | IdeologyShift=[{string.Join("; ", axisDiffs)}]" : "";
+                    if (axisDiffs.Count > 0 && ActionAvailabilityEvaluator.SupportsBridgeVersion(after, 0, 6, 20))
+                        axisPart += " Player readings may include earlier or concurrent effects.";
                     string macroDiff = $" | EmpireYields: InfNet=`{DiplomacyNumbers.Signed(DiplomacyNumbers.Influence(before))} -> {DiplomacyNumbers.Signed(DiplomacyNumbers.Influence(after))}/t`, MoneyNet=`{DiplomacyNumbers.Signed(DiplomacyNumbers.Money(before))} -> {DiplomacyNumbers.Signed(DiplomacyNumbers.Money(after))}/t`, SciNet=`{DiplomacyNumbers.Signed(DiplomacyNumbers.Science(before))} -> {DiplomacyNumbers.Signed(DiplomacyNumbers.Science(after))}/t`, AvgStability=`{CityReadings.Text(CityReadings.Value(null, before.Economy.Stability))}% -> {CityReadings.Text(CityReadings.Value(null, after.Economy.Stability))}%`";
                     return (true, $"Enacted `{civName}` => **{OfficialEnglishLocalization.FormatDefinitionLabel(aCiv.LocalizedActiveChoiceName, aCiv.ActiveChoiceName)}**!{nextCostTag}{axisPart}{macroDiff}{(string.IsNullOrWhiteSpace(choiceDesc) ? "" : $" | ChoiceNote: {choiceDesc}")}");
                 }

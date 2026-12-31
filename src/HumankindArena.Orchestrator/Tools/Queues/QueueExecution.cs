@@ -149,6 +149,8 @@ public sealed partial class EditableQueueToolHandler
                 ? selected?.ActionType=="move_technology" ? "Edit unconfirmed. Check the research panel before editing again." :
                     "Current queue unconfirmed. Read the player panel before editing again."
                 : !ok && !plan.Research && CityQueueRefresh(plan.City,code) is {} refreshCue ? refreshCue
+                : plan.Research && (code=="QueueUnverified" || !ReadQueue(current,0,true,out _))
+                    ? "Research queue unconfirmed. Recheck view_panel(tab=\"research\") before editing."
                 : !ok && plan.Research && UnrefreshedResearchEdit(current,code,audited) is {} researchCue ? researchCue
                 : unpostedEdit ? PreviousResearchQueue(current) : plan.Research ? FormatLiveResearchQueueTimeline(current) :
                 current.Settlements.Where(c => c.SettlementGuid == plan.City).Take(2).ToArray() is [var city]
@@ -225,9 +227,11 @@ public sealed partial class EditableQueueToolHandler
             ct.ThrowIfCancellationRequested();
             selected=cmd;step++;
             bool strictReceipt=ActionAvailabilityEvaluator.SupportsBridgeVersion(current,0,6,20);
-            departmentBatch = departmentBatch && strictReceipt && current.Technology?.QueueSource == ResearchVisibility.Department;
-            if (strictReceipt && !QueueObservationClock.Ready(current,cmd))
+            if (strictReceipt && !QueueObservationClock.Ready(current,cmd) ||
+                plan.Research && !ReadQueue(current,0,true,out _))
                 return Finish(false,"QueueUnverified","The selected item or current player state is unbound. No further orders sent.");
+            bool department = plan.Research && current.Technology.QueueSource == ResearchVisibility.Department;
+            departmentBatch = departmentBatch && strictReceipt && department;
             EmitView("pre_action", cmd, current, "pre_action");
             try { await check(current,cmd); }
             catch (QueueInputException ex)
@@ -267,7 +271,7 @@ public sealed partial class EditableQueueToolHandler
                     VerificationMessage = "No bound reply for the latest submission. Do not retry automatically."
                 };
                 audited.Add((cmd, pendingResult));
-                current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct);
+                current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct, plan.Research);
                 EmitView("post_pending", cmd, current, "submitted_unverified");
                 return Finish(false,"PendingOrUnverified","Check the queue before further edits.");
             }
@@ -283,7 +287,7 @@ public sealed partial class EditableQueueToolHandler
                     VerificationMessage = "Mismatched order response. Check the queue before any further edits."
                 };
                 audited.Add((cmd, pendingResult));
-                current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct);
+                current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct, plan.Research);
                 EmitView("post_pending", cmd, current, "submitted_unverified");
                 return Finish(false,"PendingOrUnverified","Mismatched order response. Check the queue before any further edits.");
             }
@@ -298,15 +302,13 @@ public sealed partial class EditableQueueToolHandler
                 string code = pending ? "PendingOrUnverified" : !string.IsNullOrEmpty(result.OrderResponse) ? result.OrderResponse : "QueueRejected";
                 string flags = result.EngineFailureFlags is { Count: > 0 } ? $" EngineFailureFlags={string.Join("|",result.EngineFailureFlags)}." : "";
                 string validationDiag = pending ? "" : SimulationOrderToolHandler.FormatValidationDiagnostics(result);
-                if (cmd.ActionType=="move_technology" && !ActionAvailabilityEvaluator.SupportsBridgeVersion(current,0,6,19))
+                if (cmd.ActionType=="move_technology" && !ActionAvailabilityEvaluator.SupportsBridgeVersion(current,0,6,19) &&
+                    ReadQueue(current,0,true,out var rows) && rows.ElementAtOrDefault(Number(cmd.Parameters["fromIndex"],"fromIndex")) is {} tech)
                 {
-                    int from = Number(cmd.Parameters["fromIndex"],"fromIndex");
-                    int to = Number(cmd.Parameters["toIndex"],"toIndex");
-                    var tech = current.Technology.Queue.Single(q=>q.QueueIndex==from);
-                    string detail = FormatTechPrerequisiteDiagnostics(current,tech.DefinitionName,to);
+                    string detail = FormatTechPrerequisiteDiagnostics(current,tech.Definition,Number(cmd.Parameters["toIndex"],"toIndex"));
                     if (!string.IsNullOrEmpty(detail)) feedback.Add(detail);
                 }
-                if (pending) current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct);
+                if (pending) current = await TryRefreshAfterUncertainQueueStepAsync(current, refresh, ct, plan.Research);
                 else if (SimulationOrderToolHandler.PlacementBattleNotice(current,plan,cmd,result) is {} clue) feedback.Add(clue);
                 EmitView(pending ? "post_pending" : "post_reject", cmd, current, pending ? "submitted_unverified" : "rejected");
                 string response=$"{cmd.ActionType} returned {result.OrderResponse}.{flags} {result.Message}{validationDiag} {result.VerificationMessage}";
@@ -328,7 +330,6 @@ public sealed partial class EditableQueueToolHandler
                 EmitView("post_pending", cmd, current, "submitted_unverified");
                 return Finish(false,"PendingOrUnverified",result.VerificationMessage);
             }
-
             EmpireCompleteHumanView? after=null;
             bool bound=false,matched=false;
             int observations=0;
@@ -339,7 +340,7 @@ public sealed partial class EditableQueueToolHandler
             int observedFrame=current.Meta.SandboxFrame;
             var clock=strictReceipt?new QueueObservationClock(current):null;
             EmpireCompleteHumanView? lastReadable=null;
-            bool departmentMove=cmd.ActionType=="move_technology" && current.Technology.QueueSource==ResearchVisibility.Department;
+            bool departmentMove=department && cmd.ActionType=="move_technology";
             List<Slot>? provisional=null;
             string? verifiedNoOpReason=null,siteReceipt=null,completedResearch=null;
             int effectiveMaxObs = Math.Max(1, maxObservations);
@@ -379,7 +380,7 @@ public sealed partial class EditableQueueToolHandler
                     !ConstructionLocations(current,after,plan.City))
                 { issue="The city or construction coordinates disagree. Inspect the queue and map before editing again."; break; }
                 if (!ReadQueue(current, plan.City, plan.Research, out var initial) ||
-                    !ReadQueue(after, plan.City, plan.Research, out var observed))
+                    !ReadQueue(after, plan.City, plan.Research, out var observed, current))
                 { issue = "Queue rows were incomplete or ambiguous."; break; }
                 bound = observedFrame > current.Meta.SandboxFrame;
                 if (provisional != null && !provisional.SequenceEqual(observed))
@@ -441,7 +442,6 @@ public sealed partial class EditableQueueToolHandler
                 EmitView("post_pending", cmd, current, "submitted_unverified");
                 return Finish(false,"PendingOrUnverified",result.VerificationMessage + " Check the latest queue. No further orders sent.");
             }
-
             result.OutcomeKind = OrderOutcomeKind.Applied;
             appliedItems.Add(OrderItemLabel(cmd, after!));
             result.VerificationMessage = !string.IsNullOrEmpty(verifiedNoOpReason)

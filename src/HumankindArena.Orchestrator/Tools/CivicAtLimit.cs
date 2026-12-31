@@ -1,3 +1,4 @@
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator.Tools;
@@ -36,12 +37,52 @@ public sealed partial class SimulationOrderToolHandler
         return FormattableString.Invariant($" | Ideology {key} stayed at the {(delta<0?"lower":"upper")} limit {left.Value}. Selected shift {delta:+0;-0;0}, observed change 0 ({left.Value} -> {right.Value}).");
     }
 
-    private static bool AtSelectedLimit(IdeologicalAxisDto left,IdeologicalAxisDto right,int delta)
+    // The choice supplies the nominal shift. Two player snapshots cannot isolate
+    // that effect from a delayed event or another change on the same axis.
+    private static string CivicAxisNote(EmpireCompleteHumanView before,EmpireCompleteHumanView after,
+        CivicStateDto? original,CivicStateDto active,Dictionary<string,string> parameters,
+        IdeologicalAxisDto? left,IdeologicalAxisDto right)
     {
+        var bands=right.Sections;
+        string count=$"(Sections={bands.Count})";
+        string Limit(int min,int max,bool beyond)=>FormattableString.Invariant(
+            $"(Sections={bands.Count}, {(beyond?"clamped at axis pole":"at axis limit")} `[{min:+0;-0;0}..{max:+0;-0;0}]`)");
+        if(!ActionAvailabilityEvaluator.SupportsBridgeVersion(after,0,6,20)){
+            int min=bands.Min(x=>x.Minimum),max=bands.Max(x=>x.Maximum);
+            return right.Value<=min || right.Value>=max?Limit(min,max,true):count;
+        }
+        if(left==null || !left.IsActive || !right.IsActive || string.IsNullOrWhiteSpace(right.AxisName) ||
+           before.CultureAndCivics.IdeologicalAxes.Count(x=>string.Equals(x?.AxisName,right.AxisName,StringComparison.OrdinalIgnoreCase))!=1 ||
+           after.CultureAndCivics.IdeologicalAxes.Count(x=>string.Equals(x?.AxisName,right.AxisName,StringComparison.OrdinalIgnoreCase))!=1 ||
+           !SameCivicRuler(left,right,out int low,out int high))return count;
+        bool edge=right.Value==low || right.Value==high;
+        string reading=edge?Limit(low,high,false):count;
+        if(original==null || !ValidCivicSelection(original,active,parameters) || left.Value==right.Value)return reading;
+        var selected=original.Choices.Single(c=>c.Name==active.ActiveChoiceName);
+        if(selected.ShiftAxis!=right.AxisName || selected.ShiftDelta is not int delta || delta==0 ||
+           Math.Abs((long)delta)>(long)high-low)return reading;
+        // A closed menu can still identify the shift listed before enactment.
+        // Reserve the clipping label for a shift repeated on the enacted row.
+        bool repeated=active.Choices?.Any(c=>c.ChoiceIndex==selected.ChoiceIndex &&
+            c.ShiftAxis==selected.ShiftAxis && c.ShiftDelta==delta)==true;
+        if(!repeated && active.Choices is {Count:>0})return reading;
+        long target=(long)left.Value+delta;
+        if(repeated && (right.Value==low && target<low || right.Value==high && target>high))
+            reading=Limit(low,high,true);
+        return FormattableString.Invariant($"{reading}, listed shift {delta:+0;-0;0}");
+    }
+
+    private static bool AtSelectedLimit(IdeologicalAxisDto left,IdeologicalAxisDto right,int delta)=>
+        SameCivicRuler(left,right,out int low,out int high) && Math.Abs((long)delta)<=(long)high-low &&
+        (delta<0 && left.Value==low || delta>0 && left.Value==high);
+
+    private static bool SameCivicRuler(IdeologicalAxisDto left,IdeologicalAxisDto right,out int low,out int high)
+    {
+        low=high=0;
         var old=left.Sections;var now=right.Sections;
         if(old is not {Count:>=3} || now==null || old.Count!=now.Count)return false;
         var slots=new HashSet<(string,int)>();
-        int matches=0;
+        int prior=0,later=0;
         for(int i=0;i<old.Count;i++){
             var x=old[i];var y=now[i];
             if(x==null || y==null || x.Minimum>x.Maximum || x.Minimum==int.MinValue || x.Maximum==int.MaxValue ||
@@ -49,10 +90,11 @@ public sealed partial class SimulationOrderToolHandler
                !slots.Add((x.Orientation,x.SectionIndex)) || i>0 && (long)old[i-1].Maximum+1!=x.Minimum ||
                (x.Orientation,x.SectionIndex,x.Minimum,x.Maximum)!=(y.Orientation,y.SectionIndex,y.Minimum,y.Maximum))return false;
             if(x.Minimum<=left.Value && left.Value<=x.Maximum &&
-               x.Orientation==left.OrientationName && x.SectionIndex==left.SectionIndex)matches++;
+               x.Orientation==left.OrientationName && x.SectionIndex==left.SectionIndex)prior++;
+            if(y.Minimum<=right.Value && right.Value<=y.Maximum &&
+               y.Orientation==right.OrientationName && y.SectionIndex==right.SectionIndex)later++;
         }
-        int low=old[0].Minimum, high=old[^1].Maximum;
-        return matches==1 && high>0 && -(long)low==high && Math.Abs((long)delta)<=(long)high-low &&
-            (delta<0 && left.Value==low || delta>0 && left.Value==high);
+        low=old[0].Minimum; high=old[^1].Maximum;
+        return prior==1 && later==1 && high>0 && -(long)low==high;
     }
 }

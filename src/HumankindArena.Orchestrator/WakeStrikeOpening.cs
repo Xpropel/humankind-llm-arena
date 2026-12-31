@@ -36,8 +36,8 @@ public sealed partial class EmpireTurnToolSession
            row.EmpireIndex==_empireIndex && row.Turn==_turn && source.Round==round && source.SubPhaseIndex==phase &&
            committed.TryGetValue(tc.Id,out var text)){
             if(action=="SignTreaty")_recorder.ExpiredPanels.StagePeace(wake,profile,source,batch,row,input,result,text.TrimEnd());
-            else if(action=="CounterAgreement")
-                _recorder.ExpiredPanels.StageMilitaryCounter(wake,_empireIndex,profile,source,batch,row,input,result,text);
+            else if(action is "CounterAgreement" or "IgnoreAgreement")
+                _recorder.ExpiredPanels.StageWakeOffer(wake,_empireIndex,profile,source,batch,row,input,result,text,action);
         }
         if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
            !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
@@ -67,7 +67,7 @@ internal sealed partial class ExpiredPanelReads
     private sealed record Strike(Clock At,int Start,decimal Prior,decimal Later,string Model,DateTimeOffset Recorded,string? LostActor);
     private sealed record LastCall(object Token,Strike? Item=null,bool Closed=false,
         SignedPeace? Peace=null,bool PeaceSeen=false,SignedPeace? OfferedPeace=null,
-        CounterWindow? Window=null,MilitaryCounter? Counter=null,MilitaryCounter? OfferedCounter=null);
+        OfferWindow? Window=null,OfferWindow? IgnoreWindow=null,WakeOffer? Reply=null,WakeOffer? OfferedReply=null);
     private readonly Dictionary<int,LastCall> strikes=[];
 
     internal void StageStrike(object request,LlmEndpointProfile profile,LlmCallAuditRecord source,
@@ -128,7 +128,7 @@ internal sealed partial class ExpiredPanelReads
     {
         lock(strikes)
             if(strikes.TryGetValue(seat,out var slot) && ReferenceEquals(slot.Token,request))
-                strikes[seat]=slot with{Closed=true,Window=null,Counter=slot.Closed?null:slot.Counter};
+                strikes[seat]=slot with{Closed=true,Window=null,IgnoreWindow=null,Reply=slot.Closed?null:slot.Reply};
     }
 
     // A quoted mailbox label is not a host notice. Exempt only an exact replay
@@ -165,15 +165,16 @@ internal sealed partial class ExpiredPanelReads
         int wakePhase=0,int wakeRound=0)
     {
         Strike note;
-        var source=!ordinary && wakePhase>1 && wakeRound>0
-            ? CounterDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
+        bool reply=!ordinary && wakePhase>1 && wakeRound>0;
+        var source=reply ? CounterDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
+        var ignore=reply ? IgnoreDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
         lock(strikes)
         {
             strikes.TryGetValue(seat,out var prior);
             strikes[seat]=new(request,OfferedPeace:ordinary && prior is {Closed:true,Item:null} &&
-                !ReferenceEquals(request,prior.Token) ? prior.Peace : null,Window:source,
-                OfferedCounter:ordinary && prior is {Closed:true,Item:null,PeaceSeen:false} &&
-                    !ReferenceEquals(request,prior.Token) ? prior.Counter : null);
+                !ReferenceEquals(request,prior.Token) ? prior.Peace : null,Window:source,IgnoreWindow:ignore,
+                OfferedReply:ordinary && prior is {Closed:true,Item:null,PeaceSeen:false} &&
+                    !ReferenceEquals(request,prior.Token) ? prior.Reply : null);
             if(!ordinary || prior is not {Closed:true,Item:{} valid} || ReferenceEquals(request,prior.Token))return prompt;
             note=valid;
         }

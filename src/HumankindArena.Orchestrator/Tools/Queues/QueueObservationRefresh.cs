@@ -7,7 +7,7 @@ public sealed partial class EditableQueueToolHandler
     private static async Task<EmpireCompleteHumanView> TryRefreshAfterUncertainQueueStepAsync(
         EmpireCompleteHumanView current,
         Func<EmpireCompleteHumanView, int, Task<EmpireCompleteHumanView?>> refresh,
-        CancellationToken ct)
+        CancellationToken ct, bool research)
     {
         try
         {
@@ -15,7 +15,8 @@ public sealed partial class EditableQueueToolHandler
             if (after != null &&
                 PlayerViewBoundary.SameFrameScope(current, after) &&
                 after.Meta.SandboxFrame > current.Meta.SandboxFrame &&
-                after.UnavailableSections?.Count == 0)
+                after.UnavailableSections?.Count == 0 &&
+                (!research || current.Meta.BridgeVersion == after.Meta.BridgeVersion && ReadQueue(after, 0, true, out _, current)))
             {
                 return after;
             }

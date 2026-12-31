@@ -66,8 +66,95 @@ function anchoredPan(pan,k,ratio,x,y){
 }
 const groundTime=g=>'第 '+g.turn+' 回合地格快照 · 帧 '+g.frame+(Number.isSafeInteger(g.beforePlayerFrame)?
  ' · 早于玩家开局（'+(g.frame===g.beforePlayerFrame?'同帧':'帧 '+g.beforePlayerFrame)+'）':'');
+// Only a first, visible, empty live response can ask once for the result of an existing refresh.
+// The callback never starts a new bridge sample. Later polls retain their normal cadence.
+function firstMapPeek(current,visible,peek,schedule=setTimeout,clock=Date.now){
+ let first=true;
+ function waiting(d){
+  return d?.board?.end===false&&Number.isSafeInteger(d.board.turn)&&d.board.turn>=0&&
+   Number.isSafeInteger(d.board.frame)&&d.board.frame>=0&&d.details===null&&
+   Number.isSafeInteger(d.beat)&&d.beat>0&&Number.isSafeInteger(d.now)&&d.now>=d.beat&&
+   d.summary?.ended===false&&d.mapIssue===false&&
+   (d.source==='live'||(d.source==='last'&&d.now-d.beat>25000));
+ }
+ return ()=>{
+  if(!first)return;
+  first=false;
+  const initial=current();
+  if(!visible()||!waiting(initial))return;
+  const started=clock();
+  schedule(()=>{
+   // A suspended tab can deliver timers long after the next regular poll was due.
+   const elapsed=clock()-started;
+   if(elapsed>=0&&elapsed<1500&&visible()&&current()===initial&&waiting(initial))void peek();
+  },700);
+ };
+}
+function tileNoteChanged(prev,next){
+ return !prev||prev.details?.frame!==next.details?.frame||prev.details?.at!==next.details?.at||
+  prev.details?.battlesKnown!==next.details?.battlesKnown||prev.board?.turn!==next.board?.turn||
+  prev.board?.end!==next.board?.end||prev.ground?.revision!==next.ground?.revision||
+  prev.ground?.status!==next.ground?.status||prev.source!==next.source||prev.received!==next.received;
+}
+// A roster click can select a seat before the first map arrives. Only another
+// explicit click may then move the camera, even if the turn changes in between.
+function seatFocus(data,world,s,selected,locatedTurn){
+ const b=data?.board,d=data?.details;
+ if(!b||!Number.isSafeInteger(s)||s<0||s>=4)return null;
+ const usable=d&&d.turn===b.turn&&d.frame<=b.frame&&world?.cells;
+ const pin=usable&&(d.settlements.find(p=>p.s===s&&p.capital)||
+  d.pieces.find(p=>p.s===s)||d.settlements.find(p=>p.s===s));
+ const t=Number.isSafeInteger(pin?.t)&&pin.t>=0&&pin.t<world.cells.length?pin.t:null;
+ const located=s===selected&&locatedTurn===b.turn;
+ const reset=s===selected&&(t===null||located);
+ const hint=located?'':!usable?'地图待更新，稍后再点定位 · ':t===null?'暂无定位点 · ':'再点本席定位 · ';
+ return {reset,t,hint};
+}
+// A city or battlefield keeps its centre. Reserve small diamonds on its rim for
+// the same-tile armies, retaining one marker per observed seat and tile.
+function stackBadges(markers,sites,boxes,w,h,selected){
+ const main=new Map(),badges=new Map();
+ for(const m of markers){
+  const top=main.get(m.t);
+  if(!top||m.kind==='place'||top.kind==='army'&&m.s===selected)main.set(m.t,m);
+ }
+ for(const site of sites)main.set(site.t,site);
+ const stacked=markers.filter(m=>m.kind==='army'&&main.get(m.t)!==m);
+ if(!stacked.length)return badges;
+ const radius=m=>m.kind==='place'?m.city?8:6:m.kind==='army'?7:13;
+ const centres=[...main.values()];
+ for(const m of stacked.sort((a,b)=>Number(b.s===selected)-Number(a.s===selected)||a.s-b.s)){
+  if(m.x<0||m.y<0||m.x>w||m.y>h)continue;
+  const r=radius(main.get(m.t));
+  for(const [u,v] of [[1,-1],[-1,1],[1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]){
+   const offset=u&&v?(r+3.5)*Math.SQRT1_2:r+5;
+   const x=m.x+u*offset,y=m.y+v*offset;
+   if(x<6||y<6||x>w-6||y>h-6||
+      boxes.some(b=>x+6>b.x&&x-6<b.x+b.w&&y+6>b.y&&y-6<b.y+b.h)||
+      centres.some(q=>q.t!==m.t&&(q.x-x)**2+(q.y-y)**2<(Math.max(radius(q),q.s===selected?14:0)+6)**2))continue;
+   badges.set(m,{s:m.s,t:m.t,x,y});
+   boxes.push({x:x-6,y:y-6,w:12,h:12});
+   break;
+  }
+ }
+ return badges;
+}
+function badgeTile(badges,x,y){
+ for(const p of badges.values())if(Math.abs(p.x-x)+Math.abs(p.y-y)<=4.5)return p.t;
+ return null;
+}
+function paintBadges(ctx,badges,col,selected){
+ if(!badges.size)return;
+ ctx.save();ctx.lineJoin='round';ctx.setLineDash([]);
+ for(const {x,y,s} of badges.values()){
+  ctx.beginPath();ctx.moveTo(x,y-4.5);ctx.lineTo(x+4.5,y);ctx.lineTo(x,y+4.5);ctx.lineTo(x-4.5,y);ctx.closePath();
+  ctx.lineWidth=3;ctx.strokeStyle='#101920';ctx.stroke();ctx.fillStyle=col[s];ctx.fill();
+  ctx.strokeStyle='#fff9df';ctx.lineWidth=s===selected?1.6:.7;ctx.stroke();
+ }
+ ctx.restore();
+}
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime};
+ if(typeof module!=='undefined')module.exports={tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime};
 }else startAtlas();
 
 function startAtlas(){
@@ -102,7 +189,7 @@ const clamp=(x,a,b)=>Math.min(Math.max(x,a),b);
 function xy(i){const r=Math.floor(i/world.w);return [i%world.w+((r&1)^world.stagger)*.5+.5,(world.h-1-r)*h+R]}
 const point=t=>{const [x,y]=xy(t);return [geometry.x+x*geometry.k,geometry.y+y*geometry.k]};
 const pathHex=(c,x,y,k)=>{for(let a=0;a<6;a++){const t=(a-.5)*Math.PI/3;const X=x+Math.cos(t)*R*k,Y=y+Math.sin(t)*R*k;a?c.lineTo(X,Y):c.moveTo(X,Y)}c.closePath()};
-let zones=null,edges=null;
+let zones=null,edges=null,locatedTurn=null,armyBadges=new Map();
 function buildZones(){
  const z={},lines=new Map(),seen=new Set();
  world.cells.forEach(([a,_,__,water,___,b,adj],i)=>{
@@ -244,6 +331,7 @@ function requestDraw(){
  requestAnimationFrame(()=>{drawQueued=false;draw()});
 }
 function draw(){
+ armyBadges.clear();
  if(!data?.board)return;
  const w=map.clientWidth,H=map.clientHeight;if(!w||!H)return;
  const ratio=Math.min(window.devicePixelRatio||1,2);
@@ -277,6 +365,8 @@ function draw(){
   const q={x:px,y:py,s:a.s,kind:'army',units:a.units,count:1,t:a.t};used[key]=q;markers.push(q);
  }
  paintGround(w,H,k,boxes,markers);
+ const sites=d.battles.filter(b=>b.t>=0).map(b=>{const [x,y]=point(b.t);return {t:b.t,x,y}});
+ armyBadges=stackBadges(markers,sites,boxes,w,H,selection);
  const blocked=(xx,yy,bw,bh)=>boxes.some(b=>xx<b.x+b.w+3&&xx+bw+3>b.x&&yy<b.y+b.h+3&&yy+bh+3>b.y);
  ctx.textBaseline='middle';ctx.textAlign='center';
  function tag(m){
@@ -302,7 +392,9 @@ function draw(){
  markers.sort((a,b)=>Number(b.s===selection)-Number(a.s===selection)||Number(!!b.city)-Number(!!a.city)||Number(a.kind==='place')-Number(b.kind==='place'));
  for(const m of markers)tag(m);
 
- for(const {x,y,s,kind,city,settling} of [...markers].reverse()){
+ for(const m of [...markers].reverse()){
+  if(armyBadges.has(m))continue;
+  const {x,y,s,kind,city,settling}=m;
   if(x<0||y<0||x>w||y>H)continue;
   ctx.save();ctx.translate(x,y);ctx.shadowColor='#09161f';ctx.shadowBlur=3;ctx.lineJoin='round';
   if(s===selection){ctx.strokeStyle='#fff9df';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke()}
@@ -314,8 +406,9 @@ function draw(){
   if(city){ctx.fillStyle='#fff9d9';ctx.fillRect(-4,-2,2,5);ctx.fillRect(-1,-4,2,7);ctx.fillRect(2,-2,2,5)}
   ctx.restore();
  }
- for(const a of d.battles){if(a.t<0)continue;const [x,y]=point(a.t);ctx.save();ctx.translate(x,y);
+ for(const {x,y} of sites){ctx.save();ctx.translate(x,y);
    ctx.fillStyle='#9a3024';ctx.strokeStyle='#fff2cf';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#ffede1';ctx.font='bold 19px Segoe UI Symbol';ctx.fillText('⚔',0,0);ctx.restore()}
+ paintBadges(ctx,armyBadges,col,selection);
 }
 function zoom(f,mx=0,my=0){
  txt('legendNote','');
@@ -364,7 +457,9 @@ function inspectTile(e){
  }
  const dx=Math.abs(c0-t%world.w-((Math.floor(t/world.w)&1)^world.stagger)*.5);
  const dy=Math.abs(r0-Math.floor(t/world.w))*h;
- if(t<0||dx>.5||dx+dy*Math.sqrt(3)>1){txt('legendNote','');return}
+ const badge=badgeTile(armyBadges,e.offsetX,e.offsetY);
+ if(badge!==null)t=badge;
+ else if(t<0||dx>.5||dx+dy*Math.sqrt(3)>1){txt('legendNote','');return}
  const cell=world.cells[t],name=world.types[cell[1]],s=data.details?.owners?.[cell[0]],a=data.details?.pieces.filter(p=>p.t===t)||[];
  const title=cell[0]>=0?'领土 '+cell[0]:'',settle=data.details?.settlements.find(q=>q.t===t);
  txt('legendNote',[title,coordinate(t),groundAt(t,name,cell[3]),
@@ -409,9 +504,11 @@ function centerTile(t,zoomLevel){
 }
 function selectSeat(s){
  txt('legendNote','');
- if(selection===s){reset();return}
- selection=s;const a=data.details?.settlements.find(a=>a.s===s&&a.capital)||data.details?.pieces.find(a=>a.s===s)||data.details?.settlements.find(a=>a.s===s);
- if(a&&world)centerTile(a.t,3);
+ const action=seatFocus(data,world,s,selection,locatedTurn);
+ if(!action)return;
+ if(action.reset){reset();return}
+ selection=s;locatedTurn=action.t===null?null:data.board.turn;
+ if(action.t!==null)centerTile(action.t,3);
  render();draw();
 }
 $('roster').onclick=e=>{const b=e.target.closest('button[data-seat]');if(b)selectSeat(+b.dataset.seat)};
@@ -517,17 +614,20 @@ function render(){
  $('roster').replaceChildren(...b.roster.map(row));
  if(prior!=null)$('roster').children[+prior]?.focus({preventScroll:true});
  const e=b.roster[selection],v=d?.empires?.[selection];
- txt('focus',e?id(selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
+ const hint=seatFocus(data,world,selection,selection,locatedTurn)?.hint||'';
+ txt('focus',e?hint+id(selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
   ' · 科研 '+fmt(e.science)+' · 战争 '+fmt(v?.wars)+' · 同盟 '+fmt(v?.allies):
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary);
 }
 let receivedAt=0,reloading=false;
-async function poll(){
+const checkOpening=firstMapPeek(()=>data,()=>document.visibilityState==='visible'&&!document.prerendering,()=>poll(true));
+async function poll(peek=false){
  if(pending||reloading)return;
  pending=true;
  try{
-  const res=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+  const res=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(peek?1200:7000),
+   headers:peek?{'X-Atlas-Peek':'1'}:undefined});
   if(!res.ok)throw Error('state');
   const next=await res.json();
   if(!revision||!next.revision)throw Error('revision');
@@ -540,11 +640,9 @@ async function poll(){
    world=await m.json();
    $('canvasBox').style.aspectRatio=String((world.w+.5)/((world.h-1)*h+2*R));
   }
-  if(!data||data.details?.frame!==next.details?.frame||data.details?.at!==next.details?.at||
-     data.ground?.revision!==next.ground?.revision||data.ground?.status!==next.ground?.status||
-     data.source!==next.source||data.received!==next.received)txt('legendNote','');
+  if(tileNoteChanged(data,next))txt('legendNote','');
   data=next;receivedAt=Date.now();
-  render();draw();
+  render();draw();checkOpening();
  }catch{
   if(data&&world){
    data.summary=null;

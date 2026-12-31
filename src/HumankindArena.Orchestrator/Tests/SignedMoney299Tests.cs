@@ -6,6 +6,26 @@ namespace HumankindArena.Orchestrator;
 
 public static partial class ArchitectureUnitTests
 {
+    // A synthetic function name exercises the actual serializer between the two ownership checks.
+    private sealed class WalletProbe300(Action read)
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string Name { get { read();return "diplomacy"; } }
+    }
+
+    private sealed class WalletListener300 : System.Diagnostics.TraceListener
+    {
+        private readonly Thread caller=Thread.CurrentThread;
+        internal int Warnings;
+        public override void Write(string? message) { }
+        public override void WriteLine(string? message)
+        {
+            if(Thread.CurrentThread!=caller || message?.Contains("signing balance",StringComparison.Ordinal)!=true)return;
+            Warnings++;
+            throw new InvalidOperationException("Synthetic listener failure.");
+        }
+    }
+
     private sealed record WalletCase299(R283Signing Pair,LlmEndpointProfile Profile,LlmCallAuditRecord Call,
         LlmStreamCallResult Batch,ToolCallAuditLine Row,ToolProcessOutcome Result)
     {
@@ -39,7 +59,7 @@ public static partial class ArchitectureUnitTests
             v.Economy.FixedPointScale=1000;v.Economy.MoneyStockRaw=raw;
             v.Economy.MoneyStockExact=raw/1000m;v.Economy.MoneyStock=(float)(raw/1000m);
         }
-        static R283Signing Pair(bool counter)
+        static R283Signing Pair(bool counter,bool cultural=false)
         {
             var x=new R283Signing(counter);
             foreach(var view in new[]{x.Before,x.After}){
@@ -48,25 +68,35 @@ public static partial class ArchitectureUnitTests
                 foreach(var standing in view.Meta.KnownFameStandings)standing.IsAlive=true;
                 var peer=view.Diplomacy.MajorRelations.Single();
                 peer.CurrentLevels.Economical="LuxuryTrade";
-                string level=view==x.Before?"Skirmish":"NonAggression";
-                peer.CurrentLevels.Military=level;
-                peer.ActiveAgreements=$"'{level}, LuxuryTrade, ClosedBorder, ShareCapitalPosition'";
-                peer.NextLevels.Military=peer.MaximumLevels.Military="NonAggression";
+                if(cultural){
+                    string border=view==x.Before?"ClosedBorder":"OpenBorder";
+                    peer.CurrentLevels.Military="NonAggression";
+                    peer.CurrentLevels.Cultural=border;
+                    peer.ActiveAgreements=$"'NonAggression, LuxuryTrade, {border}, ShareCapitalPosition'";
+                    peer.MaximumLevels.Cultural="OpenBorder";
+                    peer.NextLevels.Cultural=view==x.Before?"OpenBorder":null;
+                }else{
+                    string level=view==x.Before?"Skirmish":"NonAggression";
+                    peer.CurrentLevels.Military=level;
+                    peer.ActiveAgreements=$"'{level}, LuxuryTrade, ClosedBorder, ShareCapitalPosition'";
+                    peer.NextLevels.Military=peer.MaximumLevels.Military="NonAggression";
+                }
                 Balance(view,view==x.Before?18347:13402);
             }
-            x.Left.PendingAgreementProposition.Category=x.Left.Conflict.Agreement.Category="Military";
+            x.Left.PendingAgreementProposition.Category=x.Left.Conflict.Agreement.Category=cultural?"Cultural":"Military";
             var button=x.Left.AvailableActions[0];
             button.DestinationAgreements=x.Right.ActiveAgreements;
             button.MoneyCost=counter?4.945f:0;button.MoneyCostExact=counter?4.945m:0;
             button.InfluenceCost=0;button.InfluenceCostExact=0;
             x.Bind();return x;
         }
-        WalletCase299 Fixture(bool counter=true,bool alert=true)
+        WalletCase299 Fixture(bool counter=true,bool alert=true,bool cultural=false)
         {
-            var pair=Pair(counter);var p=Profile();var result=pair.Check();
+            var pair=Pair(counter,cultural);var p=Profile();var result=pair.Check();
             Assert(result.Outcome==OrderOutcomeKind.Applied && result.Feedback==
-                "Confirmed SignAgreement with E2. State Peace -> Peace. Military agreement Skirmish -> NonAggression.",
-                "Synthetic military signing did not reach the existing confirmation.");
+                (cultural?"Confirmed SignAgreement with E2. State Peace -> Peace. Cultural agreement ClosedBorder -> OpenBorder.":
+                    "Confirmed SignAgreement with E2. State Peace -> Peace. Military agreement Skirmish -> NonAggression."),
+                "Synthetic signing did not reach the existing confirmation.");
             pair.Ticket.OutcomeKind=result.Outcome;pair.Ticket.VerificationMessage=result.Feedback;
             var outcome=new ToolProcessOutcome(true,"SUCCESS: "+result.Feedback,[(pair.Cmd,pair.Ticket)],pair.After);
             if(alert)outcome=outcome.AppendTurnAlert("- Synthetic stock 777. "+new string('x',272));
@@ -95,7 +125,8 @@ public static partial class ArchitectureUnitTests
         bool Opening(WalletCase299 f,Action<WalletCase299>? disturb=null,Action<EmpireCompleteHumanView>? change=null,
             bool close=true,bool duplicate=false,bool twin=false,bool delivered=false,bool extra=false,
             int interruption=-1,int seat=1,int cap=570000,int guard=0,int? soft=null,string prefix=start,
-            bool otherProfile=false,bool staleToken=false,bool replaced=false)
+            bool otherProfile=false,bool staleToken=false,bool replaced=false,
+            Action<ExpiredPanelReads,object,List<LlmChatMessage>>? duringWire=null)
         {
             var db=new ExpiredPanelReads();var levels=new SignedLevelHistory();var exits=new RoundExitHistory();
             var pending=new WakeToolReceipts(levels,exits,1,5);object request=new();
@@ -113,7 +144,10 @@ public static partial class ArchitectureUnitTests
             if(close)db.CloseStrike(1,request);
             if(interruption>=0)db.NewRequest(new(),false,start,Chat(start),f.Pair.After,5,interruption,
                 f.Profile,Budget(),1000000,tools,start.Length);
-            var next=Pair(true).After;
+            bool border=signed.Category=="Cultural";
+            string signatureText=border?signature.Replace("Military level Skirmish -> NonAggression","Cultural level ClosedBorder -> OpenBorder"):signature;
+            string priceText=border?notice.Replace("Military counteroffer","Cultural counteroffer"):notice;
+            var next=Pair(true,border).After;
             next.Meta.Turn=6;next.Meta.SandboxFrame=90;next.Meta.SeatObservationSequence=30;next.Meta.CapturedAtUtc=At(90);
             Balance(next,98082);
             change?.Invoke(next);
@@ -122,7 +156,7 @@ public static partial class ArchitectureUnitTests
             if(extra)text+="\n[Other history]\n";
             var keys=receiving.AgreementIds;
             if(change==null && seat==1 && !twin && !delivered)
-                Assert(keys is [id] && text==prefix+signature+(extra?"\n[Other history]\n":""),
+                Assert(keys is [id] && text==prefix+signatureText+(extra?"\n[Other history]\n":""),
                     "The original signing line or id was lost.");
             db.TakeSignedMoney(seat,receiving);
             var p=otherProfile?Profile():f.Profile;object opening=new();
@@ -130,15 +164,74 @@ public static partial class ArchitectureUnitTests
             db.NewRequest(opening,true,text,chat,next,next.Meta.Turn,seat,p,Budget(cap),1000000,tools,prefix.Length);
             var report=new PromptSectionReport{TotalChars=prefix.Length,GuardLevel=guard,SoftBudgetCharsOverride=soft};
             string original=text;
+            string? untouched=original;
+            int reads=0;
+            object[] offered=tools;
+            if(duringWire!=null)offered=[new{type="function",function=new WalletProbe300(()=>{
+                reads++;
+                duringWire(db,opening,chat);
+                untouched=chat[1].Content;
+            })}];
             bool Add(object owner)=>db.AddSignedMoney(receiving,owner,next,seat,next.Meta.Turn,p,Budget(cap),1000000,
-                tools,chat,ref text,prefix.Length,prefix,report);
+                offered,chat,ref text,prefix.Length,prefix,report);
             bool shown=Add(staleToken?new object():opening);
-            Assert(!Add(opening) && text==(shown?prefix+notice+signature:original) && chat[1].Content==text &&
+            Assert(!Add(opening) && text==(shown?prefix+priceText+signatureText:original) && chat[1].Content==(shown?text:untouched) &&
                 (keys??[]).SequenceEqual(receiving.AgreementIds??[]) && report.TotalChars==prefix.Length,
                 "Balance replaced the signing suffix, changed credit or survived the first opportunity.");
+            Assert(reads==(duringWire==null?0:1),"The serializer did not reach the intended handoff exactly once.");
             return shown;
         }
         void Block(Action<WalletCase299> disturb)=>Assert(!Opening(Fixture(),disturb),"Unbound signing balance.");
+        run("R300 border agreement. Report a counter price only alongside its own signature",()=>{
+            foreach(bool alert in new[]{true,false}){
+                var f=Fixture(alert:alert,cultural:true);
+                var proof=f.Row.Delivery;
+                Assert(Opening(f) && f.Row.Delivery==proof && proof!.HasFullBody(f.Outcome.Feedback),
+                    "Missing or changed payment evidence for the cultural counteroffer.");
+            }
+            Assert(!Opening(Fixture(counter:false,cultural:true)),
+                "An unsigned quote became a payment observation.");
+        });
+        run("R300 border agreement. Keep the signing receipt when a price reminder is unsafe",()=>{
+            WalletCase299 Border()=>Fixture(cultural:true);
+            Assert(!Opening(Border(),change:v=>v.Diplomacy.MajorRelations.Single().CurrentLevels.Cultural="ClosedBorder") &&
+                !Opening(Border(),change:v=>v.Diplomacy.MajorRelations.Single().CurrentLevels.Cultural=null) &&
+                !Opening(Border(),disturb:f=>f.Pair.Left.Conflict.Agreement.Category="Military") &&
+                !Opening(Border(),disturb:f=>f.Pair.Left.AvailableActions[0].MoneyCostExact=4.946m) &&
+                !Opening(Border(),disturb:f=>Balance(f.Pair.After,13403)) &&
+                !Opening(Border(),disturb:f=>f.Pair.Left.PendingAgreementProposition.SignerEmpireIndex=2) &&
+                !Opening(Border(),interruption:1) && !Opening(Border(),extra:true) &&
+                !Opening(Border(),soft:start.Length+notice.Length+signature.Length-1),
+                "Unbound cultural balance or tier survived a conflicting reading.");
+        });
+        run("R300 border agreement. A matching price and another embassy's upgrade cannot supply a signing",()=>{
+            var f=Fixture(alert:false,cultural:true);
+            var real=f.Pair;
+            var other=Pair(true,true);
+            foreach(var view in new[]{real.Before,real.After}){
+                view.Meta.KnownFameStandings.Add(new(){EmpireIndex=3,IsAlive=true});
+                var row=view==real.Before?other.Left:other.Right;
+                row.OtherEmpireIndex=row.Conflict.PartnerEmpireIndex=3;
+                view.Diplomacy.MajorRelations.Add(row);
+            }
+            // The selected proposal is still pending despite the matching fall in the common treasury.
+            real.After.Diplomacy.MajorRelations[0]=Pair(true,true).Left;
+            f.Record();
+            Assert(real.Check().Outcome==OrderOutcomeKind.PendingOrUnverified &&
+                SignedLevelReceipt.Capture(id,1,5,real.Before,f.Outcome)==null,
+                "Another embassy supplied a missing readback or the signed text supplied its own proof.");
+            var levels=new SignedLevelHistory();var exits=new RoundExitHistory();
+            var sent=new WakeToolReceipts(levels,exits,1,5);
+            sent.Observe("diplomacy",id,real.Before,f.Outcome,true,f.Row.ToolCallId,f.Call.CallSequence);
+            sent.KeepUndelivered(true);
+            var later=Pair(true,true).After;
+            later.Meta.Turn=6;later.Meta.SandboxFrame=90;later.Meta.SeatObservationSequence=30;later.Meta.CapturedAtUtc=At(90);
+            var opening=new WakeToolReceipts(levels,exits,1,6);
+            Assert(sent.OnlyWakeSignature==null && opening.Append(start,later,true)==start && opening.AgreementIds==null,
+                "Later border access was credited to an unconfirmed order.");
+            Assert(!Opening(Fixture(cultural:true),prefix:start+"\n[PaSt OwN BaLaNcE T5 E1] Synthetic quote with E3."),
+                "A quoted balance marker displaced the authentic signing suffix.");
+        });
         run("R299 signer money. Sole counter signature with or without a framed notice keeps the exact receipt",()=>{
             foreach(bool alert in new[]{false,true}){
                 var f=Fixture(alert:alert);var proof=f.Row.Delivery;
@@ -213,6 +306,55 @@ public static partial class ArchitectureUnitTests
                 !Opening(Fixture(),prefix:start+notice) && !Opening(Fixture(),prefix:start+id) &&
                 !Opening(Fixture(),prefix:start+"\n[Earlier queue result T5]"),
                 "An optional balance displaced a message or escaped budget checks.");
+        });
+        run("R300 signer money. A concurrent request or closure vetoes only its own opening",()=>{
+            bool Offer(int seat,bool close=false,bool reuse=false)
+            {
+                var f=Fixture();
+                var next=Pair(true).After;
+                next.Meta.Turn=6;
+                next.Meta.EmpireIndex=seat;
+                bool completed=false;
+                bool shown=Opening(f,duringWire:(db,token,chat)=>{
+                    var update=Task.Run(()=>{
+                        if(close)db.CloseStrike(seat,token);
+                        else db.NewRequest(reuse?token:new object(),false,start,Chat(start),next,6,seat,
+                            f.Profile,Budget(),1000000,tools,start.Length);
+                    });
+                    completed=update.Wait(TimeSpan.FromSeconds(5));
+                });
+                Assert(completed,"The request lock blocked another request during serialization.");
+                return shown;
+            }
+            Assert(Offer(2) && !Offer(1) && !Offer(1,close:true) && !Offer(1,reuse:true),
+                "An unrelated seat suppressed the balance or a superseded opening was modified.");
+        });
+        run("R300 signer money. Never overwrite changed messages or an identical replacement",()=>{
+            void Stop(Action<List<LlmChatMessage>> change)=>
+                Assert(!Opening(Fixture(),duringWire:(_,_,chat)=>change(chat)),"A changed chat acquired a stale balance.");
+            Stop(chat=>chat[1].Content+="\nLater notice");
+            Stop(chat=>chat[0].Content="Another system prompt");
+            Stop(chat=>chat[1]=new(){Role="user",Content=chat[1].Content});
+            Stop(chat=>chat[0]=new(){Role="system",Content=chat[0].Content});
+            Stop(chat=>chat[1].Role="tool");
+            Stop(chat=>chat[1].ToolCallId="other");
+            Stop(chat=>chat.Add(new(){Role="user",Content="Another message"}));
+        });
+        run("R300 signer money. A failed diagnostic leaves the original signature and id intact",()=>{
+            var capture=Fixture();var opening=Fixture();
+            using var listener=new WalletListener300();
+            System.Diagnostics.Trace.Listeners.Add(listener);
+            try{
+                Assert(!Opening(capture,f=>f.Row.Observation=f.Row.Observation! with{Input=default}),
+                    "An unreadable input supplied a balance.");
+                Assert(!Opening(opening,duringWire:(_,_,_)=>throw new InvalidOperationException("Synthetic wire failure.")),
+                    "A failed measurement supplied a balance.");
+            }finally{
+                System.Diagnostics.Trace.Listeners.Remove(listener);
+            }
+#if TRACE
+            Assert(listener.Warnings==2,"Both fixed-stage warnings must tolerate a throwing listener.");
+#endif
         });
     }
 }

@@ -43,8 +43,8 @@ public static partial class LiveMapDatabase
                 row.IsSharedParticipation!=false || row.IsArtificialWonder!=false || !row.AllowsBoroughExtension.HasValue ||
                 row.ProviderEmpireIndex!=-1 && row.ProviderEmpireIndex!=m.EmpireIndex ||
                 row.DefinitionName.Any(char.IsControl))continue;
-            string label=string.IsNullOrWhiteSpace(row.LocalizedName) || row.LocalizedName.Any(char.IsControl)
-                ? row.DefinitionName : $"{row.LocalizedName} (`{row.DefinitionName}`)";
+            string label=CatalogQuote.SystemTitle(row.LocalizedName,row.DefinitionName) is string title
+                ? $"{title} (`{row.DefinitionName}`)" : row.DefinitionName;
             options.Add(label);
         }
         return options.Count==0 ? source : source+"\nListed district entries, sites unverified · "+string.Join(", ",options)+

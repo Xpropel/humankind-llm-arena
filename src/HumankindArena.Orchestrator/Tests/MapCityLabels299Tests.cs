@@ -116,6 +116,136 @@ public static partial class ArchitectureUnitTests
             Assert(Expand(actual, 0) == Show(s, high: false), "A fallback preview changed.");
         }
 
+        // The in-memory handler must not fetch a translation, issue a game order or rewrite player names.
+        static ToolProcessOutcome ReadLocal(EmpireCompleteHumanView view, Dictionary<string, string> args)
+        {
+            var requests = new ScriptedObservations();
+            using var http = new HttpClient(requests) { BaseAddress = new Uri("http://offline.invalid") };
+            using var bridge = new BridgeApiClient(http);
+            var ctx = new ToolSessionContext(view.Meta.Turn, view.Meta.EmpireIndex, new(), bridge, null!, null!);
+            var result = new InspectionAndMetaToolHandler().ExecuteAsync(ctx, new() { Name = "map_city", Id = "local" },
+                TurnToolCatalog.AllSpecs["map_city"], args, view, default).GetAwaiter().GetResult();
+            Assert(requests.Requests.Count == 0 && result.AuditedActions.Count == 0 && ReferenceEquals(view, result.UpdatedView),
+                "A local label lookup acquired a new view or issued an order.");
+            return result;
+        }
+
+        const string foreignTitle = "\u6837\u4f8b\u5b57\u6bb5-R300";
+        run("R300 map_city keeps a literal player name but uses the exact district key on a menu miss", () =>
+        {
+            var v = Make(2).View;
+            var city = v.Settlements.Single();
+            city.Name = foreignTitle + " | *";
+            city.IsAbleToProduce = true;
+            var offer = city.AvailableConstructions.Single();
+            offer.DefinitionName = "Extension_TestLabel300";
+            offer.LocalizedName = foreignTitle;
+            string quoted = MapIdentity.Name(city.Name);
+            var footprint = ReadLocal(v, new() { ["cityId"] = quoted });
+            Assert(footprint.Succeeded && footprint.Feedback.Contains(quoted) && quoted.Contains(foreignTitle),
+                "A player name lost its exact literal or stopped selecting the city.");
+            var args = new Dictionary<string, string> { ["cityId"] = "791", ["previewItem"] = "MissingLabel300" };
+            var result = ReadLocal(v, args);
+            Assert(!result.Succeeded && result.ErrorCode == "PlacementUnverified" && result.Feedback.Contains("NoCatalogMatch") &&
+                result.Feedback.Contains(offer.DefinitionName) && !result.Feedback.Contains(foreignTitle) &&
+                offer.LocalizedName == foreignTitle && CityPlacement.ResolveDefinition(city, foreignTitle, out _) == offer,
+                "The menu exposed a localized title, changed an alias or lost the exact key.");
+            offer.LocalizedName = "Test Quarter";
+            Assert(ReadLocal(v, args).Feedback.Contains("Test Quarter (`Extension_TestLabel300`)"),
+                "An English catalog title changed.");
+            offer.IsAvailable = false;
+            Assert(!LiveMapDatabase.DistrictMenu(v, city).Contains(offer.DefinitionName), "A hidden option was added.");
+        });
+
+        run("R300 map_city preserves deposit keys, positions and prices on both deposit paths", () =>
+        {
+            var v = Make(3).View;
+            var city = v.Settlements.Single();
+            var option = new DepositDevelopmentOptionDto
+            {
+                DepositIndex = 3, TileIndex = v.Meta.WorldWidth + 1, Column = 1, Row = 1, TerritoryIndex = 3,
+                ResourceName = "MapOre300", NormalizedResourceId = "TestOre300", LocalizedResourceName = foreignTitle,
+                ExtractorDefinitionName = "Extension_TestMine300", ExtractorLocalizedName = foreignTitle,
+                ExtractionUnlocked = true, IsStrategic = true, AlreadyExtracted = false, MoneyTotalExact = 17.625m,
+                MoneyTotalCost = 17.625f, CanAffordMoney = false, FailureFlags = "MissingTechnology"
+            };
+            city.DepositDevelopmentOptions = [option];
+            string Deposit()
+            {
+                var result = ReadLocal(v, new() { ["cityId"] = "791" });
+                Assert(result.Succeeded, "A local deposit preview failed.");
+                return result.Feedback.Split('\n').Single(l => l.StartsWith("- (1,1) ") && l.Contains("MapOre300"));
+            }
+            string open = Deposit();
+            Assert(open.Contains("TestOre300") && open.Contains("`Extension_TestMine300`") &&
+                open.Contains("total=17.625") && open.Contains("afford=no") && open.Contains("MissingTechnology") &&
+                !open.Contains(foreignTitle), "A localized deposit changed the visible quote or leaked a system title.");
+            option.LocalizedResourceName = "Test Ore";
+            option.ExtractorLocalizedName = "Test Mine";
+            Assert(Deposit().Contains("Test Ore [TestOre300, MapOre300, Strategic] · Test Mine (`Extension_TestMine300`)"),
+                "The existing English extractor and resource labels changed.");
+            option.LocalizedResourceName = foreignTitle;
+            option.AlreadyExtracted = true;
+            city.Districts.Add(new() { DistrictGuid = 42, DistrictType = "Extension", Column = 1, Row = 1,
+                TileIndex = option.TileIndex, DefinitionName = option.ExtractorDefinitionName, LocalizedName = foreignTitle });
+            var built = Deposit();
+            Assert(built.Contains("Already extracted") && built.Contains("TestOre300") && built.Contains("`Extension_TestMine300`") &&
+                !built.Contains(foreignTitle) && !built.Contains("Test Mine") && !built.Contains("total="),
+                "The built extractor inherited a menu title, purchase quote or untranslated name.");
+            var district = city.Districts.Single();
+            district.LocalizedName = "";
+            Assert(Deposit().Contains("Test Mine (`Extension_TestMine300`)"), "A matching extractor lost its English title.");
+            district.DefinitionName = "Extension_TestUpgrade300";
+            district.ExtractResource = true;
+            string upgraded = Deposit();
+            Assert(upgraded.Contains("`Extension_TestUpgrade300`") && !upgraded.Contains("Test Mine"),
+                "A different built extractor inherited the menu item's name.");
+            city.Districts.Clear();
+            option.ResourceName = option.NormalizedResourceId = option.ExtractorDefinitionName = "";
+            option.ExtractorLocalizedName = foreignTitle;
+            var unknown = ReadLocal(v, new() { ["cityId"] = "791" }).Feedback;
+            Assert(unknown.Contains("UnknownResource") && unknown.Contains("· Extractor · Already extracted") &&
+                !unknown.Contains(foreignTitle), "A missing resource or extractor key gained a guessed title.");
+        });
+
+        run("R300 map_city prerequisites translate only an already matched resource", () =>
+        {
+            var v = new EmpireCompleteHumanView();
+            var ledger = v.Economy.Resources;
+            ledger.Add(new() { Name = "TestOre300", MapResourceName = "MapOre300", LocalizedName = foreignTitle,
+                IsDiscovered = true, HasAppeared = true, HaveGodAccess = false, TotalAccessCount = 0 });
+            var offer = new AvailableConstructionDto { RequiredResources = [new() { ResourceName = "MapOre300",
+                ResourceDefinitionName = "TestOre300", MinimalLevelAccess = 2, OptimalLevelAccess = 5 }] };
+            var row = ledger.Single();
+            string Preview() => CatalogQuote.Preview(v, offer);
+            string compact = CatalogQuote.Access(v, offer);
+            string full = Preview();
+            Assert(!full.Contains(foreignTitle) && full.Contains("TestOre300") && full.Contains("access 0, min 2, optimal 5") &&
+                !compact.Contains(foreignTitle) && compact.Contains("TestOre300 0/2/5"), "A prerequisite lost its amount or key.");
+            row.LocalizedName = "Visible Ore";
+            Assert(Preview().Contains("Visible Ore (TestOre300)") && CatalogQuote.Access(v, offer).Contains("Visible Ore 0/2/5"),
+                "English resource labels changed.");
+            row.LocalizedName = foreignTitle;
+            row.HasAppeared = false;
+            Assert(CatalogQuote.Access(v, offer, true) == "", "An undisclosed prerequisite became visible.");
+            row.HasAppeared = true;
+            ledger.Add(new() { Name = "OtherOre300", MapResourceName = "MapOre300", IsDiscovered = true, HasAppeared = true });
+            Assert(CatalogQuote.Access(v, offer) == "", "A duplicate map key received a resource title.");
+        });
+
+        run("R300 map_city page help requires a preview and keeps the plain footprint callable", () =>
+        {
+            var spec = TurnToolCatalog.AllSpecs["map_city"];
+            var schema = System.Text.Json.JsonSerializer.SerializeToNode(spec.OpenAiDefinition)!;
+            var page = schema["function"]!["parameters"]!["properties"]!["page"]!;
+            var v = Make(2).View;
+            Assert(page["description"]!.GetValue<string>() == "1-based for previewItem. Same filters." &&
+                page["type"]!.GetValue<string>() == "integer" && spec.RequiredParameters.SequenceEqual(new[] { "cityId" }) &&
+                ReadLocal(v, new() { ["cityId"] = "791" }).Succeeded &&
+                ReadLocal(v, new() { ["cityId"] = "791", ["page"] = "1" }).ErrorCode == "InvalidPage",
+                "The published page contract no longer matches the dispatcher.");
+        });
+
         const string battle = "ConstructionInsideBattle";
         const string caution = " Sites and prices do not authorize queuing or direct buyout. Recheck this item when the battle flag clears.";
         static (EmpireCompleteHumanView View, CityPlacement Live) Priced(string flags, string full, bool available = false) =>

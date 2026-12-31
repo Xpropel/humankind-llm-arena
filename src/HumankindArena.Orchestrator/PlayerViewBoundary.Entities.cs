@@ -162,6 +162,7 @@ internal static partial class PlayerViewBoundary
             }
         }
         bool requiresCenter = Version.TryParse(view.Meta.BridgeVersion, out var version) && version >= new Version(0, 6, 14);
+        bool bindsStage = version != null && version >= new Version(0, 6, 20);
         foreach (var territory in view.Map.ExploredTerritories)
         {
             if (SupportsLiveOrders(view.Meta.BridgeVersion))
@@ -176,6 +177,11 @@ internal static partial class PlayerViewBoundary
             bool owned = territory.OwnerEmpireIndex == viewer;
             if (!owned)
             {
+                // A known border or visible administrative district alone cannot disclose
+                // a foreign settlement's stage. An unnamed settlement can still be in sight.
+                if (bindsStage && !string.IsNullOrEmpty(territory.SettlementStatus) &&
+                    (territory.Claimed != true || !(territory.OwnerEmpireIndex >= 0) ||
+                     territory.SettlementGuid == 0 || territory.SettlementCenterTileIndex < 0)) return false;
                 if (territory.AdminCenterTileIndex >= 0 && !visible.Contains(territory.AdminCenterTileIndex)) return false;
                 if ((territory.SettlementCenterTileIndex >= 0 || (requiresCenter &&
                     (territory.SettlementGuid != 0 || !string.IsNullOrEmpty(territory.SettlementName)))) &&

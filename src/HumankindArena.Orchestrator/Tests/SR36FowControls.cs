@@ -8,8 +8,138 @@ namespace HumankindArena.Orchestrator;
 
 public static partial class SR33CounterfactualFowTests
 {
+    private static void RegisterSettlementStatusControls(Action<string,Action> run)
+    {
+        const string pending = "BeingSettled";
+        static void Accept(EmpireCompleteHumanView view) =>
+            PlayerViewBoundary.Check(view, view.Meta.EmpireIndex, GameId, TurnNumber);
+        static void Reject(EmpireCompleteHumanView view)
+        {
+            try { Accept(view); }
+            catch (InvalidDataException ex) when (ex.Message == "Player visibility check failed. Discarded.") { return; }
+            throw new InvalidOperationException("An unbound foreign settlement stage passed the player boundary.");
+        }
+
+        run("R300 foreign stage needs a visible center even on a known border", () =>
+        {
+            foreach (var (me, peer, left, right) in SeatRotations)
+            {
+                var view = BuildCleanView(me, peer, left, right, false);
+                var border = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 3);
+                border.OwnerEmpireIndex = peer;
+                border.SettlementName = "";
+                border.SettlementStatus = "";
+                Accept(view);
+                foreach (string status in new[] { pending, "Camp", "Evolving", "City", "Relocating" })
+                {
+                    border.SettlementStatus = status;
+                    Reject(view);
+                }
+                border.SettlementStatus = "";
+                Accept(view);
+                var tile = view.Map.ExploredHexTiles.Single(t => t.TileIndex == FoggedForeignTile);
+                string hex = LiveMapDatabase.ExecuteMapHex(view, tile.Column, tile.Row, null, null, 0);
+                Assert(hex.Contains($"Owner=E{peer}(Unknown") &&
+                    !LiveMapDatabase.ExecuteMapAtlas(view, "unclaimed", null).Contains("Terr#3") &&
+                    TurnPromptAssembler.BuildCompactSpatialIndexForPrompt(view, null, 4).Contains("PreClaimed/Settling=`0`"),
+                    "A known border was lost or counted as a pending site.");
+            }
+        });
+        run("R300 unidentified, neutral and known minor borders cannot carry a stage alone", () =>
+        {
+            var view = BuildCleanView(0, 1, 2, 3, false);
+            var border = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 3);
+            view.Diplomacy.KnownMinorFactions.Add(new() { MinorEmpireIndex = 6 });
+            foreach (int? owner in new int?[] { null, -1, 6 })
+            {
+                border.OwnerEmpireIndex = owner;
+                border.Claimed = owner != -1;
+                border.SettlementStatus = "";
+                Accept(view);
+                border.SettlementStatus = pending;
+                Reject(view);
+            }
+        });
+        run("R300 an administrative marker or live tile cannot replace the settlement identity", () =>
+        {
+            var view = BuildCleanView(0, 1, 2, 3, false);
+            var area = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 2);
+            area.SettlementName = "";
+            area.SettlementGuid = 0;
+            area.SettlementCenterTileIndex = -1;
+            area.SettlementStatus = "";
+            Accept(view);
+            area.SettlementStatus = pending;
+            Reject(view);
+            area.SettlementCenterTileIndex = KnownPeerCityTile;
+            Reject(view);
+            area.SettlementGuid = KnownPeerCityGuid;
+            area.Claimed = null;
+            Reject(view);
+            area.Claimed = true;
+            Accept(view);
+            area.SettlementCenterTileIndex = FoggedForeignTile;
+            Reject(view);
+            view.Map.ExploredHexTiles.Single(h => h.TileIndex == FoggedForeignTile).VisibilityState = "Detected";
+            Reject(view);
+        });
+        run("R300 a visible unnamed site keeps its stage in the hex, atlas and prompt counts", () =>
+        {
+            var view = BuildCleanView(0, 1, 2, 3, false);
+            var area = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 2);
+            area.SettlementName = "";
+            area.IsOwnedByCity = false;
+            area.AdminCenterTileIndex = -1;
+            area.SettlementStatus = pending;
+            var tile = view.Map.ExploredHexTiles.Single(t => t.TileIndex == KnownPeerCityTile);
+            tile.DistrictName = "Extension_Camp_CampCenter";
+            Accept(view);
+            Assert(LiveMapDatabase.ExecuteMapHex(view, tile.Column, tile.Row, null, null, 0).Contains("Owner=E1(BeingSettled") &&
+                LiveMapDatabase.ExecuteMapAtlas(view, "unclaimed", null).Contains("PreClaimed_SettlingOutpost") &&
+                LiveMapDatabase.BuildCompactPromptSpatialIndex(view).Contains("PreClaimed/Settling=`1`") &&
+                TurnPromptAssembler.BuildCompactSpatialIndexForPrompt(view, null, 4).Contains("PreClaimed/Settling=`1`"),
+                "An unnamed site with a visible center disappeared.");
+        });
+        run("R300 foreign attachments may refer to a center in another territory", () =>
+        {
+            var view = BuildCleanView(0, 1, 2, 3, false);
+            var border = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 3);
+            border.OwnerEmpireIndex = 1;
+            border.SettlementStatus = "City";
+            border.SettlementGuid = KnownPeerCityGuid;
+            border.SettlementCenterTileIndex = KnownPeerCityTile;
+            border.IsOwnedByCity = true;
+            Accept(view);
+            border.SettlementCenterTileIndex = -1;
+            Reject(view);
+        });
+        run("R300 the stage rule preserves own territory and earlier map contracts", () =>
+        {
+            var view = BuildCleanView(0, 1, 2, 3, false);
+            var border = view.Map.ExploredTerritories.Single(t => t.TerritoryIndex == 3);
+            border.OwnerEmpireIndex = 0;
+            border.SettlementStatus = "City";
+            border.SettlementGuid = OwnCityGuid;
+            border.SettlementCenterTileIndex = OwnTile;
+            Accept(view);
+            view.Meta.BridgeVersion = "0.6.19";
+            border.OwnerEmpireIndex = 1;
+            border.SettlementGuid = 0;
+            border.SettlementStatus = "";
+            border.SettlementCenterTileIndex = -1;
+            Accept(view);
+            border.SettlementGuid = KnownPeerCityGuid;
+            Reject(view);
+            border.SettlementCenterTileIndex = KnownPeerCityTile;
+            border.SettlementStatus = "City";
+            border.Claimed = null;
+            Accept(view);
+        });
+    }
+
     private static void RegisterSourceControls(Action<string, Action> run)
     {
+        RegisterSettlementStatusControls(run);
         run("SR36 R15 directed embassy must be the viewer's own known slot", () =>
         {
             foreach (var (me, peer, left, right) in SeatRotations)

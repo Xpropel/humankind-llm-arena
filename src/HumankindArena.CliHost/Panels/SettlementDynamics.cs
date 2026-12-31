@@ -396,9 +396,7 @@ public static partial class EnginePanelInspector
             : (raw is >= 0f && float.IsFinite(raw.Value) ? raw.Value.ToString("R", CultureInfo.InvariantCulture) : string.Empty);
 
         string xy = d.Row >= 0 && d.Column >= 0 ? $"({d.Column},{d.Row})" : $"tile#{d.TileIndex}";
-        string resTitle = !string.IsNullOrWhiteSpace(d.LocalizedResourceName)
-            ? d.LocalizedResourceName.Trim()
-            : (!string.IsNullOrWhiteSpace(d.ResourceName) ? d.ResourceName.Trim() : "UnknownResource");
+        string resTitle = CatalogQuote.DepositTitle(d);
         var resMeta = new List<string>(3);
         if (!string.IsNullOrWhiteSpace(d.NormalizedResourceId) &&
             !string.Equals(d.NormalizedResourceId, resTitle, StringComparison.OrdinalIgnoreCase))
@@ -411,7 +409,7 @@ public static partial class EnginePanelInspector
         string resLabel = resMeta.Count > 0 ? $"{resTitle} [{string.Join(", ", resMeta)}]" : resTitle;
 
         string extDef = d.ExtractorDefinitionName?.Trim() ?? string.Empty;
-        string extLoc = d.ExtractorLocalizedName?.Trim() ?? string.Empty;
+        string extLoc = CatalogQuote.SystemTitle(d.ExtractorLocalizedName, extDef)?.Trim() ?? string.Empty;
         string extLabel = !string.IsNullOrEmpty(extLoc) && !string.Equals(extLoc, extDef, StringComparison.OrdinalIgnoreCase) && extDef.Length > 0
             ? $"{extLoc} (`{extDef}`)"
             : (extDef.Length > 0 ? $"`{extDef}`" : (extLoc.Length > 0 ? extLoc : "ExtractorUnknown"));

@@ -791,7 +791,7 @@ public static partial class MandatoryDecisionService
             string details=os.Receiver.HasValue?string.Join(", ",new[]{
                 string.IsNullOrWhiteSpace(os.ItemName)?"":"Item="+os.ItemName,
                 string.IsNullOrWhiteSpace(os.CivicChoiceName)?"":"Choice="+os.CivicChoiceName,
-                string.IsNullOrWhiteSpace(os.EffectsDefinition)?"":"Effects="+os.EffectsDefinition
+                string.IsNullOrWhiteSpace(os.EffectsDefinition)?"":"Effects="+os.EffectsDefinition+PlayerEventReadings.OsmosisPreviewHint(view, os)
             }.Where(x=>x.Length!=0)):os.Details;
             var options=new List<string>(2);
             bool acceptAllowed=live ? PlayerEventReadings.CanOsmosis(view,os,true) : PlayerEventReadings.Button(os,true)==true;
