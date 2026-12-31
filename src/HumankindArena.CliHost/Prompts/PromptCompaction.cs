@@ -40,7 +40,7 @@ public static partial class TurnPromptAssembler
             sb.Append($", `{projects.Count}` Projects/Ceremonies");
         if (shared.Count > 0)
             sb.Append($", `{shared.Count}` Shared Wonder/Holy Site Participation(s)");
-        sb.Append($" available — full catalog & descriptions: `view_panel(tab=\"cities\", targetId=\"{city.SettlementGuid}\")`; placement `(x,y)` yields: `map_city(cityId=\"{city.SettlementGuid}\", previewItem=...)`):");
+        sb.Append($" available — catalog `view_panel(tab=\"cities\",targetId=\"{city.SettlementGuid}\")`, site yields `map_city(cityId=\"{city.SettlementGuid}\",previewItem,compact=true)`):");
         sb.AppendLine();
 
         string CompactItem(AvailableConstructionDto c)

@@ -8,6 +8,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunMapCityComponents296Tests(Action<string, Action> run)
     {
+        RunMapCityLabels299Tests(run);
         const string key = "- E#tile 1/0[raw terrain] = existing exploitation district yes/no. " +
             "Link D/N = synergy on district/neighbour with live sight. " +
             "Terrain estimates use explored tiles and provider masks before city/empire modifiers.";

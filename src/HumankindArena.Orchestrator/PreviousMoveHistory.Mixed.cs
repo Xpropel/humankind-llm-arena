@@ -19,6 +19,11 @@ public sealed partial class EmpireTurnToolSession
                 ReferenceEquals(initial,current) && _config.ContextBudget?.EqualBudgetResearchMode==true,
                 _empireIndex,_turn,current,profile,budget,_config.ContextBudget?.ContextWindowTokens,
                 menu.OpenAiTools,messages,ref prompt,offset,assembled,report);
+        if(ordinary && round==1 && peace==null && _strikeRound is {} token && !_replyOnly && _closing==null &&
+            _interruption==null && !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
+            ReferenceEquals(initial,current) && _config.ContextBudget?.EqualBudgetResearchMode==true)
+            _recorder.ExpiredPanels.AppendMilitaryCounter(token,current,_empireIndex,_turn,profile,budget,
+                _config.ContextBudget?.ContextWindowTokens,menu.OpenAiTools,messages,ref prompt,offset,assembled,report);
         return peace;
     }
 }

@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunArmyOrderBrief297Tests(Action<string, Action> run)
     {
+        RunPastCampRoute299Tests(run);
         const string lead = "- **[LIVE SIMULTANEOUS-TURN ACTIVE BATTLE ALERT]**: 97\n  - Telemetry: Synthetic";
         const string tail = "- **Updated this turn** Money=400";
         const string warning = "WARNING [PendingOrUnverified] ";

@@ -10,8 +10,13 @@ public sealed partial class SimulationOrderToolHandler
 {
     // Only for the two first-line summaries. Keep the original tool slot, receipt and order verdict.
     internal static string? ArmyOrderBrief(LlmToolCall call, EmpireCompleteHumanView? input,
-        ToolProcessOutcome result, ToolSessionContext ctx, int round)
+        ToolProcessOutcome result, ToolSessionContext ctx, int round) =>
+        ArmyOrderSummaries(call, input, result, ctx, round, null, out _);
+
+    internal static string? ArmyOrderSummaries(LlmToolCall call, EmpireCompleteHumanView? input,
+        ToolProcessOutcome result, ToolSessionContext ctx, int round, string? delivered, out string? routeHistory)
     {
+        routeHistory = null;
         if (call.Name is not ("found_outpost" or "army_transfer") || string.IsNullOrWhiteSpace(call.Id) ||
             round < 1 || round != ctx.CurrentRoundIndex || ctx.ReplyOnlyGuidance || ctx.AfterReady ||
             ctx.InputClosed || ctx.LastRefreshFailed || !ctx.NeedsFreshViewBeforeNextMutation ||
@@ -75,6 +80,20 @@ public sealed partial class SimulationOrderToolHandler
             // Require the exact receipt for this selection, including all independent battle notices.
             // Only the founder's verified viewer slot can supply a battle number.
             bool remembered = p.ContainsKey(SettlementCursorBinding.Evidence);
+            // Only the previous-turn reminder has a 180-character cap including its scope.
+            // Never replace the audit excerpt or discard a co-issued alert.
+            if (remembered && vm.StartsWith($"[{RouteCommittedInTransitTag}] ", StringComparison.Ordinal))
+            {
+                if (delivered == result.Feedback && result.ReadAlert == null && result.TurnAlert == null &&
+                    PastCampRoute(cmd, ticket, input, after, first, last, tile, vm))
+                {
+                    string when = FormattableString.Invariant($"T{a.Turn} F{b.SandboxFrame}");
+                    routeHistory = Fit(
+                        $"{when} army {p["armyGuid"]} had an active route to {site}. Founding was unconfirmed. Recheck the army before reissuing.",
+                        $"Army {p["armyGuid"]} had GoTo {site}. Founding was unconfirmed. Recheck army first.");
+                }
+                return null;
+            }
             var battle = remembered ? null : FoundingBattleNotice(cmd, ticket, input, after, first, tile);
             var detail = remembered
                 ? RememberedApproach(cmd, ticket, input, after, id, tile)
@@ -107,6 +126,48 @@ public sealed partial class SimulationOrderToolHandler
             System.Diagnostics.Trace.TraceWarning("Kept the original army order summary ({0}).", ex.GetType().Name);
             return null;
         }
+    }
+
+    // Use the submitted coordinate and the owner's two rosters only. Neither a route nor
+    // its estimate establishes arrival, a charge, an active route today or an outpost.
+    private static bool PastCampRoute(GameActionCommandDto cmd, GameActionResultDto ticket,
+        EmpireCompleteHumanView before, EmpireCompleteHumanView after,
+        ArmyCompleteState first, ArmyCompleteState last, int tile, string vm)
+    {
+        var a = before.Meta;
+        var p = cmd.Parameters;
+        if (ticket.PathResultStatus != null || !ConsistentNativeResult(ticket) ||
+            !BoundNativeChange(cmd, ticket, "OrderGoToAndSettle", before, after) ||
+            !MovementCellsMatch(a, after.Meta, first, last, tile) || first.TileIndex == tile || last.TileIndex == tile ||
+            first.OwnCondition is not { OwnRosterVerified: true, HasGoToAction: false, CanFurtherGoToAction: not true } ||
+            first.GoToDestinationTileIndex != null || first.GoToDestinationTurn != null ||
+            last.OwnCondition is not { OwnRosterVerified: true, HasGoToAction: true } ||
+            last.GoToDestinationTileIndex != tile ||
+            SettlementCursorBinding.Read(p, a.EmpireIndex, a.GameId, a.LoadId, a.Turn) is not {} source ||
+            source.FromFrame != a.SandboxFrame || source.Tile != first.TileIndex || source.Formation != first.ArmyGuid ||
+            p["fromFrame"] != source.FromFrame.ToString(CultureInfo.InvariantCulture) ||
+            p["expectedOrigin"] != source.Tile.ToString(CultureInfo.InvariantCulture) ||
+            p["observedRoster"] != string.Join(",", source.Units) ||
+            !SettlementCursorBinding.Bound(before, p) || source.Units.Length != first.UnitsTotalCount ||
+            FormationRoster.Select(after, false, first.ArmyGuid) is not {} end ||
+            end.Units.Length != last.UnitsTotalCount || !source.Units.SequenceEqual(end.Units)) return false;
+        foreach (var v in new[] { before, after })
+        {
+            var own = v.Military.OwnArmies;
+            if (own.Count != v.Military.OwnArmyCount || own.Count != v.Military.OwnArmiesTotalCount ||
+                own.Any(x => x == null || x.OwnerEmpireIndex != a.EmpireIndex ||
+                    x.ArmyGuid != first.ArmyGuid && (x.Units == null ||
+                        x.Units.Any(u => u?.UnitGuid is not ulong key || source.Units.Contains(key)))) ||
+                v.Military.OwnSquadrons?.Any(s => s?.Units == null || s.SquadronGuid == first.ArmyGuid ||
+                    s.Units.Any(u => u?.UnitGuid is not ulong key || source.Units.Contains(key))) != false ||
+                v.Settlements?.Any(s => s == null || s.TileIndex == tile) != false) return false;
+        }
+        // This reconstructs only the verified pending detail. Any other text, including
+        // an independent battle notification in the verification message, keeps its original place.
+        return IsVerifiedInTransitGoToAndSettle(cmd, ticket, before, after) &&
+            TerritoryEvidence(cmd.ActionType, cmd, ticket, before, after) is {} read &&
+            read.Outcome == OrderOutcomeKind.PendingOrUnverified && read.Feedback == vm &&
+            string.IsNullOrEmpty(FormatNewlySpawnedActiveBattlesAlert(before, after, cmd.ActionType));
     }
 
     private static bool ExactBriefSelection(LlmToolCall call, GameActionCommandDto cmd, int x, int y)

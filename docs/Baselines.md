@@ -22,6 +22,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r296` | Settlement progress, deployment guidance, city placement details and research diagnostics. | 3,815 |
 | `sr37-r297` | Reserve selection, short military reminders, battle overlap at placement and faith diagnostics. | 3,822 |
 | `sr37-r298` | Camp arrivals, reserve eligibility, route previews and verification of trade and turn-end replies. | 3,825 |
+| `sr37-r299` | City placement guidance, in-transit reminders, military counteroffers and separate exploration diagnostics. | 3,835 |
 
 ### SHA-256 of the original packages
 
@@ -45,6 +46,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R296 | `C094F5BBFECD0ADB21339E39467C5AE5E8D77D26FCFAF290A4D28F41A3D8B9EB` |
 | R297 | `38205F6BB34DFEF3E03CBAFD808CA15C17C1A0E9A5FFFF62029381631A1CD70A` |
 | R298 | `31823D6DE017C1696EB97962C405B8F3279912AA3BB192E4FF9108F3AA6EFA61` |
+| R299 | `065EF5F4F4D9B176C035366709BD20F516DC024D2A96AD88252E355C90912B14` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -353,6 +355,23 @@ On historical data, an exact exploration reminder following a notebook storage n
 The historical audits still report discrepancies. One closed window retains 114 queue comparisons and five city faith comparisons with differences. A later window contains five science queue length differences. In all five cases the internal AI projection was shorter than the science department queue. The player view agreed with the department. Both final enqueue replies in that sample carried the complete department queue to the next model request. These are observations across reads, including repeats. They cannot serve as a count of distinct order failures.
 
 Test sets overlap. The archive digest covers private source before filtering. Git identifies the public files. No check establishes a live victory or a project completion percentage. `FormalResearchGate=false`.
+
+## R299 changes
+
+The city tool describes the difference between a placement preview, a quoted price and permission to construct. A battle restriction adds a warning to the affected preview. Large, verified lists of plain sites can share a value legend. The detailed view and all parameter names remain available.
+
+The next turn can include a short reminder of an army's earlier route, an earlier military counteroffer or two balance readings around a signature. A proposed price and a treasury change are separate observations. Research guidance identifies a prerequisite already queued in the same batch.
+
+## R299 verification
+
+- The primary test suite passed 7,362 checks. The native client passed 212. The unchanged spectator suite passed 46.
+- The transfer auditor passed 22,747 in-memory controls. The strict fallback review found no unresolved violations across 4,528 sites.
+- All 731 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- Thirteen offline checks used two historical routes to verify signed bodies, pending results, the shorter reminders and refusal to reuse modified replies. No provider request was sent.
+
+The five-turn comparison kept all 108 earlier reports unchanged except the summary timestamp. A new diagnostic confirmed one exploration setting in the next opening. Independent samples were missing, so the original feedback discrepancy remains. Five technology counts also differed between an internal projection and the department. The player queue matched the department.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 
 ## Import policy
 

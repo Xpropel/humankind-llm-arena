@@ -473,10 +473,10 @@ public static partial class LiveMapDatabase
                     AppendCityWideCatalogEntry(sb, view, ownSettlement, ac);
                 else
                 {
-                    var sameDefQueued = queuedSites
-                        .Where(q => string.Equals(q.DefinitionName,ac.DefinitionName,StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-                    if(!ac.IsAvailable)sb.AppendLine($"- Catalog unavailable ({ac.FailureFlags??"unknown"}). Preview only.");
+                    var sameDefQueued = queuedSites.Where(q => string.Equals(q.DefinitionName,ac.DefinitionName,StringComparison.OrdinalIgnoreCase)).ToList();
+                    if(!ac.IsAvailable)sb.AppendLine($"- Catalog unavailable ({ac.FailureFlags??"unknown"}). Preview only." +
+                        (CatalogBuyoutInputs.HasFailureFlag(ac,"ConstructionInsideBattle")
+                            ? " Sites and prices do not authorize queuing or direct buyout. Recheck this item when the battle flag clears." : ""));
                     string placementPreview=FormatPlacementCatalogPreview(view,ac,sameDefQueued);
                     if(placementPreview!="")sb.AppendLine(placementPreview);
                     bool requiresLiveVis = HumanTooltipCalculator.LiveVision(ac);
@@ -657,13 +657,13 @@ public static partial class LiveMapDatabase
                     bool pollDisabled = pageOptions.Count > 0 && EnginePanelInspector.IsPollutionDisabledInMatch(view);
                     var components = live != null && m.BridgeVersion == "0.6.20"
                         ? PlacementListComponents(sb, pageOptions, live.Selected, pollDisabled, compact, hexMap) : null;
-                    if(extra is {Count:>0})AppendSnapshotSites(sb,extra,page,size,requiresLiveVis,hexMap,
-                        ownedTerrDtos,m.EmpireIndex,ownSettlement.SettlementGuid);
+                    if(extra is {Count:>0})AppendSnapshotSites(sb,extra,page,size,requiresLiveVis,hexMap,ownedTerrDtos,m.EmpireIndex,ownSettlement.SettlementGuid);
                     int? boroughSiteCap=highCapacity ? (int?)null : BoroughImpact.DefaultSoleNeighborSampleLimit;
                     if(live?.Selected is {} marked && ownBuiltExtByTile.ContainsKey(marked.TileIndex) && impact!=null)
                         sb.AppendLine("- Selected replacement · "+impact.Describe(marked.TileIndex,boroughSiteCap,highCapacity));
                     if (pageOptions.Any(o => ownBuiltExtByTile.ContainsKey(o.TileIndex) || HasOverbuildLossData(o)))
                         sb.AppendLine("- " + OverbuildSignClarityNote);
+                    var shortKeys=PlacementValueKeys(sb,view,ownSettlement,live,highCapacity,pageOptions,hexMap,ownBuiltExtByTile,ownRuinTileSet);
                     for (int index = 0; index < pageOptions.Count; index++)
                     {
                         var opt = pageOptions[index];
@@ -691,7 +691,7 @@ public static partial class LiveMapDatabase
                             : (hasSeatSafeComponents
                                 ? FormatSeatSafeComponentBreakdown(opt, compact: false)
                                 : (opt.NativeNetDelta != null
-                                    ? FormatNativePreviewDelta(opt, oh?.BaseFims)
+                                    ? PlacementValues(opt, oh?.BaseFims, shortKeys?[index] == true)
                                     : $"TileRawEndowment: [{FormatFimsCompact(opt.RawTileFims ?? oh?.BaseFims)}]"));
                         // Batch 2 (P0-B) exact engine breakdown pieces (hydrated placement preview only):
                         // ReplacedTileLoss = ValidTile.PreviousFimsOnTile; NewDistrictFims = ValidTile.FimsOnTile.
@@ -704,7 +704,7 @@ public static partial class LiveMapDatabase
                                 engineData += $" | OverbuildLoss:[{lostMetrics}]";
                         }
                         if (opt.BuildTime >= 0)
-                            engineData += $" | EngineBuildTime:{opt.BuildTime:0.###}";
+                            engineData += shortKeys?[index] == true ? $" | t={opt.BuildTime:0.###}" : $" | EngineBuildTime:{opt.BuildTime:0.###}";
                         else if (ownRuinTileSet.Contains(opt.TileIndex))
                             engineData += " | EngineBuildTime:Unknown";
                         var extras = new List<string>(5);

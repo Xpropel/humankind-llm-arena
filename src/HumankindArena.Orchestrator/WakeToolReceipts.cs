@@ -23,6 +23,8 @@ internal sealed class WakeToolReceipts(SignedLevelHistory agreements,RoundExitHi
 
     internal string? BattleId=>lastRound?.SourceReceipt;
     internal string[]? AgreementIds=>openingCounter!=null?[openingCounter.Id]:SignedLevelHistory.SourceIds(prior);
+    internal SignedLevelReceipt? OnlyWakeSignature=>observed==1 && atExit is [var item] ? item : null;
+    internal SignedLevelReceipt? OnlyOpeningSignature=>lastRound==null && openingCounter==null && prior is [var item] ? item : null;
 
     internal string Append(string prompt,EmpireCompleteHumanView view,bool normalOpening=false)
     {

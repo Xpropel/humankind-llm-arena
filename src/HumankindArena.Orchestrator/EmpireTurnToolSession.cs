@@ -146,12 +146,10 @@ public sealed partial class EmpireTurnToolSession
         if(queueNote!=null)userPrompt+="\n"+queueNote.Line+"\n";
         var receipts=new WakeToolReceipts(_recorder.SignedLevels,_recorder.PendingRoundExits,_empireIndex,_turn);
         userPrompt=receipts.Append(userPrompt,currentView,normalOpening:!isWakeUpSubPhase && subPhaseIndex==1 && _spentRounds==0);
+        _recorder.ExpiredPanels.TakeSignedMoney(_empireIndex,receipts);
         var notebookClock=new MatchTelemetryRecorder.DecisionPoint.NotebookClock(ordinaryOpening);
-        var messages = new List<LlmChatMessage>
-        {
-            new() { Role = "system", Content = sysPrompt },
-            new() { Role = "user", Content = userPrompt }
-        };
+        var messages = new List<LlmChatMessage> {
+            new() { Role = "system", Content = sysPrompt }, new() { Role = "user", Content = userPrompt } };
         var moveTrail=!isWakeUpSubPhase && _spentRounds==0 && _interruption==null && cb?.EqualBudgetResearchMode==true && profile.IsXsRelay()?new MoveSegmentTrail():null;
         string latestTurnSummary = string.Empty;
         bool turnEnded = false;
@@ -227,6 +225,7 @@ public sealed partial class EmpireTurnToolSession
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
             var peace=FinishOpening(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);
+            if(ordinaryOpening && round==1 && peace==null) ShowSignedMoney(receipts,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);
             var selection = (Queues: EditableQueueToolHandler.DecisionQueues.Capture(currentView), Terms: SurrenderDecision.Capture(currentView,_empireIndex,_turn));
             ReviewArmyRoutes(currentView);
             var point=notebookClock.Capture(_ctx,initialView,currentView,subPhaseIndex,isWakeUpSubPhase,messages,maxRounds);
@@ -332,6 +331,7 @@ public sealed partial class EmpireTurnToolSession
                         _finalObservations.For(audit.CallSequence,settled),toolInput);
                 if (isWakeUpSubPhase)
                     wakeInspection=ObserveWake(receipts,tc,committed,toolInput,outcome,audit,callRes,profile,round,subPhaseIndex,wakeInspection,toolFeedbackById);
+                if(isWakeUpSubPhase && tc.Name=="diplomacy") RememberSignedMoney(receipts,committed,toolInput,outcome,audit,callRes,profile,round,subPhaseIndex,toolFeedbackById);
                 if (!isWakeUpSubPhase && round == maxRounds && !finalRoundMixedMutation)
                 {
                     if (outcome.AuditedActions.Count == 0 && ParallelSafeReadOnlyTools.Contains(tc.Name))

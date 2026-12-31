@@ -100,15 +100,18 @@ public sealed partial class EmpireTurnToolSession
         if (!pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null && tc.Name=="found_outpost" &&
             errCode=="SettlementCursorUnconfirmed")
             brief=SimulationOrderToolHandler.SiteRejectionBrief(tc,toolInput,outcome,_empireIndex,_turn);
+        string? routeHistory=null;
         if (!isWakeUpSubPhase && subPhaseIndex==1 && inputError==null && !outcome.Succeeded &&
             tc.Name is ("found_outpost" or "army_transfer"))
-            brief=SimulationOrderToolHandler.ArmyOrderBrief(tc,toolInput,outcome,_ctx,round) ?? brief;
+            brief=SimulationOrderToolHandler.ArmyOrderSummaries(tc,toolInput,outcome,_ctx,round,toolFeedbackById[tc.Id],out routeHistory) ?? brief;
         bool trackPreview=outcome.PreviewIssue!=null && !isWakeUpSubPhase && subPhaseIndex==1 && !_ctx.InputClosed && !_ctx.LastRefreshFailed;
         if ((!trackPreview || outcome.Succeeded) && !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError))
         {
             // Only the carry-over reminder changes. Preserve the signed body and the audit excerpt.
             string history = EarlierGoals.Record(tc,toolInput,outcome,_ctx,brief,
                 !pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null);
+            if(routeHistory!=null && pending && history==outcome.Feedback)
+                history=routeHistory;
             _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
         }
         var toolLine = new ToolCallAuditLine

@@ -5,6 +5,36 @@ using static Source;
 
 internal sealed partial class Trial
 {
+    // A signed setting plus its literal history line is not an independent
+    // observation. Keep this set separate from all prompt and receipt credits.
+    sealed record ExploreHistoryRow(int Turn,int Seat,int Round,int Call,int Receiver,int InputFrame,int Frame);
+    readonly HashSet<ExploreHistoryRow> exploreHistoryOnly=[];
+    object ExploreHistoryReport()=>new{
+        DiagnosticOnly=true,NewReceiptCredit=0,NewDirectCredit=0,
+        Scope="Player setting and next opening history only. No original tool body delivery, current setting, or movement inferred.",
+        Rows=exploreHistoryOnly.OrderBy(x=>x.Call).Select(x=>new{
+            x.Turn,x.Seat,x.Round,x.Call,x.Receiver,x.InputFrame,x.Frame,
+            History="PlayerHistoryVerified",Independent="NativeComparisonUnavailable",
+            OriginalTarget="NoScopedSimulationPair",OriginalTool="LastBatch"})
+    };
+
+    bool MissingExploreSamples(Outcome o,TargetAssessment target)
+    {
+        if(live || preparation || m.S("Status") is not ("Completed" or "Paused") ||
+           o is not {Acknowledged:"Match",State:"Match",NativePaired:false,Before:null,After:null,
+              Issues:0,EffectChecks:1,FeedbackChecks:1} ||
+           target is not {State:"Unavailable",Evidence:"NoScopedSimulationPair",Pre:{Length:64} first,
+              Post:{Length:64} last,NativeBefore:null,NativeAfter:null,PeerBefore:null,PeerAfter:null} ||
+           boundCount.Contains(o) || boundDetail.Contains(o) || wakeDeliveries.Contains(o))return false;
+        // Even a one-sided, ambiguous or late sample needs a different review.
+        // Missing frames alone do not establish the observer's recording window.
+        bool Absent(int frame,string hash)=>!samples.ContainsKey((o.Turn,frame)) &&
+            !revisions.ContainsKey((o.Turn,frame)) && !observationProof.ContainsKey(hash) &&
+            !directByView.ContainsKey(hash) && !laterByView.ContainsKey(hash);
+        return Absent(o.InputFrame,first) && Absent(o.Frame,last) &&
+            (m.S("Status")=="Completed" || PausedExploreHistory(o));
+    }
+
     // Rebuild only the stationary setting recorded by FinalBatchObservations.
     // The opening is a receiver clock. It cannot supply a missing actor or setting.
     static bool ClosingExploreActor(J view,ExploreState state,J tool,string side)
@@ -62,8 +92,9 @@ internal sealed partial class Trial
     // Keep the three different keys separate. A tool id, a receipt id and an
     // action-view sequence are never interchangeable, even within one packet.
     string ExploreObservation(J tool,J order,int frame,RetiredStamp input,RetiredStamp result,
-        ulong owner,J opening,DateTimeOffset issued,Func<string,int,int,int,string,bool,J> read)
+        ulong owner,J opening,DateTimeOffset issued,Func<string,int,int,int,string,bool,J> read,out bool historyOnly)
     {
+        historyOnly=false;
         int t=tool.I("Turn"),e=tool.I("EmpireIndex"),r=tool.I("Round"),s=tool.I("ProviderCallSequence");
         string id=tool.S("ToolCallId"),receipt=tool.S("ReceiptId");
         var d=tool.P("Delivery");
@@ -86,11 +117,15 @@ internal sealed partial class Trial
            ticket.P("ValidationReadings").Known() && (!HasRows(ticket,"ValidationReadings") || ticket.List("ValidationReadings").Any()) ||
            !byAction.TryGetValue((t,e,id),out var matches) || matches is not [var o] ||
            o is not {Ordinal:0,Tool:"auto_explore",Action:"toggle_auto_explore",Returned:"LastBatch",Receipt:"LastBatch"} ||
-           o.Seat!=e || o.Turn!=t || o.Round!=r || o.Sequence!=s || o.Frame!=frame || !Timed(o.Before,o.After) ||
-           o.Before?.Frame!=o.InputFrame || o.After?.Frame!=frame || o.Before?.Turn!=t || o.Before?.Seat!=e ||
+           o.Seat!=e || o.Turn!=t || o.Round!=r || o.Sequence!=s || o.Frame!=frame ||
            directTargets.Where(x=>x.Order.Sequence==s && x.Order.Tool==o.Tool).ToArray() is not [var proof] ||
-           !ReferenceEquals(proof.Order,o) || !ConfirmedTarget(proof) || proof.Evidence.Evidence!="ArmyAndExplorationSetting" ||
-           proof.Evidence.NativeBefore==proof.Evidence.NativeAfter)return "";
+           !ReferenceEquals(proof.Order,o))return "";
+        if(!Timed(o.Before,o.After) || o.Before?.Frame!=o.InputFrame || o.After?.Frame!=frame ||
+           o.Before?.Turn!=t || o.Before?.Seat!=e || !ConfirmedTarget(proof) ||
+           proof.Evidence.Evidence!="ArmyAndExplorationSetting" || proof.Evidence.NativeBefore==proof.Evidence.NativeAfter){
+            if(!MissingExploreSamples(o,proof.Evidence))return "";
+            historyOnly=true;
+        }
 
         // Index publication follows capture and may be shared by a prior queue action.
         // The selected pair must still be unique, correctly ordered and tied to this tool.
@@ -105,7 +140,12 @@ internal sealed partial class Trial
            !ExploreIndex(pre,o,input,false,proof.Evidence.Pre!,issued,recorded,out var first) ||
            !ExploreIndex(post,o,result,true,proof.Evidence.Post!,issued,recorded,out var last) || last<first)return "";
         J Page(J v)=>read(v.S("RelativePath"),t,e,v.I("SandboxFrame"),v.S("Sha256"),false);
-        var a=Page(pre);var b=Page(post);var left=a.P("Meta");var right=b.P("Meta");
+        bool paused=historyOnly && m.S("Status")=="Paused";
+        if(paused && (!PausedExplorePage(pre) || !PausedExplorePage(post)))return "";
+        J a,b;
+        try{a=Page(pre);b=Page(post);}
+        catch(Exception ex) when(paused && PauseReadFailure(ex)){return "";}
+        var left=a.P("Meta");var right=b.P("Meta");
         bool ExactImage(J page,RetiredStamp stamp,string hash)=>page.S("GameId")==game && page.S("LoadId")==load &&
             page.S("BridgeVersion")=="0.6.20" && FieldFalse(page,"IsReady") && IsReadyFlag(page,"WorldWrap") &&
             page.P("EmpireGuid").ValueKind==K.Number && page.P("EmpireGuid").TryGetUInt64(out var seat) && seat==owner &&
@@ -257,15 +297,19 @@ internal sealed partial class Trial
            meta.I("Turn")!=t+1 || !meta.B("IsAlive") || !FieldFalse(meta,"IsReady") || meta.P("WorldSeed").Known() ||
            !HasRows(opening,"UnavailableSections") || opening.List("UnavailableSections").Any() ||
            ExploreReading(meta,"")!=opened)return "";
-        string detail=ExploreObservation(tool,order,frame,input,result,origin.Owner,meta,issued.Done,read);
+        string detail=ExploreObservation(tool,order,frame,input,result,origin.Owner,meta,issued.Done,read,out bool historyOnly);
         string exact=$"auto_explore{detail} verified=1 F{frame}";
         if(detail=="" || parts[pos]!=exact)return "";
         string content=doc.List("messages").Last().S("content");
         int at=content.IndexOf(exact,StringComparison.Ordinal);
-        return at>=0 && next.I("PromptChars")<=content.Length &&
+        bool verified=at>=0 && next.I("PromptChars")<=content.Length &&
             !doc.GetRawText().Contains(tool.S("ReceiptId"),StringComparison.OrdinalIgnoreCase) &&
             at==content.LastIndexOf(exact,StringComparison.OrdinalIgnoreCase) &&
             at==content.IndexOf(exact,StringComparison.OrdinalIgnoreCase) && at+exact.Length<=next.I("PromptChars") &&
-            !doc.List("messages").First().S("content").Contains(exact,StringComparison.OrdinalIgnoreCase)?detail:"";
+            !doc.List("messages").First().S("content").Contains(exact,StringComparison.OrdinalIgnoreCase);
+        if(!verified)return "";
+        if(!historyOnly)return detail;
+        exploreHistoryOnly.Add(new(t,e,r,s,n,input.Frame,frame));
+        return ""; // Retain the original mismatch. Never pass this detail to RememberBoundPrompt.
     }
 }

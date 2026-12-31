@@ -2,11 +2,11 @@
   "schemaVersion": "MR06-FieldProvenanceAndFallbackRegistry-v1",
   "arenaReleaseVersion": "0.6.20",
   "mode": "strict",
-  "generatedAtUtc": "2026-12-31T01:03:59Z",
+  "generatedAtUtc": "2026-12-31T02:01:53Z",
   "summary": {
-    "totalSitesScanned": 4526,
+    "totalSitesScanned": 4528,
     "mustPurgeCount": 0,
-    "safeAllowlistCount": 4526,
+    "safeAllowlistCount": 4528,
     "dtoPropSentinelCount": 278,
     "silentCatchCount": 0,
     "unallowlistedViolationCount": 0,
@@ -32,7 +32,7 @@
       },
       "Orchestrator": {
         "mustPurge": 0,
-        "safeAllowlist": 2403,
+        "safeAllowlist": 2405,
         "dtoNeg1": 0,
         "silentCatch": 0
       },
@@ -58,7 +58,7 @@
     "countsByRuleId": {
       "ALW-BOUNDS-LEN": 31,
       "ALW-DICT-HISTOGRAM": 19,
-      "ALW-DICT-STR-GET": 1379,
+      "ALW-DICT-STR-GET": 1380,
       "ALW-DISPLAY-PLACEHOLDER": 401,
       "ALW-EMPTY-COLL": 347,
       "ALW-EMPTY-STR-OR-NULL": 967,
@@ -69,7 +69,7 @@
       "ALW-LABEL-STR": 147,
       "ALW-NATIVE-SENTINEL": 304,
       "ALW-NATIVE-SENTINEL-CMP": 1,
-      "ALW-SOURCE-CHAIN": 792,
+      "ALW-SOURCE-CHAIN": 793,
       "ALW-STR-PREDICATE": 66,
       "ALW-TELEMETRY-COUNT": 9,
       "ALW-UI-CLAMP": 2
@@ -13545,9 +13545,9 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ArmyOrderBrief.cs",
-      "line": 43,
+      "line": 48,
       "column": 33,
-      "symbol": "SimulationOrderToolHandler.ArmyOrderBrief",
+      "symbol": "SimulationOrderToolHandler.ArmyOrderSummaries",
       "dtoType": null,
       "dtoField": null,
       "nativeSource": null,
@@ -13569,9 +13569,9 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ArmyOrderBrief.cs",
-      "line": 45,
+      "line": 50,
       "column": 31,
-      "symbol": "SimulationOrderToolHandler.ArmyOrderBrief",
+      "symbol": "SimulationOrderToolHandler.ArmyOrderSummaries",
       "dtoType": null,
       "dtoField": null,
       "nativeSource": null,
@@ -13593,9 +13593,9 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ArmyOrderBrief.cs",
-      "line": 81,
+      "line": 100,
       "column": 19,
-      "symbol": "SimulationOrderToolHandler.ArmyOrderBrief",
+      "symbol": "SimulationOrderToolHandler.ArmyOrderSummaries",
       "dtoType": null,
       "dtoField": null,
       "nativeSource": null,
@@ -13617,7 +13617,7 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ArmyOrderBrief.cs",
-      "line": 142,
+      "line": 203,
       "column": 21,
       "symbol": "SimulationOrderToolHandler.BriefBody",
       "dtoType": null,
@@ -13641,7 +13641,7 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ArmyOrderBrief.cs",
-      "line": 142,
+      "line": 203,
       "column": 58,
       "symbol": "SimulationOrderToolHandler.BriefBody",
       "dtoType": null,
@@ -20937,7 +20937,7 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakeStrikeOpening.cs",
-      "line": 30,
+      "line": 35,
       "column": 74,
       "symbol": "EmpireTurnToolSession.ObserveWake",
       "dtoType": null,
@@ -20961,7 +20961,7 @@
       "domain": "MR-06",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakeStrikeOpening.cs",
-      "line": 99,
+      "line": 108,
       "column": 17,
       "symbol": "ExpiredPanelReads.StageStrike",
       "dtoType": null,
@@ -24417,7 +24417,7 @@
       "domain": "MR-07",
       "layer": "CliHost",
       "file": "src/HumankindArena.CliHost/Map/MapCityLens.cs",
-      "line": 479,
+      "line": 477,
       "column": 80,
       "symbol": "LiveMapDatabase.ExecuteMapCity",
       "dtoType": null,
@@ -78201,7 +78201,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 105,
+      "line": 106,
       "column": 19,
       "symbol": "EmpireTurnToolSession.RecordNonTerminalResultCore",
       "dtoType": null,
@@ -78212,7 +78212,7 @@
       "classification": "SAFE_ALLOWLIST",
       "allowlistTicket": null,
       "allowlistReason": null,
-      "currentExpression": "SimulationOrderToolHandler.ArmyOrderBrief(tc,toolInput,outcome,_ctx,round) ?? brief",
+      "currentExpression": "SimulationOrderToolHandler.ArmyOrderSummaries(tc,toolInput,outcome,_ctx,round,toolFeedbackById[tc.Id],out routeHistory) ?? brief",
       "nullSemantics": "UnknownMissingSource",
       "fowSafetyImpact": "None",
       "replacementTypeOrFix": "Verified identifier/member source fallback chain.",
@@ -78225,7 +78225,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 112,
+      "line": 115,
       "column": 56,
       "symbol": "EmpireTurnToolSession.RecordNonTerminalResultCore",
       "dtoType": null,
@@ -78249,7 +78249,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 128,
+      "line": 131,
       "column": 24,
       "symbol": "EmpireTurnToolSession.RecordNonTerminalResultCore",
       "dtoType": null,
@@ -78273,7 +78273,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 129,
+      "line": 132,
       "column": 29,
       "symbol": "EmpireTurnToolSession.RecordNonTerminalResultCore",
       "dtoType": null,
@@ -78297,7 +78297,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 261,
+      "line": 264,
       "column": 33,
       "symbol": "EmpireTurnToolSession.ApplyEndTurnGateResult",
       "dtoType": null,
@@ -78321,7 +78321,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 285,
+      "line": 288,
       "column": 33,
       "symbol": "EmpireTurnToolSession.ApplyEndTurnGateResult",
       "dtoType": null,
@@ -78345,7 +78345,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.RoundExecution.cs",
-      "line": 319,
+      "line": 322,
       "column": 29,
       "symbol": "EmpireTurnToolSession.ApplyEndTurnGateResult",
       "dtoType": null,
@@ -78705,7 +78705,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.cs",
-      "line": 222,
+      "line": 220,
       "column": 20,
       "symbol": "EmpireTurnToolSession.ExecuteInteractiveTurnAsync",
       "dtoType": null,
@@ -78729,7 +78729,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.cs",
-      "line": 223,
+      "line": 221,
       "column": 20,
       "symbol": "EmpireTurnToolSession.ExecuteInteractiveTurnAsync",
       "dtoType": null,
@@ -78753,7 +78753,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.cs",
-      "line": 224,
+      "line": 222,
       "column": 20,
       "symbol": "EmpireTurnToolSession.ExecuteInteractiveTurnAsync",
       "dtoType": null,
@@ -78777,7 +78777,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.cs",
-      "line": 282,
+      "line": 281,
       "column": 46,
       "symbol": "EmpireTurnToolSession.ExecuteInteractiveTurnAsync",
       "dtoType": null,
@@ -78801,7 +78801,7 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/EmpireTurnToolSession.cs",
-      "line": 328,
+      "line": 327,
       "column": 22,
       "symbol": "EmpireTurnToolSession.ExecuteInteractiveTurnAsync",
       "dtoType": null,
@@ -93272,6 +93272,30 @@
       "id": "FB-3884",
       "domain": "Platform",
       "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueExecution.cs",
+      "line": 237,
+      "column": 45,
+      "symbol": "EditableQueueToolHandler.ExecuteSteps",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "Coalesce",
+      "ruleId": "ALW-SOURCE-CHAIN",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "parent ?? ex.Message",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Verified identifier/member source fallback chain.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-3885",
+      "domain": "Platform",
+      "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
       "line": 48,
       "column": 21,
@@ -93293,7 +93317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3885",
+      "id": "FB-3886",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93317,7 +93341,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3886",
+      "id": "FB-3887",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93341,7 +93365,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3887",
+      "id": "FB-3888",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93365,7 +93389,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3888",
+      "id": "FB-3889",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93389,7 +93413,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3889",
+      "id": "FB-3890",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93413,7 +93437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3890",
+      "id": "FB-3891",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueInputs.cs",
@@ -93437,11 +93461,35 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3891",
+      "id": "FB-3892",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueOrderLabels.cs",
-      "line": 13,
+      "line": 18,
+      "column": 13,
+      "symbol": "EditableQueueToolHandler.QueuedParentNotice",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "GetValueOrDefault",
+      "ruleId": "ALW-DICT-STR-GET",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "cmd.Parameters.GetValueOrDefault(\u0022atTop\u0022)",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-3893",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Queues/QueueOrderLabels.cs",
+      "line": 37,
       "column": 33,
       "symbol": "EditableQueueToolHandler.OrderItemLabel",
       "dtoType": null,
@@ -93461,7 +93509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3892",
+      "id": "FB-3894",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/SharedSiteReceipt.cs",
@@ -93485,7 +93533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3893",
+      "id": "FB-3895",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/SharedSiteReceipt.cs",
@@ -93509,7 +93557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3894",
+      "id": "FB-3896",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/SharedSiteReceipt.cs",
@@ -93533,7 +93581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3895",
+      "id": "FB-3897",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/SharedSiteReceipt.cs",
@@ -93557,7 +93605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3896",
+      "id": "FB-3898",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/UnsubmittedSites.cs",
@@ -93581,7 +93629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3897",
+      "id": "FB-3899",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/UnsubmittedSites.cs",
@@ -93605,7 +93653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3898",
+      "id": "FB-3900",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Queues/UnsubmittedSites.cs",
@@ -93629,7 +93677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3899",
+      "id": "FB-3901",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/RepeatableUnlockHint.cs",
@@ -93653,7 +93701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3900",
+      "id": "FB-3902",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/RepeatableUnlockHint.cs",
@@ -93677,7 +93725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3901",
+      "id": "FB-3903",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93701,7 +93749,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3902",
+      "id": "FB-3904",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93725,7 +93773,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3903",
+      "id": "FB-3905",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93749,7 +93797,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3904",
+      "id": "FB-3906",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93773,7 +93821,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3905",
+      "id": "FB-3907",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93797,7 +93845,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3906",
+      "id": "FB-3908",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/AnnexConflictReadback.cs",
@@ -93821,7 +93869,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3907",
+      "id": "FB-3909",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ArrivalRefresh.cs",
@@ -93845,7 +93893,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3908",
+      "id": "FB-3910",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ArrivalRefresh.cs",
@@ -93869,7 +93917,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3909",
+      "id": "FB-3911",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -93893,7 +93941,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3910",
+      "id": "FB-3912",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -93917,7 +93965,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3911",
+      "id": "FB-3913",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -93941,7 +93989,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3912",
+      "id": "FB-3914",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -93965,7 +94013,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3913",
+      "id": "FB-3915",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -93989,7 +94037,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3914",
+      "id": "FB-3916",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/CommandTranslator.cs",
@@ -94013,7 +94061,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3915",
+      "id": "FB-3917",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94037,7 +94085,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3916",
+      "id": "FB-3918",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94061,7 +94109,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3917",
+      "id": "FB-3919",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94085,7 +94133,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3918",
+      "id": "FB-3920",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94109,7 +94157,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3919",
+      "id": "FB-3921",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94133,7 +94181,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3920",
+      "id": "FB-3922",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94157,7 +94205,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3921",
+      "id": "FB-3923",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94181,7 +94229,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3922",
+      "id": "FB-3924",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94205,7 +94253,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3923",
+      "id": "FB-3925",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94229,7 +94277,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3924",
+      "id": "FB-3926",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94253,7 +94301,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3925",
+      "id": "FB-3927",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94277,7 +94325,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3926",
+      "id": "FB-3928",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94301,7 +94349,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3927",
+      "id": "FB-3929",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94325,7 +94373,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3928",
+      "id": "FB-3930",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94349,7 +94397,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3929",
+      "id": "FB-3931",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94373,7 +94421,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3930",
+      "id": "FB-3932",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94397,7 +94445,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3931",
+      "id": "FB-3933",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94421,7 +94469,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3932",
+      "id": "FB-3934",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94445,7 +94493,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3933",
+      "id": "FB-3935",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94469,7 +94517,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3934",
+      "id": "FB-3936",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94493,7 +94541,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3935",
+      "id": "FB-3937",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94517,7 +94565,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3936",
+      "id": "FB-3938",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94541,7 +94589,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3937",
+      "id": "FB-3939",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94565,7 +94613,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3938",
+      "id": "FB-3940",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94589,7 +94637,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3939",
+      "id": "FB-3941",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94613,7 +94661,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3940",
+      "id": "FB-3942",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94637,7 +94685,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3941",
+      "id": "FB-3943",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94661,7 +94709,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3942",
+      "id": "FB-3944",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94685,7 +94733,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3943",
+      "id": "FB-3945",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94709,7 +94757,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3944",
+      "id": "FB-3946",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94733,7 +94781,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3945",
+      "id": "FB-3947",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94757,7 +94805,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3946",
+      "id": "FB-3948",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94781,7 +94829,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3947",
+      "id": "FB-3949",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94805,7 +94853,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3948",
+      "id": "FB-3950",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94829,7 +94877,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3949",
+      "id": "FB-3951",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94853,7 +94901,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3950",
+      "id": "FB-3952",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94877,7 +94925,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3951",
+      "id": "FB-3953",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94901,7 +94949,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3952",
+      "id": "FB-3954",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94925,7 +94973,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3953",
+      "id": "FB-3955",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94949,7 +94997,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3954",
+      "id": "FB-3956",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94973,7 +95021,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3955",
+      "id": "FB-3957",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -94997,7 +95045,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3956",
+      "id": "FB-3958",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95021,7 +95069,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3957",
+      "id": "FB-3959",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95045,7 +95093,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3958",
+      "id": "FB-3960",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95069,7 +95117,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3959",
+      "id": "FB-3961",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95093,7 +95141,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3960",
+      "id": "FB-3962",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95117,7 +95165,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3961",
+      "id": "FB-3963",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95141,7 +95189,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3962",
+      "id": "FB-3964",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.Extended.cs",
@@ -95165,7 +95213,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3963",
+      "id": "FB-3965",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95189,7 +95237,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3964",
+      "id": "FB-3966",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95213,7 +95261,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3965",
+      "id": "FB-3967",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95237,59 +95285,11 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3966",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
-      "line": 31,
-      "column": 30,
-      "symbol": "SimulationOrderToolHandler.FormatMinorFailureEcho",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "Coalesce",
-      "ruleId": "ALW-EMPTY-STR-OR-NULL",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": "minor.EnactTreatyFailures[i] ?? string.Empty",
-      "nullSemantics": "UnknownMissingSource",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Harmless empty-string/null normalization.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
-      "id": "FB-3967",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
-      "line": 43,
-      "column": 45,
-      "symbol": "SimulationOrderToolHandler.FormatMinorFailureEcho",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "Coalesce",
-      "ruleId": "ALW-DISPLAY-PLACEHOLDER",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": "BalanceReading.Influence(view.Economy)?.ToString(\u00220.0###########################\u0022,CultureInfo.InvariantCulture) ?? \u0022unknown\u0022",
-      "nullSemantics": "DisplayOnly",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Display label/placeholder string.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
       "id": "FB-3968",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
-      "line": 48,
+      "line": 31,
       "column": 30,
       "symbol": "SimulationOrderToolHandler.FormatMinorFailureEcho",
       "dtoType": null,
@@ -95313,6 +95313,54 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
+      "line": 43,
+      "column": 45,
+      "symbol": "SimulationOrderToolHandler.FormatMinorFailureEcho",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "Coalesce",
+      "ruleId": "ALW-DISPLAY-PLACEHOLDER",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "BalanceReading.Influence(view.Economy)?.ToString(\u00220.0###########################\u0022,CultureInfo.InvariantCulture) ?? \u0022unknown\u0022",
+      "nullSemantics": "DisplayOnly",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Display label/placeholder string.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-3970",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
+      "line": 48,
+      "column": 30,
+      "symbol": "SimulationOrderToolHandler.FormatMinorFailureEcho",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "Coalesce",
+      "ruleId": "ALW-EMPTY-STR-OR-NULL",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "minor.EnactTreatyFailures[i] ?? string.Empty",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Harmless empty-string/null normalization.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-3971",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
       "line": 73,
       "column": 27,
       "symbol": "SimulationOrderToolHandler.FormatSurrenderTermsFailureEcho",
@@ -95333,7 +95381,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3970",
+      "id": "FB-3972",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95357,7 +95405,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3971",
+      "id": "FB-3973",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95381,7 +95429,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3972",
+      "id": "FB-3974",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95405,7 +95453,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3973",
+      "id": "FB-3975",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95429,7 +95477,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3974",
+      "id": "FB-3976",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95453,7 +95501,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3975",
+      "id": "FB-3977",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95477,7 +95525,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3976",
+      "id": "FB-3978",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95501,7 +95549,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3977",
+      "id": "FB-3979",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95525,7 +95573,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3978",
+      "id": "FB-3980",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95549,7 +95597,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3979",
+      "id": "FB-3981",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95573,7 +95621,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3980",
+      "id": "FB-3982",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95597,7 +95645,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3981",
+      "id": "FB-3983",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95621,7 +95669,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3982",
+      "id": "FB-3984",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95645,7 +95693,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3983",
+      "id": "FB-3985",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95669,7 +95717,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3984",
+      "id": "FB-3986",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95693,7 +95741,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3985",
+      "id": "FB-3987",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95717,7 +95765,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3986",
+      "id": "FB-3988",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.FlagEcho.cs",
@@ -95741,7 +95789,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3987",
+      "id": "FB-3989",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95765,7 +95813,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3988",
+      "id": "FB-3990",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95789,7 +95837,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3989",
+      "id": "FB-3991",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95813,7 +95861,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3990",
+      "id": "FB-3992",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95837,7 +95885,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3991",
+      "id": "FB-3993",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95861,7 +95909,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3992",
+      "id": "FB-3994",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95885,7 +95933,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3993",
+      "id": "FB-3995",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95909,7 +95957,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3994",
+      "id": "FB-3996",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95933,7 +95981,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3995",
+      "id": "FB-3997",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95957,7 +96005,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3996",
+      "id": "FB-3998",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -95981,7 +96029,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3997",
+      "id": "FB-3999",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96005,7 +96053,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3998",
+      "id": "FB-4000",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96029,7 +96077,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-3999",
+      "id": "FB-4001",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96053,7 +96101,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4000",
+      "id": "FB-4002",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96077,7 +96125,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4001",
+      "id": "FB-4003",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96101,7 +96149,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4002",
+      "id": "FB-4004",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96125,7 +96173,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4003",
+      "id": "FB-4005",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96149,7 +96197,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4004",
+      "id": "FB-4006",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96173,7 +96221,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4005",
+      "id": "FB-4007",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96197,7 +96245,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4006",
+      "id": "FB-4008",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96221,7 +96269,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4007",
+      "id": "FB-4009",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96245,7 +96293,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4008",
+      "id": "FB-4010",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96269,7 +96317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4009",
+      "id": "FB-4011",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96293,61 +96341,13 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4010",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
-      "line": 493,
-      "column": 37,
-      "symbol": "SimulationOrderToolHandler.FormatCityAdminFailureEcho",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "GetValueOrDefault",
-      "ruleId": "ALW-DICT-STR-GET",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": "p.GetValueOrDefault(\u0022wonderName\u0022)",
-      "nullSemantics": "UnknownMissingSource",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
-      "id": "FB-4011",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
-      "line": 493,
-      "column": 37,
-      "symbol": "SimulationOrderToolHandler.FormatCityAdminFailureEcho",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "Coalesce",
-      "ruleId": "ALW-EMPTY-STR-OR-NULL",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": "p.GetValueOrDefault(\u0022wonderName\u0022) ?? string.Empty",
-      "nullSemantics": "UnknownMissingSource",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Harmless empty-string/null normalization.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
       "id": "FB-4012",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
-      "line": 505,
-      "column": 29,
-      "symbol": "SimulationOrderToolHandler.FormatClaimWonderFailureEcho",
+      "line": 493,
+      "column": 37,
+      "symbol": "SimulationOrderToolHandler.FormatCityAdminFailureEcho",
       "dtoType": null,
       "dtoField": null,
       "nativeSource": null,
@@ -96369,6 +96369,54 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
+      "line": 493,
+      "column": 37,
+      "symbol": "SimulationOrderToolHandler.FormatCityAdminFailureEcho",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "Coalesce",
+      "ruleId": "ALW-EMPTY-STR-OR-NULL",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "p.GetValueOrDefault(\u0022wonderName\u0022) ?? string.Empty",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Harmless empty-string/null normalization.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-4014",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
+      "line": 505,
+      "column": 29,
+      "symbol": "SimulationOrderToolHandler.FormatClaimWonderFailureEcho",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "GetValueOrDefault",
+      "ruleId": "ALW-DICT-STR-GET",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": "p.GetValueOrDefault(\u0022wonderName\u0022)",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-4015",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
       "line": 505,
       "column": 29,
       "symbol": "SimulationOrderToolHandler.FormatClaimWonderFailureEcho",
@@ -96389,7 +96437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4014",
+      "id": "FB-4016",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96413,7 +96461,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4015",
+      "id": "FB-4017",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96437,7 +96485,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4016",
+      "id": "FB-4018",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96461,7 +96509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4017",
+      "id": "FB-4019",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96485,7 +96533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4018",
+      "id": "FB-4020",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96509,7 +96557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4019",
+      "id": "FB-4021",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96533,7 +96581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4020",
+      "id": "FB-4022",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96557,7 +96605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4021",
+      "id": "FB-4023",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96581,7 +96629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4022",
+      "id": "FB-4024",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96605,7 +96653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4023",
+      "id": "FB-4025",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96629,7 +96677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4024",
+      "id": "FB-4026",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96653,7 +96701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4025",
+      "id": "FB-4027",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96677,7 +96725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4026",
+      "id": "FB-4028",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/ActionFailureDiagnostics.cs",
@@ -96701,7 +96749,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4027",
+      "id": "FB-4029",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/DepositRecovery.cs",
@@ -96725,7 +96773,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4028",
+      "id": "FB-4030",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/DepositRecovery.cs",
@@ -96749,7 +96797,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4029",
+      "id": "FB-4031",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/DepositRecovery.cs",
@@ -96773,7 +96821,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4030",
+      "id": "FB-4032",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/DepositRecovery.cs",
@@ -96797,7 +96845,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4031",
+      "id": "FB-4033",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96821,7 +96869,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4032",
+      "id": "FB-4034",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96845,7 +96893,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4033",
+      "id": "FB-4035",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96869,7 +96917,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4034",
+      "id": "FB-4036",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96893,7 +96941,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4035",
+      "id": "FB-4037",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96917,7 +96965,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4036",
+      "id": "FB-4038",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96941,7 +96989,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4037",
+      "id": "FB-4039",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96965,7 +97013,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4038",
+      "id": "FB-4040",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -96989,7 +97037,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4039",
+      "id": "FB-4041",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97013,7 +97061,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4040",
+      "id": "FB-4042",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97037,7 +97085,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4041",
+      "id": "FB-4043",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97061,7 +97109,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4042",
+      "id": "FB-4044",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97085,7 +97133,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4043",
+      "id": "FB-4045",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97109,7 +97157,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4044",
+      "id": "FB-4046",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97133,7 +97181,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4045",
+      "id": "FB-4047",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97157,7 +97205,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4046",
+      "id": "FB-4048",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97181,7 +97229,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4047",
+      "id": "FB-4049",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97205,7 +97253,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4048",
+      "id": "FB-4050",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97229,7 +97277,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4049",
+      "id": "FB-4051",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97253,7 +97301,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4050",
+      "id": "FB-4052",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97277,7 +97325,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4051",
+      "id": "FB-4053",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97301,7 +97349,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4052",
+      "id": "FB-4054",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/LiveFailureRefresh.cs",
@@ -97325,7 +97373,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4053",
+      "id": "FB-4055",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97349,7 +97397,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4054",
+      "id": "FB-4056",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97373,7 +97421,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4055",
+      "id": "FB-4057",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97397,7 +97445,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4056",
+      "id": "FB-4058",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97421,7 +97469,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4057",
+      "id": "FB-4059",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97445,7 +97493,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4058",
+      "id": "FB-4060",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97469,7 +97517,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4059",
+      "id": "FB-4061",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97493,7 +97541,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4060",
+      "id": "FB-4062",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97517,7 +97565,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4061",
+      "id": "FB-4063",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97541,7 +97589,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4062",
+      "id": "FB-4064",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97565,7 +97613,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4063",
+      "id": "FB-4065",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97589,7 +97637,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4064",
+      "id": "FB-4066",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97613,7 +97661,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4065",
+      "id": "FB-4067",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97637,7 +97685,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4066",
+      "id": "FB-4068",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97661,7 +97709,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4067",
+      "id": "FB-4069",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diagnostics/OrderFailureLiveEcho.cs",
@@ -97685,7 +97733,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4068",
+      "id": "FB-4070",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AcceptedAgreementChange.cs",
@@ -97709,7 +97757,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4069",
+      "id": "FB-4071",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AcceptedAgreementChange.cs",
@@ -97733,7 +97781,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4070",
+      "id": "FB-4072",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AcceptedAgreementChange.cs",
@@ -97757,7 +97805,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4071",
+      "id": "FB-4073",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AdoptionReadings.cs",
@@ -97781,7 +97829,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4072",
+      "id": "FB-4074",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97805,7 +97853,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4073",
+      "id": "FB-4075",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97829,7 +97877,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4074",
+      "id": "FB-4076",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97853,7 +97901,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4075",
+      "id": "FB-4077",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97877,7 +97925,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4076",
+      "id": "FB-4078",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97901,7 +97949,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4077",
+      "id": "FB-4079",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97925,7 +97973,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4078",
+      "id": "FB-4080",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97949,7 +97997,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4079",
+      "id": "FB-4081",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97973,7 +98021,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4080",
+      "id": "FB-4082",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -97997,7 +98045,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4081",
+      "id": "FB-4083",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -98021,7 +98069,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4082",
+      "id": "FB-4084",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -98045,7 +98093,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4083",
+      "id": "FB-4085",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -98069,7 +98117,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4084",
+      "id": "FB-4086",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AffinityEvidence.cs",
@@ -98093,7 +98141,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4085",
+      "id": "FB-4087",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98117,7 +98165,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4086",
+      "id": "FB-4088",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98141,7 +98189,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4087",
+      "id": "FB-4089",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98165,7 +98213,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4088",
+      "id": "FB-4090",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98189,7 +98237,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4089",
+      "id": "FB-4091",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98213,7 +98261,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4090",
+      "id": "FB-4092",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98237,7 +98285,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4091",
+      "id": "FB-4093",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98261,7 +98309,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4092",
+      "id": "FB-4094",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98285,7 +98333,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4093",
+      "id": "FB-4095",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/AirMissionReceipt.cs",
@@ -98309,7 +98357,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4094",
+      "id": "FB-4096",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ApproachDefense.cs",
@@ -98333,7 +98381,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4095",
+      "id": "FB-4097",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98357,7 +98405,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4096",
+      "id": "FB-4098",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98381,7 +98429,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4097",
+      "id": "FB-4099",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98405,7 +98453,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4098",
+      "id": "FB-4100",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98429,7 +98477,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4099",
+      "id": "FB-4101",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98453,7 +98501,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4100",
+      "id": "FB-4102",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98477,7 +98525,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4101",
+      "id": "FB-4103",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98501,7 +98549,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4102",
+      "id": "FB-4104",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98525,7 +98573,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4103",
+      "id": "FB-4105",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98549,7 +98597,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4104",
+      "id": "FB-4106",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98573,7 +98621,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4105",
+      "id": "FB-4107",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98597,7 +98645,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4106",
+      "id": "FB-4108",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98621,7 +98669,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4107",
+      "id": "FB-4109",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98645,7 +98693,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4108",
+      "id": "FB-4110",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98669,7 +98717,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4109",
+      "id": "FB-4111",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98693,7 +98741,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4110",
+      "id": "FB-4112",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98717,7 +98765,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4111",
+      "id": "FB-4113",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98741,7 +98789,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4112",
+      "id": "FB-4114",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralEvidence.cs",
@@ -98765,7 +98813,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4113",
+      "id": "FB-4115",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralReceiptWindow.cs",
@@ -98789,7 +98837,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4114",
+      "id": "FB-4116",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralReceiptWindow.cs",
@@ -98813,7 +98861,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4115",
+      "id": "FB-4117",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BilateralReceiptWindow.cs",
@@ -98837,7 +98885,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4116",
+      "id": "FB-4118",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98861,7 +98909,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4117",
+      "id": "FB-4119",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98885,7 +98933,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4118",
+      "id": "FB-4120",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98909,7 +98957,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4119",
+      "id": "FB-4121",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98933,7 +98981,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4120",
+      "id": "FB-4122",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98957,7 +99005,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4121",
+      "id": "FB-4123",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/BuyoutEvidence.cs",
@@ -98981,7 +99029,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4122",
+      "id": "FB-4124",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ClosingProcession.cs",
@@ -99005,7 +99053,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4123",
+      "id": "FB-4125",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ClosingPurchase.cs",
@@ -99029,7 +99077,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4124",
+      "id": "FB-4126",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ClosingPurchase.cs",
@@ -99053,7 +99101,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4125",
+      "id": "FB-4127",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ClosingPurchase.cs",
@@ -99077,7 +99125,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4126",
+      "id": "FB-4128",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ClosingPurchase.cs",
@@ -99101,7 +99149,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4127",
+      "id": "FB-4129",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ContactTerms.cs",
@@ -99125,7 +99173,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4128",
+      "id": "FB-4130",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ContactTerms.cs",
@@ -99149,7 +99197,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4129",
+      "id": "FB-4131",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ConversionAcceptance.cs",
@@ -99173,7 +99221,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4130",
+      "id": "FB-4132",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ConversionAcceptance.cs",
@@ -99197,7 +99245,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4131",
+      "id": "FB-4133",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ConversionAcceptance.cs",
@@ -99221,7 +99269,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4132",
+      "id": "FB-4134",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DeepWaterReceipt.cs",
@@ -99245,7 +99293,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4133",
+      "id": "FB-4135",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DeepWaterReceipt.cs",
@@ -99269,7 +99317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4134",
+      "id": "FB-4136",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99293,7 +99341,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4135",
+      "id": "FB-4137",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99317,7 +99365,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4136",
+      "id": "FB-4138",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99341,7 +99389,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4137",
+      "id": "FB-4139",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99365,7 +99413,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4138",
+      "id": "FB-4140",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99389,7 +99437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4139",
+      "id": "FB-4141",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DemandActionDiffVerifier.cs",
@@ -99413,7 +99461,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4140",
+      "id": "FB-4142",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/DepositEvidence.cs",
@@ -99437,7 +99485,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4141",
+      "id": "FB-4143",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EnemyActionNotice.cs",
@@ -99461,7 +99509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4142",
+      "id": "FB-4144",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EnemyActionNotice.cs",
@@ -99485,7 +99533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4143",
+      "id": "FB-4145",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EnemyActionNotice.cs",
@@ -99509,7 +99557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4144",
+      "id": "FB-4146",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EnemyActionNotice.cs",
@@ -99533,7 +99581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4145",
+      "id": "FB-4147",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99557,7 +99605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4146",
+      "id": "FB-4148",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99581,7 +99629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4147",
+      "id": "FB-4149",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99605,7 +99653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4148",
+      "id": "FB-4150",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99629,7 +99677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4149",
+      "id": "FB-4151",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99653,7 +99701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4150",
+      "id": "FB-4152",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99677,7 +99725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4151",
+      "id": "FB-4153",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99701,7 +99749,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4152",
+      "id": "FB-4154",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99725,7 +99773,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4153",
+      "id": "FB-4155",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99749,7 +99797,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4154",
+      "id": "FB-4156",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99773,7 +99821,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4155",
+      "id": "FB-4157",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99797,7 +99845,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4156",
+      "id": "FB-4158",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99821,7 +99869,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4157",
+      "id": "FB-4159",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99845,7 +99893,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4158",
+      "id": "FB-4160",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99869,7 +99917,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4159",
+      "id": "FB-4161",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99893,7 +99941,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4160",
+      "id": "FB-4162",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99917,7 +99965,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4161",
+      "id": "FB-4163",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99941,7 +99989,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4162",
+      "id": "FB-4164",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99965,7 +100013,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4163",
+      "id": "FB-4165",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -99989,7 +100037,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4164",
+      "id": "FB-4166",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100013,7 +100061,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4165",
+      "id": "FB-4167",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100037,7 +100085,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4166",
+      "id": "FB-4168",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100061,7 +100109,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4167",
+      "id": "FB-4169",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100085,7 +100133,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4168",
+      "id": "FB-4170",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100109,7 +100157,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4169",
+      "id": "FB-4171",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100133,7 +100181,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4170",
+      "id": "FB-4172",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100157,7 +100205,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4171",
+      "id": "FB-4173",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100181,7 +100229,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4172",
+      "id": "FB-4174",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100205,7 +100253,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4173",
+      "id": "FB-4175",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100229,7 +100277,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4174",
+      "id": "FB-4176",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100253,7 +100301,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4175",
+      "id": "FB-4177",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100277,7 +100325,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4176",
+      "id": "FB-4178",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100301,7 +100349,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4177",
+      "id": "FB-4179",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100325,7 +100373,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4178",
+      "id": "FB-4180",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100349,7 +100397,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4179",
+      "id": "FB-4181",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100373,7 +100421,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4180",
+      "id": "FB-4182",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100397,7 +100445,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4181",
+      "id": "FB-4183",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100421,7 +100469,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4182",
+      "id": "FB-4184",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100445,7 +100493,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4183",
+      "id": "FB-4185",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100469,7 +100517,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4184",
+      "id": "FB-4186",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100493,7 +100541,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4185",
+      "id": "FB-4187",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100517,7 +100565,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4186",
+      "id": "FB-4188",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100541,7 +100589,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4187",
+      "id": "FB-4189",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100565,7 +100613,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4188",
+      "id": "FB-4190",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100589,7 +100637,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4189",
+      "id": "FB-4191",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100613,7 +100661,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4190",
+      "id": "FB-4192",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100637,7 +100685,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4191",
+      "id": "FB-4193",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100661,7 +100709,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4192",
+      "id": "FB-4194",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100685,7 +100733,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4193",
+      "id": "FB-4195",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100709,7 +100757,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4194",
+      "id": "FB-4196",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100733,7 +100781,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4195",
+      "id": "FB-4197",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100757,7 +100805,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4196",
+      "id": "FB-4198",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100781,7 +100829,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4197",
+      "id": "FB-4199",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100805,7 +100853,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4198",
+      "id": "FB-4200",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/EngagementEvidence.cs",
@@ -100829,7 +100877,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4199",
+      "id": "FB-4201",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ExistingExploreRoute.cs",
@@ -100853,7 +100901,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4200",
+      "id": "FB-4202",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ExistingExploreRoute.cs",
@@ -100877,7 +100925,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4201",
+      "id": "FB-4203",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -100901,7 +100949,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4202",
+      "id": "FB-4204",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -100925,7 +100973,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4203",
+      "id": "FB-4205",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -100949,7 +100997,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4204",
+      "id": "FB-4206",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -100973,7 +101021,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4205",
+      "id": "FB-4207",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -100997,7 +101045,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4206",
+      "id": "FB-4208",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101021,7 +101069,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4207",
+      "id": "FB-4209",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101045,7 +101093,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4208",
+      "id": "FB-4210",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101069,7 +101117,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4209",
+      "id": "FB-4211",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101093,7 +101141,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4210",
+      "id": "FB-4212",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101117,7 +101165,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4211",
+      "id": "FB-4213",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101141,7 +101189,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4212",
+      "id": "FB-4214",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FieldOperationEvidence.cs",
@@ -101165,7 +101213,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4213",
+      "id": "FB-4215",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FogMoveMemory.cs",
@@ -101189,7 +101237,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4214",
+      "id": "FB-4216",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/FogMoveMemory.cs",
@@ -101213,7 +101261,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4215",
+      "id": "FB-4217",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ImprovementReceipt.cs",
@@ -101237,7 +101285,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4216",
+      "id": "FB-4218",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ImprovementReceipt.cs",
@@ -101261,7 +101309,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4217",
+      "id": "FB-4219",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/JoinedReserveAtEdge.cs",
@@ -101285,7 +101333,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4218",
+      "id": "FB-4220",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/JoinedReserveAtEdge.cs",
@@ -101309,7 +101357,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4219",
+      "id": "FB-4221",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/JoinedReserveAtEdge.cs",
@@ -101333,7 +101381,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4220",
+      "id": "FB-4222",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/JoinedReserveAtEdge.cs",
@@ -101357,7 +101405,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4221",
+      "id": "FB-4223",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/JoinedReserveAtEdge.cs",
@@ -101381,7 +101429,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4222",
+      "id": "FB-4224",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/LowerAgreement.cs",
@@ -101405,7 +101453,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4223",
+      "id": "FB-4225",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/LowerAgreement.cs",
@@ -101429,7 +101477,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4224",
+      "id": "FB-4226",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ManualTransitPair.cs",
@@ -101453,7 +101501,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4225",
+      "id": "FB-4227",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MarchExploreTransition.cs",
@@ -101477,7 +101525,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4226",
+      "id": "FB-4228",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MarchExploreTransition.cs",
@@ -101501,7 +101549,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4227",
+      "id": "FB-4229",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MigrationChange.cs",
@@ -101525,7 +101573,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4228",
+      "id": "FB-4230",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MovePairReceipt.cs",
@@ -101549,7 +101597,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4229",
+      "id": "FB-4231",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MovePairReceipt.cs",
@@ -101573,7 +101621,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4230",
+      "id": "FB-4232",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MovementObservation.cs",
@@ -101597,7 +101645,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4231",
+      "id": "FB-4233",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/MovementObservation.cs",
@@ -101621,7 +101669,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4232",
+      "id": "FB-4234",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/NextTenetReading.cs",
@@ -101645,7 +101693,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4233",
+      "id": "FB-4235",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/NextTenetReading.cs",
@@ -101669,7 +101717,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4234",
+      "id": "FB-4236",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/NextTenetReading.cs",
@@ -101693,7 +101741,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4235",
+      "id": "FB-4237",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/NextTenetReading.cs",
@@ -101717,7 +101765,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4236",
+      "id": "FB-4238",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedCampExtension.cs",
@@ -101741,7 +101789,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4237",
+      "id": "FB-4239",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedCampExtension.cs",
@@ -101765,7 +101813,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4238",
+      "id": "FB-4240",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedCampExtension.cs",
@@ -101789,7 +101837,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4239",
+      "id": "FB-4241",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedCampExtension.cs",
@@ -101813,7 +101861,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4240",
+      "id": "FB-4242",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.Group.cs",
@@ -101837,7 +101885,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4241",
+      "id": "FB-4243",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.Group.cs",
@@ -101861,7 +101909,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4242",
+      "id": "FB-4244",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.Group.cs",
@@ -101885,7 +101933,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4243",
+      "id": "FB-4245",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.Group.cs",
@@ -101909,7 +101957,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4244",
+      "id": "FB-4246",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.cs",
@@ -101933,7 +101981,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4245",
+      "id": "FB-4247",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.cs",
@@ -101957,7 +102005,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4246",
+      "id": "FB-4248",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.cs",
@@ -101981,7 +102029,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4247",
+      "id": "FB-4249",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDefenderRetreat.cs",
@@ -102005,7 +102053,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4248",
+      "id": "FB-4250",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationBuilding.cs",
@@ -102029,7 +102077,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4249",
+      "id": "FB-4251",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationBuilding.cs",
@@ -102053,7 +102101,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4250",
+      "id": "FB-4252",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationBuilding.cs",
@@ -102077,7 +102125,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4251",
+      "id": "FB-4253",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationDistrict.cs",
@@ -102101,7 +102149,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4252",
+      "id": "FB-4254",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationDistrict.cs",
@@ -102125,7 +102173,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4253",
+      "id": "FB-4255",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationDistrict.cs",
@@ -102149,7 +102197,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4254",
+      "id": "FB-4256",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedDirectPopulationDistrict.cs",
@@ -102173,7 +102221,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4255",
+      "id": "FB-4257",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedExtractor.cs",
@@ -102197,7 +102245,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4256",
+      "id": "FB-4258",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedFoodBuyout.cs",
@@ -102221,7 +102269,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4257",
+      "id": "FB-4259",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedFoodBuyout.cs",
@@ -102245,7 +102293,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4258",
+      "id": "FB-4260",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedFoodBuyout.cs",
@@ -102269,7 +102317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4259",
+      "id": "FB-4261",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestTerrain.cs",
@@ -102293,7 +102341,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4260",
+      "id": "FB-4262",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestTerrain.cs",
@@ -102317,7 +102365,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4261",
+      "id": "FB-4263",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestTerrain.cs",
@@ -102341,7 +102389,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4262",
+      "id": "FB-4264",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestTerrain.cs",
@@ -102365,7 +102413,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4263",
+      "id": "FB-4265",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestWork.cs",
@@ -102389,7 +102437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4264",
+      "id": "FB-4266",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestWork.cs",
@@ -102413,7 +102461,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4265",
+      "id": "FB-4267",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestWork.cs",
@@ -102437,7 +102485,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4266",
+      "id": "FB-4268",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedForestWork.cs",
@@ -102461,7 +102509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4267",
+      "id": "FB-4269",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedLuxuryUpgrade.cs",
@@ -102485,7 +102533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4268",
+      "id": "FB-4270",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedLuxuryUpgrade.cs",
@@ -102509,7 +102557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4269",
+      "id": "FB-4271",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedLuxuryUpgrade.cs",
@@ -102533,7 +102581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4270",
+      "id": "FB-4272",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedLuxuryUpgrade.cs",
@@ -102557,7 +102605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4271",
+      "id": "FB-4273",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedNomadicArrival.cs",
@@ -102581,7 +102629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4272",
+      "id": "FB-4274",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedProcessionFaith.cs",
@@ -102605,7 +102653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4273",
+      "id": "FB-4275",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedPurchase.cs",
@@ -102629,7 +102677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4274",
+      "id": "FB-4276",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedPurchase.cs",
@@ -102653,7 +102701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4275",
+      "id": "FB-4277",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedPurchase.cs",
@@ -102677,7 +102725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4276",
+      "id": "FB-4278",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedPurchase.cs",
@@ -102701,7 +102749,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4277",
+      "id": "FB-4279",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedQueuedDistrict.cs",
@@ -102725,7 +102773,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4278",
+      "id": "FB-4280",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedRecruitment.cs",
@@ -102749,7 +102797,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4279",
+      "id": "FB-4281",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedRecruitment.cs",
@@ -102773,7 +102821,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4280",
+      "id": "FB-4282",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedRecruitment.cs",
@@ -102797,7 +102845,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4281",
+      "id": "FB-4283",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ObservedScienceBuyout.cs",
@@ -102821,7 +102869,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4282",
+      "id": "FB-4284",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OutboundClaim.cs",
@@ -102845,7 +102893,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4283",
+      "id": "FB-4285",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OutboundClaim.cs",
@@ -102869,7 +102917,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4284",
+      "id": "FB-4286",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OutboundClaim.cs",
@@ -102893,7 +102941,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4285",
+      "id": "FB-4287",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -102917,7 +102965,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4286",
+      "id": "FB-4288",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -102941,7 +102989,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4287",
+      "id": "FB-4289",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -102965,7 +103013,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4288",
+      "id": "FB-4290",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -102989,7 +103037,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4289",
+      "id": "FB-4291",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103013,7 +103061,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4290",
+      "id": "FB-4292",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103037,7 +103085,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4291",
+      "id": "FB-4293",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103061,7 +103109,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4292",
+      "id": "FB-4294",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103085,7 +103133,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4293",
+      "id": "FB-4295",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103109,7 +103157,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4294",
+      "id": "FB-4296",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/OwnRetreatReceipt.cs",
@@ -103133,7 +103181,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4295",
+      "id": "FB-4297",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingApproach.cs",
@@ -103157,7 +103205,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4296",
+      "id": "FB-4298",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingBuyoutReadback.cs",
@@ -103181,7 +103229,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4297",
+      "id": "FB-4299",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingBuyoutReadback.cs",
@@ -103205,7 +103253,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4298",
+      "id": "FB-4300",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingBuyoutReadback.cs",
@@ -103229,7 +103277,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4299",
+      "id": "FB-4301",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingBuyoutReadback.cs",
@@ -103253,7 +103301,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4300",
+      "id": "FB-4302",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingMoveBrief.cs",
@@ -103277,7 +103325,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4301",
+      "id": "FB-4303",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/PendingMoveBrief.cs",
@@ -103301,7 +103349,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4302",
+      "id": "FB-4304",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RefusedDemandNotice.cs",
@@ -103325,7 +103373,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4303",
+      "id": "FB-4305",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RefusedDemandNotice.cs",
@@ -103349,7 +103397,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4304",
+      "id": "FB-4306",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RefusedDemandNotice.cs",
@@ -103373,7 +103421,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4305",
+      "id": "FB-4307",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RetainedTerritoryClaim.cs",
@@ -103397,7 +103445,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4306",
+      "id": "FB-4308",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RetainedTerritoryClaim.cs",
@@ -103421,7 +103469,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4307",
+      "id": "FB-4309",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RetainedTerritoryClaim.cs",
@@ -103445,7 +103493,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4308",
+      "id": "FB-4310",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ReviewedOffer.cs",
@@ -103469,7 +103517,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4309",
+      "id": "FB-4311",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ReviewedOffer.cs",
@@ -103493,7 +103541,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4310",
+      "id": "FB-4312",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/ReviewedOffer.cs",
@@ -103517,7 +103565,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4311",
+      "id": "FB-4313",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RosterEvidence.cs",
@@ -103541,7 +103589,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4312",
+      "id": "FB-4314",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RosterEvidence.cs",
@@ -103565,7 +103613,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4313",
+      "id": "FB-4315",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RosterEvidence.cs",
@@ -103589,7 +103637,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4314",
+      "id": "FB-4316",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/RosterEvidence.cs",
@@ -103613,7 +103661,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4315",
+      "id": "FB-4317",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SameNameReplacementNote.cs",
@@ -103637,7 +103685,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4316",
+      "id": "FB-4318",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SameNameReplacementNote.cs",
@@ -103661,7 +103709,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4317",
+      "id": "FB-4319",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SameNameReplacementNote.cs",
@@ -103685,7 +103733,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4318",
+      "id": "FB-4320",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SameNameReplacementNote.cs",
@@ -103709,7 +103757,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4319",
+      "id": "FB-4321",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SignedAlliance.cs",
@@ -103733,7 +103781,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4320",
+      "id": "FB-4322",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SignedAlliance.cs",
@@ -103757,7 +103805,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4321",
+      "id": "FB-4323",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SignedAlliance.cs",
@@ -103781,7 +103829,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4322",
+      "id": "FB-4324",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SingleDisbandReceipt.cs",
@@ -103805,7 +103853,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4323",
+      "id": "FB-4325",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/SingleDisbandReceipt.cs",
@@ -103829,7 +103877,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4324",
+      "id": "FB-4326",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/TerritoryEvidence.cs",
@@ -103853,7 +103901,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4325",
+      "id": "FB-4327",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/TerritoryEvidence.cs",
@@ -103877,7 +103925,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4326",
+      "id": "FB-4328",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/TerritoryEvidence.cs",
@@ -103901,7 +103949,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4327",
+      "id": "FB-4329",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/WakeEndRound.cs",
@@ -103925,7 +103973,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4328",
+      "id": "FB-4330",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/WakeMove.cs",
@@ -103949,7 +103997,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4329",
+      "id": "FB-4331",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/WorkforceEvidence.cs",
@@ -103973,7 +104021,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4330",
+      "id": "FB-4332",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/WorkforceEvidence.cs",
@@ -103997,7 +104045,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4331",
+      "id": "FB-4333",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Diffs/WorkforceEvidence.cs",
@@ -104021,7 +104069,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4332",
+      "id": "FB-4334",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/DirectPlacementRefresh.cs",
@@ -104045,7 +104093,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4333",
+      "id": "FB-4335",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/DirectPlacementRefresh.cs",
@@ -104069,7 +104117,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4334",
+      "id": "FB-4336",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/DirectPlacementRefresh.cs",
@@ -104093,7 +104141,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4335",
+      "id": "FB-4337",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/DirectPlacementRefresh.cs",
@@ -104117,7 +104165,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4336",
+      "id": "FB-4338",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ExplorePreflight.cs",
@@ -104141,7 +104189,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4337",
+      "id": "FB-4339",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ExplorePreflight.cs",
@@ -104165,7 +104213,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4338",
+      "id": "FB-4340",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104189,7 +104237,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4339",
+      "id": "FB-4341",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104213,7 +104261,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4340",
+      "id": "FB-4342",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104237,7 +104285,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4341",
+      "id": "FB-4343",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104261,7 +104309,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4342",
+      "id": "FB-4344",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104285,7 +104333,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4343",
+      "id": "FB-4345",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104309,7 +104357,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4344",
+      "id": "FB-4346",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104333,7 +104381,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4345",
+      "id": "FB-4347",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveOrderIntent.cs",
@@ -104357,7 +104405,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4346",
+      "id": "FB-4348",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveStateValidator.cs",
@@ -104381,7 +104429,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4347",
+      "id": "FB-4349",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/LiveStateValidator.cs",
@@ -104405,7 +104453,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4348",
+      "id": "FB-4350",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MapPingOrders.cs",
@@ -104429,7 +104477,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4349",
+      "id": "FB-4351",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MapPingOrders.cs",
@@ -104453,7 +104501,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4350",
+      "id": "FB-4352",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MapPingOrders.cs",
@@ -104477,7 +104525,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4351",
+      "id": "FB-4353",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MapPingOrders.cs",
@@ -104501,7 +104549,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4352",
+      "id": "FB-4354",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MissionRefresh.cs",
@@ -104525,7 +104573,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4353",
+      "id": "FB-4355",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/MissionRefresh.cs",
@@ -104549,7 +104597,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4354",
+      "id": "FB-4356",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ObservedMarch.cs",
@@ -104573,7 +104621,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4355",
+      "id": "FB-4357",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ObservedMarch.cs",
@@ -104597,7 +104645,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4356",
+      "id": "FB-4358",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ObservedMarch.cs",
@@ -104621,7 +104669,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4357",
+      "id": "FB-4359",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ObservedMarch.cs",
@@ -104645,7 +104693,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4358",
+      "id": "FB-4360",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/ObservedMarch.cs",
@@ -104669,7 +104717,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4359",
+      "id": "FB-4361",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104693,59 +104741,11 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4360",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
-      "line": 52,
-      "column": 41,
-      "symbol": "SimulationOrderToolHandler.PathFailureDetail",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "GetValueOrDefault",
-      "ruleId": "ALW-DICT-STR-GET",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": ".GetValueOrDefault(\u0022maxTurns\u0022)",
-      "nullSemantics": "UnknownMissingSource",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
-      "id": "FB-4361",
-      "domain": "Platform",
-      "layer": "Orchestrator",
-      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
-      "line": 53,
-      "column": 43,
-      "symbol": "SimulationOrderToolHandler.PathFailureDetail",
-      "dtoType": null,
-      "dtoField": null,
-      "nativeSource": null,
-      "patternKind": "GetValueOrDefault",
-      "ruleId": "ALW-DICT-STR-GET",
-      "classification": "SAFE_ALLOWLIST",
-      "allowlistTicket": null,
-      "allowlistReason": null,
-      "currentExpression": ".GetValueOrDefault(\u0022armyGuid\u0022)",
-      "nullSemantics": "UnknownMissingSource",
-      "fowSafetyImpact": "None",
-      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
-      "testImpact": "PlayerDataAudit --fallback-audit",
-      "status": "ALLOWLISTED_PERMANENT",
-      "verifiedBy": "MR-06"
-    },
-    {
       "id": "FB-4362",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
-      "line": 65,
+      "line": 52,
       "column": 41,
       "symbol": "SimulationOrderToolHandler.PathFailureDetail",
       "dtoType": null,
@@ -104769,6 +104769,54 @@
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
+      "line": 53,
+      "column": 43,
+      "symbol": "SimulationOrderToolHandler.PathFailureDetail",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "GetValueOrDefault",
+      "ruleId": "ALW-DICT-STR-GET",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": ".GetValueOrDefault(\u0022armyGuid\u0022)",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-4364",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
+      "line": 65,
+      "column": 41,
+      "symbol": "SimulationOrderToolHandler.PathFailureDetail",
+      "dtoType": null,
+      "dtoField": null,
+      "nativeSource": null,
+      "patternKind": "GetValueOrDefault",
+      "ruleId": "ALW-DICT-STR-GET",
+      "classification": "SAFE_ALLOWLIST",
+      "allowlistTicket": null,
+      "allowlistReason": null,
+      "currentExpression": ".GetValueOrDefault(\u0022maxTurns\u0022)",
+      "nullSemantics": "UnknownMissingSource",
+      "fowSafetyImpact": "None",
+      "replacementTypeOrFix": "Dictionary lookup returning null/default histogram count.",
+      "testImpact": "PlayerDataAudit --fallback-audit",
+      "status": "ALLOWLISTED_PERMANENT",
+      "verifiedBy": "MR-06"
+    },
+    {
+      "id": "FB-4365",
+      "domain": "Platform",
+      "layer": "Orchestrator",
+      "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
       "line": 76,
       "column": 41,
       "symbol": "SimulationOrderToolHandler.PathFailureDetail",
@@ -104789,7 +104837,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4364",
+      "id": "FB-4366",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104813,7 +104861,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4365",
+      "id": "FB-4367",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104837,7 +104885,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4366",
+      "id": "FB-4368",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104861,7 +104909,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4367",
+      "id": "FB-4369",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104885,7 +104933,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4368",
+      "id": "FB-4370",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104909,7 +104957,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4369",
+      "id": "FB-4371",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104933,7 +104981,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4370",
+      "id": "FB-4372",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104957,7 +105005,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4371",
+      "id": "FB-4373",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -104981,7 +105029,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4372",
+      "id": "FB-4374",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -105005,7 +105053,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4373",
+      "id": "FB-4375",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -105029,7 +105077,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4374",
+      "id": "FB-4376",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -105053,7 +105101,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4375",
+      "id": "FB-4377",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -105077,7 +105125,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4376",
+      "id": "FB-4378",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PathFailureDetail.cs",
@@ -105101,7 +105149,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4377",
+      "id": "FB-4379",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105125,7 +105173,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4378",
+      "id": "FB-4380",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105149,7 +105197,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4379",
+      "id": "FB-4381",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105173,7 +105221,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4380",
+      "id": "FB-4382",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105197,7 +105245,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4381",
+      "id": "FB-4383",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105221,7 +105269,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4382",
+      "id": "FB-4384",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105245,7 +105293,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4383",
+      "id": "FB-4385",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105269,7 +105317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4384",
+      "id": "FB-4386",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105293,7 +105341,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4385",
+      "id": "FB-4387",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/PlayerEventSelection.cs",
@@ -105317,7 +105365,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4386",
+      "id": "FB-4388",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Sanitizers/CommandPreFlightSanitizer.cs",
@@ -105341,7 +105389,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4387",
+      "id": "FB-4389",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105365,7 +105413,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4388",
+      "id": "FB-4390",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105389,7 +105437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4389",
+      "id": "FB-4391",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105413,7 +105461,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4390",
+      "id": "FB-4392",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105437,7 +105485,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4391",
+      "id": "FB-4393",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105461,7 +105509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4392",
+      "id": "FB-4394",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105485,7 +105533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4393",
+      "id": "FB-4395",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105509,7 +105557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4394",
+      "id": "FB-4396",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SelectedUnitOrders.cs",
@@ -105533,7 +105581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4395",
+      "id": "FB-4397",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SellerResourceReadback.cs",
@@ -105557,7 +105605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4396",
+      "id": "FB-4398",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SellerResourceReadback.cs",
@@ -105581,7 +105629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4397",
+      "id": "FB-4399",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SellerResourceReadback.cs",
@@ -105605,7 +105653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4398",
+      "id": "FB-4400",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SellerResourceReadback.cs",
@@ -105629,7 +105677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4399",
+      "id": "FB-4401",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105653,7 +105701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4400",
+      "id": "FB-4402",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105677,7 +105725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4401",
+      "id": "FB-4403",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105701,7 +105749,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4402",
+      "id": "FB-4404",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105725,7 +105773,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4403",
+      "id": "FB-4405",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105749,7 +105797,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4404",
+      "id": "FB-4406",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105773,7 +105821,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4405",
+      "id": "FB-4407",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105797,7 +105845,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4406",
+      "id": "FB-4408",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105821,7 +105869,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4407",
+      "id": "FB-4409",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105845,7 +105893,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4408",
+      "id": "FB-4410",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105869,7 +105917,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4409",
+      "id": "FB-4411",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105893,7 +105941,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4410",
+      "id": "FB-4412",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105917,7 +105965,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4411",
+      "id": "FB-4413",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105941,7 +105989,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4412",
+      "id": "FB-4414",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105965,7 +106013,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4413",
+      "id": "FB-4415",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -105989,7 +106037,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4414",
+      "id": "FB-4416",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106013,7 +106061,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4415",
+      "id": "FB-4417",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106037,7 +106085,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4416",
+      "id": "FB-4418",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106061,7 +106109,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4417",
+      "id": "FB-4419",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106085,7 +106133,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4418",
+      "id": "FB-4420",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106109,7 +106157,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4419",
+      "id": "FB-4421",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106133,7 +106181,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4420",
+      "id": "FB-4422",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106157,7 +106205,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4421",
+      "id": "FB-4423",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106181,7 +106229,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4422",
+      "id": "FB-4424",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106205,7 +106253,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4423",
+      "id": "FB-4425",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106229,7 +106277,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4424",
+      "id": "FB-4426",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106253,7 +106301,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4425",
+      "id": "FB-4427",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106277,7 +106325,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4426",
+      "id": "FB-4428",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106301,7 +106349,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4427",
+      "id": "FB-4429",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106325,7 +106373,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4428",
+      "id": "FB-4430",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106349,7 +106397,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4429",
+      "id": "FB-4431",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106373,7 +106421,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4430",
+      "id": "FB-4432",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106397,7 +106445,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4431",
+      "id": "FB-4433",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106421,7 +106469,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4432",
+      "id": "FB-4434",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106445,7 +106493,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4433",
+      "id": "FB-4435",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106469,7 +106517,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4434",
+      "id": "FB-4436",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/SimulationOrderToolHandler.cs",
@@ -106493,7 +106541,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4435",
+      "id": "FB-4437",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106517,7 +106565,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4436",
+      "id": "FB-4438",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106541,7 +106589,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4437",
+      "id": "FB-4439",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106565,7 +106613,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4438",
+      "id": "FB-4440",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106589,7 +106637,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4439",
+      "id": "FB-4441",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106613,7 +106661,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4440",
+      "id": "FB-4442",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106637,7 +106685,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4441",
+      "id": "FB-4443",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106661,7 +106709,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4442",
+      "id": "FB-4444",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106685,7 +106733,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4443",
+      "id": "FB-4445",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106709,7 +106757,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4444",
+      "id": "FB-4446",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/AffinityTargetTranslator.cs",
@@ -106733,7 +106781,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4445",
+      "id": "FB-4447",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/DevelopDepositTranslator.cs",
@@ -106757,7 +106805,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4446",
+      "id": "FB-4448",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/DevelopDepositTranslator.cs",
@@ -106781,7 +106829,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4447",
+      "id": "FB-4449",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/DevelopDepositTranslator.cs",
@@ -106805,7 +106853,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4448",
+      "id": "FB-4450",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/DevelopDepositTranslator.cs",
@@ -106829,7 +106877,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4449",
+      "id": "FB-4451",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/DevelopDepositTranslator.cs",
@@ -106853,7 +106901,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4450",
+      "id": "FB-4452",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/EmptyRouteRefusal.cs",
@@ -106877,7 +106925,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4451",
+      "id": "FB-4453",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Translators/EmptyRouteRefusal.cs",
@@ -106901,7 +106949,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4452",
+      "id": "FB-4454",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/TurnStartMovementSettler.cs",
@@ -106925,7 +106973,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4453",
+      "id": "FB-4455",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/UnitCollectionRoster.cs",
@@ -106949,7 +106997,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4454",
+      "id": "FB-4456",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/UnitCollectionRoster.cs",
@@ -106973,7 +107021,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4455",
+      "id": "FB-4457",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/UnitCollectionRoster.cs",
@@ -106997,7 +107045,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4456",
+      "id": "FB-4458",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/UnitCollectionRoster.cs",
@@ -107021,7 +107069,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4457",
+      "id": "FB-4459",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/CampRejectionDetail.cs",
@@ -107045,7 +107093,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4458",
+      "id": "FB-4460",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/CampRejectionDetail.cs",
@@ -107069,7 +107117,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4459",
+      "id": "FB-4461",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/CampRejectionDetail.cs",
@@ -107093,7 +107141,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4460",
+      "id": "FB-4462",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/ForestTileSelection.cs",
@@ -107117,7 +107165,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4461",
+      "id": "FB-4463",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/ForestTileSelection.cs",
@@ -107141,7 +107189,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4462",
+      "id": "FB-4464",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/ForestTileSelection.cs",
@@ -107165,7 +107213,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4463",
+      "id": "FB-4465",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107189,7 +107237,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4464",
+      "id": "FB-4466",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107213,7 +107261,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4465",
+      "id": "FB-4467",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107237,7 +107285,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4466",
+      "id": "FB-4468",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107261,7 +107309,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4467",
+      "id": "FB-4469",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107285,7 +107333,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4468",
+      "id": "FB-4470",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107309,7 +107357,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4469",
+      "id": "FB-4471",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107333,7 +107381,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4470",
+      "id": "FB-4472",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107357,7 +107405,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4471",
+      "id": "FB-4473",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107381,7 +107429,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4472",
+      "id": "FB-4474",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107405,7 +107453,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4473",
+      "id": "FB-4475",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107429,7 +107477,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4474",
+      "id": "FB-4476",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107453,7 +107501,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4475",
+      "id": "FB-4477",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107477,7 +107525,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4476",
+      "id": "FB-4478",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107501,7 +107549,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4477",
+      "id": "FB-4479",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107525,7 +107573,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4478",
+      "id": "FB-4480",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107549,7 +107597,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4479",
+      "id": "FB-4481",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107573,7 +107621,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4480",
+      "id": "FB-4482",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107597,7 +107645,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4481",
+      "id": "FB-4483",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107621,7 +107669,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4482",
+      "id": "FB-4484",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107645,7 +107693,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4483",
+      "id": "FB-4485",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107669,7 +107717,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4484",
+      "id": "FB-4486",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107693,7 +107741,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4485",
+      "id": "FB-4487",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107717,7 +107765,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4486",
+      "id": "FB-4488",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107741,7 +107789,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4487",
+      "id": "FB-4489",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107765,7 +107813,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4488",
+      "id": "FB-4490",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107789,7 +107837,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4489",
+      "id": "FB-4491",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107813,7 +107861,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4490",
+      "id": "FB-4492",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107837,7 +107885,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4491",
+      "id": "FB-4493",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107861,7 +107909,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4492",
+      "id": "FB-4494",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107885,7 +107933,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4493",
+      "id": "FB-4495",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107909,7 +107957,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4494",
+      "id": "FB-4496",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/LegalityPreflights.cs",
@@ -107933,7 +107981,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4495",
+      "id": "FB-4497",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/SettlerSelection.cs",
@@ -107957,7 +108005,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4496",
+      "id": "FB-4498",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/Simulation/Validators/SettlerSelection.cs",
@@ -107981,7 +108029,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4497",
+      "id": "FB-4499",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/TurnEconomicChanges.cs",
@@ -108005,7 +108053,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4498",
+      "id": "FB-4500",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/UnitInspectionContext.cs",
@@ -108029,7 +108077,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4499",
+      "id": "FB-4501",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/Tools/UnitInspectionContext.cs",
@@ -108053,7 +108101,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4500",
+      "id": "FB-4502",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakePeaceOpening.cs",
@@ -108077,7 +108125,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4501",
+      "id": "FB-4503",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakePeaceOpening.cs",
@@ -108101,7 +108149,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4502",
+      "id": "FB-4504",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakePeaceOpening.cs",
@@ -108125,7 +108173,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4503",
+      "id": "FB-4505",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakePeaceOpening.cs",
@@ -108149,7 +108197,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4504",
+      "id": "FB-4506",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakePeaceOpening.cs",
@@ -108173,11 +108221,11 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4505",
+      "id": "FB-4507",
       "domain": "Platform",
       "layer": "Orchestrator",
       "file": "src/HumankindArena.Orchestrator/WakeToolReceipts.cs",
-      "line": 94,
+      "line": 96,
       "column": 25,
       "symbol": "WakeToolReceipts.Observe",
       "dtoType": null,
@@ -108197,7 +108245,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4506",
+      "id": "FB-4508",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/AffinityGuard.cs",
@@ -108221,7 +108269,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4507",
+      "id": "FB-4509",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/BalanceReading.cs",
@@ -108245,7 +108293,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4508",
+      "id": "FB-4510",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/BalanceReading.cs",
@@ -108269,7 +108317,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4509",
+      "id": "FB-4511",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/BalanceReading.cs",
@@ -108293,7 +108341,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4510",
+      "id": "FB-4512",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/EntityRename.cs",
@@ -108317,7 +108365,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4511",
+      "id": "FB-4513",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/EntityRename.cs",
@@ -108341,7 +108389,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4512",
+      "id": "FB-4514",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/InvestorGuard.cs",
@@ -108365,7 +108413,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4513",
+      "id": "FB-4515",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PendingChoiceBatch.cs",
@@ -108389,7 +108437,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4514",
+      "id": "FB-4516",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PlayerEventIdentity.cs",
@@ -108413,7 +108461,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4515",
+      "id": "FB-4517",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PlayerTelegramHistory.cs",
@@ -108437,7 +108485,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4516",
+      "id": "FB-4518",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PlayerTelegramHistory.cs",
@@ -108461,7 +108509,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4517",
+      "id": "FB-4519",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PlayerTelegramHistory.cs",
@@ -108485,7 +108533,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4518",
+      "id": "FB-4520",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/PlayerTelegramHistory.cs",
@@ -108509,7 +108557,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4519",
+      "id": "FB-4521",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/ReviewNumber.cs",
@@ -108533,7 +108581,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4520",
+      "id": "FB-4522",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/ViewerMapProjection.cs",
@@ -108557,7 +108605,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4521",
+      "id": "FB-4523",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/ViewerNotificationTimeline.cs",
@@ -108581,7 +108629,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4522",
+      "id": "FB-4524",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/BridgeGuard/ViewerNotificationTimeline.cs",
@@ -108605,7 +108653,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4523",
+      "id": "FB-4525",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/PlayerRules/NationalProjectReadings.cs",
@@ -108629,7 +108677,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4524",
+      "id": "FB-4526",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/PlayerRules/ParticipantAftermath.cs",
@@ -108653,7 +108701,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4525",
+      "id": "FB-4527",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/PlayerRules/ParticipantAftermath.cs",
@@ -108677,7 +108725,7 @@
       "verifiedBy": "MR-06"
     },
     {
-      "id": "FB-4526",
+      "id": "FB-4528",
       "domain": "Platform",
       "layer": "PlayerScope",
       "file": "src/PlayerScope/PlayerRules/ParticipantAftermath.cs",

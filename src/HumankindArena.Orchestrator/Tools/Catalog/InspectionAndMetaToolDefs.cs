@@ -75,16 +75,16 @@ public static partial class TurnToolCatalog
                 required: Array.Empty<string>()),
 
             Make("map_city", isFixed: true, ToolCardinalityKind.ReadOnlyInspection, maxCalls: 20, "", "",
-                "Read settlement footprint and live placement previews.",
+                "Compare sites with previewItem and compact=true. Use cityId alone for the footprint.",
                 new()
                 {
                     ["cityId"] = Prop("string", "Own cityId/outpostId, visible foreign center ID, Terr#<n>, or unique name. For a siege use view_panel military battle:<id>."),
-                    ["previewItem"] = Prop("string", "Exact DefinitionName from this city's current menu or wonder card. Omit x,y for new sites."),
+                    ["previewItem"] = Prop("string", "Exact DefinitionName from this city menu or wonder card. Omit x,y to list sites."),
                     ["x"] = Prop("integer", "Optional tooltip x with previewItem and y. Check queued progress via view_panel(tab=\"cities\",targetId=\"<cityId>:queue\")."),
                     ["y"] = Prop("integer", "Optional tooltip hex y."),
-                    ["compact"] = Prop("boolean", "With previewItem, skip the footprint and per-site neighbor details. A supplied x,y adds a tooltip."),
+                    ["compact"] = Prop("boolean", "With previewItem, omit the footprint and neighbor details. Add x,y for one tooltip."),
                     ["page"] = Prop("integer", "1-based page (keep filters unchanged)."),
-                    ["freeOnly"] = Prop("boolean", "With previewItem, empty hexes only.")
+                    ["freeOnly"] = Prop("boolean", "With previewItem, exclude sites that replace a built quarter.")
                 },
                 required: new[] { "cityId" }),
 

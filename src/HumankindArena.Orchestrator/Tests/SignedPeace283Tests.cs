@@ -9,9 +9,10 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunSignedPeace283(Action<string,Action> run)
     {
+        RunMilitaryCounter299(run);
         const string id="aaaaaaaa11114222a333444444444444",start="Synthetic opening";
         const string expected="\n[Earlier agreement result T31 E1 F54] You signed E2's EndWar proposal (SignTreaty). War -> Peace. The offer left your pending list. T32 F103 still shows Peace. Do not repeat this signature.\n";
-        static LlmEndpointProfile Profile()=>new(){ProviderName="XS",Model="deepseek-v4.1-flash-1214",ReasoningEffort="max",
+        static LlmEndpointProfile Profile()=>new(){ReasoningEffort="max",
             RequireServedModelMatch=true,MaxOutputTokens=393216,Stream=false,ParallelToolCalls=true};
         static DateTimeOffset At(int n)=>DateTimeOffset.UnixEpoch.AddSeconds(n);
         static EmpireCompleteHumanView View(int step)

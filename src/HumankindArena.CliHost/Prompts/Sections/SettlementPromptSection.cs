@@ -756,7 +756,7 @@ public static partial class TurnPromptAssembler
         }
         else
         {
-            sb.AppendLine($"- **Build Options**: full catalog via `view_panel(tab=\"cities\", targetId=\"{s.SettlementGuid}\")` / `map_city(cityId=\"{s.SettlementGuid}\", previewItem=...)`.");
+            sb.AppendLine($"- **Build Options** — `view_panel(tab=\"cities\",targetId=\"{s.SettlementGuid}\")`. Compare sites with `map_city(cityId=\"{s.SettlementGuid}\",previewItem,compact=true)`.");
         }
     }
 }

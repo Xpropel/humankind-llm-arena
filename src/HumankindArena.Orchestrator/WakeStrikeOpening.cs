@@ -14,8 +14,13 @@ public sealed partial class EmpireTurnToolSession
             !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
             _config.RequireManualBattles && _config.ContextBudget?.EqualBudgetResearchMode==true;
         _strikeRound=new object();
+        bool reply=_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
+            !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
+            _config.RequireManualBattles && _config.ContextBudget?.EqualBudgetResearchMode==true &&
+            palette.ActiveToolNames.Contains("diplomacy");
         return _recorder.ExpiredPanels.NewRequest(_strikeRound,ordinary,initial,messages,current,_turn,
-            _empireIndex,profile,budget,_config.ContextBudget?.ContextWindowTokens,palette.OpenAiTools,receiptOffset);
+            _empireIndex,profile,budget,_config.ContextBudget?.ContextWindowTokens,palette.OpenAiTools,receiptOffset,
+            reply?phase:0,reply?round:0);
     }
 
     private ToolCallAuditLine? ObserveWake(WakeToolReceipts receipts,LlmToolCall tc,ToolCallAuditLine row,
@@ -27,10 +32,13 @@ public sealed partial class EmpireTurnToolSession
         if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
            !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
            _strikeRound is {} wake && input!=null && tc.Name=="diplomacy" && committed.Count==1 &&
-           result.AuditedActions is [{Cmd:{} order}] && order.Parameters?.GetValueOrDefault("action")=="SignTreaty" &&
+           result.AuditedActions is [{Cmd:{} order}] && order.Parameters?.GetValueOrDefault("action") is string action &&
            row.EmpireIndex==_empireIndex && row.Turn==_turn && source.Round==round && source.SubPhaseIndex==phase &&
-           committed.TryGetValue(tc.Id,out var text))
-            _recorder.ExpiredPanels.StagePeace(wake,profile,source,batch,row,input,result,text.TrimEnd());
+           committed.TryGetValue(tc.Id,out var text)){
+            if(action=="SignTreaty")_recorder.ExpiredPanels.StagePeace(wake,profile,source,batch,row,input,result,text.TrimEnd());
+            else if(action=="CounterAgreement")
+                _recorder.ExpiredPanels.StageMilitaryCounter(wake,_empireIndex,profile,source,batch,row,input,result,text);
+        }
         if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
            !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
            _strikeRound is {} request && input!=null && tc.Name=="battle_command" &&
@@ -58,7 +66,8 @@ internal sealed partial class ExpiredPanelReads
     internal const string StrikeHeader="[Past own attack T";
     private sealed record Strike(Clock At,int Start,decimal Prior,decimal Later,string Model,DateTimeOffset Recorded,string? LostActor);
     private sealed record LastCall(object Token,Strike? Item=null,bool Closed=false,
-        SignedPeace? Peace=null,bool PeaceSeen=false,SignedPeace? OfferedPeace=null);
+        SignedPeace? Peace=null,bool PeaceSeen=false,SignedPeace? OfferedPeace=null,
+        CounterWindow? Window=null,MilitaryCounter? Counter=null,MilitaryCounter? OfferedCounter=null);
     private readonly Dictionary<int,LastCall> strikes=[];
 
     internal void StageStrike(object request,LlmEndpointProfile profile,LlmCallAuditRecord source,
@@ -119,7 +128,7 @@ internal sealed partial class ExpiredPanelReads
     {
         lock(strikes)
             if(strikes.TryGetValue(seat,out var slot) && ReferenceEquals(slot.Token,request))
-                strikes[seat]=slot with{Closed=true};
+                strikes[seat]=slot with{Closed=true,Window=null,Counter=slot.Closed?null:slot.Counter};
     }
 
     // A quoted mailbox label is not a host notice. Exempt only an exact replay
@@ -152,14 +161,19 @@ internal sealed partial class ExpiredPanelReads
     // another wake or a failed attempt. Only a clean first ordinary opening can display it.
     internal string NewRequest(object request,bool ordinary,string prompt,List<LlmChatMessage> messages,
         EmpireCompleteHumanView current,int turn,int seat,LlmEndpointProfile profile,
-        EmpireTurnToolSession.SessionBudgetResolution budget,int? window,IReadOnlyList<object> tools,int offset)
+        EmpireTurnToolSession.SessionBudgetResolution budget,int? window,IReadOnlyList<object> tools,int offset,
+        int wakePhase=0,int wakeRound=0)
     {
         Strike note;
+        var source=!ordinary && wakePhase>1 && wakeRound>0
+            ? CounterDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
         lock(strikes)
         {
             strikes.TryGetValue(seat,out var prior);
             strikes[seat]=new(request,OfferedPeace:ordinary && prior is {Closed:true,Item:null} &&
-                !ReferenceEquals(request,prior.Token) ? prior.Peace : null);
+                !ReferenceEquals(request,prior.Token) ? prior.Peace : null,Window:source,
+                OfferedCounter:ordinary && prior is {Closed:true,Item:null,PeaceSeen:false} &&
+                    !ReferenceEquals(request,prior.Token) ? prior.Counter : null);
             if(!ordinary || prior is not {Closed:true,Item:{} valid} || ReferenceEquals(request,prior.Token))return prompt;
             note=valid;
         }

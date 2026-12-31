@@ -125,6 +125,16 @@ Compare the original order and the verified player snapshots with the next reque
 
 Check the quoted unit price, requested total, quantity already owned, change in access and treasury. Verify each listed city against its queue head. The repeat purchase check can omit one unchanged camp only if both snapshots report an explicit empty queue and an observed length of zero. Missing data must stay unresolved. For a city buyout, keep payment, queue and asset evidence separate.
 
+### Interpret a placement preview
+
+Use `map_city` with `previewItem` and `compact=true` to compare sites. Omit `compact` for the full footprint. A listed tile and an affordable quote can coexist with a construction restriction. Check the item in the current city catalog. A rejected order does not establish which rule caused the rejection.
+
+### Audit the last decision of a turn
+
+Match the signed reply to the next request from the same seat and session. When the action closes the turn, check the next opening for a historical reminder. Keep receipt delivery, the player's observations and independent native samples separate. A missing source or an ambiguous recipient leaves that comparison open.
+
+For a paused segment, verify the saved boundary and its ledger digests before using `closing-explore-history.json`. This diagnostic can establish a previous setting. It does not establish later movement or grant receipt credit.
+
 ## Verify a reply
 
 A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.

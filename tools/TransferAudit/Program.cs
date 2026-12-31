@@ -325,6 +325,7 @@ internal sealed partial class Trial
             Scope="Read-only batches in a failed local input, followed by a fresh same-seat request. No inference of remote receipt, usage, restored history or recovery permission.",
             Rows=resumedRelayReads});
         Store("prior-queue-evidence.json",priorEvidence);
+        Store("closing-explore-history.json",ExploreHistoryReport());
         Store("released-edits.json",new{DiagnosticOnly=true,Rows=ReleasedEdits(Request,DecodeVerifiedView)});
         Store("released-construction.json",new{DiagnosticOnly=true,Rows=constructionCarry});
         Store("released-queue-chain.json",new{DiagnosticOnly=true,ScoreCredit=0,

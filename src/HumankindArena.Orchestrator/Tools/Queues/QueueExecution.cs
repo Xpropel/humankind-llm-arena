@@ -58,8 +58,7 @@ public sealed partial class EditableQueueToolHandler
             }
             else if (cmd.ActionType == "enqueue_technology")
             {
-                // Re-read the single requested definition on the refreshed view without rebuilding a 1/1
-                // sub-plan message. A prior order may already have added a prerequisite or changed status.
+                // Recheck the original item. A prior order may already have queued this prerequisite.
                 ValidateResearchAddStep(current, cmd.Parameters["technologyName"]);
             }
             ct.ThrowIfCancellationRequested();
@@ -134,6 +133,7 @@ public sealed partial class EditableQueueToolHandler
         var feedback = new List<string>();
         var appliedItems = new List<string>();
         var autoPrereqs = new List<string>();
+        bool departmentBatch = plan is { Research: true, Operation: "add", Orders.Count: > 1 };
         bool unpostedEdit=false;
         string? researchResult=null;
         int attempts = 0, step = 0, matchedReplies = 0;
@@ -143,7 +143,7 @@ public sealed partial class EditableQueueToolHandler
                 batchId, step, plan.Orders.Count, NativeQueueOrder(cmd.ActionType) ?? string.Empty, disposition, prereqs));
         GameActionCommandDto? selected=null;
         string target = plan.Research ? "research" : plan.City.ToString(CultureInfo.InvariantCulture);
-        ToolProcessOutcome Finish(bool ok, string code, string message)
+        ToolProcessOutcome Finish(bool ok, string code, string message, bool skipQueued = false)
         {
             var timeline = code=="PendingOrUnverified"
                 ? selected?.ActionType=="move_technology" ? "Edit unconfirmed. Check the research panel before editing again." :
@@ -206,27 +206,26 @@ public sealed partial class EditableQueueToolHandler
             if ((!ok && plan.Orders.Count > 1) || autoPrereqs.Count > 0)
             {
                 int unsubStart = ok ? plan.Orders.Count : (attempts >= step ? step : Math.Max(0, step - 1));
-                var pendingItems = audited.Where(a => a.Res.OutcomeKind == OrderOutcomeKind.PendingOrUnverified)
-                    .Select(a => OrderItemLabel(a.Cmd, current)).ToList();
+                var pendingItems = audited.Where(a => a.Res.OutcomeKind == OrderOutcomeKind.PendingOrUnverified).Select(a => OrderItemLabel(a.Cmd, current)).ToList();
                 var unsubItems = plan.Orders.Skip(unsubStart).Select(o => OrderItemLabel(o, current)).ToList();
                 string appliedStr = appliedItems.Count > 0 ? string.Join(", ", appliedItems) : "none";
                 string prereqStr = autoPrereqs.Count > 0 ? string.Join(", ", autoPrereqs) : "none";
                 string pendingPart = pendingItems.Count > 0 ? $" | [Pending/unverified]=[{string.Join(", ", pendingItems)}]" : "";
                 string unsubStr = unsubItems.Count > 0 ? string.Join(", ", unsubItems) : "none";
                 string stopReason = ok ? "none" : $"{code}: {(selected != null ? OrderItemLabel(selected, current) : "unknown")} — {message}";
-                feedback.Add($"BatchBreakdown: [Applied]=[{appliedStr}] | [Auto-enqueued prerequisites]=[{prereqStr}]{pendingPart} | [Unsubmitted remaining]=[{unsubStr}] | [Stop reason]={stopReason} (do not replay applied items; submit only remaining unsubmitted intents)");
+                feedback.Add($"BatchBreakdown: [Applied]=[{appliedStr}] | [Auto-enqueued prerequisites]=[{prereqStr}]{pendingPart} | [Unsubmitted remaining]=[{unsubStr}] | [Stop reason]={stopReason} ({BatchReplayAdvice(skipQueued)})");
             }
             return new(ok, $"{header} {bodyMessage} Attempted {attempts}/{plan.Orders.Count}. Matched replies {matchedReplies}.\n" +
                 string.Join("\n",feedback.Append(timeline)), audited,current,code,target){
                     UnsubmittedSites=ok?null:MissingSites(plan,current,code,step,attempts,appliedItems.Count)
                 };
         }
-
         foreach (var cmd in plan.Orders)
         {
             ct.ThrowIfCancellationRequested();
             selected=cmd;step++;
             bool strictReceipt=ActionAvailabilityEvaluator.SupportsBridgeVersion(current,0,6,20);
+            departmentBatch = departmentBatch && strictReceipt && current.Technology?.QueueSource == ResearchVisibility.Department;
             if (strictReceipt && !QueueObservationClock.Ready(current,cmd))
                 return Finish(false,"QueueUnverified","The selected item or current player state is unbound. No further orders sent.");
             EmitView("pre_action", cmd, current, "pre_action");
@@ -234,7 +233,8 @@ public sealed partial class EditableQueueToolHandler
             catch (QueueInputException ex)
             {
                 EmitView("post_unsubmitted", cmd, current, ex.Code == "QueueChanged" ? "stale_view_unsubmitted" : "not_submitted");
-                return Finish(false,ex.Code,ex.Message);
+                string? parent = departmentBatch && ex.Code == "AlreadyQueued" ? QueuedParentNotice(current,cmd,autoPrereqs) : null;
+                return Finish(false,ex.Code,parent ?? ex.Message,skipQueued:parent != null);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

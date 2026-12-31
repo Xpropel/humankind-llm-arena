@@ -26,7 +26,7 @@ internal sealed partial class Trial
             Schema=1,InputFrame=f,ReturnedFrame=g,InputObservation=o,ReturnedObservation=p,
             InputCapturedAtUtc=At(a),ReturnedCapturedAtUtc=At(b),BodyChars=body.Length,BodySha256=Digest(body)});
 
-        void Case(string tag,bool detailed=false,bool generic=false)
+        void Case(string tag,bool detailed=false,bool generic=false,bool noPair=false,bool expectHistory=false,string? pause=null)
         {
             bool reverse=tag=="disabled",solo=tag=="no-queue",wake=tag!="no-wake";
             string on=reverse?"false":"true";
@@ -252,7 +252,16 @@ internal sealed partial class Trial
             if(tag=="index-phase")pages[2]=edit(pages[2],n=>n["SubPhaseIndex"]=2);
             if(tag=="pre-replaced")pages[0]=edit(pages[0],n=>n["Sha256"]=Digest("other"));
             var config=D(new{GameId="g",LastLoadId="l",RedactedConfig=new{PlayerRoundsPerTurn=40,TacticalWakeUpRounds=6}});
-            var tr=new Trial(new TransitControl(ledger.ToArray(),batch.ToArray()),history.ToArray(),pages.ToArray(),config);
+            if(noPair)config=edit(config,n=>n["Status"]=tag=="not-complete"?"Running":"Completed");
+            ExplorePauseFiles? files=null;
+            if(pause!=null){
+                if(pause=="no-receiver"){history.Remove(second);batch.Remove(follow);}
+                (config,files)=PausedExploreFixture(config,pause,history,batch,ledger,pages,edit);
+            }
+            var tr=pause==null
+                ?new Trial(new TransitControl(ledger.ToArray(),batch.ToArray()),history.ToArray(),pages.ToArray(),config)
+                :new Trial(new TransitControl(ledger.ToArray(),batch.ToArray()),history.ToArray(),pages.ToArray(),config,
+                    pause=="held-opening");
             foreach(var c in new[]{source,second,between}){
                 int seq=c.I("CallSequence");
                 if(tag!="no-provider" || seq!=4)tr.transitProviders.Add(seq);
@@ -261,6 +270,7 @@ internal sealed partial class Trial
             }
             tr.expectedPlayers.Add((11,2));tr.expectedPlayers.Add((12,2));
             tr.openings[(11,2)]=190;tr.openings[(12,2)]=280;
+            if(files!=null)tr.BindExplorePause(files);
             var seal=Digest(opening.GetRawText());tr.signOpeningHashes[(12,2)]=seal;
             tr.RememberDecisionView(opening,seal,true,12,2,280);
             tr.RememberDecisionView(a,Digest(a.GetRawText()),false,11,2,214);
@@ -285,18 +295,76 @@ internal sealed partial class Trial
             var evidence=new TargetAssessment("Match","ArmyAndExplorationSetting",Digest(a.GetRawText()),Digest(b.GetRawText()),
                 Digest("native-before"),Digest("native-after"));
             if(tag=="no-native")evidence=evidence with{NativeAfter=null};
+            if(noPair){
+                outcome=outcome with{NativePaired=false,Before=null,After=null};
+                evidence=new("Unavailable","NoScopedSimulationPair",evidence.Pre,evidence.Post);
+                switch(tag){
+                    case "other-reason":evidence=evidence with{Evidence="MissingExplorer"};break;
+                    case "conflict":evidence=evidence with{State="Mismatch"};break;
+                    case "one-native":evidence=evidence with{NativeAfter=Digest("sample")};break;
+                    case "wrong-hash":evidence=evidence with{Pre=Digest("unrelated")};break;
+                    case "bad-player":outcome=outcome with{State="Mismatch"};break;
+                    case "bad-receipt":outcome=outcome with{Acknowledged="Unbound"};break;
+                    case "recorded-conflict":outcome=outcome with{Issues=1};break;
+                    case "still-paired":outcome=outcome with{NativePaired=true};break;
+                    case "one-side":outcome=outcome with{Before=new(11,2,214,"AsOf",true,0,0,0,0)};break;
+                    case "late-sample":outcome=outcome with{After=new(11,2,217,"AfterCapture",false,0,0,0,0)};break;
+                    case "input-sample":tr.samples[(11,214)]=D(new{Turn=11,Frame=214});break;
+                    case "other-turn":tr.samples[(10,210)]=D(new{Turn=10,Frame=210});break;
+                    case "output-revisions":tr.revisions[(11,217)]=[D(new{Turn=11,Frame=217})];break;
+                    case "cached-clock":tr.observationProof[evidence.Pre!]=new(11,2,214,"AfterCapture",true,0,0,0,0);break;
+                    case "cached-target":tr.directByView[evidence.Post!]=new(11,2,217,76,43,1000,default,Digest("native"));break;
+                }
+            }
             tr.byAction[(11,2,"unit")]=[outcome];tr.directTargets.Add((outcome,evidence));
             if(tag=="twins")tr.directTargets.Add((outcome,evidence));
-            J Read(string path,int turn,int seat,int f,string sha,bool gz)=>gz?opening:path=="a"?a:b;
+            J Read(string path,int turn,int seat,int f,string sha,bool gz){
+                if(!gz && pause=="missing-view")throw new FileNotFoundException();
+                if(!gz && pause!=null && !path.StartsWith("action_views/T0011_E2_seq",StringComparison.Ordinal))
+                    throw new Exception("Noncanonical action path used");
+                return gz?opening:(pause==null?path=="a":f==214)?a:b;
+            }
             tr.CheckNextPrompt(11,2,2,217,"auto_explore",[row],selected,tag!="unlinked",c=>menus[c.I("CallSequence")],Read);
             var receiptCheck=tr.checks.Where(c=>c.Stage=="NextPromptReceipt").ToArray();
             bool passed=receiptCheck is [{Status:"Match"}];
             var result=tr.checks.Where(c=>c.Stage=="NextPromptDetail").ToArray();
-            check(receiptCheck.Length==1 && passed==(detailed || generic) && tr.NextReceipt(outcome)==passed &&
+            bool unchanged=tr.exploreHistoryOnly.Count==(expectHistory?1:0);
+            if(pause!=null && noPair){
+                unchanged&=tr.boundCount.Count==0 && tr.boundDetail.Count==0 && !tr.AlignedReceipt(outcome);
+                if(pause=="no-receiver")unchanged&=receiptCheck is [{Status:"TerminalHorizon"}];
+            }
+            if(expectHistory){
+                int oldCount=tr.checks.Count;
+                string repeated=tr.EarlierExplore(selected,row,217,second,menus[7],solo?[phrase]:[queue,phrase],
+                    c=>menus[c.I("CallSequence")],Read);
+                var report=D(tr.ExploreHistoryReport());
+                unchanged&=repeated=="" && tr.checks.Count==oldCount &&
+                    receiptCheck is [{Status:"Mismatch"}] && result.Length==0 &&
+                    tr.boundCount.Count==0 && tr.boundDetail.Count==0 && !tr.AlignedReceipt(outcome) &&
+                    report.B("DiagnosticOnly") && report.I("NewReceiptCredit")==0 && report.I("NewDirectCredit")==0 &&
+                    report.List("Rows").ToArray() is [var noteOnly] && WholeObject(noteOnly,11) &&
+                    noteOnly.I("Turn")==11 && noteOnly.I("Seat")==2 && noteOnly.I("Round")==2 &&
+                    noteOnly.I("Call")==4 && noteOnly.I("Receiver")==7 && noteOnly.I("InputFrame")==214 &&
+                    noteOnly.I("Frame")==217 && noteOnly.S("History")=="PlayerHistoryVerified" &&
+                    noteOnly.S("Independent")=="NativeComparisonUnavailable" &&
+                    noteOnly.S("OriginalTarget")=="NoScopedSimulationPair" && noteOnly.S("OriginalTool")=="LastBatch";
+            }
+            check(unchanged && receiptCheck.Length==1 && passed==(detailed || generic) && tr.NextReceipt(outcome)==passed &&
                 tr.DetailedNext(outcome)==detailed && tr.Specific(outcome)==detailed && !FullyReturned(outcome) &&
                 (detailed?result is [{Status:"Match"}]:generic?result is [{Status:"CountOnly"}]:!result.Any(c=>c.Status=="Match")) &&
-                tr.wakeDeliveries.Count==0 && outcome.Receipt=="LastBatch" && outcome.Returned=="LastBatch","ClosingExplore."+tag);
+                tr.wakeDeliveries.Count==0 && outcome.Receipt=="LastBatch" && outcome.Returned=="LastBatch",
+                "ClosingExplore."+(noPair?"PlayerOnly.":"")+(pause==null?"":"Paused."+pause+".")+tag);
         }
+        foreach(string tag in new[]{"bound","disabled","no-queue","no-wake","army-gone","notice-log","other-turn"})
+            Case(tag,noPair:true,expectHistory:true);
+        Case("legacy",generic:true,noPair:true);
+        foreach(string tag in new[]{"not-complete","other-reason","conflict","one-native","wrong-hash",
+            "bad-player","bad-receipt","recorded-conflict","still-paired","one-side","late-sample",
+            "input-sample","output-revisions","cached-clock","cached-target","changed-member","other-flag","wrong-viewer",
+            "wrong-direction","displaced","fog","spliced","body-hash","signed-extra","sidecar","no-sidecar",
+            "opening-load","new-owner","repeat-in-note","queue-splice","notice-old","wrong-receiver",
+            "unmarked-receiver","no-source","no-barrier","twins","unlinked","hash-change","receipt-reuse","immediate"})
+            Case(tag,noPair:true);
         foreach(string tag in new[]{"bound","disabled","reordered","army-gone","crlf","no-queue","no-wake"})Case(tag,true);
         Case("legacy",generic:true);
         foreach(string tag in new[]{"notice-pin","notice-log","notice-pair","notice-crlf"})Case(tag,true);
@@ -317,5 +385,15 @@ internal sealed partial class Trial
             "duplicate-sequence","action-collision","view-gap","reused-index","index-time","echo-time","index-phase",
             "pre-replaced","no-release","no-barrier","unbound-prompt","immediate","no-sidecar","stale-native",
             "wrong-ordinal","no-native","twins","unlinked","no-summary","counterfeit-gate","receipt-reuse","foreign-index"})Case(tag);
+        Case("bound",true,pause:"existing-native");
+        foreach(string mode in new[]{"bound","owner","legacy-boundary","received-last"})
+            Case("bound",noPair:true,expectHistory:true,pause:mode);
+        foreach(string mode in PausedExploreInjections)Case("bound",noPair:true,pause:mode);
+        foreach(string tag in new[]{"no-queue","no-wake","notice-log","army-gone"})
+            Case(tag,noPair:true,expectHistory:true,pause:"bound");
+        foreach(string tag in new[]{"one-side","input-sample","no-barrier","unmarked-receiver","repeat-in-note","receipt-reuse",
+            "invalid","wrong-id","stale-time","unlinked","unbound-prompt","no-source","no-passage","notice-old",
+            "wrong-receiver","opening-owner","no-sidecar","signed-extra","body-hash","immediate","conflict","hash-change"})
+            Case(tag,noPair:true,pause:"bound");
     }
 }
