@@ -40,9 +40,15 @@ internal sealed partial class Trial
             }else{
                 var z=next[0];var vz=z.P("ViewerTurn");
                 string phase=z.S("BattleState");
+                // Restrict the older result-page rule to matching pre-0.6.19 archives.
+                // An archived Applied claim and a result screen cannot establish who retreated.
+                string version=b.P("Meta").S("BridgeVersion");
+                bool legacyResult=phase is ("Result" or "ResultAcknowledge") &&
+                    version==f.P("Meta").S("BridgeVersion") && Version.TryParse(version,out var protocol) &&
+                    protocol.Build>=0 && version==protocol.ToString() && protocol<new Version(0,6,19);
                 bool leaving=!(z.B("IsFinished")) && role==vz.S("OwnGroupRole") && vz.I("CurrentTurn")>=va.I("CurrentTurn") &&
                     (a.S("BattleState") is ("Confirmation" or "Deployment" or "ContenderRound") &&
-                     (phase==role+"Retreat" || phase is "Result" or "ResultAcknowledge") ||
+                     (phase==role+"Retreat" || legacyResult) ||
                      a.S("BattleState")=="ContenderRound" && phase=="ContenderRound" && va.P("OwnRetreatInProgress").Value()=="False" &&
                      vz.B("OwnRetreatInProgress"));
                 Step("Initiated",leaving);

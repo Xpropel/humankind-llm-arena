@@ -21,6 +21,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r295` | Player opening timing, settlement and trade feedback, tactical menus and receipt checks. | 3,798 |
 | `sr37-r296` | Settlement progress, deployment guidance, city placement details and research diagnostics. | 3,815 |
 | `sr37-r297` | Reserve selection, short military reminders, battle overlap at placement and faith diagnostics. | 3,822 |
+| `sr37-r298` | Camp arrivals, reserve eligibility, route previews and verification of trade and turn-end replies. | 3,825 |
 
 ### SHA-256 of the original packages
 
@@ -43,6 +44,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R295 | `1222499FF63E7F0BFAF4F27AA0074A6EF1EBFCA2C32339650561211A7F3E5E7C` |
 | R296 | `C094F5BBFECD0ADB21339E39467C5AE5E8D77D26FCFAF290A4D28F41A3D8B9EB` |
 | R297 | `38205F6BB34DFEF3E03CBAFD808CA15C17C1A0E9A5FFFF62029381631A1CD70A` |
+| R298 | `31823D6DE017C1696EB97962C405B8F3279912AA3BB192E4FF9108F3AA6EFA61` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -331,6 +333,26 @@ The player manuals clarify map sharing. The offline faith report groups closely 
 A separate replay passed 26 checks including a split refusal, two movement observations and a rejected city placement. Two historical faith differences occurred in one observation window. They remain discrepancies. The historical comparison also retains unresolved queue and feedback differences. Existing final tool replies without a later model request cannot establish delivery.
 
 The counts overlap. The archive digest describes the private source before filtering. Git identifies the published files separately. These checks do not establish a live win or a project completion percentage. `FormalResearchGate=false`.
+
+## R298 changes
+
+An army can reach its destination before a camp appears. The guide distinguishes a route, a direct placement and a later camp observation. The host records an arrival reminder as offered only when that exact menu fits both request budgets. A discarded reminder can be offered again.
+
+The battle panel separates participant eligibility from the state of an individual reserve. The route preview describes a failed adjacent step only when the chosen route options support that conclusion. The bridge keeps its existing order permissions. The offline audit also checks whose side started a retreat.
+
+The transfer audit can follow two agreement signatures through a wake-up, verify an exploration setting carried into the next request, and compare a repeat trade purchase when a camp has an explicitly empty queue. For an eligible mixed tool batch it can check the selected city payment and queue separately from the asset received.
+
+### R298 verification
+
+- The private build passed 7,333 managed checks, 212 native checks and 22,601 transfer checks. A focused subset passed 654 checks. The public spectator passed 46 tests.
+- All 411 matrix entries matched. Strict fallback review covered 4,526 sites. Six fog comparisons, eight archive replays and five release checks passed.
+- The sealed source archive matched 3,825 file digests. A separate historical replay passed 12 checks without a provider call.
+
+On historical data, an exact exploration reminder following a notebook storage notice and a repeat trade receipt with an empty camp passed their comparisons. The corresponding end-of-turn action still has no immediate tool response. A second exploration reminder lacked the required independent simulation sample and remains unresolved.
+
+The historical audits still report discrepancies. One closed window retains 114 queue comparisons and five city faith comparisons with differences. A later window contains five science queue length differences. In all five cases the internal AI projection was shorter than the science department queue. The player view agreed with the department. Both final enqueue replies in that sample carried the complete department queue to the next model request. These are observations across reads, including repeats. They cannot serve as a count of distinct order failures.
+
+Test sets overlap. The archive digest covers private source before filtering. Git identifies the public files. No check establishes a live victory or a project completion percentage. `FormalResearchGate=false`.
 
 ## Import policy
 

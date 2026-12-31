@@ -51,6 +51,34 @@ public static partial class EnginePanelInspector
                 ":unit:<own battleUnitId>:targets for legal attack previews. Check additional pages if listed.");
     }
 
+    // EntryAvailable is read for a participant. It is not an order verdict for each member.
+    // Name a state at position 1 only when this same, complete player queue and report agree.
+    private static bool ReserveFrontShown(EmpireCompleteHumanView view,BattleCompleteState b,ReserveQueue queue)
+    {
+        var m=view.Meta;
+        if (m.BridgeVersion!="0.6.20" || !m.IsAlive || m.WorldSeed!=null || m.EmpireGuid==0 ||
+            m.Turn<1 || m.SandboxFrame<0 || m.SeatObservationSequence is not >0 || m.CapturedAtUtc==default ||
+            string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+            m.EmpireIndex<0 || m.EmpireIndex>=m.NumberOfMajorEmpires || view.UnavailableSections is not {Count:0} ||
+            b.NativeBattleIndex!=null || b.ViewerBattleSlot is not int slot || slot<0 ||
+            view.Military.ActiveBattles is not {} battles || slot>=battles.Count || !ReferenceEquals(battles[slot],b) ||
+            battles.Count(other=>other?.ViewerBattleSlot==slot)!=1 ||
+            !ReferenceEquals(TacticalRules.Find(view,b.BattleGuid),b) || b.BattleState!="ContenderRound" ||
+            !DeploymentEndChecks.OwnParticipant(b,m.EmpireIndex) || !BattleCellVisibility.Current(b,m.EmpireIndex) ||
+            !TacticalRules.IsOurPhase(b,m.EmpireIndex) || b.ViewerTurn.OwnReserveQueuesComplete!=true ||
+            b.Report.Warnings is not {Count:0} || b.Report.Units is not {Count:>0} rows ||
+            queue.Units.Count<2 || queue.EntryAvailable!=true) return false;
+
+        foreach (ulong id in queue.Units)
+        {
+            if (rows.Where(r=>r?.BattleUnitGuid==id).Take(2).ToArray() is not [var row] ||
+                row.EmpireIndex!=m.EmpireIndex || !row.IsVisibleToViewer || row.IsDead || !row.IsUndeployed ||
+                row.UnitGuid==0 || rows.Count(r=>r?.EmpireIndex==m.EmpireIndex && r.UnitGuid==row.UnitGuid)!=1 ||
+                row.BattleUnitState!=(id==queue.Units[0]?"Deploying":"Reserve")) return false;
+        }
+        return true;
+    }
+
     private static void AppendOwnBattleRoster(StringBuilder text,EmpireCompleteHumanView view,BattleCompleteState b)
     {
         if (b.Report?.Available!=true || b.Report.Units==null ||
@@ -74,10 +102,14 @@ public static partial class EnginePanelInspector
             foreach(var queue in b.ViewerTurn.OwnReserves)
             {
                 var items=queue.Units.Select((id,n)=>$"{n+1}={id}");
+                bool grouped=view.Meta.BridgeVersion=="0.6.20" && queue.Units.Count>1;
+                string front=grouped && ReserveFrontShown(view,b,queue) ? " Position 1 shows Deploying." : "";
                 text.AppendLine("Own reserve queue (position=battleUnitId) "+string.Join("  ",items)+
-                    ". Entry available="+(queue.EntryAvailable?.ToString()??"unknown")+".");
+                    ". Entry available="+(queue.EntryAvailable?.ToString()??"unknown")+
+                    (grouped && queue.EntryAvailable==true ? " (queue check only)." : ".")+front);
                 if (queue.Units.Count>1 && queue.Reorderable.Count>0 && TacticalRules.IsOurPhase(b,seat))
-                    text.AppendLine($"Move one of [{string.Join(",",queue.Reorderable)}] with reorder_reserve, battleUnitId and position 1..{queue.Units.Count}. Read back before deploying.");
+                    text.AppendLine($"Move one of [{string.Join(",",queue.Reorderable)}] with reorder_reserve, battleUnitId and "+
+                        (grouped?"a different ":"")+$"position 1..{queue.Units.Count}. Read back before deploying.");
             }
         }
         if (TacticalRules.IsOurPhase(b,seat))
@@ -87,7 +119,9 @@ public static partial class EnginePanelInspector
                 text.AppendLine("Can attack means selectable. MovementRatio=1 is full. Even adjacent or reachable targets need a cursor check.");
             List("Can target fortified districts (verify with the cursor)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Breach)));
             List("Can move or reposition",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Move)));
-            List("Reserve candidates (entry subject to the game)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Deploy)));
+            List(view.Meta.BridgeVersion=="0.6.20" && b.ViewerTurn.OwnReserves?.Any(q=>q is {EntryAvailable:true,Units.Count:>1})==true
+                ? "Reserve candidates sorted by ID (game checks each unit)" : "Reserve candidates (entry subject to the game)",
+                own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Deploy)));
             if (b.BattleState=="ContenderRound")
             {
                 // Explain the existing marker format without querying or enumerating unknown contacts.

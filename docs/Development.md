@@ -113,6 +113,18 @@ Compare the exact selected tile and city in the player's observation at submissi
 
 Read `faith-observation-windows.json` alongside the original comparisons. Check the city identity, observation order, district totals and city totals at each sample. A later agreement can help localize a difference in time. Keep each original mismatch and assign no score credit to the window.
 
+### Trace a camp arrival
+
+Follow the army, its members and the exact destination across observations. A cleared route and a matching position establish arrival. Look for the camp centre and its owner in a later player view. A camp elsewhere in the same territory cannot satisfy that check. Record the cause only if an independent action link exists. Before issuing another order, check the current outposts.
+
+### Check a receipt across a turn boundary
+
+Compare the original order and the verified player snapshots with the next request for that seat and load. The final batch can follow a single system-generated notebook storage notice. Validate its exact turn, sections and delimiters. Check the full tool reply separately when one exists. An exploration toggle establishes a historical setting change. It supplies no later position or movement.
+
+### Reconcile a purchase
+
+Check the quoted unit price, requested total, quantity already owned, change in access and treasury. Verify each listed city against its queue head. The repeat purchase check can omit one unchanged camp only if both snapshots report an explicit empty queue and an observed length of zero. Missing data must stay unresolved. For a city buyout, keep payment, queue and asset evidence separate.
+
 ## Verify a reply
 
 A native acceptance starts a pending receipt. Bind the subsequent observation to its actor, selection, and outcome before assigning credit.

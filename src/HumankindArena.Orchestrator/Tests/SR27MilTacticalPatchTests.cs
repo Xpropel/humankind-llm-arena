@@ -33,7 +33,10 @@ public static class SR27MilTacticalPatchTests
             Assert(routeSrc.Contains("sourceTile != targetTile && q.AStarResults.StepCount == 0", StringComparison.Ordinal) &&
                    routeSrc.Contains("DirectAdjacentFailureVisible(", StringComparison.Ordinal) &&
                    routeSrc.Contains("WorldPosition.GetTileIndexDistance(origin, target) != 1", StringComparison.Ordinal) &&
-                   routeSrc.Contains("Direct adjacent step failed with native PathResultStatus=", StringComparison.Ordinal),
+                   routeSrc.Contains("RouteDisclosure.UnconfirmedPath(directAdjFail,", StringComparison.Ordinal) &&
+                   HumankindArena.PlayerScope.RouteDisclosure.UnconfirmedPath(true,
+                       new RouteOptions {MaxTurns=1,AcceptDirectTransition=true},"Fail")
+                       .Contains("Direct adjacent step failed with native PathResultStatus=", StringComparison.Ordinal),
                 "Expected MilitaryAndCombatOrdersRoutePreview.cs to preserve A-P0-2 VisiblePathNow and report dist==1 LiveVisible failures honestly.");
 
             var view = MakeView(seat: 2, turn: 147, width: 80, height: 40);

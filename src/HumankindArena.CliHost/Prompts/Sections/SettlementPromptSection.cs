@@ -26,7 +26,7 @@ public static partial class TurnPromptAssembler
         sb.AppendLine("## [L2.4] Settlements: Yields, Built Assets, Active Queues & Build Options (`city_queue`, `city_buyout`, `city_workers`, `map_city`)");
         if (view.Settlements.Count == 0)
         {
-            sb.AppendLine("- No Settlements founded yet. Explore with your unlocked Armies (`move_army`, `map_hex`, `map_pins`) and check a visible site via `actions:army:<armyId>` before `found_outpost`. Read the camp quote separately from city conversion.");
+            sb.AppendLine("- No settlements listed. Inspect terrain with `map_hex` or `map_pins`. After `move_army`, check where the army stopped. Use the camp site quote only for direct placement there. City conversion is separate.");
         }
         else
         {

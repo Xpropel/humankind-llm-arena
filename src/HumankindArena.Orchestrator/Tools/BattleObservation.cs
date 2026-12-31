@@ -25,10 +25,16 @@ internal static class BattleObservation
                 string note=$"Battle {battle} | own battleUnitId={unit} {actor.BattleUnitState}. ";
                 if (q==null)return note+"Queue unavailable at this frame. Refresh the roster before choosing an action.";
                 note+=$"Reserve position {q.Units.IndexOf(unit)+1}/{q.Units.Count}. ";
+                bool grouped=view.Meta.BridgeVersion=="0.6.20" && q.Units.Count>1;
                 if (TacticalRules.CanSelect(b,actor,seat,TacticalRules.Reorder))
-                    note+=$"Use reorder_reserve with position 1 through {q.Units.Count} to change the order. ";
+                    note+=grouped
+                        ? $"For reorder_reserve choose a different position in 1..{q.Units.Count}. Then recheck. "
+                        : $"Use reorder_reserve with position 1 through {q.Units.Count} to change the order. ";
                 if (TacticalRules.CanSelect(b,actor,seat,TacticalRules.Deploy))
+                {
+                    if (grouped) note+="Entry is checked for the queue. The game checks this unit. ";
                     note+="For deploy_reserve, use this battleUnitId and omit x/y. ";
+                }
                 else note+="No reserve entry verified now. ";
                 return note+"A reserve has no active movement cursor.";
             }

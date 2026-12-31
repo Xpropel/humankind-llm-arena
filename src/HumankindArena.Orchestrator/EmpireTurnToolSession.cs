@@ -215,15 +215,15 @@ public sealed partial class EmpireTurnToolSession
             _closing?.AppendLimit(messages, round, maxRounds);
             WakeToolReceipts.KeepReceiptTail(messages,userPrompt,receiptOffset,round,maxRounds);
             userPrompt=WakeOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
-            var previousMenu=pendingMenu; pendingMenu=null;
+            var previousMenu=pendingMenu; pendingMenu=null; SettlementArrivalMenu.Proposal? arrival=null;
             bool cueEligible=CanShowFaith(isWakeUpSubPhase,subPhaseIndex,round,maxRounds,cb,profile);
             if(!_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation && cb?.EqualBudgetResearchMode==true && profile.IsXsRelay() &&
                (retired is {} cue ? cue.For(palette,initialView,currentView) :
                    PreviewHistoryMenu(palette,currentView,messages,round,maxRounds,subPhaseIndex) ??
                    (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null) ??
                    (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null) ??
-                   (ordinaryOpening && cueEligible?OpeningAdvice(palette,initialView,currentView,messages,round,maxRounds,previousInput):null)) is {} marked)
-                FitSeatMenu(sysPrompt,cb,profile,roundBudget,messages,marked,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
+                   (ordinaryOpening && cueEligible?OpeningAdvice(palette,initialView,currentView,messages,round,maxRounds,previousInput,out arrival):null)) is {} marked)
+                FitProposedMenu(sysPrompt,cb,profile,roundBudget,messages,marked,arrival,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
             userPrompt=CashOpening(userPrompt,messages,currentView,round,subPhaseIndex,profile,roundBudget,palette,receiptOffset);
             FinishNotes(round,reusePalette,currentView,profile,roundBudget,palette,messages,ref assembledPrompt,ref userPrompt,ref receiptOffset,tokenBreakdown,ref promptReport);
             var peace=FinishOpening(ordinaryOpening,round,initialView,currentView,profile,roundBudget,palette,messages,ref userPrompt,receiptOffset,assembledPrompt,promptReport);

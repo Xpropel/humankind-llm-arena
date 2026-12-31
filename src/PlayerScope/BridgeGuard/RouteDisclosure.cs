@@ -30,6 +30,23 @@ namespace HumankindArena.PlayerScope
                 Matches(selected.AcceptDirectTransition,actual.AcceptDirectTransition);
         }
 
+        // Wording only. The caller separately proves visibility, adjacency and zero returned steps.
+        // A forced approach or disabled shortcut cannot establish failure of the direct step.
+        public static bool DirectStepLabel(RouteOptions effective,string status) =>
+            status=="Fail" && effective is {AcceptDirectTransition:true,ForcedPenultimateTile:null};
+
+        // Keep the public failure marker even when the requested approach excludes a direct step.
+        // Never publish a status from the request unless the caller proved an adjacent zero-step failure.
+        public static string UnconfirmedPath(bool publicAdjacentZero,RouteOptions effective,string status)
+        {
+            if (!publicAdjacentZero || status!="Fail" ||
+                effective is not {MaxTurns:>0,AcceptDirectTransition:not null} || effective.ForcedPenultimateTile<0)
+                return "A complete player route could not be confirmed. No order sent.";
+            return DirectStepLabel(effective,status)
+                ? "Direct adjacent step failed with native PathResultStatus=Fail (0 steps returned). No order sent."
+                : "Adjacent route search failed with native PathResultStatus=Fail (0 steps returned). No order sent.";
+        }
+
         private static bool PublicFlags(string flags) => flags!=null && flags.Split('|').All(s=>
             FormationButtonChecks.Identifier(s) && !FormationButtonChecks.IsSensitiveFlagName(s) &&
             s is not ("UnderFogOfWar" or "OpponentOnTile" or "BattleOnTile" or "EnemyCityOnTile" or "EnemyOnTile" or "AllyOnTile"));

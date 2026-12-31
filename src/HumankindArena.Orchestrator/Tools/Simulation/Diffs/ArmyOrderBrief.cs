@@ -74,8 +74,11 @@ public sealed partial class SimulationOrderToolHandler
 
             // Require the exact receipt for this selection, including all independent battle notices.
             // Only the founder's verified viewer slot can supply a battle number.
-            var battle = FoundingBattleNotice(cmd, ticket, input, after, first, tile);
-            var detail = battle ?? CampStride(cmd, ticket, input, after);
+            bool remembered = p.ContainsKey(SettlementCursorBinding.Evidence);
+            var battle = remembered ? null : FoundingBattleNotice(cmd, ticket, input, after, first, tile);
+            var detail = remembered
+                ? RememberedApproach(cmd, ticket, input, after, id, tile)
+                : battle ?? CampStride(cmd, ticket, input, after);
             if (detail == null || detail + FormatNewlySpawnedActiveBattlesAlert(input, after, cmd.ActionType) != vm ||
                 TerritoryEvidence(cmd.ActionType, cmd, ticket, input, after) is not {} read ||
                 read.Outcome != OrderOutcomeKind.PendingOrUnverified || read.Feedback != detail) return null;
@@ -90,6 +93,11 @@ public sealed partial class SimulationOrderToolHandler
             }
             string start = FormattableString.Invariant($"F{a.SandboxFrame} ({first.Column},{first.Row})");
             string stop = FormattableString.Invariant($"{stamp} ({last.Column},{last.Row})");
+            // A missing destination after movement does not prove cancellation or arrival.
+            if (remembered)
+                return Fit($"Accepted. {start} -> {stop}. Prior goal {site} no longer listed. Outpost unconfirmed. Recheck first.",
+                    $"Order accepted. {stop}. Goal {site} no longer listed. Outpost unconfirmed. Recheck first.",
+                    $"Order accepted. Prior goal no longer listed. Outpost unconfirmed. Recheck first.");
             return Fit($"Order accepted. Army {id} {start} -> {stop}. No GoTo shown. Outpost {site} unconfirmed. Recheck army and site first.",
                 $"Order accepted. {start} -> {stop}. No GoTo shown. Outpost {site} unconfirmed. Recheck first.",
                 $"Order accepted. {stop}. No GoTo shown. Outpost {site} unconfirmed. Recheck first.");
@@ -117,8 +125,11 @@ public sealed partial class SimulationOrderToolHandler
         if (call.Name == "army_transfer")
             return cmd.ActionType == "split_army" && args.EnumerateObject().Count() == 5 &&
                 Text("op", "split") && p.TryGetValue("unitGuids", out var unit) && Text("units", unit);
-        return cmd.ActionType == "goto_and_settle" && p.Count == 4 &&
-            p.Keys.All(k => k is "armyGuid" or "tileIndex" or "maxTurns" or "convertIntoCity") &&
+        // Only the host can add the four cursor fields. RememberedApproach
+        // independently binds them to the original seat, roster and frame.
+        bool selection = p.Count == 4 && p.Keys.All(k => k is "armyGuid" or "tileIndex" or "maxTurns" or "convertIntoCity") ||
+            p.Count == 8 && p.ContainsKey(SettlementCursorBinding.Evidence);
+        return cmd.ActionType == "goto_and_settle" && selection &&
             p["convertIntoCity"] == "false" && args.EnumerateObject().Count() == 6 && Text("mode", "move") &&
             args.TryGetProperty("convertIntoCity", out var city) && city.ValueKind == JsonValueKind.False &&
             int.TryParse(p["maxTurns"], NumberStyles.None, inv, out int n) && n > 0 &&

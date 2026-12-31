@@ -179,8 +179,106 @@ internal sealed partial class Trial
         check(Match(Empty("NoDisclosedPath",null),hidden) && !Match(Empty("NoDisclosedPath",2),hidden) &&
             !Match(Empty("Fail",2),failed) && !Match(Empty("Confirmed",2),single),"290.route.no-leg");
     }
+    // A synthetic Applied ledger can agree with its execution mirror and its
+    // delivered text even when the retained player battle contradicts the claim.
+    static void RetainedWithdrawalControls(Action<bool,string> check)
+    {
+        const string kind="retreat_battle",order="OrderBattleRetreat",name="battle_command";
+        const string action="test-withdrawal";string receipt=new('D',32);
+        const string note="Your side started withdrawing from battle 83. The final outcome and army destination are unverified. "+
+            "[Stage=RetreatInitiated; Aftermath=unverified; ReportPin=pending_check; AckOrder=not_issued; TurnRelease=separate]";
+        const string body="SUCCESS: "+note;
+        var p=FlagJson(new{battleGuid="83"});var arg=FlagJson(new{battleId="83",action="retreat"});
+        var ticket=FlagJson(new{ActionId=action,ActionType=kind,OrderType=order,Succeeded=true,IsTimeout=false,
+            OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1,FailureCode=(string?)null,
+            EngineFailureFlags=Array.Empty<string>(),OutcomeKind=1,VerificationMessage=note});
+        var row=FlagEdit(ticket,n=>{
+            n["Turn"]=7;n["EmpireIndex"]=1;n["Round"]=4;n["PhaseKind"]="Interactive";n["SubPhase"]=1;n["SubPhaseIndex"]=1;
+            n["ReceiptId"]=receipt;n["ToolCallId"]=action;n["Outcome"]="Applied";
+            n["Parameters"]=System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText());
+        });
+        var mirror=FlagJson(new{Turn=7,EmpireIndex=1,Round=4,PhaseKind="Interactive",SubPhase=1,SubPhaseIndex=1,
+            ReceiptId=receipt,ToolCallId=action,Request=new{ExpectedTurn=7,Commands=new[]{
+                new{ActionId=action,ActionType=kind,Parameters=p}}},
+            Response=new{Turn=7,EmpireIndex=1,TotalCommands=1,Results=new[]{ticket}}});
+        var tool=FlagJson(new{Turn=7,EmpireIndex=1,Round=4,ProviderCallSequence=8,ToolName=name,ToolCallId=action,
+            ReceiptId=receipt,ArgumentsJson=arg.GetRawText(),OrderRows=1,VerifiedActions=1,Succeeded=true,PendingVerification=false,
+            Delivery=new{Schema=1,BodyChars=body.Length,BodySha256=Digest(body),InputFrame=11,ReturnedFrame=14}});
+        if(!AlignExecution(row,mirror,0,1,out var primary) || !SuccessfulOrder(row) || !AttemptIds(row,tool,1,0,1) ||
+            VerifiedBody(tool.P("Delivery"),body)!=body){
+            check(false,"298.retreat.fixture");return;
+        }
+        void Case(string label,string role,string end,bool expected,string? old="0.6.20",string? current="0.6.20",
+            string start="Confirmation",bool prior=false,bool active=false,bool finished=false)
+        {
+            J View(bool last){
+                string state=last?end:start;
+                var viewer=new{EmpireIndex=1,BattleState=state,CurrentTurn=0,PlayerControlEnabled=true,
+                    RequireManualBattles=true,ForceAIControl=false,AutoDeploy=false,ViewerRole=role,OwnGroupRole=role,
+                    OwnContenderVerified=true,OwnConfirmationReady=false,CanRetreatNow=!last,OwnRetreatInProgress=start=="Confirmation"?(bool?)null:last?active:prior};
+                var retained=new{BattleGuid=83,BattleState=state,CurrentRound=start=="Confirmation"?-1:1,
+                    IsFinished=last && finished,AttackerEmpireIndex=role=="Attacker"?1:0,DefenderEmpireIndex=role=="Attacker"?0:1,
+                    ViewerTurn=viewer};
+                return FlagJson(new{Meta=new{Turn=7,EmpireIndex=1,GameId="fixture",LoadId="test",SandboxFrame=last?14:11,
+                    BridgeVersion=last?current:old},Military=new{ActiveBattles=new[]{retained}}});
+            }
+            var trial=new Trial(new TransitControl([row],[tool]));
+            var w=new ActionWitness(7,1,1,4,14,kind,order,p,arg,View(false),View(true),body,null){Primary=primary};
+            trial.CheckValue("OrderReceipt",7,1,4,14,kind,"1","1");
+            trial.CheckValue("ActionFrames",7,1,4,14,kind,"pair","pair");
+            trial.CheckSiegeOrRetreat(w);
+            trial.RecordOutcome(row,tool,0,0,null,body,null);
+            var o=trial.outcomes.Single();
+            string verdict=expected?"Match":"Mismatch";
+            check(trial.checks.Where(c=>c.Stage=="GameEffect").ToArray() is
+                    [{Key:"retreat.Bound",Status:"Match"},{Key:"retreat.Available",Status:"Match"},
+                     {Key:"retreat.Initiated",Status:var actual}] && actual==verdict &&
+                o.State==verdict && o.Receipt=="FullBody" && o.Returned=="Match" && o.FeedbackChecks==2 &&
+                trial.Specific(o)==expected && !ConfirmedTarget(trial.directTargets.Single()),"298.retreat."+role+"."+label);
+        }
+        foreach(string role in new[]{"Attacker","Defender"}){
+            foreach(string phase in new[]{"Result","ResultAcknowledge"}){
+                Case(phase+".current",role,phase,false);
+                Case(phase+".threshold",role,phase,false,"0.6.19","0.6.19");
+                Case(phase+".stale-flag",role,phase,false,start:"ContenderRound",active:true);
+                Case(phase+".legacy",role,phase,true,"0.6.18","0.6.18");
+            }
+            Case("own",role,role+"Retreat",true);
+            Case("other",role,role=="Attacker"?"DefenderRetreat":"AttackerRetreat",false);
+            Case("finished",role,role+"Retreat",false,finished:true);
+            Case("fresh-flag",role,"ContenderRound",true,start:"ContenderRound",active:true);
+            Case("existing-flag",role,"ContenderRound",false,start:"ContenderRound",prior:true,active:true);
+        }
+        Case("no-version","Defender","Result",false,null,null);
+        Case("incomplete-version","Defender","Result",false,"0.6","0.6");
+        Case("malformed","Defender","Result",false,"old","old");
+        Case("changed","Defender","Result",false,"0.6.18","0.6.20");
+        Case("downgrade","Defender","Result",false,"0.6.20","0.6.18");
+        Case("version-disagreement","Defender","Result",false,"0.6.18","0.6.17");
+        Case("future","Defender","Result",false,"0.6.21","0.6.21");
+        // A new participant report after closure is a distinct, unchanged branch.
+        var from=FlagJson(new{Meta=new{BridgeVersion="0.6.20"},Military=new{ActiveBattles=new[]{new{
+            BattleGuid=83,BattleState="Confirmation",ViewerTurn=new{BattleState="Confirmation",EmpireIndex=1,
+                OwnContenderVerified=true,PlayerControlEnabled=true,OwnGroupRole="Defender",ForceAIControl=false,
+                AutoDeploy=false,CanRetreatNow=true}}}}});
+        var closed=FlagJson(new{Meta=new{BridgeVersion="0.6.20"},Military=new{ActiveBattles=Array.Empty<object>(),
+            ReportAcknowledgements=new[]{new{Viewer=1,Turn=7,OwnParticipationVerified=true,Phase="None",ResultBattleGuid=83,
+                ReportId=Digest("synthetic"),Action="ack_battle_aftermath"}}},
+            EventsAndNotifications=new{RecentNotifications=new[]{new{NotificationId=4,ViewerEmpireIndex=1,
+                DataType="BattleAftermathNotificationData",Fields=new{BattleGUID="83",VictoryType="Retreat",
+                    OwnGroupRole="Defender",DefenderResult="Defeat",NumberOfRounds="0"}}}}});
+        const string report="SUCCESS: Your new battle report confirms withdrawal from battle 83. "+
+            "Own group Defender. Native result Defeat, Retreat. Reported rounds 0. "+
+            "[Stage=AftermathConfirmed; ReportPin=check_reports; AckOrder=separate; TurnRelease=separate]";
+        var witness=new Trial(new TransitControl([],[]));
+        witness.CheckSiegeOrRetreat(new(7,1,1,4,14,kind,order,p,arg,from,closed,report,null));
+        check(witness.checks.Count==7 && witness.checks.All(c=>c.Status=="Match") &&
+            witness.checks.Any(c=>c.Key=="retreat.Withdrawal"),"298.retreat.closed-report");
+    }
+
     void AdditionalCommandControls(Action<bool,string> check)
     {
+        RetainedWithdrawalControls(check);
         J Data(object item)=>JsonSerializer.SerializeToElement(item);
         void Good(TargetAssessment a,string name)=>check(a.State=="Match","21.command."+name);
         void Bad(TargetAssessment a,string name)=>check(a.State!="Match","21.command.refuse."+name);

@@ -1,4 +1,5 @@
 using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
 using HumankindArena.Orchestrator.Tools;
 
 namespace HumankindArena.Orchestrator;
@@ -10,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunR295FogMoveMemory(run);
         const string fail="Direct adjacent step failed with native PathResultStatus=Fail (0 steps returned). No order sent.";
         const string missing="A complete player route could not be confirmed. No order sent.";
+        const string constrained="Adjacent route search failed with native PathResultStatus=Fail (0 steps returned). No order sent.";
         const string hint=" Own army 641 at (1,0) on input F332. This failed step does not establish whether a detour is possible.";
         static (ToolSessionContext C,EmpireCompleteHumanView V,GameActionCommandDto Cmd,GameActionResultDto R) Sample()
         {
@@ -29,6 +31,131 @@ public static partial class ArchitectureUnitTests
                 Succeeded=false,IsTimeout=false,OutcomeKind=OrderOutcomeKind.Failed,PathResultStatus="Fail",Message=fail};
             return (c,v,cmd,r);
         }
+        run("R298 adjacent denial retains the native status for a constrained selection",()=>{
+            foreach(var option in new[]{"forcedPenultimateTile","acceptDirectTransition"})
+            {
+                var (ctx,v,_,r)=Sample();
+                // (0,1) on the offset second row borders both (1,0) and (0,0).
+                v.Map.ExploredHexTiles.Add(new(){TileIndex=12,Column=0,Row=1,VisibilityState="LiveVisible"});
+                v.Map.ExploredTileCount++;v.Map.VisibleTileCount++;
+                var args=new Dictionary<string,string>{{"armyId","641"},{"x","0"},{"y","0"},{"maxTurns","1"},
+                    {option,option=="forcedPenultimateTile"?"12":"false"}};
+                var request=SimulationOrderToolHandler.TranslateToBridgeCommand("step","move_army",args,v).Cmd
+                    ??throw new Exception("A legal movement selection was lost.");
+                var cmd=CommandPreFlightSanitizer.SanitizeBatch(v,[request]).SanitizedCommands.Single();
+                Assert(SimulationOrderToolHandler.ValidateAgainstLiveState(cmd,v)==null &&
+                    cmd.Parameters.Count==4 && cmd.Parameters[option]==args[option] &&
+                    cmd.Parameters["armyGuid"]=="641" && cmd.Parameters["tileIndex"]=="0","Selection changed.");
+                Assert(PlayerRouteInput.Parse(cmd.Parameters,out var selected,out _),"Invalid route selection.");
+                var actual=new RouteOptions{MaxTurns=1,AcceptDirectTransition=option=="forcedPenultimateTile",
+                    ForcedPenultimateTile=option=="forcedPenultimateTile"?12:null};
+                Assert(RouteDisclosure.SameOptions(selected!,actual),"Options were not echoed.");
+                r.Message=RouteDisclosure.UnconfirmedPath(true,actual,r.PathResultStatus);
+                string body="ERROR [PlayerPathUnavailable] "+r.Message+SimulationOrderToolHandler.PathFailureDetail(cmd,r,v);
+                Assert(r.Message==constrained && body.Contains("Player path status Fail.") && body.Contains("range:641:1") &&
+                    !body.Contains("Direct adjacent") && !body.Contains("missing path status") &&
+                    PlainMoveRead.Capture(ctx,v,"step",cmd)==null && r.PathResultStatus=="Fail" &&
+                    r.PostOrderResponse==null && OrderAudit.Kind(r)==OrderAudit.Rejected && OrderAudit.VerifiedActions([r])==0 &&
+                    ToolDeliveryProof.Capture(body,1,v.Meta.Turn,v,v)?.HasFullBody(body)==true,"Wrong denial scope.");
+                if(option=="forcedPenultimateTile")
+                {
+                    v.Map.ExploredHexTiles[^1].VisibilityState="ExploredFogged";
+                    Assert(SimulationOrderToolHandler.ValidateAgainstLiveState(cmd,v)?.Contains("WaypointNotVisible")==true,
+                        "A hidden approach was accepted.");
+                    v.Map.ExploredHexTiles[^1].VisibilityState="LiveVisible";
+                }
+                v.Map.ExploredHexTiles[0].VisibilityState="ExploredFogged";
+                Assert(SimulationOrderToolHandler.ValidateAgainstLiveState(cmd,v)?.Contains("EndpointNotVisible")==true,
+                    "A conditional request could probe a hidden destination.");
+            }
+        });
+        run("R298 adjacent wording requires the effective cursor setting and a failure verdict",()=>{
+            var actual=new RouteOptions{MaxTurns=1};
+            bool Label(string status="Fail")=>RouteDisclosure.DirectStepLabel(actual,status);
+            Assert(!Label(),"An unknown cursor default allowed direct wording.");
+            actual.AcceptDirectTransition=true;
+            Assert(Label() && !Label("BadContext") && !Label("Success") && !Label("Unset"),"Wrong native verdict.");
+            actual.ForcedPenultimateTile=0;
+            Assert(!Label(),"A forced tile at index zero was treated as absent.");
+            actual.AcceptDirectTransition=false;
+            Assert(!Label(),"A forced approach with a disabled shortcut was described as direct.");
+            actual.ForcedPenultimateTile=null;
+            Assert(!Label(),"A disabled shortcut was described as direct.");
+        });
+        run("R298 the bridge chooses wording only after the existing disclosure gate",()=>{
+            string code=V065Source("src/HumankindLLMBridge/Orders/MilitaryAndCombatOrdersRoutePreview.cs");
+            int scope=code.IndexOf("bool directAdjFail=!visible && DirectAdjacentFailureVisible(",StringComparison.Ordinal);
+            int verdict=code.IndexOf("if (visible || directAdjFail)activeCommand.PathResult=request.PathResultStatus.ToString();",StringComparison.Ordinal);
+            int label=code.IndexOf("RouteDisclosure.UnconfirmedPath(directAdjFail,",StringComparison.Ordinal);
+            int effective=code.IndexOf("directAdjFail ? EffectiveOptions(request) : null,activeCommand.PathResult)",StringComparison.Ordinal);
+            Assert(scope>=0 && verdict>scope && label>verdict && effective>label,
+                "The display guard changed disclosure or was bypassed.");
+        });
+        run("R298 invisible and unbound denials never borrow the public failure marker",()=>{
+            var actual=new RouteOptions{MaxTurns=1,AcceptDirectTransition=true};
+            Assert(RouteDisclosure.UnconfirmedPath(true,actual,"Fail")==fail,"The direct refusal changed.");
+            foreach(bool direct in new[]{true,false})
+            {
+                actual.AcceptDirectTransition=direct;
+                Assert(RouteDisclosure.UnconfirmedPath(false,actual,"Fail")==missing,"A hidden result revealed Fail.");
+                foreach(string status in new[]{"","BadContext","Success","Unset","Waiting","6","fail"})
+                    Assert(RouteDisclosure.UnconfirmedPath(true,actual,status)==missing,"Unknown status exposed as Fail.");
+            }
+            actual.MaxTurns=0;
+            Assert(RouteDisclosure.UnconfirmedPath(true,actual,"Fail")==missing,"An invalid horizon supplied a verdict.");
+            actual.MaxTurns=1;actual.ForcedPenultimateTile=-1;
+            Assert(RouteDisclosure.UnconfirmedPath(true,actual,"Fail")==missing,"An invalid waypoint supplied a verdict.");
+            actual.ForcedPenultimateTile=null;actual.AcceptDirectTransition=null;
+            Assert(RouteDisclosure.UnconfirmedPath(true,actual,"Fail")==missing &&
+                RouteDisclosure.UnconfirmedPath(true,null!,"Fail")==missing &&
+                RouteDisclosure.UnconfirmedPath(false,null!,null!)==missing,"Missing options supplied a native reading.");
+        });
+        run("R298 move_reinforce keeps the public zero-step status and never claims admission",()=>{
+            static bool PathOnly(string text)=>text.StartsWith("ERROR [PlayerPathUnavailable] ",StringComparison.Ordinal) &&
+                text.Contains("PathResultStatus=Fail") && text.Contains("No order sent.") &&
+                text.Contains("Battle admission was not tested.") && !text.Contains("SUCCESS:");
+            foreach(string option in new[]{"forcedPenultimateTile","acceptDirectTransition"})
+            {
+                // This own candidate is outside the battle on tile 8. Tile 9 is a visible edge.
+                // Tile 15 borders both tiles on this six-column map.
+                var frame=new JoinRead288();
+                var v=frame.Before;
+                v.Map.ExploredHexTiles.Add(new(){TileIndex=15,Column=3,Row=2,VisibilityState="LiveVisible"});
+                v.Map.TotalWorldTiles=24;v.Map.VisibleTileCount=3;v.Map.ExploredTileCount=3;
+                var args=new Dictionary<string,string>{{"armyId","21"},{"battleId","55"},{"op","move_reinforce"},
+                    {"x","3"},{"y","1"},{"maxTurns","1"},{option,option=="forcedPenultimateTile"?"15":"false"}};
+                var actual=new RouteOptions{MaxTurns=1,AcceptDirectTransition=option=="forcedPenultimateTile",
+                    ForcedPenultimateTile=option=="forcedPenultimateTile"?15:null};
+                var local=new GameActionResultDto{ActionId="approach",ActionType="goto_and_join_battle",
+                    OrderResponse="PlayerPathUnavailable",PathResultStatus="Fail",OutcomeKind=OrderOutcomeKind.Failed};
+                local.Message=RouteDisclosure.UnconfirmedPath(true,actual,local.PathResultStatus);
+                var http=new ScriptedObservations();
+                http.Add(new GameActionBatchResponse{Turn=3,EmpireIndex=0,TotalCommands=1,FailedCount=1,Results=[local]});
+                http.Replies.Enqueue(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+                using var bridge=new BridgeApiClient(new HttpClient(http){BaseAddress=new Uri("http://test.invalid")});
+                var ctx=new ToolSessionContext(3,0,new(),bridge,null!,null!);
+                var result=new SimulationOrderToolHandler().ExecuteAsync(ctx,new(){Id="approach",Name="army_upkeep"},
+                    TurnToolCatalog.AllSpecs["army_upkeep"],args,v,default).GetAwaiter().GetResult();
+                // One in-memory bridge submission, no game order and no fallback join.
+                var (cmd,reply)=result.AuditedActions.Single();
+                Assert(http.Requests.Count(x=>x.StartsWith("POST ",StringComparison.Ordinal))==1 &&
+                    cmd.ActionType==local.ActionType && cmd.Parameters["armyGuid"]=="21" && cmd.Parameters["battleGuid"]=="55" &&
+                    cmd.Parameters["tileIndex"]=="9" && cmd.Parameters[option]==args[option] &&
+                    PlayerRouteInput.Parse(cmd.Parameters,out var selected,out _) &&
+                    RouteDisclosure.SameOptions(selected!,actual),"The selected approach changed before dispatch.");
+                Assert(!result.Succeeded && result.ErrorCode==local.OrderResponse && reply.PathResultStatus=="Fail" &&
+                    reply.OrderType=="" && reply.PostOrderResponse==null && reply.PostOrderResponseValue==null &&
+                    !reply.IsTimeout && OrderAudit.Kind(reply)==OrderAudit.Rejected && OrderAudit.VerifiedActions([reply])==0,
+                    "A failed path became a posted order.");
+                // These case-sensitive tokens are also required by TransferAudit's PathOnly check.
+                string body=result.Feedback;
+                Assert(reply.Message==constrained && body.StartsWith("ERROR [PlayerPathUnavailable] "+constrained,StringComparison.Ordinal) &&
+                    PathOnly(body) && !PathOnly(body.Replace(constrained,missing)) &&
+                    body.Contains("range:21:1") && !body.Contains("Direct adjacent step") &&
+                    ToolDeliveryProof.Capture(body,0,3,v,result.UpdatedView,"army_upkeep")?.HasFullBody(body)==true,
+                    "The move-and-join receipt lost its public failure or claimed a direct step.");
+            }
+        });
         run("R289 adjacent step names this input without certifying a detour",()=>{
             var (ctx,v,cmd,r)=Sample();
             var read=PlainMoveRead.Capture(ctx,v,"step",cmd)??throw new Exception("No scoped input");

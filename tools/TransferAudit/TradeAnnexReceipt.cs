@@ -72,14 +72,28 @@ internal sealed partial class Trial
         var current=w.After.List("Settlements").ToArray();
         if(old.Length!=current.Length || current.Length is <1 or >8)return null;
         var ids=new HashSet<string>();var tiles=new HashSet<int>();var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var prices=new List<string>();int shared=0;
+        var prices=new List<string>();int shared=0;bool emptyCamp=false;
         foreach(var city in current){
             string id=city.P("SettlementGuid").Value();int tile=city.I("TileIndex");
             if(!ids.Add(id) || !tiles.Add(tile) || tile<0 || tile>=(long)w.After.P("Meta").I("WorldWidth")*w.After.P("Meta").I("WorldHeight") ||
                ShiftCityName(city.S("Name")) is not {} name || !names.Add(name) ||
                old.Where(x=>x.P("SettlementGuid").Value()==id).ToArray() is not [var prior] ||
-               prior.S("Name")!=city.S("Name") || prior.I("TileIndex")!=tile ||
-               OrderedState(w.Before,w.T,w.Seat,id) is not {Rows.Length:>0} a ||
+               prior.S("Name")!=city.S("Name") || prior.I("TileIndex")!=tile)return null;
+            // BuyoutAsOf.Changed quotes city heads only. A single camp may be
+            // absent from a repeat purchase forecast if both queues are explicitly empty.
+            if(city.S("Status")=="Camp"){
+                bool Empty(J site)=>UniqueKeys(site) && site.S("Status")=="Camp" && site.B("IsAbleToProduce") &&
+                    JoinedNumber(site.P("SettlementGuid"))==id &&
+                    (site.P("OwnerEmpireIndex").ValueKind==JsonValueKind.Undefined || site.I("OwnerEmpireIndex")==w.Seat) &&
+                    site.I("ObservedConstructionQueueLength")==0 && HasRows(site,"ConstructionQueue") &&
+                    !site.List("ConstructionQueue").Any();
+                var m=w.Before.P("Meta");string viewer=JoinedNumber(m.P("EmpireGuid"));
+                if(sharedRequired || emptyCamp || id=="" || viewer=="" || viewer!=JoinedNumber(w.After.At("Meta.EmpireGuid")) ||
+                   !Empty(prior) || !Empty(city) || !ExactSite(prior,city,m.I("WorldWidth"),m.I("WorldHeight")))return null;
+                emptyCamp=true;
+                continue;
+            }
+            if(OrderedState(w.Before,w.T,w.Seat,id) is not {Rows.Length:>0} a ||
                OrderedState(w.After,w.T,w.Seat,id) is not {Rows.Length:>0} b || a.Binding!=b.Binding ||
                a.Rows[0].S("Category")!=b.Rows[0].S("Category"))return null;
             bool skip=b.Rows[0].S("Category")=="EmpireWideConstructionParticipation";

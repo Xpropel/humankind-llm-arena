@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator;
@@ -147,6 +148,84 @@ public static class SR36RouteLifetimeTests
         static string Label(DynamicToolPaletteSnapshot? menu)=>menu==null?"":((JsonObject)menu.OpenAiTools[0])
             ["function"]!["description"]!.GetValue<string>();
 
+        // Use the production payload estimator. A one-token deficit must leave
+        // the source references, schema accounting and subsequent hint intact.
+        static bool Fit(DynamicToolPaletteSnapshot original,DynamicToolPaletteSnapshot marked,
+            SettlementArrivalMenu.Proposal? proposal,int reserveDelta=0,int inputDelta=0)
+        {
+            const string system="Synthetic";
+            List<LlmChatMessage> history=[new(){Role="system",Content=system},new(){Role="user",Content="Review my options."}];
+            var profile=new LlmEndpointProfile{ProviderName="QA",Model="synthetic-budget-profile",ReasoningEffort="max",
+                RequireServedModelMatch=true,MaxOutputTokens=393216,Stream=false,ParallelToolCalls=true};
+            var limits=new EmpireTurnToolSession.SessionBudgetResolution(PromptBudgetPolicy.HighCapacity1M70,393216,570784,"EqualBudgetResearch");
+            var cost=EmpireTurnToolSession.MeasureSystemAndToolOverhead(system,marked.OpenAiTools);
+            var wire=OpenAiStreamingClient.BuildChatCompletionsPayloadJson(profile,history,false,marked.OpenAiTools,"auto",true);
+            int cap=checked((int)RequestBudgetCheck.Measure(limits,1000000,profile,wire)!.EstimatedInputTokens);
+            var budget=new PromptContextBudgetConfig{EqualBudgetResearchMode=true,ContextWindowTokens=1000000,
+                SystemAndToolSchemaReserveTokens=cost.EstimatedSystemAndToolTokens+reserveDelta};
+            var selected=original;int size=7,tokens=9;
+            EmpireTurnToolSession.FitProposedMenu(system,budget,profile,limits with{EffectiveInputBudgetTokens=cap+inputDelta},
+                history,marked,proposal,ref selected,ref size,ref tokens);
+            bool accepted=ReferenceEquals(selected,marked);
+            Check(accepted ? size==cost.ToolSchemaChars && tokens==cost.EstimatedSystemAndToolTokens :
+                ReferenceEquals(selected,original) && size==7 && tokens==9,"Selection changed the wrong menu or accounting.");
+            return accepted;
+        }
+        string Accepted(SettlementArrivalMenu cue,Case trial,DynamicToolPaletteSnapshot menu,
+            EmpireCompleteHumanView start,EmpireCompleteHumanView current,int round)
+        {
+            var marked=cue.For(trial.Recorder,menu,start,current,1,8,round,prior,out var proposal);
+            if(marked==null)return "";
+            Check(proposal!=null && Fit(menu,marked,proposal),"The exact menu budget must accept its proposal.");
+            return Label(marked);
+        }
+
+        foreach(bool schema in new[]{true,false})
+        run("R298.CampBudget. Retry an unselected "+(schema?"position notice after schema rejection":"camp notice after wire rejection"),()=>
+        {
+            using var c=new Case();
+            var cue=new SettlementArrivalMenu();var start=Open(c);var menu=Panel();string original=Label(menu);
+            var arrived=View(8,87,5,2);
+            if(!schema)Check(Accepted(cue,c,menu,start,arrived,4).Contains("Founding unconfirmed."),"Missing arrival.");
+            var current=schema?arrived:View(8,87,6,2,site:"Camp");
+            var marked=cue.For(c.Recorder,menu,start,current,1,8,5,prior,out var pending);
+            Check(marked!=null && pending!=null && !Fit(menu,marked,pending,schema?-1:0,schema?0:-1),
+                "The marker exceeded a hard budget.");
+            var next=View(8,87,7,2,site:schema?null:"Camp");
+            string retry=Accepted(cue,c,menu,start,next,6);
+            Check(retry.Contains("Outpost check T8 F87 O7:") &&
+                retry.Contains(schema?"GoTo inactive. Founding unconfirmed.":"Own Camp, cityId=31. Cause unknown.") &&
+                Accepted(cue,c,menu,start,next,7)=="" && Label(menu)==original,
+                "A dropped hint consumed a stage or a selected one was repeated.");
+            if(schema)Check(Accepted(cue,c,menu,start,View(8,88,8,2),8)=="","Repeated the same stage on a later observation.");
+        });
+        run("R298.CampBudget. Only the exact accepted proposal advances the session clock",()=>
+        {
+            using var c=new Case();
+            var start=Open(c);var menu=Panel();var cue=new SettlementArrivalMenu();
+            var arrival=View(8,87,5,2);
+            var first=cue.For(c.Recorder,menu,start,arrival,1,8,4,prior,out var a)!;
+            var parallel=new SettlementArrivalMenu();
+            var second=parallel.For(c.Recorder,menu,start,arrival,1,8,4,prior,out var b)!;
+            Check(a!=null && b!=null && Label(first)==Label(second) &&
+                !Fit(Panel(),first,a) && !Fit(menu,second,a),"A matching description cannot stand in for the selected menu.");
+            Check(Fit(menu,second,b) && Fit(menu,first,a) && !Fit(menu,first,a),"Independent sessions shared a stage.");
+            var later=View(8,87,6,2,site:"BeingSettled");
+            var progress=cue.For(c.Recorder,menu,start,later,1,8,5,prior,out var p)!;
+            Check(!Fit(menu,progress,p,inputDelta:-1) && Accepted(cue,c,menu,start,later,6).Contains("Own BeingSettled"),
+                "A dropped offer consumed the exact observation.");
+        });
+        run("R298.CampBudget. Drop a superseded proposal and preserve unrelated selections",()=>
+        {
+            using var c=new Case();
+            var start=Open(c);var menu=Panel();var cue=new SettlementArrivalMenu();
+            var first=cue.For(c.Recorder,menu,start,View(8,86,4,2),1,8,4,prior,out var pending)!;
+            Check(!Fit(menu,Panel(),null,inputDelta:-1) && Fit(menu,Panel(),null),"The ordinary budget contract changed.");
+            Check(Accepted(cue,c,menu,start,View(8,87,5,2,site:"BeingSettled"),5).Contains("Own BeingSettled") &&
+                !Fit(menu,first,pending) && Accepted(cue,c,menu,start,View(8,87,6,2,site:"Camp"),6).Contains("Own Camp"),
+                "An obsolete proposal reversed progress or displaced the selected menu.");
+        });
+
         run("R295.CampDecision. Continue movement, then verify the site on the same frame at a later seat observation",()=>
         {
             using var c=new Case();
@@ -168,7 +247,7 @@ public static class SR36RouteLifetimeTests
             var history=File.ReadAllBytes(c.Audit);var observations=File.ReadAllBytes(c.Log);
             var cue=new SettlementArrivalMenu();
             var menu=Panel();string original=Label(menu);
-            string Show(EmpireCompleteHumanView v,int round)=>Label(cue.For(c.Recorder,menu,start,v,1,8,round,prior));
+            string Show(EmpireCompleteHumanView v,int round)=>Accepted(cue,c,menu,start,v,round);
             Check(Show(arrival,4)==original+" Outpost check T8 F87 O5: army 7001 at (2,0). GoTo inactive. Founding unconfirmed. "+
                 "Recheck view_panel(tab=\"cities\",targetId=\"outposts\") before any site order.",
                 "The auxiliary index cannot confirm settlement. Position must not invite automatic retries.");
@@ -187,7 +266,7 @@ public static class SR36RouteLifetimeTests
             using var c=new Case();
             var start=Open(c);
             var cue=new SettlementArrivalMenu();
-            string Show(EmpireCompleteHumanView v)=>Label(cue.For(c.Recorder,Panel(),start,v,1,8,3,prior));
+            string Show(EmpireCompleteHumanView v)=>Accepted(cue,c,Panel(),start,v,3);
             Check(Show(View(8,84,4,2,true)).Contains("GoTo active. Do not repeat found_outpost.") &&
                 Show(View(8,85,5,2,site:"BeingSettled")).Contains("Own BeingSettled (in progress)") &&
                 Show(View(8,86,6,2))=="" && Show(View(8,87,7,2,site:"Camp")).Contains("Own Camp, cityId=31."),

@@ -369,8 +369,8 @@ namespace HumankindLLMBridge
                 result.Steps[result.StepCount-1].TileIndex!=tile)
             {
                 error=visible ? "No complete route for the selected destination and turn horizon. No order sent." :
-                    directAdjFail ? "Direct adjacent step failed with native PathResultStatus=" + request.PathResultStatus + " (0 steps returned). No order sent." :
-                    "A complete player route could not be confirmed. No order sent.";
+                    RouteDisclosure.UnconfirmedPath(directAdjFail,
+                        directAdjFail ? EffectiveOptions(request) : null,activeCommand.PathResult);
                 return false;
             }
             if (options.ForcedPenultimateTile is int via &&

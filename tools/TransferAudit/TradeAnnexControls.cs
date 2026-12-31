@@ -25,7 +25,7 @@ internal sealed partial class Trial
             int Cost(int i)=>first?40+20*i:630+16*i;
             DateTimeOffset Time(bool post)=>DateTimeOffset.UnixEpoch.AddMinutes(post?6:5);
             string CityName(int i)=>new[]{"Alpha","Bravo","Charlie","Delta","Echo","Foxtrot"}[i];
-            J View(bool post){
+            J View(bool post,bool camp=false){
                 int qty=post?target:previous;
                 decimal funds=post?final:initial,rate=post?currentNet:previousNet;
                 decimal science=first?894.786m:post?464.244m:396m;
@@ -75,7 +75,7 @@ internal sealed partial class Trial
                 return Data(new{Meta=new{Turn=turn,EmpireIndex=seat,EmpireGuid=357,NumberOfMajorEmpires=4,IsAlive=true,GameId="g",LoadId="load",
                     WorldWidth=76,WorldHeight=43,WorldWrap=true,SeatObservationSequence=post?88:87,SandboxFrame=post?frame:frame-3,
                     CapturedAtUtc=Time(post),BridgeVersion="0.6.20",KnownFameStandings=new[]{new{EmpireIndex=seller},new{EmpireIndex=other}}},
-                    Settlements=Enumerable.Range(0,all).Select(Town).ToArray(),UnavailableSections=Array.Empty<int>(),
+                    Settlements=Enumerable.Range(0,all+(camp && !first?1:0)).Select(Town).ToArray(),UnavailableSections=Array.Empty<int>(),
                     Economy=new{MoneyStockExact=funds,MoneyStock=funds,FixedPointScale=1000,MoneyStockRaw=(int)(funds*1000),MoneyNet=rate,MoneyNetExact=rate,
                           TradeUpkeep=total,TradeUpkeepExact=total,ResearchNet=science,ResearchNetExact=science,Resources=new[]{resource},
                           MoneyBreakdown=new[]{new{Label="Economy",GainExact=rate}}},
@@ -133,6 +133,72 @@ internal sealed partial class Trial
             });
             C(published.P("SubPhaseIndex").ValueKind==JsonValueKind.Undefined,"ActualToolShape");
             C(Match(w,published),"AbsentOptionalToolPhase");
+            if(!alternate){
+                J CampView(bool post)=>edit(View(post,true),x=>{
+                    var sites=x["Settlements"]!.AsArray();
+                    foreach(var site in sites)site!.AsObject().Remove("OwnerEmpireIndex");
+                    if(!first)foreach(int i in new[]{1,2}){
+                        var head=sites[i]!["ConstructionQueue"]![0]!;
+                        head["DefinitionName"]="Improvement_Test"+i;head["Category"]="SettlementImprovement";
+                        head["TargetTileIndex"]=-1;head["TargetColumn"]=-1;head["TargetRow"]=-1;
+                    }
+                    sites.Insert(post?1:0,new JsonObject{["SettlementGuid"]=805,["Status"]="Camp",["Name"]="Harbor",
+                        ["IsAbleToProduce"]=true,["TileIndex"]=161,["Column"]=9,["Row"]=2,
+                        ["ObservedConstructionQueueLength"]=0,["ConstructionQueue"]=new JsonArray()});
+                });
+                var before=CampView(false);var after=CampView(true);
+                var window=w with{Before=before,After=after};
+                if(first)C(TradeAnnexPrices(window,final,true)==null,"CampNotStrategic");
+                else{
+                    // The camp moves in the list. Four priced cities keep their order.
+                    string delta=Cost(all)>final?"short "+Number(Cost(all)-final):Number(final-Cost(all))+" left";
+                    string fourth=$"cityId={1092+all} constructionId={530+all} cost {Cost(all)}, {delta}";
+                    string expected=priceRow+" | "+fourth+" | 4/4 estimates shown.";
+                    string full=body.Replace(priceRow,expected,StringComparison.Ordinal);
+                    var packetWithCamp=window with{Body=full};
+                    J Signed(string s)=>edit(published,x=>{
+                        x["Delivery"]!["BodyChars"]=s.Length;x["Delivery"]!["BodySha256"]=Digest(s);
+                    });
+                    var delivered=Signed(full);
+                    C(TradeAnnexPrices(window,final,false)==expected,"FourCityPrices");
+                    C(Match(packetWithCamp,delivered),"EmptyCampDelivery");
+                    C(!Match(packetWithCamp with{ExactReceiver=0},delivered),"CampNoReceiver");
+                    C(!Match(packetWithCamp,published),"CampStaleSignature");
+                    int n=0;
+                    foreach(string altered in new[]{body,full.Replace("4/4","4/5"),full.Replace(fourth,prices[0]),
+                          full.Replace(fourth,fourth.Replace("cost ","cost 1")),full.Replace(prices[0]+" | "+prices[1],prices[1]+" | "+prices[0]),
+                          full.Replace(" | "+fourth,""),full.Replace(fourth,fourth+" | cityId=805 constructionId=100 cost 1")})
+                        C(!Match(packetWithCamp with{Body=altered},Signed(altered)),"CampPrice"+(++n));
+                    JsonNode Camp(JsonNode x)=>x["Settlements"]!.AsArray().Single(q=>q!["Status"]!.GetValue<string>()=="Camp")!;
+                    J ChangeCamp(J view,Action<JsonNode> mutate)=>edit(view,x=>mutate(Camp(x)));
+                    foreach(var bad in new Action<JsonNode>[]{
+                        x=>x["SettlementGuid"]=1092,x=>x["SettlementGuid"]="805",x=>x["SettlementGuid"]=806,
+                        x=>x["OwnerEmpireIndex"]=other,x=>x["Name"]="Alpha",x=>x["Name"]="Harbour",
+                        x=>x["TileIndex"]=115,x=>x["Column"]=8,x=>x["IsAbleToProduce"]=false,
+                        x=>x["Status"]="City",x=>x["Status"]="Evolving",x=>x.AsObject().Remove("Status"),
+                        x=>x["ObservedConstructionQueueLength"]=1,x=>x["ObservedConstructionQueueLength"]="0",
+                        x=>x.AsObject().Remove("ObservedConstructionQueueLength"),x=>x["ConstructionQueue"]=null,
+                        x=>x.AsObject().Remove("ConstructionQueue"),x=>x["ConstructionQueue"]!.AsArray().Add(new JsonObject())}){
+                        C(!Match(packetWithCamp with{Before=ChangeCamp(before,bad)},delivered),"CampBefore"+(++n));
+                        C(!Match(packetWithCamp with{After=ChangeCamp(after,bad)},delivered),"CampAfter"+n);
+                    }
+                    void Neither(string key,Action<JsonNode> bad)=>C(!Match(packetWithCamp with{
+                        Before=edit(before,bad),After=edit(after,bad)},delivered),key);
+                    Neither("NoEmptyCity",x=>Camp(x)["Status"]="City");
+                    Neither("NoDuplicateCamp",x=>x["Settlements"]!.AsArray().Add(Camp(x).DeepClone()));
+                    Neither("NoQueuedCamp",x=>{
+                        Camp(x)["ObservedConstructionQueueLength"]=1;
+                        Camp(x)["ConstructionQueue"]=x["Settlements"]![2]!["ConstructionQueue"]!.DeepClone();
+                    });
+                    Neither("NoSecondCamp",x=>x["Settlements"]!.AsArray().Add(new JsonObject{
+                        ["SettlementGuid"]=806,["Name"]="Inlet",["Status"]="Camp",["Column"]=10,["Row"]=2,["TileIndex"]=162,
+                        ["ObservedConstructionQueueLength"]=0,["ConstructionQueue"]=new JsonArray(),["IsAbleToProduce"]=true}));
+                    Neither("NoMissingViewer",x=>x["Meta"]!.AsObject().Remove("EmpireGuid"));
+                    C(!Match(packetWithCamp with{After=edit(after,x=>x["Meta"]!["EmpireGuid"]=358)},delivered),"CampChangedViewer");
+                    C(!Match(packetWithCamp with{After=edit(after,x=>x["Settlements"]![0]!["ConstructionQueue"]![0]!["BuyoutMoneyExact"]=1)},
+                        delivered),"CampDoesNotMaskCity");
+                }
+            }
             foreach(var bad in new Action<JsonNode>[]{
                 x=>x["SubPhaseIndex"]=null,x=>x["SubPhaseIndex"]="1",x=>x["SubPhaseIndex"]=true,x=>x["SubPhaseIndex"]=0,
                 x=>x["SubPhaseIndex"]=2,x=>x["subPhaseIndex"]=1,x=>x[" SubPhaseIndex "]=1})

@@ -69,24 +69,24 @@ public static partial class TurnToolCatalog
 
             // Native source: Settlement.PopulationAssignedTo{Food,Industry,Money,Science} & WorkplaceNumberOfSlots (canonical 4-slot FIMS set).
             Make("city_workers", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 12, "", "",
-                "Move positive workers FROM job (source) TO toJob (destination) within ONE city. Global enums list parameter types only; obey per-city occupied/vacant/movable counts (Captured cities allow toJob=food|money only).",
+                "Move workers FROM job (source) TO toJob (destination) in one city. Check occupied, free and movable counts. Captured cities allow only food or money targets.",
                 new()
                 {
                     ["cityId"] = Prop("string", "cityId."),
-                    ["job"] = PropEnum("string", "Source slot (global type enum; check per-city occupied count).", new[] { "food", "industry", "money", "science" }),
+                    ["job"] = PropEnum("string", "Source with workers.", new[] { "food", "industry", "money", "science" }),
                     ["delta"] = Prop("integer", "Positive count."),
-                    ["toJob"] = PropEnum("string", "Destination slot (global type enum; check per-city vacant count).", new[] { "food", "industry", "money", "science" })
+                    ["toJob"] = PropEnum("string", "Destination with space.", new[] { "food", "industry", "money", "science" })
                 },
                 required: new[] { "cityId", "job", "delta", "toJob" }),
 
             Make("found_outpost", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 4, "armyId", "",
-                "Found a camp or city at (x,y). actions:army:<armyId> checks only the army's current tile and its quote. See ArmySettleCampInstantUnitCost in rules/camp_unit_cost. Unclaimed hex label is border status only. The game may report TerritoryAlreadyClaimed. "+FoundingMovement.Rule+" A route alone does not confirm founding.",
+                "actions:army:<armyId> checks only the army's current tile. See rules/camp_unit_cost for ArmySettleCampInstantUnitCost. Unclaimed hex label is border status only. TerritoryAlreadyClaimed may apply. "+FoundingMovement.Rule+" A route alone does not confirm founding.",
                 new()
                 {
                     ["armyId"] = Prop("string", "Own armyId."),
-                    ["mode"] = PropEnum("string", "direct uses the army's current tile. move requests a real move-and-found order.", new[] { "direct", "move" }),
-                    ["convertIntoCity"] = Prop("boolean", "false=camp, true=city."),
-                    ["maxTurns"] = Prop("integer", "Required for move. Use a positive turn limit. Under fog omit all other route options, even false flags."),
+                    ["mode"] = PropEnum("string", "direct uses the current LiveVisible tile. move requests a real move-and-found order. SettlementCursorUnconfirmed means no order sent. Check GoTo.", new[] { "direct", "move" }),
+                    ["convertIntoCity"] = Prop("boolean", "false=camp, true=city. Check CreateCamp site quote first."),
+                    ["maxTurns"] = Prop("integer", "Required and positive for move. Under fog omit all other route options, even false flags. Only ExploredFogged qualifies. Detected alone is insufficient."),
                     ["forcedPenultimateTile"] = Prop("integer", "Optional penultimate tile index."),
                     ["acceptFriendlyAtDestination"] = Prop("boolean", "Allow friendly at dest."),
                     ["acceptHostileAtDestination"] = Prop("boolean", "Allow hostile at dest."),
@@ -99,7 +99,7 @@ public static partial class TurnToolCatalog
                 required: new[] { "armyId", "mode", "convertIntoCity", "x", "y" }),
 
             Make("upgrade_outpost", isFixed: false, ToolCardinalityKind.OncePerTargetPerTurn, maxCalls: 4, "outpostId", "",
-                "Upgrade completed Outpost to City with Influence. Upgrading one can change the price for every camp. Check cities again before another upgrade, even if both quotes were zero.",
+                "Upgrade a completed Outpost to City with Influence. Recheck all prices in cities after each upgrade, even for zero quotes.",
                 new()
                 {
                     ["outpostId"] = Prop("string", "Outpost settlementGuid.")
@@ -158,7 +158,7 @@ public static partial class TurnToolCatalog
 
             // Native source: Amplitude.Mercury.Simulation.UnitSpawnType (excluding None/Count), mirrored in UnitSpawnTypeNames.All.
             Make("change_unit_spawn_position", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 4, "", "",
-                "Move own City's persistent unit spawn point to a READY spawn district (free, City only; pass x+y or tileIndex). Global spawnType enum lists parameter types only; match per-city executable (cityId, spawnType@x,y).",
+                "Change a city's default spawn point for free. Use x+y or tileIndex. Check a ready (cityId, spawnType@x,y) for that city. The enum lists types only.",
                 new()
                 {
                     ["cityId"] = Prop("string", "Own City GUID."),

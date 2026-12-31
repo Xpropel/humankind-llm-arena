@@ -23,7 +23,7 @@ Use absolute (x,y). East-west wrap depends on WorldWrap. Use `map_atlas` for kno
 Use a single `battle:<id>` prefix per military targetId. Check :roster, :targets, :terrain and :support. Complete selectors are `battle:<id>:unit:<actor>` for movement, `battle:<id>:unit:<actor>:around` for highlights and `battle:<id>:unit:<actor>:<x>:<y>` for one cell. Wait during the other side's input phase. Recheck after each action. A missing contact alone does not confirm destruction.
 
 ## [L1.4] Outposts and cities
-`found_outpost` needs a legal army and site. Camp cost scales live with owned territories/Cities and distance. Recheck the site quote in `actions:army:<armyId>` after founding. A camp can be upgraded to an independent city or attached to a listed city. Read each fee and the city's stability. Check current city cap and over-cap Influence upkeep.
+Camp cost scales live with owned territories/Cities and distance. Before direct `found_outpost`, check `actions:army:<armyId>` for a camp quote here. A separate `move_army` may stop short. Verify the camp in `cities` > `outposts`. Check upgrade or attachment fees, city stability, the city cap and over-cap Influence upkeep.
 
 ## [L1.5] Production and research
 Only one queued construction can occupy a hex. `city_queue` always needs cityId. `add` appends item or items. `top` prepends one. `research_queue` uses tech or techs. `move` uses from and to, `remove` uses index. Batches stop on rejection or uncertainty. Recheck current zero-based indices.

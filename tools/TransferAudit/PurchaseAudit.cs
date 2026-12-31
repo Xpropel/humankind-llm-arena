@@ -26,7 +26,10 @@ internal sealed partial class Trial
         var found=Regex.Matches(update,@"(?<!\w)Money=([+-]?[0-9]+(?:\.[0-9]+)?)(?=\s|,|$)");
         return found.Count==1 && found[0].Groups[1].Value==Number(x.After);
     }
-    void CheckPurchase(ActionWitness w,J tool,J row,int slot,int count)
+    void CheckPurchase(ActionWitness w,J tool,J row,int slot,int count)=>
+        CheckPurchaseEvidence(w,tool,row,slot,count,Request);
+
+    void CheckPurchaseEvidence(ActionWitness w,J tool,J row,int slot,int count,Func<J,J> request)
     {
         if(IsPopulationProject(w)){CheckPopulationProject(w);return;}
         if(InfluenceExtension(w)){CheckCampPurchase(w);return;}
@@ -40,7 +43,10 @@ internal sealed partial class Trial
             tag.P("CompletionPopulationInvestedExact").Known() || kind!="buyout_construction" && (w.Args.P("x").Known() || w.Args.P("y").Known())){
             CheckValue("GameEffect",w.T,w.Seat,w.Round,w.Frame,kind+".Coverage","","","UnsupportedPayment");return;
         }
-        var c=CashEvidence(w,w.Primary);
+        // A direct food purchase can establish its own charge and an unchanged queue.
+        // Keep the unsupported asset exit below and the independent target rules intact.
+        var c=kind=="buyout_available_construction" && tag.S("DefinitionName")=="Repeatable_Food"
+            ?DirectFoodPayment(w,tool,row,slot,count,request):CashEvidence(w,w.Primary);
         Fact("SelectedPaymentAndQueue",c!=null);
         if(c==null)return;
         if(FoodBuyout(w)){CheckFoodPurchase(w,c,row,tool,slot,count);return;}

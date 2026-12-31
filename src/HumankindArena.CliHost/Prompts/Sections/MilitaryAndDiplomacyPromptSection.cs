@@ -91,7 +91,7 @@ public static partial class TurnPromptAssembler
             string uncMore = allUnclaimedLand.Count > unclaimedLand.Count
                 ? $" (+{allUnclaimedLand.Count - unclaimedLand.Count} more in `map_atlas`)"
                 : string.Empty;
-            sb.AppendLine($"- **Explored Unclaimed Land** (`map_atlas(scope=\"unclaimed\")`/`map_hex` for borders; `actions:army:<armyId>` for camp eligibility/price): {uncStr}{uncMore}");
+            sb.AppendLine($"- **Explored Unclaimed Land** (`map_atlas(scope=\"unclaimed\")`/`map_hex` for borders, `actions:army:<armyId>` for the army's tile only): {uncStr}{uncMore}");
         }
 
         string mission=PlayerMissionReports.Summary(view);

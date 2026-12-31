@@ -1,3 +1,4 @@
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 using HumankindArena.Orchestrator.Tools;
 
@@ -90,6 +91,75 @@ public static partial class ArchitectureUnitTests
             }
             return SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, cmd, native, left, right);
         }
+
+        string? Reminder(string variation)
+        {
+            var left = fixture(1);
+            var right = fixture(1);
+            Set(left, false);
+            Set(right, true);
+            left.Meta.IsReady = right.Meta.IsReady = false;
+            left.Meta.ObservationSequence = 900;
+            right.Meta.ObservationSequence = 910;
+            var cmd = select(left, 3, "move", false) ?? throw new InvalidDataException("Missing selection.");
+            var ticket = new GameActionResultDto
+            {
+                ActionId = cmd.ActionId, ActionType = cmd.ActionType, OrderType = "OrderGoToAndSettle",
+                Succeeded = true, OrderResponse = "Valid", PostOrderResponse = "Valid",
+                PostOrderResponseValue = 1, OutcomeKind = OrderOutcomeKind.PendingOrUnverified
+            };
+            var call = new LlmToolCall
+            {
+                Name = "found_outpost", Id = cmd.ActionId,
+                ArgumentsJson = """{"armyId":"33","x":3,"y":0,"mode":"move","maxTurns":1,"convertIntoCity":false}"""
+            };
+            var read = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, cmd, ticket, left, right);
+            Assert(read.Outcome == OrderOutcomeKind.PendingOrUnverified && read.Feedback.Contains("no longer listed"),
+                "The source receipt must be pending.");
+            ticket.VerificationMessage = read.Feedback;
+            var wire = new ScriptedObservations();
+            using var bridge = new BridgeApiClient(new HttpClient(wire) { BaseAddress = new Uri("https://example.invalid/") });
+            var ctx = new ToolSessionContext(2, 1, new() { MapDiskSyncMode = "Disabled" }, bridge, null!, null!)
+                { CurrentRoundIndex = 3, NeedsFreshViewBeforeNextMutation = true };
+            string full = "WARNING [PendingOrUnverified] " + read.Feedback;
+            var output = new ToolProcessOutcome(false, full, [(cmd, ticket)], right, OrderAudit.Pending, "found_outpost:33");
+            switch (variation)
+            {
+                case "verified": break;
+                case "alerts": output = output.PrependReadAlert("- Updated city data").AppendTurnAlert("- Army update"); break;
+                case "hidden": right.Map.ExploredHexTiles[3].DistrictName = "unavailable"; break;
+                case "projection": call.ArgumentsJson = call.ArgumentsJson.Replace("\"x\":3", "\"x\":2"); break;
+                case "extra": call.ArgumentsJson = call.ArgumentsJson.Replace("}",",\"fromFrame\":177}"); break;
+                case "order": cmd.Parameters["fromFrame"] = "1"; break;
+                case "site": cmd.Parameters["siteSight"] = "Detected"; break;
+                case "roster": cmd.Parameters["observedRoster"] = "7,8,9"; break;
+                case "missing": cmd.Parameters.Remove("expectedOrigin"); break;
+                case "changed": cmd.Parameters["unexpected"] = "0"; break;
+                case "same": right.Meta.SeatObservationSequence = left.Meta.SeatObservationSequence; break;
+                case "retained": right.Military.OwnArmies.Single(x => x.ArmyGuid == 33).GoToDestinationTileIndex = 3; break;
+                case "feedback": output = output with { Feedback = full + " Additional text." }; break;
+                case "ticket": ticket.VerificationMessage += " Additional text."; break;
+                default: throw new InvalidDataException("Unexpected fixture.");
+            }
+            string prior = output.Feedback;
+            var shortText = SimulationOrderToolHandler.ArmyOrderBrief(call, left, output, ctx, 3);
+            Assert(wire.Requests.Count == 0 && output.Feedback == prior && OrderAudit.Kind(ticket) == OrderAudit.Pending,
+                "A reminder changed the receipt or initiated a request.");
+            return shortText;
+        }
+        run("R298 remembered goal stays unconfirmed inside the reminder limit", () =>
+        {
+            string? line = Reminder("verified");
+            Assert(line != null && line.Contains("F177 (0,0) -> F201 (2,0)") &&
+                line.Contains("goal (3,0) no longer listed") && line.Contains("Outpost unconfirmed.") &&
+                line.EndsWith("first.") && !line.Contains("canceled") &&
+                ("[PendingOrUnverified @ found_outpost(found_outpost:33)] " + line).Length <= 180 &&
+                line == Reminder("hidden") && line == Reminder("alerts"), "Lost the previous goal or the final instruction.");
+        });
+        foreach (var invalid in new[] { "projection", "extra", "order", "site", "roster", "missing",
+            "changed", "same", "retained", "feedback", "ticket" })
+            run("R298 remembered reminder rejects " + invalid, () =>
+                Assert(Reminder(invalid) == null, "An unrelated reading was used for a short reminder."));
 
         const string note = "Its previous destination";
         run("R295 remembered approach reports own readings without credit or cause", () =>

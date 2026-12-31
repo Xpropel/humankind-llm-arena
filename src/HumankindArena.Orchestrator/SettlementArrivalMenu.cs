@@ -13,9 +13,28 @@ public sealed partial class EmpireTurnToolSession
 
     // This remains the last choice before FitSeatMenu checks the complete request.
     private DynamicToolPaletteSnapshot? OpeningAdvice(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView start,
-        EmpireCompleteHumanView current,List<LlmChatMessage> messages,int round,int limit,RequestBudgetCheck? previous) =>
-        AgreementReplyMenu.For(menu,start,current,messages,_empireIndex,_turn,round,limit,previous) ??
-        _arrivalMenu.For(_recorder,menu,start,current,_empireIndex,_turn,round,previous);
+        EmpireCompleteHumanView current,List<LlmChatMessage> messages,int round,int limit,RequestBudgetCheck? previous,
+        out SettlementArrivalMenu.Proposal? arrival)
+    {
+        arrival=null;
+        return AgreementReplyMenu.For(menu,start,current,messages,_empireIndex,_turn,round,limit,previous) ??
+            _arrivalMenu.For(_recorder,menu,start,current,_empireIndex,_turn,round,previous,out arrival);
+    }
+
+    // Keep the existing budget checks authoritative. A discarded mark must
+    // leave both the caller's accounting and the next attempt unchanged.
+    internal static void FitProposedMenu(string system,PromptContextBudgetConfig budget,LlmEndpointProfile profile,
+        SessionBudgetResolution limits,List<LlmChatMessage> messages,DynamicToolPaletteSnapshot marked,
+        SettlementArrivalMenu.Proposal? arrival,ref DynamicToolPaletteSnapshot palette,ref int chars,ref int tokens)
+    {
+        var selected=palette;
+        int size=chars,cost=tokens;
+        FitSeatMenu(system,budget,profile,limits,messages,marked,ref selected,ref size,ref cost);
+        if(arrival!=null && !arrival.Accept(palette,selected))return;
+        palette=selected;
+        chars=size;
+        tokens=cost;
+    }
 }
 
 internal sealed partial class SettlementRoutes
@@ -66,19 +85,50 @@ internal sealed class SettlementArrivalMenu
     private (int Frame,long Observation,DateTimeOffset At)? last;
     private const string Marker=" Outpost check T";
 
-    internal DynamicToolPaletteSnapshot? For(MatchTelemetryRecorder recorder,DynamicToolPaletteSnapshot menu,
-        EmpireCompleteHumanView start,EmpireCompleteHumanView current,int seat,int turn,int round,RequestBudgetCheck? previous)
+    // A proposal belongs to this selection alone. Only its stage and clock
+    // survive a successful budget check. Provider delivery and settlement
+    // evidence have separate verification paths.
+    internal sealed class Proposal(SettlementArrivalMenu owner,DynamicToolPaletteSnapshot original,
+        DynamicToolPaletteSnapshot marked,string stage,(int Frame,long Observation,DateTimeOffset At) clock)
     {
+        internal bool Accept(DynamicToolPaletteSnapshot source,DynamicToolPaletteSnapshot selected)
+        {
+            if(!ReferenceEquals(source,original) || !ReferenceEquals(selected,marked))return false;
+            lock(owner.offered)
+            {
+                if(!owner.Eligible(stage,clock))return false;
+                owner.offered.Add(stage);
+                owner.last=clock;
+                return true;
+            }
+        }
+    }
+
+    private bool Eligible(string stage,(int Frame,long Observation,DateTimeOffset At) clock) =>
+        !offered.Contains("Camp") && !offered.Contains(stage) && (!offered.Contains("BeingSettled") || stage=="Camp") &&
+        (last is not {} old || clock.Frame>=old.Frame && clock.Observation>old.Observation && clock.At>old.At);
+
+    // A standalone preview does not reserve an observation or consume its stage.
+    internal DynamicToolPaletteSnapshot? For(MatchTelemetryRecorder recorder,DynamicToolPaletteSnapshot menu,
+        EmpireCompleteHumanView start,EmpireCompleteHumanView current,int seat,int turn,int round,RequestBudgetCheck? previous) =>
+        For(recorder,menu,start,current,seat,turn,round,previous,out _);
+
+    internal DynamicToolPaletteSnapshot? For(MatchTelemetryRecorder recorder,DynamicToolPaletteSnapshot menu,
+        EmpireCompleteHumanView start,EmpireCompleteHumanView current,int seat,int turn,int round,RequestBudgetCheck? previous,
+        out Proposal? arrival)
+    {
+        arrival=null;
         try
         {
-            if(round<1 || offered.Contains("Camp") || round>1 && previous is not {Enforced:true,PreflightViolation:null,PostflightViolation:null} ||
+            lock(offered)
+                if(offered.Contains("Camp"))return null;
+            if(round<1 || round>1 && previous is not {Enforced:true,PreflightViolation:null,PostflightViolation:null} ||
                recorder.CampOpening(start,seat,turn) is not {} opening ||
-               Note(opening,start,current,seat,turn,round) is not {} note ||
-               offered.Contains(note.Stage) || offered.Contains("BeingSettled") && note.Stage!="Camp" ||
-               note.Line.Length>180)return null;
+               Note(opening,start,current,seat,turn,round) is not {} note || note.Line.Length>180)return null;
             var m=current.Meta;
-            if(last is {} old && (m.SandboxFrame<old.Frame || m.SeatObservationSequence<=old.Observation ||
-               m.CapturedAtUtc<=old.At))return null;
+            var clock=(m.SandboxFrame,m.SeatObservationSequence!.Value,m.CapturedAtUtc);
+            lock(offered)
+                if(!Eligible(note.Stage,clock))return null;
             int i=menu.ActiveToolNames.IndexOf("view_panel");
             if(i<0 || i!=menu.ActiveToolNames.LastIndexOf("view_panel") || menu.ExcludedToolsWithReason.ContainsKey("view_panel") ||
                menu.OpenAiTools.Count!=menu.ActiveToolNames.Count || menu.OpenAiTools[i] is not JsonObject tool ||
@@ -93,8 +143,7 @@ internal sealed class SettlementArrivalMenu
             var result=new DynamicToolPaletteSnapshot { ActiveToolNames=new(menu.ActiveToolNames),OpenAiTools=new(menu.OpenAiTools),
                 ExcludedToolsWithReason=new(menu.ExcludedToolsWithReason,menu.ExcludedToolsWithReason.Comparer) };
             result.OpenAiTools[i]=copy;
-            offered.Add(note.Stage);
-            last=(m.SandboxFrame,m.SeatObservationSequence!.Value,m.CapturedAtUtc);
+            arrival=new(this,menu,result,note.Stage,clock);
             return result;
         }
         catch(Exception ex) when(ex is not (OperationCanceledException or OutOfMemoryException))

@@ -89,12 +89,13 @@ internal sealed partial class Trial
                     rows.Length==tool.I("OrderRows") && tool.I("VerifiedActions")==verified &&
                     rows.Select(x=>x.S("ActionId")).SequenceEqual(witness.List("ActionIds").Select(x=>x.Value())) &&
                     rows.All(x=>x.I("Turn")==t && x.I("EmpireIndex")==e && x.I("Round")==r && x.S("ToolCallId")==tool.S("ToolCallId"));
-                CheckNextPrompt(t,e,r,frame,name,rows,tool,linked);
+                CheckNextPrompt(t,e,r,frame,name,rows,tool,linked,Request,DecodeVerifiedView);
             }
         }
     }
 
-    void CheckNextPrompt(int t,int e,int r,int frame,string name,J[] rows,J tool,bool linked)
+    void CheckNextPrompt(int t,int e,int r,int frame,string name,J[] rows,J tool,bool linked,
+        Func<J,J> request,Func<string,int,int,int,string,bool,J> read)
     {
         var next=calls.Where(c=>c.I("Turn")==t+1 && c.I("EmpireIndex")==e && Valid(c))
             .OrderBy(c=>c.I("CallSequence")).FirstOrDefault();
@@ -102,7 +103,7 @@ internal sealed partial class Trial
         bool evt=name=="resolve_event" && action.S("ActionType")=="choose_narrative_event" && rows.Length==1;
         var marker=$"- [Final batch T{t} E{e}] ";
         var suffix=". Prior observations only. Check the current state for arrival and completion.";
-        var openingDoc=next.Known()?Request(next):default;
+        var openingDoc=next.Known()?request(next):default;
         string body=next.Known()?openingDoc.List("messages").FirstOrDefault(m=>m.S("role")=="user").S("content"):"";
         var lines=body.Split('\n').Select(s=>s.TrimEnd('\r')).ToArray();
         int heading=Array.FindIndex(lines,x=>x.StartsWith("## [L4] Persistent Cross-Turn Strategic Memory Notebook",StringComparison.Ordinal));
@@ -146,6 +147,9 @@ internal sealed partial class Trial
         bool info=name=="diplomacy" && linked && rows.Length==1 && p.S("action")=="ProposeInformationAgreement" &&
             candidates.Any(x=>x.StartsWith("diplomacy proposed Information=",StringComparison.Ordinal));
         if(info && EditMemoryHeader(openingDoc,t,e,candidates))choice=EarlierInformation(t,e,frame,tool,action,next);
+        bool explore=name=="auto_explore" && linked && rows.Length==1 &&
+            candidates.Any(x=>x.StartsWith("auto_explore armyId=",StringComparison.Ordinal));
+        if(explore)choice=EarlierExplore(tool,action,frame,next,openingDoc,candidates,request,read);
         string expected=$"{name}{choice} verified={rows.Length} F{frame}";
         string? state=!next.Known()?(live?"Pending":m.I("LastRecordedTurn")<=t?"TerminalHorizon":"NoFollowingRequest"):
             messages.Length==0?"NotReported":messages.Length>1?"Ambiguous":null;
@@ -163,7 +167,7 @@ internal sealed partial class Trial
             Status=state??(details?"Exact":accepted?"CountOnly":"Mismatch"),Partial=!tool.B("Succeeded")});
         CheckValue("NextPromptReceipt",t,e,r,frame,name,"bound",accepted?"bound":"different",state);
         bool genericCountOnly=state==null && accepted && !details;
-        if(evt || movement || culture || queue || genericCountOnly || ((workers || expert || info) && choice.Length>0))CheckValue("NextPromptDetail",t,e,r,frame,name,"specific",
+        if(evt || movement || culture || queue || genericCountOnly || ((workers || expert || info || explore) && choice.Length>0))CheckValue("NextPromptDetail",t,e,r,frame,name,"specific",
             details?"specific":"different",state??(accepted&&!details?"CountOnly":null));
     }
 }
