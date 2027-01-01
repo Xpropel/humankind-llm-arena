@@ -245,7 +245,7 @@ internal static partial class DefinitionInspectFormatter
                     nextSteps="this identifier appears in your competitive deeds. Read `view_panel(tab=\"deeds\")` for its current entry.";
                     break;
                 }
-                if ((catchUp ? CatchUpDirections : RepeatableUnlockHint(dto,view)) is {Length:>0} help){nextSteps=help;break;}
+                if (((catchUp ? CatchUpDirections : RepeatableUnlockHint(dto,view)) is {Length:>0} help ? help : BuildOsmosisEventRuleInspectHint(dto, view)) is {Length:>0} resolvedHelp){nextSteps=resolvedHelp;break;}
                 nextSteps = string.Equals(dto.DefinitionType, DefinitionInspectionCodes.DefinitionTypeResource, StringComparison.OrdinalIgnoreCase)
                     ? BuildResourceInspectHint(view, isUnsupportedStrategic: false)
                     : string.Equals(dto.DefinitionType, DefinitionInspectionCodes.DefinitionTypeStatus, StringComparison.OrdinalIgnoreCase)
@@ -749,8 +749,7 @@ internal static partial class DefinitionInspectFormatter
             sb.Append($" | Lines={dto.TotalLineCount}");
         sb.AppendLine();
 
-        if (DefinitionInspectionSession.CeremonyMenu(dto,view) is string ceremony)
-            sb.AppendLine("- " + ceremony);
+        AppendDefinitionContextNotes(sb, dto, view);
 
         if (!string.IsNullOrEmpty(dto.ContextUnitId))
         {

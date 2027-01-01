@@ -24,6 +24,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r298` | Camp arrivals, reserve eligibility, route previews and verification of trade and turn-end replies. | 3,825 |
 | `sr37-r299` | City placement guidance, in-transit reminders, military counteroffers and separate exploration diagnostics. | 3,835 |
 | `sr37-r300` | Attached-territory settlement notes, research queue confirmation, ideology limit replies, spectator filters and shared-project diagnostics. | 3,837 |
+| `sr37-r301` | City FoodProduced breakdown pointers, CivicsShakedown enacted-vs-incoming comparison, OsmosisEffects rule redirects and civic unlocked city-action links. | 3,842 |
 
 ### SHA-256 of the original packages
 
@@ -49,6 +50,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R298 | `31823D6DE017C1696EB97962C405B8F3279912AA3BB192E4FF9108F3AA6EFA61` |
 | R299 | `065EF5F4F4D9B176C035366709BD20F516DC024D2A96AD88252E355C90912B14` |
 | R300 | `2F94386B7E97E1C6EB9090DE4F691C9EE604ECE2E4FC6C29DB01A2319A7A9C67` |
+| R301 | `1063DCF69260728C67A4BB09EAA23A888CD136FC51BF4CECF75D5A68FEB7A1F5` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -387,6 +389,21 @@ Built district summaries, quotes, event choices and osmosis panels refine locali
 - The transfer auditor passed 22,776 in-memory controls. The strict fallback review found no unresolved violations across 4,530 sites.
 - All 806 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,837 file digests. Agreement pairs and closed-window queue diagnostics remained read-only with zero score credit.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R301 changes
+
+City food growth breakdowns clarify that GameEffect_Settlement bundles settlement FoodProduced modifiers and link directly to the native GrowthNet:FoodProduced sub-breakdown when admitted by the player property catalog. Cultural osmosis CivicsShakedown previews display the viewer's currently enacted choice and modifiers alongside the incoming forced choice.
+
+Failed status definition lookups for Cultural Osmosis event rule identifiers redirect to the viewer's osmosis event preview without leaking foreign events. Civic panels and civic definition inspections cross-link timed city admin actions directly from the viewer's own city UnlockSource metadata.
+
+## R301 verification
+
+- The primary test suite passed 7411 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22,776 in-memory controls. The strict fallback review found no unresolved violations across 4530 sites.
+- All 812 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,842 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

@@ -734,7 +734,7 @@ public static partial class EnginePanelInspector
                     var rawShift = LiveSocietyReadout.Shift(activeCh, current);
                     string shift = !string.IsNullOrWhiteSpace(rawShift) && !rawShift.StartsWith("Amplitude.", StringComparison.Ordinal) ? $" [Ideology: {rawShift}]" : "";
                     string fx = !string.IsNullOrWhiteSpace(chDesc) && hasMech ? $" — {chDesc}" : "";
-                    activeTail = shift + fx;
+                    activeTail = shift + fx + CivicUnlockedActionHint.FormatUnlockedCityActionHint(view, c.DefinitionName, activeCh.Name);
                 }
                 var alts = c.Choices
                     .Where(ch => !string.Equals(ch.Name, c.ActiveChoiceName, StringComparison.OrdinalIgnoreCase))
@@ -790,7 +790,7 @@ public static partial class EnginePanelInspector
                 string effectSuffix = !string.IsNullOrWhiteSpace(chDesc) && (hasMechanicalEffect || !listView)
                     ? $" — {chDesc}"
                     : string.Empty;
-                sb.AppendLine($"  - `choice={ch.ChoiceIndex}`: **{OfficialEnglishLocalization.FormatDefinitionLabel(ch.LocalizedName, ch.Name)}**{shift}{staticSummaryNote}{effectSuffix}{irrelNote}");
+                sb.AppendLine($"  - `choice={ch.ChoiceIndex}`: **{OfficialEnglishLocalization.FormatDefinitionLabel(ch.LocalizedName, ch.Name)}**{shift}{staticSummaryNote}{effectSuffix}{CivicUnlockedActionHint.FormatUnlockedCityActionHint(view, c.DefinitionName, ch.Name)}{irrelNote}");
             }
         }
 

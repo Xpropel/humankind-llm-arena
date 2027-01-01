@@ -308,7 +308,7 @@ public static partial class EnginePanelInspector
                     : string.Empty;
                 stringBuilder.AppendLine($"- **Stability Breakdown (Target; {value13}; Current drifts toward Target each turn)**: {value14}{stationedNote}");
             }
-            AppendCompactCityBreakdown(stringBuilder, "Net Food Growth Breakdown (sums to EngineNetFoodGrowth — already included above; GameEffect_Settlement bundles Tile/Job Food minus PopUpkeep & ArmyFoodUpkeep)", s2.FoodBreakdown);
+            AppendCompactCityBreakdown(stringBuilder, FormatFoodGrowthBreakdownLabel(view2, s2), s2.FoodBreakdown);
             AppendCompactCityBreakdown(stringBuilder, "Industry Breakdown", s2.IndustryBreakdown);
             AppendCompactCityBreakdown(stringBuilder, "Money Breakdown", s2.MoneyBreakdown);
             AppendCompactCityBreakdown(stringBuilder, "Science Breakdown", s2.ScienceBreakdown);

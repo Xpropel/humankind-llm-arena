@@ -444,6 +444,7 @@ public static partial class NativeEmpirePreviewPanels
             AppendStringBullets(sb, "ChoiceCostModifierLines", p.ChoiceCostModifierLines);
             AppendStringBullets(sb, "DiscardEffectLines", p.DiscardEffectLines);
             AppendStringBullets(sb, "DiscardCostModifierLines", p.DiscardCostModifierLines);
+            AppendObservedOsmosisCivicComparison(sb, view, p);
         }
 
         sb.AppendLine("Read-only native preview. No order sent.");
