@@ -98,6 +98,8 @@ public static partial class ArchitectureUnitTests
         PlayerReader310Tests.Register(Run);
         OpeningPayload313Tests.Register(Run);
         RunObserverMemory314Tests(Run);
+        RunSnapshotTileCoverage315Tests(Run);
+        RunCampScope315Tests(Run);
         RunSocietyLiveStateTests(Run);
         RunSettlementLiveMeasureTests(Run);
         RunDynamicArmyInputsTests(Run);

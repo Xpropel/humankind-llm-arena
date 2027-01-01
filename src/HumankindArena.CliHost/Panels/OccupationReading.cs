@@ -192,7 +192,12 @@ public static class OccupationReading
             FormatCountdownReading(m, includeActivityTag: false)+factSuffix+".";
         if (!CountdownActive(m))return "";
         return $"**[ELIMINATION COUNTDOWN ACTIVE]** EliminationCountdown = {m.EliminationCountdown?.ToString()??"unknown"}{factSuffix}. "+
-            Control(v)+". Active per engine IsEliminationCountdownActive=True (CheckEliminationCountdownFor evaluates scenario permission, founded-city history, cities, occupied/captured cities, all-out war, and active battles — zero settlements alone does not always start it, and surviving armies do not pause an active timer; last unit cannot be disbanded; regaining a controlled/occupied/captured city or clearing the evaluated all-out-war/active-battle conditions may pause or clear the timer on re-check); reaching 0 eliminates the empire.";
+            Control(v)+". Active per engine IsEliminationCountdownActive=True. "+
+            "CheckEliminationCountdownFor considers scenario permission and city history. Having zero settlements alone does not always start it. "+
+            "The last unit cannot be disbanded, and surviving armies do not pause an active timer. "+
+            "Depending on conditions, regaining a controlled/occupied/captured city or clearing the evaluated all-out-war/active-battle conditions may pause or clear the timer on re-check. "+
+            "By rule, reaching 0 eliminates the empire. This reading confirms neither a camp reset nor the next decrement time. "+
+            "Recheck IsAlive, IsEliminationCountdownActive and EliminationCountdown.";
     }
 
     public static void AppendPanel(StringBuilder text,EmpireCompleteHumanView v)

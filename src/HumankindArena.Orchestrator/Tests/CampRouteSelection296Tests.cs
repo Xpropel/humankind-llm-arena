@@ -92,6 +92,8 @@ public static partial class ArchitectureUnitTests
                 new() { EnumType = "ArmyActionFailureFlags_Part2", MaskHex = "0x0", Names = [] }] }]
         };
 
+        RunStationaryCamp315Tests(run, View, () => Select(first, "51", 1, 4), () => Accepted());
+
         run("R300 camp claim keeps a successful path, a rejected order and a neighboring center separate", () =>
         {
             var before = View(75);

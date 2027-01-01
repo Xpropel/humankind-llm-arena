@@ -5,6 +5,32 @@ using HumankindArena.Contracts;
 
 namespace HumankindLLMBridge
 {
+    // Local to one capture. A zero sight count is valid only after the world
+    // and both player masks cover the grid. Detection is an optional reading.
+    internal readonly struct SnapshotTileCoverage
+    {
+        private readonly Array tiles, exploration, visibility;
+        private readonly int width, height;
+        internal SnapshotTileCoverage(int width, int height, Array tiles, Array exploration, Array visibility)
+        {
+            this.width = width;
+            this.height = height;
+            this.tiles = tiles;
+            this.exploration = exploration;
+            this.visibility = visibility;
+        }
+
+        internal bool Complete => width > 0 && height > 0 && tiles != null &&
+            (long)width * height == tiles.Length && exploration != null && visibility != null &&
+            exploration.Length >= tiles.Length && visibility.Length >= tiles.Length;
+
+        // The snapshot objects can survive a replacement of their backing arrays.
+        internal bool Matches(SnapshotTileCoverage next) =>
+            Complete && width == next.width && height == next.height &&
+            ReferenceEquals(tiles, next.tiles) && ReferenceEquals(exploration, next.exploration) &&
+            ReferenceEquals(visibility, next.visibility);
+    }
+
     // Only a newly built, complete world may set the full-map flag. This runs
     // before RefreshGate on both construction paths. The eager path has not yet
     // assigned LoadId or unified the seat clocks. TryComplete and Covers do that.

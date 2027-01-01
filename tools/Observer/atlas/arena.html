@@ -25,7 +25,9 @@
 <div class="legend"><span><i class="army"></i>部队 · 单位数</span><span><i class="city"></i>城市</span><span><i class="camp"></i>前哨站</span><span><i aria-hidden="true">□</i>前哨筹建中</span><span><i class="fight">⚔</i>战斗</span><button id="borders" aria-pressed="false">领土分界</button><button id="labels" aria-pressed="true">地图文字</button><small id="pose" role="status">等待地形与地图观测</small></div>
 <div class="strata"><span><i class="siteStar" aria-hidden="true">✦</i>圣地</span><span><i class="groundDot" aria-hidden="true"></i>地形有别于底图</span><span><i class="blockDot" aria-hidden="true"></i>城区或奇观（放大可见）</span><small id="groundStamp" role="status">本回合地格待核</small></div>
 <div id="focus">点击帝国定位，轻点地格或悬停查看详情。</div></section>
-<section class="box roster"><div class="bar"><h2>帝国概览</h2><span id="ctrl">四席</span></div><div id="roster"></div></section>
+<section class="box roster"><div class="bar"><h2>帝国概览</h2><span id="ctrl">四席</span></div>
+<div class="strata" id="tileHelp">已知地格可能被战雾覆盖。地图和视野可分别共享，格数相同无法证明共享。</div>
+<div id="roster" aria-describedby="tileHelp"></div></section>
 </div>
 <div class="grid lower">
 <section class="box"><div class="bar"><h2>地图读数</h2><span id="stamp">等待地图</span>

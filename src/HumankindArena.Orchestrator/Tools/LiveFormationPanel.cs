@@ -201,8 +201,17 @@ internal static partial class LiveFormationPanel
             if ((!placement || row.Ready==true) && row.InfluenceExact.HasValue)sb.Append($" | {(placement?"General":"")}Influence={row.InfluenceExact:G29}");
             if ((!placement || row.Ready==true) && row.UnitCostExact.HasValue)sb.Append($" | {(placement?"General":"")}UnitCost={row.UnitCostExact:G29}");
             if(row.Name=="CreateCamp" && roster!=null && response.Buttons.Count(b=>b.Name=="CreateCamp")==1){
-                sb.Append(CampButtonScope(view,roster,row,response.Frame));
                 var checks=response.CurrentSettlementSite?.CreateCamp;
+                // Both readings have passed their own disclosure checks. Keep the scope
+                // with the menu row even when the site and button fall on different pages.
+                if (row.Ready==false && row.OwnRestrictions.Length>0 &&
+                    response.CurrentSettlementSite is {CreateCamp:{} masks} site && masks.Any(f=>f.Names.Length>0))
+                {
+                    string context=site.Frame==response.Frame && response.Frame==view.Meta.SandboxFrame
+                        ? "Same displayed frame, different inputs." : "Separate inputs.";
+                    sb.Append($" | {context} This failure concerns the army menu. The site flags cover mode=direct at ({roster.Column},{roster.Row}) F{site.Frame}.");
+                }
+                sb.Append(CampButtonScope(view,roster,row,response.Frame));
                 bool inSite=checks!=null && checks.Sum(x=>x.Names.Length)==1 &&
                     checks.Any(x=>x.Names.Contains("NotEnoughInfluence")) && response.CurrentSettlementSite?.Frame==response.Frame;
                 if(!inSite)sb.Append(CampAffordability.ButtonMinimum(row,view.Economy.InfluenceStockExact,

@@ -62,7 +62,7 @@ public sealed partial class SimulationOrderToolHandler
     {
         var a = before.Meta;
         var b = after.Meta;
-        if (ticket is not { OutcomeKind: OrderOutcomeKind.PendingOrUnverified, PathResultStatus: "Success" } ||
+        if (ticket is not { OutcomeKind: OrderOutcomeKind.PendingOrUnverified, PathResultStatus: "Success" or null } ||
             !BoundNativeChange(cmd, ticket, "OrderGoToAndSettle", before, after) || !ConsistentNativeResult(ticket) ||
             a.EmpireGuid != b.EmpireGuid || a.NumberOfMajorEmpires != b.NumberOfMajorEmpires ||
             !(b.SeatObservationSequence > a.SeatObservationSequence) || b.CapturedAtUtc <= a.CapturedAtUtc ||
@@ -81,6 +81,16 @@ public sealed partial class SimulationOrderToolHandler
 
         var army = first.Army;
         var site = first.Site;
+        // A valid receipt can omit the path result. Use only the two visible endpoints
+        // and the matching own roster. Never infer a new route or a queued camp.
+        if (ticket.PathResultStatus is null)
+        {
+            if (army.OwnCondition.CanFurtherGoToAction != false || last.Army.OwnCondition.CanFurtherGoToAction != false ||
+                !FoundingMovement.ExhaustedOnBothReads(before, after, army.ArmyGuid, army.TileIndex))
+                return null;
+            return FormattableString.Invariant($"Accepted. Army {army.ArmyGuid} already had GoTo ({site.Column},{site.Row}). 0 MP on both reads. Camp queue unconfirmed. Recheck first.");
+        }
+
         // The opening reminder also counts the tool scope against its 180-character budget.
         // Put the disposition first, then the selection, then optional position clocks.
         string line = FormattableString.Invariant($"Accepted. Founding unconfirmed. Do not resend. Army {army.ArmyGuid}, same destination {site.TileIndex} ({site.Column},{site.Row}). Input maxTurns={first.Limit}.");

@@ -105,7 +105,7 @@ namespace HumankindLLMBridge
         }
 
         private static void ProcessPendingSingleSeatOnSyncThread(
-            MatchSnapshotLifetime scope, List<PendingSingleSeatCapture> pending, bool fullCaptureJustRan)
+            MatchSnapshotLifetime scope, List<PendingSingleSeatCapture> pending, bool fullPublished)
         {
             if (pending == null || pending.Count == 0) return;
             var resolvedBySeat = new Dictionary<int, (bool Ok, bool Missing, PlayerObservation Obs)>();
@@ -115,6 +115,7 @@ namespace HumankindLLMBridge
             {
                 var gameSnap = AISnapshots.Game;
                 var worldSnap = AISnapshots.World;
+                if (!CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap).Complete) return;
                 for (int i = 0; i < pending.Count; i++)
                 {
                     var req = pending[i];
@@ -124,7 +125,8 @@ namespace HumankindLLMBridge
                         continue;
                     }
 
-                    if (fullCaptureJustRan && gameSnap != null)
+                    // An attempted full capture may have left an older page at this same frame.
+                    if (fullPublished && gameSnap != null)
                     {
                         PlayerObservation already = null;
                         long batchEpoch = System.Threading.Volatile.Read(ref _invalidationEpoch);
@@ -197,8 +199,9 @@ namespace HumankindLLMBridge
             seatMissing = false;
             try
             {
+                var grid = CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap);
                 if (gameSnap?.MajorEmpires == null || gameSnap.MajorEmpires.Length == 0 ||
-                    worldSnap == null || gameSnap.SandboxFrame < 0)
+                    !grid.Complete || gameSnap.SandboxFrame < 0)
                     return false;
                 string currentGameId = SandboxAccess.GameId;
                 if (string.IsNullOrWhiteSpace(currentGameId) || !scope.Matches(currentGameId))
@@ -257,6 +260,7 @@ namespace HumankindLLMBridge
                 {
                     if (ObserveLocked() != scope || scope.Closed ||
                         !scope.Matches(SandboxAccess.GameId) ||
+                        !grid.Matches(CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap)) ||
                         !ReferenceEquals(gameSnap, AISnapshots.Game) ||
                         !ReferenceEquals(worldSnap, AISnapshots.World))
                         return false;
@@ -375,8 +379,9 @@ namespace HumankindLLMBridge
 
                     var gameSnap = AISnapshots.Game;
                     var worldSnap = AISnapshots.World;
+                    var grid = CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap);
                     if (gameSnap?.MajorEmpires == null || gameSnap.MajorEmpires.Length == 0 ||
-                        worldSnap == null || gameSnap.SandboxFrame < 0)
+                        !grid.Complete || gameSnap.SandboxFrame < 0)
                         throw new SnapshotUnavailableException();
 
                     string currentGameId = SandboxAccess.GameId;
@@ -436,6 +441,7 @@ namespace HumankindLLMBridge
                     {
                         if (ObserveLocked() != scope || scope.Closed ||
                             !scope.Matches(SandboxAccess.GameId) ||
+                            !grid.Matches(CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap)) ||
                             !ReferenceEquals(gameSnap, AISnapshots.Game) ||
                             !ReferenceEquals(worldSnap, AISnapshots.World))
                             throw new SnapshotUnavailableException();

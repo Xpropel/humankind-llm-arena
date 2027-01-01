@@ -34,7 +34,7 @@ internal static partial class LiveFormationPanel
         {
             string Report(List<EngineFlags>? parts)=>parts==null?"unavailable":
                 parts.All(p=>p.Names.Length==0)?"None":string.Join("|",parts.SelectMany(p=>p.Names));
-            sb.AppendLine($"Current site only ({roster.Column},{roster.Row}), F{site.Frame}. Native direct placement flags:");
+            sb.AppendLine($"Current site only ({roster.Column},{roster.Row}), F{site.Frame}. Native direct placement flags for found_outpost(mode=direct).");
             sb.AppendLine($"- CreateCamp (convertIntoCity=false): {Report(site.CreateCamp)}");
             bool compare=SuggestCampTerrain(view,roster,response);
             if (compare)
@@ -61,7 +61,8 @@ internal static partial class LiveFormationPanel
             else if(site.CreateCamp==null)
                 sb.AppendLine("A move alone never establishes a camp. Check the army's new tile and refresh its actions before choosing direct placement.");
             else
-                sb.AppendLine("Use mode=direct only on this tile. A different visible site requires mode=move and maxTurns. The general buttons below do not check the selected site.");
+                sb.AppendLine("The army menu checks button availability without a selected tile. Neither check tests another destination. "+
+                    "For a different visible site, mode=move with maxTurns requests a move-and-found order.");
             if (site.CreateCamp is {Count:>0} && site.CreateCamp.All(f=>f.Names.Length==0) &&
                 response.Buttons.Where(b=>b.Name=="Move").Take(2).ToArray() is [var move] &&
                 move.Ready==false && move.OwnRestrictions.Contains("NotEnoughMovement"))

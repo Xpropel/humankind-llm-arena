@@ -39,6 +39,11 @@ internal static class FoundingMovement
         return new(Num(speed*minimum)+"/"+Num(speed),empty,units.Count,members.Order().ToArray());
     }
 
+    internal static bool ExhaustedOnBothReads(EmpireCompleteHumanView before, EmpireCompleteHumanView after,
+        ulong army, int tile) =>
+        Read(before, army, tile) is { Empty: true } first &&
+        Read(after, army, tile) is { Empty: true } last && first.Units.SequenceEqual(last.Units);
+
     // A pair of own observations is not a sampled path. Never reconstruct intermediate cells.
     internal static string MoveOrderLine(EmpireCompleteHumanView before,EmpireCompleteHumanView after,ulong id,int target)
         => ReadMovePair(before,after,id,target,false);

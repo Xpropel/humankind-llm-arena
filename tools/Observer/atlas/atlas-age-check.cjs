@@ -3,7 +3,7 @@
 // Use the existing in-memory bridge and independent server and browser clocks.
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {firstMapPeek,pageAt,sharingText,focusReadings,sightCaption,tileNoteChanged}=require('./arena.js');
+const {firstMapPeek,usefulPeek,pageAt,sharingText,seatTiles,seatScope,focusReadings,sightCaption,tileNoteChanged}=require('./arena.js');
 const {admit,atlas}=require('./survey.cjs');
 const {project}=require('./observer.cjs');
 
@@ -23,9 +23,9 @@ function withdrawn(d,source){
  assert.deepEqual(d.ground,{status:'waiting'});
  for(let s=0;s<4;s++)assert.equal(sharingText(d,s),'共享情况待核');
 }
-function scheduler(initial,peek){
+function scheduler(initial,peek,visible=()=>true){
  const state={current:initial,time:0,jobs:[]};
- state.check=firstMapPeek(()=>state.current,()=>true,peek,(run,ms)=>{
+ state.check=firstMapPeek(()=>state.current,visible,peek,(run,ms)=>{
   assert.equal(ms,700);
   state.jobs.push(run);
  },()=>state.time);
@@ -268,7 +268,7 @@ module.exports=viewer=>{
    first.vision=[];
    assert.equal(sharingText(d,0),'地图共享范围 E0、E1 · 视野共享范围 未列席位');
    assert.equal(d.board.roster[2].sight,0);
-   assert.equal(sightCaption(d,d.board.roster[2]),'当时可见');
+   assert.equal(sightCaption(d,d.board.roster[2]),alive===false?'记录可见':'当时可见');
   }
  });
  test('An opening scope cannot date the selected overview or its older map counts',()=>{
@@ -285,7 +285,46 @@ module.exports=viewer=>{
   assert.match(focusReadings(d,2),/^概览 F27 · 领土 .* · 科研 3 · 战争 0/);
   for(const source of ['last','archive','waiting','offline'])
    assert.equal(sightCaption({...d,source},e),'当时可见');
-  for(const alive of [false,null])assert.equal(sightCaption(d,{...e,alive}),'当时可见');
+  assert.equal(sightCaption(d,{...e,alive:false}),'记录可见');
+  assert.equal(sightCaption(d,{...e,alive:null}),'当时可见');
+ });
+ test('A known map can be complete while live sight differs and no sharing proof exists',()=>{
+  const d=page();
+  d.sharing=null;
+  for(const e of d.board.roster)e.explored=d.board.tileTotal;
+  for(const e of d.board.roster)assert.equal(seatScope(d,e),'共享情况待核');
+  d.board.sameTileCounts=false;
+  d.board.roster[0].sight=6;
+  d.board.roster[1].sight=d.board.roster[3].sight=3;
+  d.board.roster[2].alive=false;
+  for(const e of d.board.roster){
+   const [known,sight]=seatTiles(d,e);
+   assert.equal(known.label,'已知地格');
+   assert.equal(known.text,'12/12 100%');
+   assert.match(known.description,/战雾/);
+   assert.equal(sight.label,e.alive?'当前可见':'记录可见');
+   assert.equal(sight.fill,[50,25,0,25][e.seat]);
+   if(e.alive)assert.equal(seatScope(d,e),'共享情况待核');
+  }
+  const dead=d.board.roster[2];
+  assert.equal(seatScope(d,dead),'已淘汰 · 已知地格 12/12 100% · 记录可见 0/12 0%');
+  for(const source of ['archive','last','waiting','offline']){
+   assert.equal(seatTiles({...d,source},dead)[1].label,'记录可见');
+   assert.equal(seatTiles({...d,source},d.board.roster[0])[1].label,'当时可见');
+  }
+ });
+ test('A missing reading suppresses its bar without replacing an observed zero',()=>{
+  const d=page(),e=d.board.roster[1];
+  for(const sight of [null,undefined,-1,1.25,13,'0']){
+   const [known,unknown]=seatTiles(d,{...e,sight});
+   assert.equal(unknown.text,'待核');
+   assert.equal(unknown.fill,null);
+   assert.equal(known.text,'7/12 58.33%');
+  }
+  const [missing,zero]=seatTiles(d,{...e,explored:null});
+  assert.equal(missing.fill,null);
+  assert.equal(zero.text,'0/12 0%');
+  assert.equal(zero.fill,0);
  });
  test('Missing, future or unrelated frames cannot supply diplomatic counts',()=>{
   const d=page(),e=d.board.roster[0];
@@ -339,6 +378,50 @@ module.exports=viewer=>{
   p.current=stale;p.check();
   assert.equal(p.jobs.length,1);
   assert.deepEqual(s.requests,['view','map','view','map']);
+ });
+ test('A hidden first observation ages locally and spends one cache read when visible',async()=>{
+  const s=viewer();
+  await s.warm();
+  const initial=s.getState(true);
+  let visible=false,reads=0;
+  const p=scheduler(initial,()=>{reads++;s.getState(true)},()=>visible);
+  p.check();p.check();
+  assert.equal(p.jobs.length,0);
+  p.current=pageAt(initial,0,31000);
+  assert.equal(p.current.source,'last');
+  visible=true;
+  p.check(31000);p.check(31000);
+  assert.equal(p.jobs.length,1);
+  p.time=700;p.jobs[0]();
+  visible=false;p.check();visible=true;p.check(32000);
+  assert.equal(reads,1);
+  assert.equal(p.jobs.length,1);
+  assert.deepEqual(s.requests,['view','map']);
+  assert.equal(p.current.source,'last');
+ });
+ test('Hiding before the callback defers the single peek without changing the ordinary poll',()=>{
+  const d={...page(),details:null,sharing:null,ground:{status:'waiting'}};
+  let visible=true,reads=0;
+  const p=scheduler(d,()=>reads++,()=>visible);
+  p.check();visible=false;p.time=700;p.jobs.shift()();
+  assert.equal(reads,0);
+  visible=true;p.check();p.check();
+  assert.equal(p.jobs.length,1);
+  p.time=1400;p.jobs.shift()();
+  assert.equal(reads,1);p.check();assert.equal(p.jobs.length,0);
+ });
+ test('A repeated read may fill the map but cannot restore the same expired overview',()=>{
+  const live=page(),missing={...live,details:null,sharing:null,ground:{status:'waiting'}};
+  const last=pageAt(live,0,13001);
+  assert.equal(usefulPeek(missing,live),true);
+  assert.equal(usefulPeek(missing,missing),false);
+  assert.equal(usefulPeek(last,live),false);
+  assert.equal(usefulPeek(last,{...live,beat:live.beat+1}),true);
+  for(const source of ['archive','last','waiting','offline']){
+   assert.equal(usefulPeek(missing,{...live,source}),false);
+  }
+  assert.equal(usefulPeek(last,{...live,beat:NaN}),false);
+  assert.equal(usefulPeek(last,{...live,beat:live.beat-1}),false);
  });
  test('A missed optional peek preserves a fresh overview without renewing its age',()=>{
   const first={...page(),details:null,ground:{status:'waiting'},sharing:null};

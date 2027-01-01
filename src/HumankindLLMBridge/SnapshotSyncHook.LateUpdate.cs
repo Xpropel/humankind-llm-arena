@@ -619,11 +619,10 @@ namespace HumankindLLMBridge
                         if (shouldResetCaches && Plugin.HasMainThreadHost)
                             Plugin.EnqueueMainThread(() => FlushDeferredSessionResets(false));
 
-                        if (fullScope != null)
-                            CaptureAllInsideSafeBoundary(fullScope, 0);
+                        bool fullPublished = fullScope != null && CaptureAllInsideSafeBoundary(fullScope, 0);
 
                         if (pendingSingles != null && pendingSingles.Count > 0)
-                            ProcessPendingSingleSeatOnSyncThread(activeScope, pendingSingles, fullScope != null);
+                            ProcessPendingSingleSeatOnSyncThread(activeScope, pendingSingles, fullPublished);
                     }
 
                     DrainSyncWorkItemsOnSandboxThread(true);

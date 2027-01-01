@@ -9,7 +9,11 @@ internal sealed partial class Trial
     sealed record WordingPage(int Slot,int Frame,long Observation,int OriginalChars,int PresentedChars,
         int WaitChanges,int AvailabilityChanges,int RoundChanges,string WholeFeedbackBody);
     sealed record WordingBatch(int Turn,int Seat,int Phase,int Round,int Sent,int Received,int Tools,
-        int DecisionFrame,long DecisionObservation,int HostChars,WordingPage[] Pages);
+        int DecisionFrame,long DecisionObservation,int HostChars,WordingPage[] Pages)
+    {
+        [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? PenultimateNoticeResponse {get;init;}
+    }
     readonly List<WordingBatch> wordingBatches=[];
 
     object RetiredPanelWordingReport()
@@ -162,6 +166,50 @@ internal sealed partial class Trial
         }
         var pages=new List<WordingPage>();
         var previous=open;var latest=done;
+        // This branch explains only the penultimate ordinary response. Keep the
+        // original mismatch and all scoring checks. The cap is the recorded
+        // player limit, never a number parsed from the presented notice.
+        bool penultimate=p==1 && r+2==limit;
+        bool CapClock(string signed,string tail,RetiredStamp anchorInput)
+        {
+            if(!penultimate || limit<3 || batch.Length!=2 || batch[1].S("ToolName")!="move_army" ||
+               receipt[0].Status!="Mismatch" || anchorInput!=open || palette!="" || !menu.Contains("end_turn") ||
+               !DecisionKeys(m) || !DecisionKeys(m.P("RedactedConfig")) || !UniqueKeys(sent) || !UniqueKeys(received) ||
+               !SupersededDecision(source,t,e,r,out _) || !SupersededDecision(next,t,e,r+1,out _) ||
+               msg[pos].S("content").Contains("[RoundCapNotice",StringComparison.OrdinalIgnoreCase) ||
+               !signed.StartsWith("SUCCESS: ",StringComparison.Ordinal) || MixedWordingHeader(signed) ||
+               signed.Contains("[RoundCapNotice",StringComparison.OrdinalIgnoreCase) ||
+               signed.Contains(" response(s) left including this one.",StringComparison.Ordinal) ||
+               orders.Where(x=>x.S("ReceiptId")==batch[1].S("ReceiptId")).ToArray() is not [var move] ||
+               move.S("ActionType")!="move_army" || move.S("OrderType")!="OrderGoTo" ||
+               move.S("ActionId")!=batch[1].S("ToolCallId"))return false;
+            var history=sent.List("messages").ToArray();
+            if(history.Length!=pos-1 || history[0].S("role")!="system" || history[1].S("role")!="user" ||
+               history.Where((x,i)=>x.GetRawText()!=msg[i].GetRawText()).Any() ||
+               history.Any(x=>x.S("content").Contains("[RoundCapNotice",StringComparison.OrdinalIgnoreCase)))return false;
+            if(r==1 && history.Length!=2)return false;
+            if(r>1){
+                // A lookalike clock in earlier free text does not bind the budget.
+                if(history.Length<4 || history[^1].S("role")!="tool" || history[^2].S("role")!="assistant" ||
+                   history[^2].List("tool_calls").ToArray() is not [var priorEcho] ||
+                   calls.Where(c=>c.I("Turn")==t && c.I("EmpireIndex")==e && c.I("Round")==r-1 &&
+                       c.I("SubPhaseIndex")==1 && c.I("CallSequence")<a).ToArray() is not [var sender] ||
+                   !DecisionRequest(sender,sender.I("CallSequence"),t,e) ||
+                   tools.Where(k=>k.I("ProviderCallSequence")==sender.I("CallSequence")).ToArray() is not [var priorTool] ||
+                   !TypedEcho(priorEcho,priorTool) || history[^1].S("tool_call_id")!=priorTool.S("ToolCallId") ||
+                   history[^1].P("name").Known() && history[^1].S("name")!=priorTool.S("ToolName") ||
+                   CivicPanelClock(priorTool.P("Delivery"),"Returned")!=before)return false;
+                string last=history[^1].S("content");
+                if(VerifiedBody(priorTool.P("Delivery"),last) is not {} original ||
+                   last!=original+$"\n\n[T{t} E{e} turn response {r}/{limit}] 3 response(s) left including this one.")return false;
+            }
+            string expected=$"\n\n[T{t} E{e} turn response {r+1}/{limit}] 2 response(s) left including this one.";
+            if(prior)expected+=$" Tactical instructions from frames before T{t} E{e} F{final.Frame} have expired. Check current controls before acting.";
+            return tail==expected+" Your private notes do not close decisions or submit end_turn."+
+                $"\n\n[RoundCapNotice:{r+1}/{limit}]\nTURN INPUT NOTICE. 2 tool-calling rounds remain in this turn."+
+                " Review optional actions and their receipts now. Leave the final call for `end_turn(summary=...)` or a required decision."+
+                " The host will hold unresolved input and cannot choose for you.";
+        }
         int host=0;
         for(int i=0;i<batch.Length;i++){
             var x=batch[i];var proof=x.P("Delivery");var item=msg[pos+i];var check=receipt[i];
@@ -185,7 +233,9 @@ internal sealed partial class Trial
                check.Expected!="complete" || check.Seen!=(check.Status=="Match"?"complete":"altered"))return;
             if(i==batch.Length-1){
                 if(end!=final || !WordingAnchor(source,x,start,end,at,offset) || VerifiedBody(proof,wire) is not {} signed ||
-                   signed!=signed.TrimEnd() || !WordingClock(wire[signed.Length..],palette,t,e,p,r+1,limit,final.Frame,prior))return;
+                   signed!=signed.TrimEnd())return;
+                string tail=wire[signed.Length..];
+                if(penultimate ? !CapClock(signed,tail,start) : !WordingClock(tail,palette,t,e,p,r+1,limit,final.Frame,prior))return;
                 host=wire.Length-signed.Length;
             }else{
                 if(start!=end || x.I("VerifiedActions")!=0 || x.I("OrderRows")!=0 ||
@@ -200,6 +250,7 @@ internal sealed partial class Trial
             previous=end;latest=at;
         }
         if(!SupersededBeforeRequest(latest,next) || !pages.Any(x=>x.WaitChanges+x.AvailabilityChanges+x.RoundChanges>0))return;
-        wordingBatches.Add(new(t,e,p,r,a,b,batch.Length,final.Frame,final.Observation,host,pages.ToArray()));
+        wordingBatches.Add(new(t,e,p,r,a,b,batch.Length,final.Frame,final.Observation,host,pages.ToArray())
+            { PenultimateNoticeResponse=penultimate?r+1:null });
     }
 }

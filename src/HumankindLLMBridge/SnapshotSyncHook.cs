@@ -699,13 +699,13 @@ namespace HumankindLLMBridge
             }
         }
 
-        private static void CaptureAllInsideSafeBoundary(MatchSnapshotLifetime scope, long minimumGeneration)
+        private static bool CaptureAllInsideSafeBoundary(MatchSnapshotLifetime scope, long minimumGeneration)
         {
             long generation, serial;
             bool? observerHexes;
             lock (RefreshGate)
             {
-                if (ObserveLocked() != scope || (minimumGeneration > 0 && scope.Completed >= minimumGeneration)) return;
+                if (ObserveLocked() != scope || (minimumGeneration > 0 && scope.Completed >= minimumGeneration)) return false;
                 generation = scope.Requested;
                 serial = scope.BeginCapture();
                 observerHexes = RequestedGodViewLocked(scope, generation);
@@ -714,7 +714,7 @@ namespace HumankindLLMBridge
 
             var previous = _extracting;
             _extracting = scope;
-            try { ExtractAndPublish(scope, generation, serial, observerHexes); }
+            try { return ExtractAndPublish(scope, generation, serial, observerHexes); }
             finally
             {
                 _extracting = previous;
@@ -726,12 +726,13 @@ namespace HumankindLLMBridge
             }
         }
 
-        private static void ExtractAndPublish(MatchSnapshotLifetime scope, long generation, long serial, bool? observerHexes)
+        private static bool ExtractAndPublish(MatchSnapshotLifetime scope, long generation, long serial, bool? observerHexes)
         {
             var gameSnap = AISnapshots.Game;
             var worldSnap = AISnapshots.World;
             var observerClock = ReadObserverClock(capturing: true);
-            if (gameSnap?.MajorEmpires == null || gameSnap.MajorEmpires.Length == 0 || worldSnap == null) return;
+            var grid = CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap);
+            if (gameSnap?.MajorEmpires == null || gameSnap.MajorEmpires.Length == 0 || !grid.Complete) return false;
 
             LlmTurnBarrierController.OnTurnObserved(gameSnap.Turn);
             var overview = CompleteHumanStateExtractor.ExtractOverview();
@@ -776,8 +777,9 @@ namespace HumankindLLMBridge
             {
                 if (ObserveLocked() != scope || !ReferenceEquals(gameSnap, AISnapshots.Game) ||
                     !ReferenceEquals(worldSnap, AISnapshots.World) ||
+                    !grid.Matches(CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap)) ||
                     !scope.TryComplete(serial, generation, SandboxAccess.GameId, gameSnap.Turn,
-                        gameSnap.SandboxFrame, overview, views)) return;
+                        gameSnap.SandboxFrame, overview, views)) return false;
                 _battleWaitPublication=new BattleWaitPublication(scope,gameSnap.Turn,gameSnap.SandboxFrame,views);
                 _cachedOverview = overview;
                 _cachedOverviewStale = false;
@@ -794,6 +796,7 @@ namespace HumankindLLMBridge
                 _lastObserverFullViews = new Dictionary<int, PlayerObservation>(observations);
                 _lastSnapshotUtc = NextCapturedAtUtc();
                 Monitor.PulseAll(RefreshGate);
+                return true;
             }
         }
 
@@ -895,6 +898,7 @@ namespace HumankindLLMBridge
                         try { DrainSyncWorkItemsOnSandboxThread(true); }
                         finally { IsOnSandboxSyncThread = prevSyncWorkPre; }
                     }
+                    bool fullPublished = false;
                     if (scope != null)
                     {
                         if (entering && SpectatorController.AllAiAutoPlay)
@@ -908,12 +912,12 @@ namespace HumankindLLMBridge
                         }
                         bool prevSync = IsOnSandboxSyncThread;
                         IsOnSandboxSyncThread = true;
-                        try { CaptureAllInsideSafeBoundary(scope, 0); }
+                        try { fullPublished = CaptureAllInsideSafeBoundary(scope, 0); }
                         finally { IsOnSandboxSyncThread = prevSync; }
                     }
                     if (pendingSingles != null && pendingSingles.Count > 0)
                     {
-                        ProcessPendingSingleSeatOnSyncThread(activeScope, pendingSingles, scope != null);
+                        ProcessPendingSingleSeatOnSyncThread(activeScope, pendingSingles, fullPublished);
                     }
                     if (Volatile.Read(ref _pendingSyncWorkCount) > 0)
                     {

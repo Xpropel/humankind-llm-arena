@@ -27,13 +27,15 @@ internal sealed partial class Trial
             tools=names.Select(name=>new{type="function",function=new{name,parameters=new{type="object"}}}).ToArray(),
             messages=rows.ToArray()});
 
-        void Probe(string mode,bool pass=false,int phase=2,int round=1)
+        void Probe(string mode,bool pass=false,int phase=2,int round=1,bool capCase=false)
         {
-            bool ordinary=phase==1,earlier=round>1,peer=ordinary;
+            bool ordinary=phase==1,earlier=round>1,peer=ordinary && !capCase;
             string kind=ordinary?"Interactive":"WakeUp";
-            string anchor=ordinary?"resolve_event":earlier?"battle_command":"acknowledge_report";
+            string anchor=capCase?"move_army":ordinary?"resolve_event":earlier?"battle_command":"acknowledge_report";
+            string operation=capCase?"move_army":"synthetic";
             string[] active=["view_panel","map_hex",anchor],fresh=["view_panel","map_hex"];
-            int cap=ordinary?40:mode=="short-reply"?4:10;
+            if(capCase)active=fresh=["view_panel","move_army","end_turn"];
+            int cap=capCase?round+2:ordinary?40:mode=="short-reply"?4:10;
             string channel=ordinary?"turn":"reply";
             string clock=$"\n\n[T9 E1 {channel} response {round+1}/{cap}] {cap-round} response(s) left including this one.";
             string palette=anchor=="acknowledge_report"?
@@ -41,8 +43,14 @@ internal sealed partial class Trial
                 $"\n[Dynamic Palette Update] Currently unavailable: \u0060{anchor}\u0060. Check the current panel for pending choices. Removing a tool does not confirm resolution.";
             string note=earlier?expiry:" Your observed decisions at frame 17: ActiveBattle 37.\nCurrent synthetic advice.";
             string tail=palette+clock+note;
+            if(capCase){
+                tail=clock+(earlier?expiry:"")+" Your private notes do not close decisions or submit end_turn."+
+                    $"\n\n[RoundCapNotice:{round+1}/{cap}]\nTURN INPUT NOTICE. 2 tool-calling rounds remain in this turn. "+
+                    "Review optional actions and their receipts now. Leave the final call for `end_turn(summary=...)` or a required decision. "+
+                    "The host will hold unresolved input and cannot choose for you.";
+            }
             var config=PJ(new{Status=mode=="paused"?"Paused":"Completed",GameId="fixture",LastLoadId="sample",
-                RedactedConfig=new{PlayerRoundsPerTurn=40,TacticalWakeUpRounds=10,RequireManualBattles=true}});
+                RedactedConfig=new{PlayerRoundsPerTurn=capCase?cap:40,TacticalWakeUpRounds=10,RequireManualBattles=true}});
             J Tool(string id,string name,string args,string signed,int f,int from,int g,int to,int time,bool order=false)
             {
                 object? observation=order?new{Turn=9,EmpireIndex=1,GameId="fixture",LoadId="sample",
@@ -71,7 +79,10 @@ internal sealed partial class Trial
 
             var old=new List<string>{control+" end_round."};
             var current=new List<string>{"Previous round control was end_round."};
-            if(ordinary){
+            if(capCase){
+                old[0]=wait;
+                current[0]="[Previous phase]";
+            }else if(ordinary){
                 old.Add(wait+"\n"+lockout+"pending).");
                 current.Add("[Previous phase]\nPrevious battle command status (pending).");
             }else if(!earlier){
@@ -100,14 +111,27 @@ internal sealed partial class Trial
                 rows.Add(Tool("group","view_panel","{\"tab\":\"military\"}",page+"\nSummary.",14,10,14,10,11));
                 wire.Add(page+"\nSummary.\r\n");
             }
-            rows.Add(Tool("action",anchor,"{}",actionBody,14,10,17,14,16,true));
+            rows.Add(Tool("action",anchor,capCase?"{\"armyId\":\"81\",\"x\":2,\"y\":3,\"maxTurns\":1}":"{}",
+                actionBody,14,10,17,14,16,true));
             wire.Add(actionBody+tail);
             var batch=rows.ToArray();
             J action=PJ(new{Turn=9,EmpireIndex=1,Round=round,PhaseKind=kind,SubPhaseIndex=phase,SubPhase=(phase-1)*20+round,
-                ToolCallId="action",ActionId="action",ReceiptId=ticket,ActionType="synthetic",TimestampUtc=At(15),
+                ToolCallId="action",ActionId="action",ReceiptId=ticket,ActionType=operation,TimestampUtc=At(15),
                 Succeeded=true,IsTimeout=false,OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1,
                 FailureCode="",EngineFailureFlags=Array.Empty<string>(),Outcome="Applied"});
+            if(capCase)action=PE(action,n=>n["OrderType"]="OrderGoTo");
             switch(mode){
+                case "cap-hidden":wire[^1]=actionBody+clock;break;
+                case "cap-limit":config=PE(config,n=>n["RedactedConfig"]!["PlayerRoundsPerTurn"]=cap+1);break;
+                case "cap-phase":wire[^1]=wire[^1].Replace("turn response","reply response");break;
+                case "cap-index":wire[^1]=wire[^1].Replace("[RoundCapNotice:2/3]","[RoundCapNotice:3/3]");break;
+                case "cap-word":wire[^1]=wire[^1].Replace("cannot choose","will choose");break;
+                case "cap-double":wire[^1]+=tail;break;
+                case "cap-expired":wire[^1]=wire[^1].Replace(clock,clock+expiry);break;
+                case "cap-wait":wire[^1]=wire[^1].Replace(clock,clock+" Your observed decisions at frame 17: ActiveBattle 37.");break;
+                case "cap-native":action=PE(action,n=>n["OrderType"]="OtherOrder");break;
+                case "cap-footer":wire[^1]+=" ";break;
+                case "cap-split":wire[0]+=tail;wire[^1]=actionBody;break;
                 case "missing-end":wire[0]=wire[0][..^2];break;
                 case "single-lf":wire[0]=wire[0][..^2]+"\n";break;
                 case "empty-selector":batch[0]=PE(batch[0],n=>n["ArgumentsJson"]="{\"tab\":\"military\",\"targetId\":\"battle:27:\"}");break;
@@ -149,16 +173,23 @@ internal sealed partial class Trial
                 case "pending":batch[^1]=PE(batch[^1],n=>n["PendingVerification"]=true);break;
             }
 
-            var previous=PE(Tool("before","view_panel","{}","snapshot",12,2,12,2,3),n=>{
+            const string preceding="[Player view T9 E1 F14]\nPrior page.";
+            var previous=PE(capCase
+                ?Tool("before","view_panel","{\"tab\":\"military\"}",preceding,14,4,14,4,4)
+                :Tool("before","view_panel","{}","snapshot",12,2,12,2,3),n=>{
                 n["ProviderCallSequence"]=10;n["Round"]=earlier?round-1:1;
             });
             var prefix=new List<J>{PJ(new{role="system",content="fixture"}),PJ(new{role="user",content="synthetic"})};
-            J last=PE(Call(10,earlier?round-1:1,Envelope(prefix,active),[previous],active,12,1,3),n=>{
+            J precedingDoc=Envelope(prefix,active);
+            J last=PE(Call(10,earlier?round-1:1,precedingDoc,[previous],active,12,1,3),n=>{
                 if(!earlier){n["SubPhase"]=1;n["SubPhaseIndex"]=1;n["PhaseKind"]="Interactive";n["CallIndexWithinTurn"]=1;}
             });
             if(earlier){
                 prefix.Add(Parent([previous]));
-                prefix.Add(Chat(previous,"[Player view T9 E1 F12]\nPrior page."));
+                string prior=mode=="cap-prior-body"?preceding+" extra":preceding;
+                prefix.Add(Chat(previous,capCase?
+                    prior+$"\n\n[T9 E1 turn response {round}/{cap}] 3 response(s) left including this one.":
+                    "[Player view T9 E1 F12]\nPrior page."));
             }
             var sent=Envelope(prefix,active);
             var nextMessages=new List<J>(prefix){Parent(batch)};
@@ -167,11 +198,12 @@ internal sealed partial class Trial
             if(mode=="echo")nextMessages[prefix.Count]=PE(nextMessages[prefix.Count],n=>
                 n["tool_calls"]![0]!["function"]!["arguments"]="{}");
             if(mode=="prior-rewritten")nextMessages[3]=Chat(previous,"[Player view T9 E1 F12]\nDifferent.");
+            if(mode=="cap-prefix")nextMessages[1]=PJ(new{role="user",content="altered"});
             var received=Envelope(nextMessages,fresh);
             var follow=PE(Tool("next","view_panel","{}","later read",21,24,21,24,25),n=>{
                 n["ProviderCallSequence"]=15;n["Round"]=round+1;
             });
-            var source=Call(12,round,sent,batch,active,14,5,8);
+            var source=Call(12,round,sent,batch,active,14,capCase && earlier?4:5,8);
             var next=Call(15,round+1,received,[follow],fresh,17,14,21);
             switch(mode){
                 case "call-phase":next=PE(next,n=>n["SubPhaseIndex"]=phase+1);break;
@@ -194,9 +226,15 @@ internal sealed partial class Trial
             var interleaved=PE(source,n=>{
                 n["CallSequence"]=13;n["EmpireIndex"]=mode=="intervening"?1:2;n["Round"]=9;n["CallIndexWithinTurn"]=9;
             });
-            J[] series=ordinary?[source,interleaved,next]:[last,source,interleaved,next];
-            J[] stream=ordinary?[..batch,follow]:[previous,..batch,follow];
+            bool initial=ordinary && !earlier;
+            J[] series=initial?[source,interleaved,next]:[last,source,interleaved,next];
+            J[] stream=initial?[..batch,follow]:[previous,..batch,follow];
             var trial=new Trial(new TransitControl([action],stream),series,config);
+            if(capCase && earlier && mode!="cap-prior-unbound"){
+                trial.transitProviders.Add(10);
+                trial.mixedChecks.Add(new(10,1,"RemoteHttp",true,true,true,true,true));
+                trial.NoteWireSize(last,precedingDoc);
+            }
             foreach(var (c,doc) in new[]{(source,sent),(next,received)}){
                 int seq=c.I("CallSequence");
                 if(seq!=15 || mode!="provider")trial.transitProviders.Add(seq);
@@ -216,10 +254,10 @@ internal sealed partial class Trial
                     i>=old.Count?"complete":"altered",i<old.Count && already?"RetiredView":null);
             }
             trial.CheckValue("OrderReceipt",9,1,round,-1,"synthetic","1","1");
-            trial.CheckValue("ActionFrames",9,1,round,mode=="pair-frame"?16:17,"synthetic","pair","pair");
-            if(mode!="missing-pair")trial.CheckValue("ExecutionPair",9,1,round,17,"synthetic","1","1");
-            if(mode=="duplicate-pair")trial.CheckValue("ExecutionPair",9,1,round,17,"synthetic","1","1");
-            trial.CheckValue("OrderReceipt",9,1,round,17,"synthetic.Execution","1",mode=="invalid-execution"?"0":"1");
+            trial.CheckValue("ActionFrames",9,1,round,mode=="pair-frame"?16:17,operation,"pair","pair");
+            if(mode!="missing-pair")trial.CheckValue("ExecutionPair",9,1,round,17,operation,"1","1");
+            if(mode=="duplicate-pair")trial.CheckValue("ExecutionPair",9,1,round,17,operation,"1","1");
+            trial.CheckValue("OrderReceipt",9,1,round,17,operation+".Execution","1",mode=="invalid-execution"?"0":"1");
             var original=trial.checks.ToArray();
             void Visit()=>trial.NoteSuperseded(source,next,sent,received,batch,repeated,offset);
             Visit();
@@ -228,13 +266,14 @@ internal sealed partial class Trial
             var all=summary.List("Rows").ToArray();
             var pages=all.SelectMany(x=>x.List("Pages")).ToArray();
             bool exact=all is [var row] && row.I("Sent")==12 && row.I("Received")==15 &&
+                (capCase ? row.I("PenultimateNoticeResponse")==round+1 : !row.P("PenultimateNoticeResponse").Known()) &&
                 row.I("Phase")==phase && row.I("Round")==round && row.I("DecisionFrame")==17 &&
                 row.P("DecisionObservation").D()==obs+14 && row.I("HostChars")==tail.Length &&
                 pages.Length==old.Count && pages.Select((x,i)=>x.I("Slot")==i+1 && x.I("Frame")==14 &&
                     x.P("Observation").D()==obs+10 && x.I("OriginalChars")==turnTag.Length+Content(old[i]).Length &&
-                    x.I("PresentedChars")==wire[i].Length && x.I("WaitChanges")==((ordinary && i==1)?1:0) &&
+                    x.I("PresentedChars")==wire[i].Length && x.I("WaitChanges")==((capCase || ordinary && i==1)?1:0) &&
                     x.I("AvailabilityChanges")==((ordinary && i==1)?1:0) &&
-                    x.I("RoundChanges")==((i==0 || !ordinary && i==1)?1:0)).All(x=>x) &&
+                    x.I("RoundChanges")==((!capCase && (i==0 || !ordinary && i==1))?1:0)).All(x=>x) &&
                 summary.I("WithPhraseChanges")==Math.Min(2,old.Count) &&
                 summary.I("OriginalMismatch")==(!already?old.Count:0) && summary.I("OriginalRetiredView")==(!already?0:old.Count);
             verify((pass?exact:all.Length==0) && summary.I("Reconstructed")==pages.Length && summary.B("DiagnosticOnly") &&
@@ -242,9 +281,18 @@ internal sealed partial class Trial
                 new[]{"Score","FullBody","CurrentPanel","Execution","Feedback","Target","Delivery"}.All(x=>summary.I(x+"Credit")==0) &&
                 trial.checks.SequenceEqual(original) && trial.supersededCandidates.Count==0 &&
                 !new[]{hidden,ticket,"panel0","Synthetic confirmation.","ActiveBattle 37"}.Any(s=>summary.GetRawText().Contains(s)),
-                "retired.wording."+mode);
+                (capCase?"retired.cap.":"retired.wording.")+mode);
         }
 
+        Probe("penultimate",true,1,1,true);
+        Probe("penultimate-prior",true,1,2,true);
+        Probe("cap-prior-body",false,1,2,true);
+        Probe("cap-prior-unbound",false,1,2,true);
+        foreach(string mode in new[]{"cap-hidden","cap-limit","cap-phase","cap-index","cap-word","cap-double",
+            "cap-expired","cap-wait","cap-native","cap-footer","cap-split","cap-prefix","wrong-sha","wrong-length",
+            "byte","reordered","echo","pending","call-phase","call-turn","call-seat","request-sha","wrong-provider",
+            "no-manual","wrong-receipt","missing-pair","invalid-execution","no-marker","later-marker","intervening",
+            "provider","passage","reentry","running"})Probe(mode,false,1,1,true);
         Probe("ordinary",true,1);
         Probe("wake",true);
         Probe("later",true,4,6);

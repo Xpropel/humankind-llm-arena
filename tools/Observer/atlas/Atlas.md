@@ -67,11 +67,13 @@ The viewer supports up to 64 segments, maps up to 512 cells per axis with at mos
 
 ## Exploration, current sight and sharing
 
-Each seat gets its explored and currently visible tile counts from the displayed overview. Explored territory includes fogged tiles. Equal totals do not establish identical cells, an agreement or the origin of any observation.
+Each seat shows known tiles and visible tiles from the displayed overview. Known tiles can be under fog of war. An eliminated seat keeps the visibility count reported in that overview. Its observation time can differ from the time of elimination. A missing count hides the bar, while a measured zero remains visible. Equal totals do not establish identical cells, an agreement or the origin of any observation.
 
 Select a seat or hover over its counts to check map and sight sharing. The viewer uses only the compact spectator reply already admitted for that frame or the authenticated summary in the displayed opening publication. It checks all four player maps against their own overview. The selected seat's scope lists the seat numbers explicitly indicated by each channel. A missing or out-of-range channel stays unknown. No sharing is inferred from alliances, detection, the world grid or an earlier turn.
 
 The four-seat sharing label requires a matching plugin version, turn, frame and exact capture time, four living seats with equal counts, and both channels explicitly including all four seats in every reading. An earlier opening summary keeps its own turn and frame. An opening and live reading for the same instant must agree. A later frame needs a later capture time. Unversioned legacy boards can retain their counts without a sharing label. The viewer cannot identify which seat supplied a particular tile. These checks add no bridge calls or file reads.
+
+A newly visible tab can check the viewer cache once for a missing live map or an overview older than 25 seconds. Time spent in a hidden tab counts toward that age. The check starts no bridge request. A repeated overview can supply a missing map while still fresh. An expired overview needs a newer reading before it can be shown as live again.
 
 ## Recording space and prepared matches
 

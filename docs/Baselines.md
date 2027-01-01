@@ -38,6 +38,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r312` | Shared visibility, action feedback, diplomatic evidence and optional pauses. | 3,948 |
 | `sr37-r313` | Gift openings, tactical transitions, settlement paths and observer consistency. | 3,968 |
 | `sr37-r314` | Saved match reentry, map visibility after diplomacy and combat preview feedback. | 3,999 |
+| `sr37-r315` | Tile coverage, visibility labels and camp order feedback. | 4,002 |
 
 ### SHA-256 of the original packages
 
@@ -77,6 +78,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R312 | `1B843A08B69C9EEE48D2B33C33167D576D9D6D7BC86E9655349E5A2159A64B9B` |
 | R313 | `17230995DFBBE46F680A3A6C4600D80AC4E843017E5587EAD91BDA2208AF3D88` |
 | R314 | `0A7A891ECF862142ED0271D7193D53D644A9E7E39BB2A4C899E465E3BC561839` |
+| R315 | `DAC52775B65B321B87DB6536F45618C430E65E4D325DD53620576FA46A00B2B4` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -634,6 +636,22 @@ The private candidate passed 8,664 controller tests, 404 native checks and 24,66
 Each of eight archived segments reproduced 117 prior reports after normalizing the generation time in the summary. Existing conflicts remain in those reports. The new land publication diagnostic carries no score or delivery credit.
 
 Offline checks replayed two diplomacy batches, three denied combat previews and a rejected edit to a surrender draft. They used recorded inputs and compared the original evidence with the revised feedback. These checks establish what the candidate would show on those inputs. They cannot establish delivery of that feedback during an earlier match, a winner or an overall accuracy rate.
+
+## R315 changes
+
+The bridge checks the dimensions, tile storage and both visibility masks before publishing a capture. If a backing array is replaced during capture, the reader has to try again. This structural check cannot detect every change to values within an array. A valid observation can still report zero visible tiles. The observer shows known tiles separately from current visibility. Identical counts alone do not establish that empires share a map.
+
+The camp menu describes the army's general action. Direct placement checks the army's current tile. Neither check establishes whether the army can settle a different tile. When the game accepts an order at zero movement and the destination already existed, two matching player observations can explain what stayed the same. The player still needs a later observation to confirm a camp.
+
+An audit of an older military panel can identify the exact notice added before the last two responses of an ordinary turn. The original mismatch is retained. The diagnostic contributes no score or delivery credit.
+
+## R315 verification
+
+The private candidate passed 8,675 controller tests, 404 native checks and 24,700 transfer checks. The 2,544 focused checks overlap the controller suite. The observer passed 104 tests. Fog of war checks covered six pairs and 24 seat trials. Historical replay covered 36 frames from eight runs.
+
+Eight archived segments each reproduced 118 reports after normalizing the generation time in the summary. The reports still contain 125 historical conflicts across those segments. Evaluating the same recorded camp order against both versions reproduced the older feedback and the new explanation. Five altered inputs withheld the new explanation. Both versions kept the order pending.
+
+The replay did not issue a live order or request a model response. It verifies the candidate on recorded inputs and does not establish an overall accuracy rate or a match result.
 
 ## Import policy
 

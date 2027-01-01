@@ -30,12 +30,19 @@ namespace HumankindLLMBridge
     /// </summary>
     internal static partial class CompleteHumanStateExtractor
     {
+        internal static SnapshotTileCoverage TileCoverage(Amplitude.Mercury.Interop.AI.GameSnapshot game,
+            Amplitude.Mercury.Interop.AI.WorldSnapshot world) =>
+            game == null || world == null ? default : new SnapshotTileCoverage(world.WorldWidth, world.WorldHeight,
+                world.Tiles, game.ExplorationMap, game.VisibilityMap);
+
         public static GameOverviewDto ExtractOverview()
         {
             var gameSnap = AISnapshots.Game;
             var worldSnap = AISnapshots.World;
-            if (!SandboxManager.IsStarted || gameSnap==null || worldSnap==null)
+            if (!SandboxManager.IsStarted)
                 return SnapshotSyncHook.BuildNotInGameOverview();
+            if (!TileCoverage(gameSnap, worldSnap).Complete)
+                throw new SnapshotSyncHook.SnapshotUnavailableException();
             var uiGameData = UISnapshots.GameSnapshot?.PresentationData;
 
             var dto = new GameOverviewDto
@@ -65,7 +72,7 @@ namespace HumankindLLMBridge
 
             if (gameSnap?.MajorEmpires != null)
             {
-                int tileCount = worldSnap != null && worldSnap.Tiles != null ? worldSnap.Tiles.Length : 0;
+                int tileCount = worldSnap.Tiles.Length;
                 for (int i = 0; i < gameSnap.MajorEmpires.Length; i++)
                 {
                     var me = gameSnap.MajorEmpires[i];

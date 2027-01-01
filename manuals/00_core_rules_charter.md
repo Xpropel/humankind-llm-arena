@@ -40,7 +40,7 @@
   - **Per-Hull DeepWater `LostAtSea` Rule (`CanLostAtSea`)**: Ending a turn on `DeepWater` with `CanLostAtSea=True` inflicts `LostAtSea` attrition until sunk (standard ruleset: Era 4 `Three-Masted Ship` upgrades embarked transports while coastal warships stay `CanLostAtSea=True` until upgraded to ocean hulls such as `Naval Artillery`).
 
 ## [L1.4] Territories, Outposts, Cities & City Cap Mechanics
-- **`found_outpost(armyId, x, y, mode, convertIntoCity)`** needs your army. For a camp, use `convertIntoCity=false`. Check the current tile quote in `actions:army:<armyId>` before `mode="direct"`. For the combined order (`mode="move"`), check for `> 0` remaining Movement Points and set a positive `maxTurns`. Confirm the camp in `cities`. An Era 1+ camp has no City Construction Queue. Upgrade or attach it for `Expansionist` credit.
+- **`found_outpost(armyId, x, y, mode, convertIntoCity)`** needs your army. For camps set `convertIntoCity=false`. Check `actions:army:<armyId>` before `mode="direct"`. For `mode="move"`, check for `> 0` remaining Movement Points and set `maxTurns` > 0. At 0 MP, acceptance with an existing GoTo cannot confirm a queued camp. Recheck `cities`. Era 1+ camps have no City Construction Queue. Upgrade or attach for `Expansionist` credit.
 - **`upgrade_outpost(outpostId)`**: Converts a `Camp` into an independent **`City`** (`CityCountingTowardCap +1`) with its own queue, workplaces, and District cost counter.
 - **`attach_outpost(cityId, outpostId)`** joins a listed `Camp` to the selected city. Check the current verdict, Money or Influence price and balance for that pair.
 - **`detach_territory(cityId, territoryId)`** separates a listed non-main territory into a camp. Refresh the city when the verdict is unknown.

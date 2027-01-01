@@ -89,23 +89,33 @@ function pageAt(d,start,now,{failed=false,peek=false}={}){
 // A recording shown during startup cannot consume the one cache-only live peek.
 function firstMapPeek(current,visible,peek,schedule=setTimeout,clock=Date.now){
  let first=true;
- const waiting=d=>d?.board?.end===false&&Number.isSafeInteger(d.board.turn)&&d.board.turn>=0&&
+ const waiting=(d,age)=>d?.board?.end===false&&Number.isSafeInteger(d.board.turn)&&d.board.turn>=0&&
    Number.isSafeInteger(d.board.frame)&&d.board.frame>=0&&d.details===null&&
    Number.isSafeInteger(d.beat)&&d.beat>0&&Number.isSafeInteger(d.now)&&d.now>=d.beat&&
-   d.summary?.ended===false&&d.mapIssue===false&&
-   (d.source==='live'||(d.source==='last'&&d.now-d.beat>25000));
- return ()=>{
-  const initial=first&&current();
+   d.summary?.ended===false&&d.mapIssue===false&&Number.isSafeInteger(age)&&age>=0&&
+   (d.source==='live'||(d.source==='last'&&d.now-d.beat+age>25000));
+ return (age=0)=>{
+  if(!first||!visible())return;
+  const initial=current();
   if(!initial||initial.source==='waiting'||initial.source==='offline')return;
   first=false;
-  if(!visible()||!waiting(initial))return;
+  if(!waiting(initial,age))return;
   const started=clock();
   schedule(()=>{
+   if(!visible()){first=true;return}
    // A suspended tab can deliver timers long after the next regular poll was due.
    const elapsed=clock()-started;
-   if(elapsed>=0&&elapsed<1500&&visible()&&current()===initial&&waiting(initial))void peek();
+   if(elapsed>=0&&elapsed<1500&&current()===initial&&waiting(initial,age+elapsed))void peek();
   },700);
  };
+}
+// A cache read can add a map for the same observation. An expired overview
+// requires a newer read, even if the tab returned with a different clock.
+function usefulPeek(previous,page){
+ if(page?.source!=='live'||!Number.isSafeInteger(page.beat)||page.beat<=0||
+    !Number.isSafeInteger(previous?.beat)||previous.beat<=0)return false;
+ if(previous.source==='last')return page.beat>previous.beat;
+ return previous.source==='live'&&(page.beat>previous.beat||page.beat===previous.beat&&!!page.details);
 }
 function tileNoteChanged(prev,next){
  return !prev||prev.details?.frame!==next.details?.frame||prev.details?.at!==next.details?.at||
@@ -177,7 +187,23 @@ function tileRead(n,t){
 }
 const fmt=n=>n==null?'–':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1});
 const frameKnown=b=>Number.isSafeInteger(b?.turn)&&b.turn>0&&Number.isSafeInteger(b.frame)&&b.frame>=0;
-const sightCaption=({source,board:b},e)=>source==='live'&&frameKnown(b)&&b.end===false&&e.alive===true?'当前可见':'当时可见';
+const sightCaption=({source,board:b},e)=>e.alive===false?'记录可见':
+ source==='live'&&frameKnown(b)&&b.end===false&&e.alive===true?'当前可见':'当时可见';
+function seatTiles(page,e){
+ const total=page.board.tileTotal;
+ function reading(label,value,description){
+  const text=tileRead(value,total);
+  return {label,text,description,fill:text==='待核'?null:value*100/total};
+ }
+ return [
+  reading('已知地格',e.explored,'本席已知的地格包括目前被战雾覆盖的区域。'),
+  reading(sightCaption(page,e),e.sight,e.alive===false?'概览保留的可见格数，无法确定淘汰瞬间的视野。':'本席在这次观测时可见的地格。')
+ ];
+}
+function seatScope(page,e){
+ if(e.alive!==false)return sharingText(page,e.seat);
+ return '已淘汰 · '+seatTiles(page,e).map(r=>r.label+' '+r.text).join(' · ');
+}
 // Keep the opening scope, overview metrics and map diplomacy in separate clock domains.
 function focusReadings({board:b,details:d,sharing:p},seat){
  const e=b?.roster?.[seat];
@@ -215,7 +241,7 @@ function sharingText(page,seat){
  return label+(maps===vision?'地图与视野共享范围 '+maps:'地图共享范围 '+maps+' · 视野共享范围 '+vision);
 }
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={tileRead,sharingText,focusReadings,sightCaption,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,pageAt,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
+ if(typeof module!=='undefined')module.exports={tileRead,seatTiles,seatScope,sharingText,focusReadings,sightCaption,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,pageAt,firstMapPeek,usefulPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
 }else startAtlas();
 function startAtlas(){
 const $=s=>document.getElementById(s),txt=(s,x)=>$(s).textContent=x;
@@ -571,13 +597,13 @@ function selectSeat(s){
  render();draw();
 }
 $('roster').onclick=e=>{const b=e.target.closest('button[data-seat]');if(b)selectSeat(+b.dataset.seat)};
-function mapGauge(label,value,total,description){
- const valueText=tileRead(value,total),[n,rate]=valueText.split(' ');
+function mapGauge({label,text,description,fill}){
+ const [n,rate]=text.split(' ');
  const line=node('span','map-gauge'),bar=node('i');
  line.title=description;
  bar.setAttribute('aria-hidden','true');
- const part=valueText==='待核'?0:Math.max(0,Math.min(100,value*100/total));
- bar.style.setProperty('--w',part+'%');
+ if(fill===null)bar.style.visibility='hidden';
+ else bar.style.setProperty('--w',fill+'%');
  line.append(node('span','',label),bar,node('span','',n),node('strong','',rate||'—'));
  return line;
 }
@@ -585,7 +611,7 @@ function row(e){
  const s=e.seat,a=data.details?.settlements.find(t=>t.s===s&&t.capital);
  const status=e.alive==null?'存活待核':!e.alive?'已淘汰':data.board.end?'存活':data.source==='last'?'上次观测':e.battle?'交战中':
   e.ready?'已就绪':e.ready===false?'尚未就绪':'就绪待核';
- const t=data.board.tileTotal,r=node('button','row'+(e.alive===false?' dead':''));
+ const r=node('button','row'+(e.alive===false?' dead':''));
  r.dataset.seat=s;r.style.setProperty('--c',col[s]);r.setAttribute('aria-pressed',String(selection===s));
  const head=node('span','rhead'),title=node('span','rname');
  title.append(node('strong','',era[e.era]||'时代待核'),node('small','',a?'首都 '+coordinate(a.t):'帝国 '+s));
@@ -597,9 +623,8 @@ function row(e){
   stat.append(cell);
  }
  const foot=node('span','rfoot map-metrics');
- foot.title=sharingText(data,s)+'。共享范围不能说明某一格的视野由谁提供。';
- foot.append(mapGauge('已探索',e.explored,t,'已探索的地块包含当前在战雾中的区域。'),
-  mapGauge(sightCaption(data,e),e.sight,t,'可见地块是该席在本次观测中能看到的区域。'),
+ foot.title=seatScope(data,e)+(e.alive===false?'':'。共享范围不能说明某一格的视野由谁提供。');
+ foot.append(...seatTiles(data,e).map(mapGauge),
   node('span','','领土 '+fmt(e.area)+' · 科研 '+fmt(e.science)));
  r.append(head,stat,foot);return r;
 }
@@ -676,19 +701,20 @@ function render(){
  txt('pose',src.join(' · '));
  groundLegend();battleStrip(d);
  $('pose').classList.toggle('mapWarn',!d||!!d.unknown||d.partialArmies||d.partialCities||!d.battlesKnown||data.mapIssue===true);
- const coverage=data.sharing?.all?sharingText(data,0):b.sameTileCounts&&b.roster.every(e=>e.alive===true)?'四席计数相同，按游戏记录展示':'';
+ const coverage=data.sharing?.all?sharingText(data,0):b.sameTileCounts&&b.roster.every(e=>e.alive===true)?'四席已知与可见格数相同':'';
  txt('time','概览时间（本地） '+(b.at==null?'待核':new Date(b.at).toLocaleString('zh-CN',{hourCycle:'h23'}))+(coverage?' · '+coverage:''));
  const prior=document.activeElement?.dataset?.seat;
  $('roster').replaceChildren(...b.roster.map(row));
  if(prior!=null)$('roster').children[+prior]?.focus({preventScroll:true});
  const e=b.roster[selection];
  const hint=seatFocus(data,world,selection,selection,locatedTurn)?.hint||'';
- txt('focus',e?hint+id(selection)+' · '+sharingText(data,selection)+' · '+focusReadings(data,selection):
+ txt('focus',e?hint+id(selection)+' · '+seatScope(data,e)+' · '+focusReadings(data,selection):
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary,space);
 }
 let requestedAt=0,reloading=false;
-const checkOpening=firstMapPeek(()=>data,()=>document.visibilityState==='visible'&&!document.prerendering,()=>poll(true));
+const visible=()=>document.visibilityState==='visible'&&!document.prerendering;
+const checkOpening=firstMapPeek(()=>data,visible,()=>poll(true));
 async function poll(peek=false){
  if(pending||reloading)return;
  const start=Date.now();pending=true;
@@ -697,6 +723,7 @@ async function poll(peek=false){
   if(!res.ok)throw Error('state');
   const next=await res.json();
   if(!revision||!next.revision)throw Error('revision');
+  if(peek&&(!visible()||next.revision!==revision))return;
   if(next.revision!==revision){reloading=true;txt('live','更新观战页');window.location.reload();return}
   if(!world){
    const m=await fetch(asset('/map'),{cache:'no-store',signal:AbortSignal.timeout(10000)});
@@ -705,8 +732,9 @@ async function poll(peek=false){
    $('canvasBox').style.aspectRatio=String((world.w+.5)/((world.h-1)*h+2*R));
   }
   const page=pageAt(next,start,Date.now());
+  if(peek&&!usefulPeek(data,page))return;
   if(tileNoteChanged(data,page))txt('legendNote','');
-  data=page;requestedAt=start;render();draw();checkOpening();
+  data=page;requestedAt=start;render();draw();checkOpening(Date.now()-requestedAt);
  }catch{
   if(data&&world){
    const fallback=pageAt(data,requestedAt,Date.now(),{failed:true,peek});
@@ -730,5 +758,13 @@ function terrain(url){
  img.src=asset(url);
 }
 terrain('/preview.png');terrain('/relief.png');
+function onVisible(){
+ if(!visible())return;
+ expire();
+ checkOpening(Date.now()-requestedAt);
+}
+document.addEventListener('visibilitychange',onVisible);
+document.addEventListener('prerenderingchange',onVisible);
+window.addEventListener('pageshow',onVisible);
 poll();setInterval(poll,3000);setInterval(expire,1000);
 }
