@@ -25,6 +25,9 @@ internal sealed partial class Trial
 
     void CheckDeclinedMove(J tool,J a,J primary,string body,string? delivery)
     {
+        // A failed player read has no route verdict. Keep its evidence separate from
+        // both the undisclosed-route contract and a native pathfinding failure.
+        if(ReviewBusyPath(tool,a,primary,body,delivery,DecodeVerifiedView))return;
         if(a.S("OrderResponse")!="PlayerPathUnavailable" || a.P("PathResultStatus").Known())return;
         int t=a.I("Turn"),e=a.I("EmpireIndex"),r=a.I("Round");
         var p=a.P("Parameters");var arg=Parse(tool.S("ArgumentsJson"));var proof=tool.P("Delivery");

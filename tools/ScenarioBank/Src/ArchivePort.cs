@@ -202,6 +202,8 @@ public static partial class ArchivePort
             string here = stack.Pop();
             foreach (string entry in Directory.EnumerateFileSystemEntries(here))
             {
+                if (here == root && Path.GetFileName(entry).Equals("action_view_index.pending", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("UnsealedRun");
                 var attrs = File.GetAttributes(entry);
                 if (attrs.HasFlag(FileAttributes.ReparsePoint))
                     throw new InvalidDataException("ReparsePoint");
@@ -355,6 +357,7 @@ public static partial class ArchivePort
                                ScenarioJson.IsHex64(ver.InventorySha256, upperOnly: true) &&
                                arch.InventorySha256 == ver.InventorySha256, "verify-archive 2-pass match and canonical InventorySha256");
 
+            CheckPendingActionView(src, arch.FinalPath);
             // Refuse existing target without deleting it.
             ArchiveResult dup = ArchiveRun(src, dstParent, "run_ok");
             ScenarioJson.Check(!dup.Ok && dup.Code == "DestinationExists" && Directory.Exists(arch.FinalPath), "existing target preserved");

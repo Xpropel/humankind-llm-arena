@@ -12,6 +12,11 @@ internal static class LiveBattleChoices
 {
     internal const int Size = BattleScopeGuard.MaxBattleCellBatchSize;
 
+    // Missing estimates can also reflect an unavailable or unbound forecast.
+    internal const string ForecastSightRule =
+        "Unit forecasts require live battle sight on all adjacent arena hexes around the attack origin and target. " +
+        "For walls, this check applies only around the origin.";
+
     // Start this page's independent, read-only cursors together. SnapshotSyncHook
     // can publish one immutable capture to simultaneous fresh readers. Each cursor
     // still binds its own seat, target and path at dispatch and after the read.
@@ -187,7 +192,7 @@ internal static class LiveBattleChoices
             return new(false,$"ERROR [BattleCellUnavailable] frame=F{v.Meta.SandboxFrame} No cursor result confirmed. (reason=no_usable_cursor) Do not repeat this same query on this same frame; refresh battle:"+id+
                 ":roster before selecting again. No order sent.",new(),v,"BattleCellUnavailable","military");
         if(index<pages)text.AppendLine($"More with page={index+1}.");
-        if(anyMissingPair)text.AppendLine("Note: rows marked 'no pair estimate' have an adjacent arena hex around the attack origin or target outside live battle sight, so battle:"+id+":unit:<id>:<x>:<y> also withholds their damage/strength breakdown until sight changes.");
+        if(anyMissingPair)text.AppendLine("The reason for 'no pair estimate' is unknown. "+ForecastSightRule);
         text.Append("Read only. For strength breakdowns use battle:"+id+":unit:<id>:<x>:<y>. Refresh after any change.");
         return new(true,text.ToString(),new(),v,TargetKey:"military");
     }

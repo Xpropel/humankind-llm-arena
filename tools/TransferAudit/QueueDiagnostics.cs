@@ -107,7 +107,9 @@ internal sealed partial class Trial
         }
     }
 
-    (SharedConflictCounts Shared,QueueReview Queue) QueueReviews(int raw)
+    (SharedConflictCounts Shared,QueueReview Queue) QueueReviews(int raw)=>QueueReviews(raw,out _);
+
+    (SharedConflictCounts Shared,QueueReview Queue) QueueReviews(int raw,out TechnologyOrderReport orderOnly)
     {
         var review=new Dictionary<int,QueueReviewEntry>();
         var shared=SharedInvestmentReview(raw,review);
@@ -125,8 +127,10 @@ internal sealed partial class Trial
                 keys.Select(x=>x.ViewSha256).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 keys.Select(x=>(x.Turn,x.Seat,x.Frame,x.Revision)).Distinct().Count());
         }
-        return (shared,new(Count(),Count(QueueReviewKind.SharedHead),Count(QueueReviewKind.TechnologyPrefix),
+        var totals=new QueueReview(Count(),Count(QueueReviewKind.SharedHead),Count(QueueReviewKind.TechnologyPrefix),
             Count(QueueReviewKind.CountDisagreement),Count(QueueReviewKind.Unresolved),
-            Count(QueueReviewKind.Unresolved,nonHead:true)));
+            Count(QueueReviewKind.Unresolved,nonHead:true));
+        orderOnly=TechnologyOrders(review,totals.Unresolved.Rows);
+        return (shared,totals);
     }
 }

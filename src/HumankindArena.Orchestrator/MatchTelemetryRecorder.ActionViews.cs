@@ -18,9 +18,42 @@ public sealed partial class MatchTelemetryRecorder
     private readonly record struct ActionViewRef(int Turn, int Seat, int SandboxFrame, long? ObsSeq, string Sha256, int Bytes, string RelativePath);
 
     private long _actionViewSeq;
+    private long? _actionViewIndexBytes;
+    private bool _actionViewWriteBlocked;
+    private const string PendingViewFile = "action_view_index.pending";
+    private const string PendingViewWarning =
+        "The action view journal is busy or incomplete. A row may already be on disk. " +
+        "Stop and reconcile the recording before continuing. Do not resubmit orders.";
     private readonly Dictionary<(int Seat, string Sha256), string> _actionViewPathsByHash = new();
     private readonly Dictionary<string, string> _occupiedActionViewPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string ActionId, string Stage), ActionViewRef> _actionViewRefsByActionStage = new();
+
+    internal static void RequireNoPendingActionView(string directory)
+    {
+        if (Directory.EnumerateFileSystemEntries(directory, PendingViewFile).Any())
+            throw new InvalidDataException(PendingViewWarning);
+    }
+
+    private static long? ViewFileBytes(string path)
+    {
+        // The journal can be absent before its first append. File.Exists alone
+        // cannot distinguish an absent name from a directory or an access error.
+        if (!File.Exists(path) && !Directory.EnumerateFileSystemEntries(
+            Path.GetDirectoryName(path)!, Path.GetFileName(path)).Any()) return null;
+        if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("Expected a regular action view file.");
+        return new FileInfo(path).Length;
+    }
+
+    // A second recorder can finish a whole append between two calls. Even a
+    // deduplicated row changes the end of the journal without adding a page.
+    private void RequireCurrentActionViewIndex()
+    {
+        if (_actionViewWriteBlocked) throw new InvalidOperationException(PendingViewWarning);
+        RequireNoPendingActionView(RunDirectory);
+        if (ViewFileBytes(Path.Combine(RunDirectory, "action_view_index.jsonl")) != _actionViewIndexBytes)
+            throw new InvalidDataException("The action view index changed outside this recorder.");
+    }
 
     private static bool IsHex64(string? s) => s != null && s.Length == 64 && s.All(Uri.IsHexDigit);
 
@@ -42,10 +75,13 @@ public sealed partial class MatchTelemetryRecorder
     {
         string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
         string viewsDir = Path.Combine(RunDirectory, "action_views");
-        if (!File.Exists(indexPath))
+        RequireNoPendingActionView(RunDirectory);
+        _actionViewIndexBytes = ViewFileBytes(indexPath);
+        if (_actionViewIndexBytes == null)
         {
             if (Directory.Exists(viewsDir) && Directory.EnumerateFiles(viewsDir, "*.json").Any())
                 throw new InvalidDataException("Missing action_view_index.jsonl with existing action_views files. Resume aborted.");
+            RequireCurrentActionViewIndex();
             return;
         }
         string rootFull = Path.GetFullPath(RunDirectory);
@@ -123,6 +159,7 @@ public sealed partial class MatchTelemetryRecorder
                     throw new InvalidDataException($"Unindexed action view file detected: '{rel}'. Resume aborted.");
             }
         }
+        RequireCurrentActionViewIndex();
         _actionViewSeq = rowCount;
     }
 
@@ -139,8 +176,16 @@ public sealed partial class MatchTelemetryRecorder
         string stage,
         EmpireCompleteHumanView? view,
         string actionId = "",
-        ActionViewBatchMeta? batchMeta = null)
+        ActionViewBatchMeta? batchMeta = null) =>
+        RecordActionViewTo(turn, seat, toolName, actionType, stage, view, actionId, batchMeta,
+            static path => new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read));
+
+    private void RecordActionViewTo(int turn, int seat, string toolName, string actionType,
+        string stage, EmpireCompleteHumanView? view, string actionId, ActionViewBatchMeta? batchMeta,
+        Func<string, Stream> openIndex)
     {
+        lock (_fileLock)
+            if (_actionViewWriteBlocked) throw new InvalidOperationException(PendingViewWarning);
         if (view == null || view.Meta == null)
             return;
         if (view.Meta.EmpireIndex != seat)
@@ -154,64 +199,89 @@ public sealed partial class MatchTelemetryRecorder
         string sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
         string safeStage = SanitizeActionViewStage(stage);
         string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
-        string viewsDir = Path.Combine(RunDirectory, "action_views");
+        string pending = Path.Combine(RunDirectory, PendingViewFile);
 
         lock (_fileLock)
         {
-            long seq = ++_actionViewSeq;
-            bool deduplicated;
-            string relPath;
-            if (_actionViewPathsByHash.TryGetValue((seat, sha), out string? existing))
+            if (_actionViewWriteBlocked) throw new InvalidOperationException(PendingViewWarning);
+            _actionViewWriteBlocked = true;
+            try
             {
-                deduplicated = true;
-                relPath = existing;
-            }
-            else
-            {
-                deduplicated = false;
-                Directory.CreateDirectory(viewsDir);
-                string fileName;
-                string fullPath;
-                while (true)
+                // CreateNew arbitrates writers, including separate recorder instances.
+                // Never clean up a pre-existing marker or clear ours in a finally block.
+                File.Open(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
+                if (ViewFileBytes(indexPath) != _actionViewIndexBytes)
                 {
-                    fileName = $"T{turn:D4}_E{seat}_seq{seq:D4}_{safeStage}.json";
-                    relPath = "action_views/" + fileName;
-                    fullPath = Path.Combine(viewsDir, fileName);
-                    if (!_occupiedActionViewPaths.ContainsKey(relPath) && !File.Exists(fullPath))
-                        break;
-                    seq = ++_actionViewSeq;
+                    // We hold our own marker and have attempted no page or ledger write.
+                    File.Delete(pending);
+                    throw new InvalidDataException("The action view index changed outside this recorder.");
                 }
-                WriteUtf8BytesAtomic(fullPath, payload, overwrite: false);
-                _actionViewPathsByHash[(seat, sha)] = relPath;
-                _occupiedActionViewPaths[relPath] = sha;
-            }
 
-            var indexRow = new ActionViewIndexLine
+                long seq = checked(_actionViewSeq + 1);
+                string canonical = $"action_views/T{turn:D4}_E{seat}_seq{seq:D4}_{safeStage}.json";
+                string fullPath = Path.Combine(RunDirectory, canonical);
+                if (_occupiedActionViewPaths.ContainsKey(canonical) || Path.Exists(fullPath))
+                    throw new InvalidDataException("The next action view path is occupied. Sequence numbers cannot be skipped.");
+                bool deduplicated = _actionViewPathsByHash.TryGetValue((seat, sha), out string? existing);
+                string relPath = deduplicated ? existing! : canonical;
+                if (deduplicated)
+                {
+                    if (ViewFileBytes(Path.Combine(RunDirectory, relPath)) != payload.LongLength)
+                        throw new InvalidDataException("The original action view is missing or its size changed.");
+                }
+                else
+                {
+                    Directory.CreateDirectory(Path.Combine(RunDirectory, "action_views"));
+                    WriteUtf8BytesAtomic(fullPath, payload, overwrite: false);
+                }
+
+                var indexRow = new ActionViewIndexLine
+                {
+                    Seq = seq,
+                    TimestampUtc = DateTimeOffset.UtcNow,
+                    Turn = turn,
+                    Seat = seat,
+                    SandboxFrame = view.Meta.SandboxFrame,
+                    Stage = safeStage,
+                    ToolName = toolName ?? string.Empty,
+                    ActionType = actionType ?? string.Empty,
+                    ActionId = actionId ?? string.Empty,
+                    Sha256 = sha,
+                    Bytes = payload.Length,
+                    RelativePath = relPath,
+                    Deduplicated = deduplicated,
+                    BatchId = batchMeta?.BatchId,
+                    ItemIndex = batchMeta?.ItemIndex,
+                    BatchTotal = batchMeta?.BatchTotal,
+                    NativeOrder = batchMeta?.NativeOrder,
+                    Disposition = batchMeta?.Disposition,
+                    AutoQueuedPrerequisites = batchMeta?.AutoQueuedPrerequisites
+                };
+                // Same wire bytes and bounded acquisition retry as AppendJsonLineLocked.
+                // AppendOnce is synchronous and returns only after the stream closes.
+                byte[] bytes = Utf8NoBom.GetBytes(JsonSerializer.Serialize(indexRow, CompactJson) + Environment.NewLine);
+                long end = checked((_actionViewIndexBytes is long start ? start : 0L) + bytes.LongLength);
+                LedgerWriter.AppendOnce(bytes, OperatingSystem.IsWindows(), () => openIndex(indexPath), Thread.Sleep);
+                if (ViewFileBytes(indexPath) != end)
+                    throw new InvalidDataException("The action view append did not reach the expected byte boundary.");
+
+                if (!deduplicated)
+                {
+                    _actionViewPathsByHash.Add((seat, sha), relPath);
+                    _occupiedActionViewPaths.Add(relPath, sha);
+                }
+                if (!string.IsNullOrEmpty(actionId))
+                    _actionViewRefsByActionStage[(actionId, safeStage)] = new ActionViewRef(
+                        turn, seat, view.Meta.SandboxFrame, view.Meta.ObservationSequence ?? view.Meta.SeatObservationSequence, sha, payload.Length, relPath);
+                _actionViewSeq = seq;
+                _actionViewIndexBytes = end;
+                File.Delete(pending);
+                _actionViewWriteBlocked = false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Seq = seq,
-                TimestampUtc = DateTimeOffset.UtcNow,
-                Turn = turn,
-                Seat = seat,
-                SandboxFrame = view.Meta.SandboxFrame,
-                Stage = safeStage,
-                ToolName = toolName ?? string.Empty,
-                ActionType = actionType ?? string.Empty,
-                ActionId = actionId ?? string.Empty,
-                Sha256 = sha,
-                Bytes = payload.Length,
-                RelativePath = relPath,
-                Deduplicated = deduplicated,
-                BatchId = batchMeta?.BatchId,
-                ItemIndex = batchMeta?.ItemIndex,
-                BatchTotal = batchMeta?.BatchTotal,
-                NativeOrder = batchMeta?.NativeOrder,
-                Disposition = batchMeta?.Disposition,
-                AutoQueuedPrerequisites = batchMeta?.AutoQueuedPrerequisites
-            };
-            AppendJsonLineLocked(indexPath, indexRow);
-            if (!string.IsNullOrEmpty(actionId))
-                _actionViewRefsByActionStage[(actionId, safeStage)] = new ActionViewRef(
-                    turn, seat, view.Meta.SandboxFrame, view.Meta.ObservationSequence ?? view.Meta.SeatObservationSequence, sha, payload.Length, relPath);
+                throw new IOException(PendingViewWarning, ex);
+            }
         }
     }
 

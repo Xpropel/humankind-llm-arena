@@ -16,10 +16,44 @@ internal sealed partial class Trial
 
     static int CompleteLength(byte[] data)=>Array.LastIndexOf(data,(byte)'\n')+1;
 
+    // A full line may still be pending if its stream failed on close.
+    static void JournalStable(string root) =>
+        Require(!Directory.EnumerateFileSystemEntries(root,"action_view_index.pending").Any(),
+            "Action view write active or incomplete. Check the recorder before auditing.");
+
+    static void JournalReadControls(string output, Action<bool,string> check)
+    {
+        var directory = Path.Combine(output, ".read-" + Guid.NewGuid().ToString("N"));
+        Require(!Path.Exists(directory), "Journal control directory exists.");
+        Directory.CreateDirectory(directory);
+        var pending = Path.Combine(directory, "action_view_index.pending");
+        bool Blocked()
+        {
+            try { JournalStable(directory); return false; }
+            catch (InvalidDataException) { return true; }
+        }
+        try
+        {
+            check(!Blocked(), "journal.clean");
+            File.WriteAllBytes(pending, [42]);
+            check(Blocked() && File.ReadAllBytes(pending) is [42], "journal.pending-file");
+            File.Delete(pending);
+            Directory.CreateDirectory(pending);
+            check(Blocked() && Directory.Exists(pending), "journal.pending-directory");
+        }
+        finally
+        {
+            if (File.Exists(pending)) File.Delete(pending);
+            if (Directory.Exists(pending)) Directory.Delete(pending);
+            Directory.Delete(directory);
+        }
+    }
+
     static void CaptureReadControls(Action<bool,string> check)
     {
         VerifiedPageControls(check);
-        string[] lines=["{\"key\":\"科技\"}\r\n","{\"n\":9}\n","{\"key\":\"粮食\"}\r\n"];
+        ReferenceStreamControls(check);
+        string[] lines=["{\"key\":\"\u79d1\u6280\"}\r\n","{\"n\":9}\n","{\"key\":\"\u7cae\u98df\"}\r\n"];
         var bytes=Encoding.UTF8.GetBytes(string.Concat(lines));
         var sizes=lines.Select(Encoding.UTF8.GetByteCount).ToArray();
         int[] ends=[0,sizes[0],sizes[0]+sizes[1],bytes.Length];

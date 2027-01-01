@@ -31,6 +31,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r305` | Era 6 nuclear launch-eligibility and Missile Silo queue diagnostics with fog-safe failure echoes, plus zero-conflict squadron roster, besieged extractor, trailing read-only companion panel, and 0-MP saved-route TransferAudit bindings. | 3,857 |
 | `sr37-r306` | BeingSettled buyout and broken-road trade diagnostics plus zero-conflict T100-T108 TransferAudit bindings across battle alerts, historical panels, denied moves, recruitment, and stopped movement. | 3,859 |
 | `sr37-r307` | Recording space checks, verified resume, clearer movement and diplomacy feedback, sequence-bound replay and smaller retained audit views. | 3,877 |
+| `sr37-r308` | Army roster read failures, action page journal checks, tactical feedback and more precise movement and queue diagnostics. | 3,887 |
 
 ### SHA-256 of the original packages
 
@@ -63,6 +64,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R305 | `30D691F8A35096A358F14E26CBC01A3EBBB1F5A746BF2705025AEA964C71CE9E` |
 | R306 | `8472F804FA97FE31C0056ADBD706DBAF8D902B85184EE3E8585532CA9454ED66` |
 | R307 | `A3DE6F60EE5FF15FC476F58D9A8AEFD64C5C604ED157D7D96CEF8CAEE4FD343C` |
+| R308 | `28D017168F5C7A0CFEE4A94966887F5ECC5A1204AB24FC2C1005FB6F8DF10899` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -512,6 +514,18 @@ TransferAudit binds repeated call filenames to the correct sequence and receipt.
 - Six archived segments produced 876,414 checks. Four check ledgers matched earlier runs of the reader byte for byte. The two largest ledgers matched R306 byte for byte. Raw mismatches remain open. The largest ledger retains 68 technology queue differences across seven observations and 16 differences between a city faith field and district sums. The other large ledger has no mismatches.
 - The source-only verification uses synthetic controls, a reserved provider hostname, observer tests and a local offline fixture outside Git. Private game and relay data are excluded. These figures describe offline tests. A new game result requires a separately observed match.
 - These checks do not measure an overall completion percentage. A verified launch is separate from its eventual result. The formal research gate remains closed.
+
+## R308 changes
+
+A failed roster read can no longer turn an uncertain ownership check into a confirmed loss of control. The bridge rechecks the selected army before dispatch. The battle panel keeps tactical suggestions tied to their own observation. Flight and nuclear order feedback preserve the distinction between an unavailable option and a completed operation.
+
+The recorder checks for incomplete action pages before continuing a match or sealing its archive. Transfer diagnostics now distinguish a busy path query from an issued move. Separate reports compare research queue ordering and city faith observations across revisions. A later observation cannot replace the evidence at dispatch.
+
+## R308 verification
+
+The private build passed 7,659 unit checks, 212 native tests and 1,206 focused checks. The focused checks overlap the full suite. The transfer verifier passed 23,212 controls. The viewer suites passed 61 shared checks and six local checks. The fallback audit found no unapproved sites among 4,542 reviewed sites. Six pairs of fog-of-war fixtures covered 24 seat trials. The historical regression suite checked 36 frames from eight recordings.
+
+Six previous recordings retained byte-identical check, timing and faith-clock reports. Existing conflicts remained in those reports. Two additional recordings produced 19 and 15 conflicting checks. These diagnostics carry no score credit and do not establish live match coverage or a success percentage. The local release manifest verified 3,887 source entries across five gates. Private recordings, executable files, game content and local configuration are excluded.
 
 ## Import policy
 

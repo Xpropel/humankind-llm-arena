@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using J=System.Text.Json.JsonElement;
 using static Source;
@@ -28,11 +30,66 @@ internal sealed partial class Trial
             Require(UniqueKeys(sc) && sc.B("Verified") && sc.S("GameId")==game && sc.S("LoadId")==load &&
                 sc.S("Id")==scope.S("PreparationId"),"Wrong observer preparation");
         }
-        var archived=live?ReadPublishedBytes(full):File.ReadAllBytes(full);
-        int end=CompleteLength(archived)-1;
-        referenceDigest=Digest(live && end+1<archived.Length ? archived[..(end+1)] : archived);referenceToken=marker;
-        Require(end>=0 && (live || archived.Length==end+1),"Incomplete observer record");
-        using var input=new StreamReader(new MemoryStream(archived,0,end+1),new System.Text.UTF8Encoding(false,true));
+        using var archive=new FileStream(full,FileMode.Open,FileAccess.Read,
+            live ? FileShare.ReadWrite|FileShare.Delete : FileShare.Read,bufferSize:1);
+        ReadSampleRows(archive,live,pid,marker);
+    }
+
+    // Fix the publication boundary on the original handle before decoding any bytes.
+    // A partial live row may contain an incomplete UTF-8 character or even a bare CR.
+    static long ReferenceEnd(Stream archive,bool isLive)
+    {
+        long end=archive.Length;
+        Span<byte> tail=stackalloc byte[8192];
+        while(end>0){
+            int n=(int)Math.Min(tail.Length,end);
+            archive.Position=end-n;
+            archive.ReadExactly(tail[..n]);
+            int lf=tail[..n].LastIndexOf((byte)'\n');
+            if(!isLive && lf!=n-1)break;
+            if(lf>=0)return end-n+lf+1;
+            end-=n;
+        }
+        throw new InvalidDataException("Incomplete observer record");
+    }
+
+    // The decoder and the digest see the very same prefix, including any UTF-8 BOM
+    // and original line separators. The caller owns both the file and the hash.
+    sealed class ReferencePrefix(Stream source,long end,IncrementalHash hash) : Stream
+    {
+        long read;
+        public override int Read(Span<byte> buffer)
+        {
+            int n=(int)Math.Min(buffer.Length,end-read);
+            if(n==0)return 0;
+            var data=buffer[..n];
+            source.ReadExactly(data);
+            read+=n;
+            Require(read<end || data[^1]=='\n',"Incomplete observer record");
+            hash.AppendData(data);
+            return n;
+        }
+        public override int Read(byte[] buffer,int offset,int count)=>Read(buffer.AsSpan(offset,count));
+        public override long Position { get=>read; set=>throw new NotSupportedException(); }
+        public override long Length=>end;
+        public override bool CanRead=>true;
+        public override bool CanWrite=>false;
+        public override bool CanSeek=>false;
+        public override void Flush() { }
+        public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
+        public override void SetLength(long value)=>throw new NotSupportedException();
+        public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+    }
+
+    void ReadSampleRows(Stream archive,bool isLive,int pid,string marker)
+    {
+        long end=ReferenceEnd(archive,isLive);
+        archive.Position=0;
+        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var prefix=new ReferencePrefix(archive,end,hash);
+        // Strip a UTF-8 preamble only for parsing. Never switch codecs or replace invalid bytes.
+        using var input=new StreamReader(prefix,new UTF8Encoding(true,true),detectEncodingFromByteOrderMarks:false,bufferSize:65536);
+        referenceToken=marker;
         int last=-1,previous=-1,scale=0,economy=-1,cityFaith=-1,fameVersion=-1,bilateral=-1,command=-1,travel=-1,pooled=-1,funding=-1,personal=-1,stars=-1,modes=-1,policies=-1,spawnVersion=-1,facilities=-1,regionalCulture=-1,knownContacts=-1,researchOffers=-1,civicOffers=-1,minorAgreements=-1,actionFlags=-1,commitments=-1,wonders=-1,technology=-1,priority=-1;
         while(input.ReadLine() is string line)
         {
@@ -119,6 +176,8 @@ internal sealed partial class Trial
             last=frame;previous=t;scale=row.I("One");
         }
         Require(samples.Count>0,"Missing observer samples");
+        Require(prefix.Position==end,"Incomplete observer record");
+        referenceDigest=Convert.ToHexString(hash.GetHashAndReset());
     }
 
     static bool MergeRosterEntries(J mapped,string key,J extra,string extraKey,int seat,out (J Row,string Id)[] combined)

@@ -23,6 +23,7 @@ public static partial class ArchitectureUnitTests
         RunTurnEconomicTests(run);
         RunQueryFaultTests(run);
         RunLedgerWriterTests(run);
+        MatchTelemetryRecorder.ActionViewJournal308Tests.Register(run);
         RunOwnMemberTests(run);
         RunTerritorySelectorRecoveryTests(run);
         RunSiegeParticipationTests(run);

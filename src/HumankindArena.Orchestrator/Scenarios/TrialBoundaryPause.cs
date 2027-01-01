@@ -42,6 +42,7 @@ internal sealed record TrialBoundaryPause(string RunId,string PreparationId,stri
     internal static TrialBoundaryPause Read(string path,MatchManifestRecord saved,string id,int start,
         GameOverviewDto game,int[] roster)
     {
+        MatchTelemetryRecorder.RequireNoPendingActionView(path);
         int turn=game.ReadTurn();
         string name=FileName(path,turn);
         if (saved.Status!="Paused" || saved.ConfirmedGameEnd || saved.GameResult!=null ||
@@ -71,6 +72,7 @@ internal sealed record TrialBoundaryPause(string RunId,string PreparationId,stri
     {
         CheckClosingReceipts(path);
         cancellationToken.ThrowIfCancellationRequested();
+        MatchTelemetryRecorder.RequireNoPendingActionView(path);
         using var claim=new FileStream(FileName(path,NextTurn)+".claimed",FileMode.CreateNew,FileAccess.Write,FileShare.None);
         JsonSerializer.Serialize(claim,new { RunId,PreparationId,GameId,LoadId,NextTurn,NextFrame });
         claim.Flush(true);
@@ -86,6 +88,7 @@ public sealed partial class MatchTelemetryRecorder
     {
         lock (_fileLock)
         {
+            RequireCurrentActionViewIndex();
             int turn=next.ReadTurn();
             if (!next.IsInGame || _manifest.GameId!=next.GameId || _manifest.LastLoadId!=next.LoadId ||
                 completed+1!=turn || _manifest.LastRecordedTurn!=completed ||

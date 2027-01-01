@@ -52,6 +52,7 @@ public sealed partial class MatchTelemetryRecorder
         string path = Path.Combine(directory, "match_manifest.json");
         if (!File.Exists(path))
             throw new InvalidDataException("Cannot resume without the original match manifest.");
+        RequireNoPendingActionView(directory);
         var saved = JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(path), ReadJson);
         // Loading a copy of a save can preserve game id, seed, map and turn.
         // A run still belongs to its original load and its own player notebooks.
@@ -63,8 +64,7 @@ public sealed partial class MatchTelemetryRecorder
             saved.WorldHeight != game.WorldHeight || saved.WorldSeed != game.WorldSeed ||
             saved.NumberOfMajorEmpires != game.NumberOfMajorEmpires)
             throw new InvalidDataException("Resume requires the same live load, game, and map at or after the recorded turn. Attach reloaded saves with a new run directory.");
-        if (config != null)
-            ValidateResumeConfig(saved, game, config);
+        if (config != null) ValidateResumeConfig(saved, game, config);
     }
 
     public MatchTelemetryRecorder(ArenaMatchConfig config, string runSuffix = "", string? resumeRunDirectory = null)
@@ -598,8 +598,8 @@ public sealed partial class MatchTelemetryRecorder
     {
         lock (_fileLock)
         {
-            _manifest.Status = status;
-            _manifest.CompletionReason = completionReason;
+            _manifest.Status = _actionViewWriteBlocked ? "Failed" : status;
+            _manifest.CompletionReason = _actionViewWriteBlocked && status != "Failed" ? PendingViewWarning : completionReason;
             _manifest.EndedAtUtc = DateTimeOffset.UtcNow;
             FlushManifestLocked();
         }

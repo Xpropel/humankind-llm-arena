@@ -82,12 +82,14 @@ internal sealed partial class Trial
             Orders=new{
                 Outcomes=orders.GroupBy(a=>a.S("Outcome")).ToDictionary(g=>g.Key,g=>g.Count()),
                 Attempts=gameOrders.Length,PreflightOnly=preflights.Length,Posted=sent.Length,
-                PathNotSent=gameOrders.Count(a=>IsPathStop(a)||NoRouteStatus(a)),
+                PathNotSent=gameOrders.Count(a=>IsPathStop(a)||NoRouteStatus(a)||BusyPathNotSent(a)),
                 PathExplicitFail=gameOrders.Count(IsPathStop),PathStatusUndisclosed=gameOrders.Count(NoRouteStatus),
+                PathReadUnavailable=gameOrders.Count(BusyPathNotSent),
                 SettlementCursorNotSent=gameOrders.Count(StoppedSite),
                 DepositChannelNotSent=gameOrders.Count(StoppedDeposit),
                 BattleCursorNotSent=gameOrders.Count(BattleCursorNotSent),
-                DispatchUnknown=gameOrders.Count(a=>!Preflight(a) && !Dispatched(a) && !IsPathStop(a) && !NoRouteStatus(a) && !StoppedSite(a) && !StoppedDeposit(a) && !BattleCursorNotSent(a)),
+                DispatchUnknown=gameOrders.Count(a=>!Preflight(a) && !Dispatched(a) && !IsPathStop(a) && !NoRouteStatus(a) &&
+                    !StoppedSite(a) && !StoppedDeposit(a) && !BattleCursorNotSent(a) && !BusyPathNotSent(a)),
                 AppliedAmongPosted=Ratio(postedApplied.Length,sent.Length),
                 ValidReceiptsAmongPosted=Ratio(sent.Count(SuccessfulOrder),sent.Length),
                 PositiveEffectsWithDeliveryAmongPosted=Ratio(outcomes.Count(Closed),sent.Length),

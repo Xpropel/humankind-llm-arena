@@ -43,7 +43,6 @@ namespace HumankindLLMBridge
             if (!army && !sett && !squadron && !unit) return null;
             // Ownership may be changing while another player or a battle resolves.
             // An unavailable snapshot never authorizes dispatch.
-            const string busy="Own roster is changing. Refresh your player view before submitting this order.";
             List<KeyValuePair<string, ulong>> pendingL1 = null;
             bool careAction = key == "heal_units" || key == "upgrade_units";
             bool squadronCareMatched = false;
@@ -54,11 +53,11 @@ namespace HumankindLLMBridge
             bool taken = false;
             try
             {
-                if (mutex==null)return FailOwned(actionId,actionType,busy);
+                if (mutex == null) return RosterUnavailable(actionId, actionType);
                 Monitor.TryEnter(mutex, 1200, ref taken);
                 // B-H4/V67-H3: resolve via synchronized snapshots under apiMutex; defer snapshot-miss L1 reads to MainThreadWork AFTER unlock.
                 if (!taken || !ReferenceEquals(mutex,SandboxAccess.GetAiApiMutex()) || FindMajorEmpire(empireIndex)==null)
-                    return FailOwned(actionId,actionType,busy);
+                    return RosterUnavailable(actionId, actionType);
                 if ((careAction || key == "disband_units" || key == "split_army" || key == "army_cursor_order" || key == "transfer_units") && p.TryGetValue("unitGuids",out var ids))
                 {
                     ulong armyId=RequireUlong(p,key=="transfer_units" ? "sourceArmyGuid" : (key == "split_army" || key == "army_cursor_order") ? "armyGuid" : "entityGuid");
@@ -277,6 +276,16 @@ namespace HumankindLLMBridge
 
         private static GameActionResultDto FailOwned(string actionId, string actionType, string message) =>
             new GameActionResultDto { ActionId = actionId, ActionType = actionType, Succeeded = false, OrderType = "OwnershipGuard", OrderResponse = "NotOwned", OutcomeKind = OrderOutcomeKind.Failed, Message = message };
+
+        // Only the read was attempted. There is no game ticket to reconcile.
+        private static GameActionResultDto RosterUnavailable(string actionId, string actionType) =>
+            new GameActionResultDto
+            {
+                ActionId = actionId, ActionType = actionType, Succeeded = false,
+                OrderType = "OwnershipGuard", OrderResponse = "RosterUnavailable",
+                OutcomeKind = OrderOutcomeKind.Failed, IsTimeout = false,
+                Message = "No order sent. Your roster could not be verified. Refresh your player view before deciding."
+            };
 
         // A process-wide last exception may belong to another empire. A player may
         // only receive the result of this ticket and scoped diagnostics for this order.

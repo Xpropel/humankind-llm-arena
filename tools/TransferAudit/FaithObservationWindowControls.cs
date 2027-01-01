@@ -62,6 +62,22 @@ internal sealed partial class Trial
                     }));
                 if(i==at && issue=="overlap")
                     group.Add(edit(source,n=>{n["Revision"]=1;n["BeganUtc"]=Tick(i*3+3);n["Utc"]=Tick(i*3+4);}));
+                if(i==at && issue is "next-wrong-load" or "next-different-rows"){
+                    group.Add(edit(source,n=>{
+                        n["Revision"]=1;n["BeganUtc"]=Tick(i*3+4);n["Utc"]=Tick(i*3+5);
+                        Projection(n)["Measures"]!["Faith"]=11000;
+                        if(issue=="next-wrong-load")n["Load"]="Other";
+                        else{
+                            Belief(n)["Rows"]![0]![2]=10000;
+                            Belief(n)["Rows"]![1]![2]=1000;
+                        }
+                    }));
+                    // A favorable later revision cannot substitute for an unbound immediate successor.
+                    group.Add(edit(source,n=>{
+                        n["Revision"]=2;n["BeganUtc"]=Tick(i*3+6);n["Utc"]=Tick(i*3+7);
+                        Projection(n)["Measures"]!["Faith"]=11000;
+                    }));
+                }
                 bool first=i!=at || issue!="repeat";
                 t.CompareDetails(v,s,turn,seat,frame,1000,first,true);
                 t.CompareDirect(v,s,turn,seat,frame,1000,first);
@@ -152,5 +168,83 @@ internal sealed partial class Trial
             is {WindowCount:0,MissingOrUnboundChecks:1},"missing-is-not-mismatch");
         Test(Review(native:x=>Belief(x)["Total"]=100)
             is {WindowCount:0,UnverifiedDistrictSumMismatches:1},"cross-meter-conflict-masks-wrong-total");
+        Test(full.DifferenceSummary is {VerifiedCityObservations:2,DistinctSeatCities:1,DistinctSeatFrames:2,
+            LaterProjectionEqualsRows:0,StillDistinct:0,NoVerifiedLaterRevision:2,NonNumericChecks:[]},
+            "later-player-window-is-not-a-native-revision");
+        foreach(string issue in new[]{"next-wrong-load","next-different-rows"})
+            Test(Review(order:[2],issue:issue).DifferenceSummary is {VerifiedCityObservations:1,
+                LaterProjectionEqualsRows:0,StillDistinct:0,NoVerifiedLaterRevision:1},issue);
+        foreach(string issue in new[]{"overlap","ambiguous","extra-check","projection","late-edit"})
+            Test(Review(order:[2],issue:issue).DifferenceSummary is {VerifiedCityObservations:0,
+                DistinctSeatCities:0,DistinctSeatFrames:0,NoVerifiedLaterRevision:0},"exclude-"+issue);
+        Test(Review(order:[2],issue:"repeat").DifferenceSummary is {VerifiedCityObservations:1,
+            DistinctSeatCities:1,NoVerifiedLaterRevision:1},"include-verified-repeat");
+        Test(Review(order:[2],shown:x=>Measures(x)["ExactYields"]!["Faith"]=null).DifferenceSummary is
+            {VerifiedCityObservations:0,NonNumericChecks:[{Key:"City",Status:"Unavailable",Count:1}]},
+            "separate-missing-city-value");
+        FaithDifferenceCountControls(Test,Tick,token);
+    }
+
+    static void FaithDifferenceCountControls(Action<bool,string> test,Func<int,string> tick,string token)
+    {
+        var trial=new Trial(new StampedFixture()){referenceToken=token};
+        // Two cities share a reading. A second viewer shares the frame. A city ID
+        // appears for a different viewer in a later turn. No continuity is inferred.
+        void Add(int t,int f,int instant,params (int Seat,int[] Cities)[] roster)
+        {
+            J Sample(int r)=>JsonSerializer.SerializeToElement(new{
+                Game="A",Load="B",Token=token,Process=4,Turn=t,Frame=f,Revision=r,One=1000,Tiles=40,
+                DetailSchema=3,EconomicReadback=1,CityFaithReadback=1,
+                BeganUtc=tick(instant+3*r),Utc=tick(instant+3*r+1),
+                Seats=roster.Select(s=>new{s.Seat,IsAlive=true,
+                    OwnSites=s.Cities.Select(x=>new{Id=x,Column=x,Row=0,TileIndex=x,Status="City",
+                        Measures=new{Faith=r==0?6000:x==3?8000:11000}}),
+                    Simulation=new{s.Seat,Frame=f+1,CityFaithReadback=1,EconomicReadback=1,
+                        Settlements=s.Cities.Select(x=>new{Id=x,Column=x,Row=0,Status="City",
+                            Belief=new{Total=11000,DistrictSum=11000,Rows=new[]{new[]{x,0,11000}}}})}})
+            });
+            var source=Sample(0);
+            if(!trial.RegisterSample(source) || instant==1 && !trial.RegisterSample(Sample(1)))
+                throw new InvalidOperationException("Invalid synthetic faith sample.");
+            foreach(var (e,ids) in roster){
+                var view=JsonSerializer.SerializeToElement(new{
+                    Meta=new{GameId="A",LoadId="B",Turn=t,EmpireIndex=e,EmpireGuid=e+10,NumberOfMajorEmpires=4,
+                        BridgeVersion="0.6.20",IsAlive=true,WorldWidth=10,WorldHeight=4,WorldWrap=false,
+                        SandboxFrame=f,SeatObservationSequence=instant,CapturedAtUtc=tick(instant+2)},
+                    Economy=new{FixedPointScale=1000},UnavailableSections=Array.Empty<string>(),
+                    Settlements=ids.Select(x=>new{SettlementGuid=x,Column=x,Row=0,TileIndex=x,
+                        MainTerritoryIndex=x,Status="City",Yields=new{Faith=6},Districts=new[]{new{
+                            DistrictGuid=20+x,Column=x,Row=0,TileIndex=x,DefinitionName="Synthetic_B",Yields=new{Faith=11}}},
+                        LiveMeasures=new{ExactYields=new{Faith=6},SumOfFaithInSettlementExact=11,SumOfFaithInSettlement=11}})
+                });
+                string hash=Digest(view.GetRawText());
+                var own=source.List("Seats").Single(x=>x.I("Seat")==e);
+                var sim=own.P("Simulation");
+                int start=trial.checks.Count;
+                trial.CompareDetails(view,own,t,e,f,1000,true,true);
+                trial.CompareDirect(view,own,t,e,f,1000,true);
+                trial.ObserveCityFaith(sim,view,t,e,f,1000,"AsOf",true);
+                trial.RegisterDirect(source,sim,view.P("Meta"),hash,t,e,f,1000,"AsOf");
+                trial.projectionByView[hash]=own;
+                var note=SampleQuality(t,e,f,"AsOf",trial.checks.Skip(start));
+                trial.observationProof[hash]=note;
+                trial.queueSampleRanges[note]=(start,trial.checks.Count);
+                trial.RememberFaithWindow(view,hash,t,e,f);
+                trial.RememberFaithWindow(view,hash,t,e,f);
+                if(ids.Length==2)trial.ObserveCityFaith(sim,view,t,e,f,1000,"AfterCapture",false);
+            }
+        }
+        Add(8,72,1,(1,[2,3]),(2,[4]));
+        Add(8,74,7,(1,[2]));
+        Add(9,74,13,(2,[2]),(1,[3]));
+        var original=trial.checks.ToArray();
+        var result=trial.FaithWindowReport();
+        test(result is {RawMismatches:6,DistrictSumMismatches:6,SeparatelyVerifiedDifferences:6,
+            MissingOrUnboundChecks:1,WindowCount:0,DiagnosticOnly:true,ScoreCredit:0} &&
+            trial.checks.SequenceEqual(original),"counts-retain-legacy-evidence");
+        test(result.DifferenceSummary is {VerifiedCityObservations:6,DistinctSeatCities:4,DistinctTurns:2,
+            DistinctSeats:2,DistinctTurnFrames:3,DistinctSeatFrames:5,
+            LaterProjectionEqualsRows:2,StillDistinct:1,NoVerifiedLaterRevision:3,
+            NonNumericChecks:[{Key:"Clock",Status:"OffClock",Count:1}]},"seat-city-frame-and-revision-counts");
     }
 }

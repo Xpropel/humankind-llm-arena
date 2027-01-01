@@ -59,6 +59,7 @@ internal sealed partial class Trial
         TransitControls(check,Change);
         DeniedRouteAdviceControls(check,Change);
         DeniedMapControls(check,Change);
+        BusyPathReadControls(check,Change);
         TransitLedgerControls(check,Change);
         FrameLabelControls(check,Change);
         CatalogPanelControls(check,Change);

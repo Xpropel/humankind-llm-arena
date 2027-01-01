@@ -15,6 +15,19 @@ public static partial class ArchivePort
 {
     private const long MaxDecompressedViewBytes = 128L * 1024L * 1024L;
 
+    private static void CheckPendingActionView(string fixture, string copy)
+    {
+        string pending = Path.Combine(fixture, "action_view_index.pending");
+        File.WriteAllBytes(pending, [1]);
+        ScenarioJson.Check(VerifyArchive(fixture, copy).Code == "UnsealedRun" &&
+            File.ReadAllBytes(pending) is [1], "an uncertain action page cannot be sealed");
+        File.Delete(pending);
+        Directory.CreateDirectory(pending);
+        ScenarioJson.Check(VerifyArchive(fixture, copy).Code == "UnsealedRun" &&
+            Directory.Exists(pending), "a pending marker directory blocks publication");
+        Directory.Delete(pending);
+    }
+
     private static readonly Regex CanonicalOpeningRegex = new(
         @"\Aturns/turn_([0-9]{4,})/empire_([0-9]+)/human_view\.json\.gz\z",
         RegexOptions.CultureInvariant);

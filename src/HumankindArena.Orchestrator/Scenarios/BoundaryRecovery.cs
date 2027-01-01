@@ -106,7 +106,8 @@ public sealed partial class MatchTelemetryRecorder
 
     private void PublishRecorder(bool resuming)
     {
-        if (!resuming) Directory.CreateDirectory(RunDirectory);
+        if (resuming) RequireCurrentActionViewIndex();
+        else Directory.CreateDirectory(RunDirectory);
         Directory.CreateDirectory(Path.Combine(RunDirectory, "turns"));
         Directory.CreateDirectory(Path.Combine(RunDirectory, "checkpoints"));
         FlushManifest();
@@ -137,6 +138,7 @@ public sealed partial class MatchTelemetryRecorder
             throw new InvalidDataException("The recording changed during recovery. The boundary was not claimed.");
         recorder.CheckRestoredPages(ct);
         RecordingSpace.Require((volume ?? RecordingSpace.Measure)(path));
+        recorder.RequireCurrentActionViewIndex();
         stop.Claim(path,ct);
         recorder.PublishRecorder(true);
         return recorder;

@@ -36,10 +36,12 @@ The [sample profiles](scripts/profiles) contain no credentials and use a reserve
 
 R307 checks available recording space at turn boundaries and protects the recovery receipt while the saved evidence is checked. The player menus also separate editable surrender drafts from blocked submissions and keep movement outcomes tied to observed effects.
 
-[R307 verification](docs/Baselines.md#r307-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R308 distinguishes an unavailable army roster from a confirmed ownership change. It keeps delayed movement evidence separate from rejected orders, checks combat hints against the observed frame and protects the archive while a page write is pending.
+
+[R308 verification](docs/Baselines.md#r308-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r306 sr37-r307
+git diff --stat sr37-r307 sr37-r308
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

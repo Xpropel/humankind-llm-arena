@@ -77,7 +77,7 @@ public sealed partial class EditableQueueToolHandler
     // old positions, buyout amounts or availability under a live queue heading.
     private static string? CityQueueRefresh(ulong id,string code) =>
         code is "SelectionUnconfirmed" or "QueueChanged" or "QueueUnverified" or "SnapshotBusy" or "SnapshotUnavailable" or "PlayerTurnUnavailable"
-             or "DispatchExpired" or "DispatchCheckFailed"
+             or "DispatchExpired" or "DispatchCheckFailed" or "RosterUnavailable"
             ? $"City queue unconfirmed. Recheck view_panel(tab=\"cities\",targetId=\"{id}:queue\") before using any index or quote."
             : null;
 

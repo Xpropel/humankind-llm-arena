@@ -26,13 +26,25 @@ internal sealed partial class Trial
             "listed district amounts and city total are verified against their own sources. Each window requires "+
             "consecutive player observations on distinct frames. The field later agrees with the rows while "+
             "the city total stays separate. No cause, exact update time, order effect or model receipt inferred.";
+        public required FaithDifferenceCounts DifferenceSummary {get;init;}
+    }
+
+    sealed record FaithCheckCount(string Key,string Status,int Count);
+    sealed record FaithDifferenceCounts(int VerifiedCityObservations,int DistinctSeatCities,int DistinctTurns,
+        int DistinctSeats,int DistinctTurnFrames,int DistinctSeatFrames,int LaterProjectionEqualsRows,
+        int StillDistinct,int NoVerifiedLaterRevision,FaithCheckCount[] NonNumericChecks)
+    {
+        public string Scope=>"One verified difference per city and player observation. City keys use seat and city ID "+
+            "across turns. Frame keys include the turn. Only the next native revision of that frame can show "+
+            "agreement with unchanged district rows. No verified revision leaves the later state unknown. "+
+            "This does not establish a later player reading. Non-numeric checks are counted separately.";
     }
 
     // Do not retain view JSON, names, coordinates in the report, or archived request content.
     sealed record FaithWindowIdentity(ulong Empire,int Process,int Width,int Height,bool Wrap,
         string City,int Center,int Territory,string DistrictRoster);
     sealed record FaithWindowSample(FaithWindowIdentity Identity,FaithWindowPoint Point,
-        DateTimeOffset Began,DateTimeOffset Captured,string DistrictValues,Check Original);
+        DateTimeOffset Began,DateTimeOffset Captured,string DistrictValues,Check Original,bool? NextRevisionMatchesRows);
     readonly HashSet<string> faithWindowViews=new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<(int Turn,int Seat,int Observation),List<FaithWindowSample>?> faithWindowSamples=[];
     readonly Dictionary<(int Turn,int Seat,int Frame),int> faithWindowFrames=[];
@@ -110,8 +122,12 @@ internal sealed partial class Trial
             var ordered=byTile.OrderBy(x=>x.Key).ToArray();
             string roster=Digest(string.Join("\n",ordered.Select(x=>$"{x.Key}/{x.Value.Id}/{x.Value.Kind}")));
             string amounts=Digest(string.Join("\n",ordered.Select(x=>Number(x.Value.Amount))));
+            // Use the exact same comparison as faith-clock. Do not search for a more favorable revision.
+            var next=differs && revision+1<series.Count
+                ? LaterFaithMeter(sample,series[revision+1],v,turn,seat,frame,w.Scale,id) : null;
             rows.Add(new(new(empire,sample.I("Process"),w.Width,w.Height,meta.B("WorldWrap"),id,tile,land,roster),
-                new(frame,observation,revision,entry.i+1,meters),began,captured,amounts,c));
+                new(frame,observation,revision,entry.i+1,meters),began,captured,amounts,c,
+                next==null ? null : next.Field==meters.Districts));
         }
         faithWindowSamples[key]=rows;
     }
@@ -121,6 +137,9 @@ internal sealed partial class Trial
         var original=checks.Where(x=>x.Stage is "SimulationCityFaith" or "SimulationCityFaithRepeat").ToArray();
         var mismatches=original.Where(c=>c.Status=="Mismatch").ToArray();
         var windows=new List<FaithWindow>();
+        var cities=new HashSet<(int Seat,string City)>();
+        var frames=new HashSet<(int Turn,int Seat,int Frame)>();
+        int aligned=0,distinct=0,unknown=0;
         int bound=0;
         var pages=faithWindowSamples.Where(p=>p.Value!=null)
             .SelectMany(p=>p.Value!.Select(s=>(p.Key.Turn,p.Key.Seat,Sample:s)))
@@ -132,6 +151,13 @@ internal sealed partial class Trial
             var readings=page.Select(p=>p.Sample).OrderBy(p=>p.Point.Observation).ToArray();
             static bool Gap(FaithWindowSample s)=>s.Point.Meters.Field!=s.Point.Meters.Districts;
             bound+=readings.Count(Gap);
+            foreach(var s in readings.Where(Gap)){
+                cities.Add((page.Key.Seat,page.Key.City));
+                frames.Add((page.Key.Turn,page.Key.Seat,s.Point.Frame));
+                if(s.NextRevisionMatchesRows==true)aligned++;
+                else if(s.NextRevisionMatchesRows==false)distinct++;
+                else unknown++;
+            }
             for(int start=0;start<readings.Length;){
                 if(!Gap(readings[start])){start++;continue;}
                 int end=start+1;
@@ -146,8 +172,17 @@ internal sealed partial class Trial
                 start=end;
             }
         }
+        // The raw gate can emit a single check for an entire page, even when many cities are present.
+        var other=original.Where(c=>c.Status is not ("Match" or "Mismatch"))
+            .GroupBy(c=>(Key:c.Key is "Clock" or "Roster" or "Schema"?c.Key:"City",
+                Status:c.Status is "OffClock" or "Unavailable" or "Ambiguous" or "Missing"?c.Status:"Other"))
+            .OrderBy(g=>g.Key.Key,StringComparer.Ordinal).ThenBy(g=>g.Key.Status,StringComparer.Ordinal)
+            .Select(g=>new FaithCheckCount(g.Key.Key,g.Key.Status,g.Count())).ToArray();
         return new(mismatches.Length,mismatches.Count(x=>x.Seen=="DistrictSumMismatch"),
-            original.Count(x=>x.Status is not ("Match" or "Mismatch")),bound,windows.ToArray());
+            original.Count(x=>x.Status is not ("Match" or "Mismatch")),bound,windows.ToArray()){
+            DifferenceSummary=new(bound,cities.Count,frames.Select(f=>f.Turn).Distinct().Count(),
+                frames.Select(f=>f.Seat).Distinct().Count(),frames.Select(f=>(f.Turn,f.Frame)).Distinct().Count(),
+                frames.Count,aligned,distinct,unknown,other)};
     }
 
     static bool CompleteFaithWindow(FaithWindowSample[] readings,int start,int end)

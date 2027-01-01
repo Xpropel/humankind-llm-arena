@@ -10,13 +10,15 @@ internal sealed partial class Trial
     sealed record DeliveryLink(int Call,int Slot,int Count,string Digest,string State);
     readonly Dictionary<J,List<DeliveryLink>> attemptLinks=[];
 
-    static string AttemptLane(bool preflight,bool posted,bool pathFail,bool unknownRoute,bool site,bool resource,bool cursor=false)
+    static string AttemptLane(bool preflight,bool posted,bool pathFail,bool unknownRoute,bool site,bool resource,
+        bool cursor=false,bool readUnavailable=false)
     {
-        int n=(preflight?1:0)+(posted?1:0)+(pathFail?1:0)+(unknownRoute?1:0)+(site?1:0)+(resource?1:0)+(cursor?1:0);
+        int n=(preflight?1:0)+(posted?1:0)+(pathFail?1:0)+(unknownRoute?1:0)+(site?1:0)+
+            (resource?1:0)+(cursor?1:0)+(readUnavailable?1:0);
         if(n>1)return "ConflictingMarkers";
         return preflight?"Preflight":posted?"Posted":pathFail?"PathFailed":
             unknownRoute?"PathUndisclosed":site?"PlacementNotSent":resource?"ResourceNotSent":
-            cursor?"BattleCursorNotSent":"DispatchUnknown";
+            cursor?"BattleCursorNotSent":readUnavailable?"PathReadUnavailable":"DispatchUnknown";
     }
 
     static string AttemptReturn(J proof,string body,string? state)
@@ -72,7 +74,8 @@ internal sealed partial class Trial
             if(link!=null && evidenceBySeat.TryGetValue((t,seat),out var files) &&
                 files[a.S("ReceiptId")].Take(2).ToArray() is [var hit])
                 native=AlignExecution(a,hit.row,link.Slot,link.Count,out _);
-            string lane=AttemptLane(Preflight(a),Dispatched(a),IsPathStop(a),NoRouteStatus(a),StoppedSite(a),StoppedDeposit(a),BattleCursorNotSent(a));
+            string lane=AttemptLane(Preflight(a),Dispatched(a),IsPathStop(a),NoRouteStatus(a),StoppedSite(a),StoppedDeposit(a),
+                BattleCursorNotSent(a),BusyPathNotSent(a));
             string observation=!unique?"DuplicateOrEmptyAction":matches==null?"Unbound":
                 link==null?"MultipleTools":native?"Matched":"UnverifiedExecution";
             return new{Row=i+1,Turn=t,Seat=seat,Phase=a.I("SubPhaseIndex"),Round=a.I("Round"),Call=link?.Call,

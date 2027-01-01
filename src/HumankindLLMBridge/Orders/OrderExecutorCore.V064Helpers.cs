@@ -210,7 +210,7 @@ namespace HumankindLLMBridge
                     squadronRejected = true;
                 }
             }, 1500, out _);
-            if (!ok)return FailOwned(actionId,actionType,"Unable to check this formation. Refresh the player roster.");
+            if (!ok) return RosterUnavailable(actionId, actionType);
             if (rejected.HasValue)
             {
                 return FailOwned(actionId, actionType,

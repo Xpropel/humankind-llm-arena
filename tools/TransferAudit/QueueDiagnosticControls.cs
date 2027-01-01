@@ -202,6 +202,7 @@ internal sealed partial class Trial
         Test(Read(noDifferences,emptyCities).All==new QueueTotals(0,0,0,0,0),"clean");
         var shorter=QEdit(view,n=>Tech(n)["Queue"]!.AsArray().RemoveAt(1));
         var equalProjection=QEdit(sample,n=>Seat(n)["Research"]=Sim(n)["Science"]!["Rows"]!.DeepClone());
+        TechnologyOrderControls(check,equalProjection,view,Observe);
         Test(Read(equalProjection,shorter) is {SameFrameCountDisagreement.Rows:1,SharedHeadAmounts.Rows:1,
              TechnologyProjectionPrefix.Rows:0,Unresolved.Rows:0},"observed-count-disagrees-with-both");
         void Deny(string name,J s=default,J v=default,Action<Trial>? change=null,J later=default){

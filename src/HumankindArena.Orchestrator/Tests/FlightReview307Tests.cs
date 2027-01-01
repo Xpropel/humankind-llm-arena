@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunFlightReview307Tests(Action<string,Action> run)
     {
+        RunNuclearRecheck308Tests(run);
         const string id="synthetic-flight",tool="air_command";
         const string reason="Order OrderFlyTo returned Invalid. Check current player restrictions and refresh the target.";
         const string original="ERROR [Invalid] "+reason;

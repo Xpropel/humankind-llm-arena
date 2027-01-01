@@ -260,6 +260,8 @@ internal sealed partial class Trial
         Verify(SuccessfulOrder(posted)&&!SuccessfulOrder(Edited(posted,n=>n["PostOrderResponseValue"]=2)),"22.false-ready-code");
         Verify(!SuccessfulOrder(Edited(posted,n=>n["EngineFailureFlags"]=new JsonArray("Failure"))),"22.ready-flags");
         Directory.CreateDirectory(output);
+        ReportOutput.Controls(output,Verify);
+        JournalReadControls(output,Verify);
         File.WriteAllText(Path.Combine(output,"controls.json"),JsonSerializer.Serialize(new{Scope="isolated",Run=id,Passed=outcome.Count,Tests=outcome},
             new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("TransferAudit in-memory controls: "+outcome.Count+" passed");

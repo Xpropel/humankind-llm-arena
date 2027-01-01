@@ -357,7 +357,7 @@ internal static class LiveBattleCellPanel
                 ShowBreakdown("Visible " + kind, f.ContactCombatStrengthBreakdown);
             }
             else if (TacticalRules.AttackAction(answer.Action))
-                text.AppendLine("Pair-specific damage unavailable. The cursor only confirms the selected action. Pair damage and combat strength breakdowns require live battle sight on all adjacent arena hexes around the attack origin and target (same rule as 'no pair estimate' in :targets).");
+                text.AppendLine("Pair-specific damage unavailable. The cursor only confirms the selected action. "+LiveBattleChoices.ForecastSightRule);
             string approachArg = via.HasValue ? $",penultimateTileIndex={via.Value}" : "";
             text.AppendLine($"battle_command(battleId=\"{battle}\",battleUnitId=\"{unit}\",action=\"{answer.Action}\",x={tile%width},y={tile/width}{approachArg})");
         }

@@ -33,6 +33,7 @@ public static partial class ArchitectureUnitTests
 
     private static void RunPlayerFreshnessTests(Action<string, Action> Run)
     {
+        RunRosterUnavailable308Tests(Run);
         static EmpireCompleteHumanView Frame(int tick, int money)
         {
             var view = new EmpireCompleteHumanView();

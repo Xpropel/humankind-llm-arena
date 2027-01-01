@@ -83,9 +83,11 @@ internal sealed partial class Trial
         live=m.S("Status")=="Running";
         id=m.S(preparation?"PreparationId":"RunId");game=m.S("GameId");load=m.S(preparation?"LoadId":"LastLoadId");
         Require(id.Length>0&&game.Length>0&&load.Length>0&&UniqueKeys(m),"Unbound manifest");
+        if (!preparation) JournalStable(path);
         calls=ReadRows("llm_calls.jsonl");tools=ReadRows("tool_calls.jsonl");
         Require(calls.All(ConsistentUnclosed),"Inconsistent incomplete CLI item diagnostic.");
         orders=ReadRows("action_audit.jsonl");views=ReadRows("action_view_index.jsonl");
+        if (!preparation) JournalStable(path);
         if(samplesFile!=null)LoadSamples(samplesFile);
     }
     string Child(string rel){
@@ -183,17 +185,12 @@ internal sealed partial class Trial
             Missing=g.Count(c=>c.Status=="Missing"),Other=g.Count(c=>c.Status!="Match"&&c.Status!="Mismatch"&&c.Status!="Missing"),
             Total=g.Count(),Kinds=g.GroupBy(c=>c.Status).ToDictionary(q=>q.Key,q=>q.Count())}).ToArray();
         var failures=Failures();
-        var (scope,queue)=QueueReviews(conflicts);
+        var (scope,queue)=QueueReviews(conflicts,out var orderOnly);
         var obj=new{Run=id,Strict=strict,ClosedEvidenceProblems=failures,State=preparation?"HeldOpening":m.S("Status"),At=DateTime.UtcNow,OpeningSeats=openings.Count,Calls=calls.Length,Tools=tools.Length,
             ActionRows=orders.Length,ActionViews=views.Length,NativeSamples=samples.Count,NativeRevisions=revisions.Values.Sum(g=>g.Count-1),ReferenceSha256=referenceDigest,
             NativeSeatFrames=paired.Count,Conflicts=conflicts,Stages=stats,SharedInvestmentReview=scope,QueueConflictReview=queue};
         Directory.CreateDirectory(output);
-        void Store(string file,object value){
-            var bytes=JsonSerializer.SerializeToUtf8Bytes(value,new JsonSerializerOptions{WriteIndented=true});
-            string target=Path.Combine(output,file);
-            File.WriteAllBytes(target+".pending",bytes);
-            File.Move(target+".pending",target,true);
-        }
+        void Store(string file,object value)=>ReportOutput.Write(Path.Combine(output,file),value);
         Store("field-openings.json",new{DiagnosticOnly=true,Rows=fieldOpenings,
             Scope="Direct manual attack from a visible field contact. Own receipt links the selection. The native sample covers the attacker and own battle only. No defender, result or damage credit."});
         Store("major-field-openings.json",MajorFieldReport());
@@ -300,6 +297,7 @@ internal sealed partial class Trial
         Store("science-observations.json",scienceObservations);
         Store("science-constrained.json",ConstrainedResearchReport());
         Store("science-queue-comparison.json",QueueCrosscheckReport());
+        Store("science-order-only.json",orderOnly);
         Store("science-order-windows.json",ResearchOrderWindows());
         Store("retired-panel-batches.json",HistoryFollowupReport());
         Store("retired-text-only.json",RetiredTextReport());

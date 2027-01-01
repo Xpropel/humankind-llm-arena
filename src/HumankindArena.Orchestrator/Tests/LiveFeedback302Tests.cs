@@ -185,22 +185,68 @@ internal static class LiveFeedback302Tests
             };
             view.Military.ActiveBattles.Add(battle);
 
-            Task<BattleCellResult?> FakeInspect(BattleCellRequest q, CancellationToken _) => Task.FromResult<BattleCellResult?>(
-                new BattleCellResult { Selection = q, Action = "attack_unit", Succeeded = true, SandboxFrame = 210 });
+            // Cell 46 is adjacent to the defender only. Keep the simulated battle
+            // sight check separate from the two visible contacts in the player view.
+            var arena = new HashSet<int> { 44, 45, 46 };
+            var sight = new HashSet<int> { 44, 45 };
+            bool Covered(bool wall) => BattleScopeGuard.AllAdjacentArenaTilesVisible(44, 45, wall, arena,
+                tile => tile == 44 ? new[] { 45 } : new[] { 44, 46 }, sight.Contains);
+            bool estimateAvailable = true, rejected = false;
+            int reads = 0;
+            Task<BattleCellResult?> FakeInspect(BattleCellRequest q, CancellationToken _)
+            {
+                reads++;
+                Check(q.Unit == 911 && q.From == 44 && q.To == 45, "Unexpected tactical selection.");
+                if (rejected) return Task.FromResult<BattleCellResult?>(new BattleCellResult
+                {
+                    Selection = q, SandboxFrame = 210, ActorRestriction = "OutOfSight", OutOfSight = true,
+                    ActionFailureMask = new() { EnumType = "BattleAttackFailureFlags", MaskHex = "0x4", Names = ["OutOfSight"] }
+                });
+                var result = new BattleCellResult { Selection = q, Action = "attack_unit", Succeeded = true, SandboxFrame = 210 };
+                if (Covered(false) && estimateAvailable)
+                    result.Forecast = new() { OwnBattleUnit = q.Unit, ContactTile = q.To, AttackerTileIndex = q.From,
+                        DamageMin = 0, DamageMax = 0, OwnStrength = 12, ContactStrength = 10 };
+                return Task.FromResult<BattleCellResult?>(result);
+            }
+            string Panel(string selector)
+            {
+                var read = LiveBattleCellPanel.ReadAsync(view, 1, 67, "battle:8481:" + selector, null, FakeInspect, default)
+                    .GetAwaiter().GetResult();
+                Check(read.Succeeded && read.AuditedActions.Count == 0, "Expected a read-only cursor panel.");
+                return read.Feedback;
+            }
+            const string list = "unit:911:targets", cell = "unit:911:5:2", actors = "attacks:5:2";
+            const string rule = "Unit forecasts require live battle sight on all adjacent arena hexes around the attack origin and target. " +
+                "For walls, this check applies only around the origin.";
+            Check(!Covered(false) && Covered(true), "A wall must use the origin-side sight check only.");
+            string missing = Panel(list), detail = Panel(cell);
+            Check(missing.Contains("attack_unit | no pair estimate") &&
+                  missing.Contains("The reason for 'no pair estimate' is unknown. " + rule) &&
+                  !missing.Contains("until sight changes") && !missing.Contains("outside live battle sight") &&
+                  !missing.Contains("engine damage") && !missing.Contains("(6,2)") && Panel(actors) == missing,
+                "An offered attack without a forecast must not diagnose fog or reveal a neighboring cell.");
+            Check(detail.Contains("Pair-specific damage unavailable. The cursor only confirms the selected action. " + rule) &&
+                  !detail.Contains("Engine estimate") && !detail.Contains("(6,2)"),
+                "The cell and list must explain the same sight requirement.");
 
-            var targets = LiveBattleChoices.ReadAsync(view, 1, 67, new[] { "battle", "8481", "unit", "911", "targets" }, "1", FakeInspect, default)
-                .GetAwaiter().GetResult();
-            Check(targets.Succeeded &&
-                  targets.Feedback.Contains(" | no pair estimate", StringComparison.Ordinal) &&
-                  targets.Feedback.Contains("adjacent arena hex around the attack origin or target outside live battle sight", StringComparison.Ordinal),
-                $"targets panel must explain adjacent-arena-hex sight rule when no pair estimate is shown:\n{targets.Feedback}");
-
-            var cell = LiveBattleCellPanel.ReadAsync(view, 1, 67, "battle:8481:unit:911:5:2", null, FakeInspect, default)
-                .GetAwaiter().GetResult();
-            Check(cell.Succeeded &&
-                  cell.Feedback.Contains("Pair-specific damage unavailable. The cursor only confirms the selected action.", StringComparison.Ordinal) &&
-                  cell.Feedback.Contains("live battle sight on all adjacent arena hexes around the attack origin and target", StringComparison.Ordinal),
-                $"cell panel must keep existing prefix and add adjacent-arena-hex sight explanation:\n{cell.Feedback}");
+            sight.Add(46);
+            estimateAvailable = false;
+            Check(Covered(false) && Panel(list) == missing && Panel(cell) == detail,
+                "A missing estimate with full sight must have the identical public explanation.");
+            estimateAvailable = true;
+            string known = Panel(list), zero = Panel(cell);
+            Check(known.Contains("engine damage 0–0") && !known.Contains("no pair estimate") &&
+                  !known.Contains(rule) && zero.Contains("Damage to target 0–0.") && !zero.Contains(rule),
+                "An observed zero is still an estimate.");
+            rejected = true;
+            string blocked = Panel(list);
+            Check(blocked.Contains("OutOfSight") && !blocked.Contains("no pair estimate") &&
+                  !blocked.Contains("attack_unit") && Panel(cell).Contains("No attack offered. No order sent."),
+                "A rejected cursor cannot be presented as an offered attack without a forecast.");
+            battle.ViewerTurn.VisibleArenaTiles.Remove(45);
+            string absent = Panel(list);
+            Check(reads == 9 && !absent.Contains("OutOfSight") && !absent.Contains("no pair estimate") &&
+                  !absent.Contains("attack_unit"), "An unavailable contact must not trigger another cursor read.");
         });
 
         run("R302 3 Rules speed_endgame and Batch2 EndGame panel reconcile GameOption overrides while keeping preset switches verbatim", () =>

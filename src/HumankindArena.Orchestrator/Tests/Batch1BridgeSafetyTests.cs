@@ -263,6 +263,34 @@ public static partial class ArchitectureUnitTests
                 "Bridge order executor must return NotOwned for foreign/unknown own-only targets.");
         });
 
+        Run("Ownership read failures block dispatch without asserting an ownership loss", () =>
+        {
+            string Source(string file) => string.Concat(File.ReadAllText(Path.Combine(
+                Batch1RepoRoot, "src", "HumankindLLMBridge", "Orders", file)).Where(c => !char.IsWhiteSpace(c)));
+            string own = Source("OrderExecutor.Ownership.cs");
+            string deferred = Source("OrderExecutorCore.V064Helpers.cs");
+            string core = Source("OrderExecutorCore.cs");
+            const string unavailable = "returnRosterUnavailable(actionId,actionType);";
+            Assert(own.Contains("if(mutex==null)" + unavailable) &&
+                own.Contains("Monitor.TryEnter(mutex,1200,reftaken);") &&
+                own.Contains("if(!taken||!ReferenceEquals(mutex,SandboxAccess.GetAiApiMutex())||" +
+                    "FindMajorEmpire(empireIndex)==null)" + unavailable),
+                "Unavailable ownership snapshots must stop before checking entity membership.");
+            Assert(own.Contains("finally{if(taken)Monitor.Exit(mutex);}returnVerifyPendingOwnGuidsOnMainThread(") &&
+                deferred.Contains("if(!ok)" + unavailable + "if(rejected.HasValue){returnFailOwned(") &&
+                deferred.Contains("if(squadronRejected)returnFailOwned("),
+                "An incomplete main-thread read must remain distinct from a failed membership check.");
+            Assert(own.Contains("OrderType=\"OwnershipGuard\",OrderResponse=\"NotOwned\",OutcomeKind=OrderOutcomeKind.Failed") &&
+                own.Contains("ActionId=actionId,ActionType=actionType,Succeeded=false," +
+                    "OrderType=\"OwnershipGuard\",OrderResponse=\"RosterUnavailable\"," +
+                    "OutcomeKind=OrderOutcomeKind.Failed,IsTimeout=false," +
+                    "Message=\"Noordersent.Yourrostercouldnotbeverified.Refreshyourplayerviewbeforedeciding.\"};"),
+                "The guard should return the exact action identity, without a native ticket or pending timeout.");
+            Assert(core.Contains("ownershipFailure=ValidateOwnOnlyEntities(empireIndex,actionId,actionType,key,p);" +
+                "if(ownershipFailure!=null){isSimOrder=false;returnownershipFailure;}returnTryDispatchProgressionAndEvents("),
+                "A rejected ownership check must stop the current action before any handler can post an order.");
+        });
+
         Run("137. Batch1 Timeout Three-State: ClassifyOrderOutcome Truth Table & VerifySimulationStateDiffOutcome Pending/Failed Semantics", () =>
         {
             // (a) Pure classification truth table (Timeout can never be Failed; unverified success is Pending).
