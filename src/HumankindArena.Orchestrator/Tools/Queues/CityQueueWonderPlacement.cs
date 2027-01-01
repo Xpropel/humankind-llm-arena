@@ -214,6 +214,7 @@ public sealed partial class EditableQueueToolHandler
             .Where(t => t != null).OrderBy(t => t.TileIndex).Take(5)
             .Select(t => $"({t.Column.ToString(CultureInfo.InvariantCulture)},{t.Row.ToString(CultureInfo.InvariantCulture)})").ToList();
         string sampleText = samples.Count > 0 ? $" SampleLegalTiles=[{string.Join(", ", samples)}]." : " SampleLegalTiles=[].";
-        return $"Site {tile} was not confirmed for {name} in city {cityGuid} (ValidTileCount={validCountText}{exclusion}).{sampleText} Check the live map.";
+        string sightHint = NationalProjectDiagnostics.FormatPreviewExclusionRadiusNote(preview.ExclusionRadius, validCount);
+        return $"Site {tile} was not confirmed for {name} in city {cityGuid} (ValidTileCount={validCountText}{exclusion}).{sampleText}{sightHint} Check the live map.";
     }
 }

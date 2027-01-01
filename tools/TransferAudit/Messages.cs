@@ -230,6 +230,9 @@ internal sealed partial class Trial
                     if(!live && name=="city_queue" && tool.S("ErrorCode")==ProjectSelectionStop && state==null &&
                        chosen && oneToOne && echo && !pending && i+1<known.Length && messages.Length==1)
                         NoteProjectStop(c,known[i+1],stream,next,issued,tool,body);
+                    if(!live && name=="city_queue" && tool.S("ErrorCode") is "InvalidWonderPlacementSite" or "PlacementUnverified" &&
+                       state==null && chosen && oneToOne && echo && !pending && i+1<known.Length && messages.Length==1)
+                        NoteUnconfirmedSiteStop(c,known[i+1],stream,doc,next,issued,tool,body);
                     CheckStoppedBattle(tool,c,issued,body,state,oneToOne);
                     if(name=="move_army" && state==null && i+1<known.Length && messages.Length==1 && echo &&
                        oneToOne && !pending && ContiguousToolResults(next,issued,1) &&
@@ -260,6 +263,8 @@ internal sealed partial class Trial
                              name=="trade_buy" && ClockedTradeResult(c,known[i+1],stream,doc,next,issued,tool,
                                 messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn")) ||
                              name=="attach_outpost" && ClockedAttachResult(c,known[i+1],stream,doc,next,issued,tool,
+                                messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn")) ||
+                             name=="city_buyout" && ClockedBuyoutResult(c,known[i+1],stream,doc,next,issued,tool,
                                 messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn"))),
                             name=="grievance" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?ConversionWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,

@@ -120,6 +120,74 @@ internal sealed partial class Trial
         return content==expected || content==expected+expired;
     }
 
+    static bool ClockedBuyoutResult(J source,J receiver,J[] stream,J sent,J next,J[] issued,J tool,
+        J[] messages,string body,int limit)
+    {
+        int t=source.I("Turn"),e=source.I("EmpireIndex"),r=source.I("Round");
+        if(issued.Length<1 || tool.S("ToolName")!="city_buyout" || !tool.B("Succeeded") ||
+           tool.I("OrderRows")!=1 || tool.I("VerifiedActions")!=1 || tool.B("IsEndTurnGate") ||
+           tool.S("ErrorCode")!="" || messages is not [var row] || limit is <4 or >100 ||
+           t<=0 || e<0 || r<1 || r>limit-1 || body.Length==0 || body!=body.TrimEnd() ||
+           body.Contains("[T"+t+" E"+e+" turn response ",StringComparison.Ordinal) ||
+           !UniqueKeys(tool.P("Delivery")) ||
+           source.I("SubPhaseIndex")!=1 || source.S("PhaseKind")!="Interactive" ||
+           receiver.S("PhaseKind")!="Interactive" || source.S("ServedModel")=="" ||
+           receiver.S("ServedModel")!=source.S("ServedModel") ||
+           source.I("CallIndexWithinTurn")!=r || receiver.I("CallIndexWithinTurn")!=r+1 ||
+           source.S("FinishReason")!="tool_calls" || !Valid(source) || !Valid(receiver) ||
+           !OneToOne(issued,source.List("ReturnedToolDigests").Select(x=>x.Value()).ToArray()) ||
+           !SameData(issued[^1],tool) || row.S("role")!="tool" || row.S("tool_call_id")!=tool.S("ToolCallId") ||
+           row.P("name").Known() && row.S("name")!="city_buyout" ||
+           TransitRecipient(source,receiver,tool,stream,issued.Length,body) is not {Immediate:true} ||
+           !ContiguousToolResults(next,issued,1))return false;
+
+        var before=sent.List("messages").LastOrDefault();
+        var after=next.List("messages").ToArray();
+        string id=tool.S("ToolCallId");
+        int endFrame=tool.P("Delivery").I("ReturnedFrame");
+        if(after.Length<2 || endFrame<0 || !UniqueKeys(row) ||
+           !TradeBatchEcho(source,issued,after) || !SameData(after[^1],row) ||
+           after.Count(m=>m.S("role")=="tool" && m.S("tool_call_id")==id)!=1)return false;
+
+        var sentTools=sent.List("tools").Select(x=>x.At("function.name").Value()).ToArray();
+        var nextTools=next.List("tools").Select(x=>x.At("function.name").Value()).ToArray();
+        var srcActive=source.List("ActiveTools").Select(x=>x.Value()).ToArray();
+        var dstActive=receiver.List("ActiveTools").Select(x=>x.Value()).ToArray();
+        var oldSet=new HashSet<string>(srcActive,StringComparer.Ordinal);
+        var freshSet=new HashSet<string>(dstActive,StringComparer.Ordinal);
+        if(sentTools.Length==0 || nextTools.Length==0 ||
+           oldSet.Count!=srcActive.Length || freshSet.Count!=dstActive.Length ||
+           !srcActive.SequenceEqual(sentTools,StringComparer.Ordinal) ||
+           !dstActive.SequenceEqual(nextTools,StringComparer.Ordinal) ||
+           RetirementPalette(source,receiver,oldSet,freshSet) is not {} palette)return false;
+
+        string stem=FormattableString.Invariant($"\n\n[T{t} E{e} turn response ");
+        string Tick(int n)=>stem+FormattableString.Invariant($"{n}/{limit}] {limit-n+1} response(s) left including this one.");
+        string expired=FormattableString.Invariant($" Tactical instructions from frames before T{t} E{e} F{endFrame} have expired. Check current controls before acting.");
+        string passiveWait=FormattableString.Invariant($"\nAt T{t} E{e} F{endFrame}, no tactical input is due from you. Continue other actions if needed. If finished, use end_turn(summary=\"...\") last with your own nonempty summary. This records your intent. The game can ask you for further decisions this turn.");
+        if(r>=2){
+            if(before.S("role")!="tool")return false;
+            string prior=before.S("content");
+            string prevTick=Tick(r);
+            int at=prior.IndexOf(stem,StringComparison.Ordinal);
+            if(at<0 || prior.LastIndexOf(stem,StringComparison.Ordinal)!=at ||
+               !prior.AsSpan(at).StartsWith(prevTick,StringComparison.Ordinal))return false;
+            string priorTail=prior[(at+prevTick.Length)..];
+            if(priorTail.EndsWith(DeniedLimitNotice,StringComparison.Ordinal))
+                priorTail=priorTail[..^DeniedLimitNotice.Length];
+            if(priorTail.Length>0 && !Regex.IsMatch(priorTail,
+                FormattableString.Invariant($@"\A(?: Tactical instructions from frames before T{t} E{e} F[0-9]+ have expired\. Check current controls before acting\.(?: Your observed decisions at frame [0-9]+: [\s\S]{{1,400}})?)?(?:\nAt T{t} E{e} F[0-9]+, no tactical input is due from you\. Continue other actions if needed\. If finished, use end_turn\(summary=""\.\.\.""\) last with your own nonempty summary\. This records your intent\. The game can ask you for further decisions this turn\.)?\z"),
+                RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)))return false;
+        }else if(before.S("role")!="user")return false;
+
+        string content=row.S("content");
+        string prefix=body+palette;
+        if(!content.StartsWith(prefix,StringComparison.Ordinal))return false;
+        if(DeniedClockBody(source,sent,content[prefix.Length..]) is not {} tail)return false;
+        string tick=Tick(r+1);
+        return tail==tick || tail==tick+expired || tail==tick+passiveWait || tail==tick+expired+passiveWait;
+    }
+
     static bool TradeBatchEcho(J source,J[] issued,J[] messages)
     {
         int n=issued.Length;

@@ -251,9 +251,12 @@ internal sealed partial class Trial
             var relevant=states.Where(x=>x.S("DefinitionName").Same(status) || x.S("CategoryName").Same(category)).ToArray();
             if(!after)return relevant.Length==0 ||
                 relevant is [var old] && old.S("DefinitionName")==status && old.S("CategoryName")==category &&
-                old.S("State")=="TimedOut" && old.I("RemainingTurns")==0 &&
-                old.I("InitialDuration") is >0 and <int.MaxValue &&
-                old.I("TurnWhenApplied")>0 && (long)old.I("TurnWhenApplied")+old.I("InitialDuration")<w.T;
+                old.I("InitialDuration") is >0 and <int.MaxValue && old.I("TurnWhenApplied")>0 &&
+                (old.S("State")=="TimedOut" && old.I("RemainingTurns")==0 &&
+                    (long)old.I("TurnWhenApplied")+old.I("InitialDuration")<=w.T ||
+                 old.S("State")=="Running" && old.I("RemainingTurns")>0 &&
+                    old.I("RemainingTurns")<=old.I("InitialDuration") && old.I("TurnWhenApplied")<=w.T &&
+                    (long)old.I("TurnWhenApplied")+old.I("InitialDuration")-old.I("RemainingTurns")==w.T);
             return relevant is [var current] && current.S("DefinitionName")==status &&
                 current.S("CategoryName")==category && current.S("State")=="Running" && current.I("TurnWhenApplied")==w.T &&
                 current.I("InitialDuration") is >0 and <int.MaxValue && current.I("InitialDuration")==current.I("RemainingTurns");

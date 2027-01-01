@@ -167,6 +167,11 @@ public static partial class EnginePanelInspector
             if(!string.IsNullOrWhiteSpace(text))
                 parts.Add(OfficialEnglishLocalization.TruncateAtWordBoundary(text,maxDesc));
         }
+        if(includeDescription)
+        {
+            string feasibility=NationalProjectDiagnostics.FormatDeedFeasibilityNote(view,cd);
+            if(!string.IsNullOrWhiteSpace(feasibility))parts.Add(feasibility);
+        }
         return parts.Count==0?"":" | "+string.Join(" | ",parts);
     }
 

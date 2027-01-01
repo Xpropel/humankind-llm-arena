@@ -174,10 +174,11 @@ internal sealed partial class Trial
         bool net=x.Initial.Money-x.Last.Money==x.PaidCash && x.Initial.Influence-x.Last.Influence==x.PaidInfluence;
         CheckValue("ExtractorCost",w.T,w.Seat,w.Round,w.Frame,"BothBalances","paid",net?"paid":"other",net?null:"SeparateNetChange");
         int first=w.Before.P("Meta").I("SandboxFrame");
-        var value=ExtractorReport(x,w.Body,first,w.Frame);
+        bool prefixOk=ExtractorBattleAlertPrefix(w,w.Body,out var coreBody);
+        bool? value=prefixOk?ExtractorReport(x,coreBody,first,w.Frame):false;
         if(x.Currency=="Money" && x.Last.Home.S("Status")=="City" && w.Body.Contains("Later cityId=",StringComparison.Ordinal)){
             var id=w.Primary.At("ObservedBuyout.ConstructionId").Value();
-            value=CityExtractorReceipt(x,id,w.Body,first,w.Frame);
+            value=prefixOk && CityExtractorReceipt(x,id,coreBody,first,w.Frame);
             CheckValue("CityExtractorDetail",w.T,w.Seat,w.Round,w.Frame,"SiteJobHeadAndLedger",
                 "yes",value==true?"yes":"no",w.Delivery);
         }

@@ -219,9 +219,11 @@ internal sealed partial class Trial
         string text=w.Body.Replace("\r\n","\n");
         bool added=bound && (StrategicLines(w,inc,true)==text ||
             inc.Previous>0 && (FullStrategicReport(w,tool,inc,IncreaseLine(inc,true)) ||
+                LateStrategicReport(w,tool,inc,IncreaseLine(inc,true)) ||
                 ShortStrategicNotice(w,tool,inc)) ||
             inc is {Previous:0,Target:1} && w.Body.StartsWith("SUCCESS: ",StringComparison.Ordinal) &&
-                FullStrategicReport(w,tool,inc,ImportFeedback(inc.Terms,true)));
+                (FullStrategicReport(w,tool,inc,ImportFeedback(inc.Terms,true)) ||
+                 LateStrategicReport(w,tool,inc,ImportFeedback(inc.Terms,true))));
         bool legacy=bound && !added && inc.Previous>0 && StrategicLines(w,inc,false)==text;
         CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,legacy?"StrategicQuantitiesAndCashNoQuote":"StrategicQuantitiesCashAndQuote",
             "exact",added || legacy?"exact":"no",w.Delivery);

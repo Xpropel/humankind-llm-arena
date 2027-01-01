@@ -27,6 +27,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r301` | City FoodProduced breakdown pointers, CivicsShakedown enacted-vs-incoming comparison, OsmosisEffects rule redirects and civic unlocked city-action links. | 3,842 |
 | `sr37-r302` | Battle handover and pair-sight disclosures, GameOption end-game trigger reconciliation, direct buyout map hints, framed catalog buyouts and multi-tool TransferAudit bindings. | 3,848 |
 | `sr37-r303` | Compact SessionOverrides prompt surfacing, live SpaceRace presence disclosures, NationalProject active-lock and 0-site separation, found_outpost schema guidance and 5-city/Era6/mixed-settlement TransferAudit bindings. | 3,851 |
+| `sr37-r304` | NationalProject ExclusionRadius and LiveVisible full-ring sight diagnostics, unconditional LockOnCompletion and deed feasibility hints, plus Era 6 multi-city/Garrison/battle-alert/unconfirmed-stop TransferAudit bindings. | 3,855 |
 
 ### SHA-256 of the original packages
 
@@ -55,6 +56,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R301 | `1063DCF69260728C67A4BB09EAA23A888CD136FC51BF4CECF75D5A68FEB7A1F5` |
 | R302 | `7D953B47A7B76FE6D7F1F4FAF434A799C1E48EB7D96C39E78A7BAE87ABF103B0` |
 | R303 | `F32524B3DF7767108308ED589D24517B2CE30A972A9840FF7FD980BDD364B513` |
+| R304 | `1F1DAE474329C86556166FE1FF6AFAB91B6C07C03147991DF858429C4A5360A2` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -438,6 +440,21 @@ TransferAudit extends 5+ city `Repeatable_Food` receipts via full `DetailedTrade
 - The transfer auditor passed 22824 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
 - All 821 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,851 file digests with Bridge and Contracts binaries unchanged.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R304 changes
+
+Added `NationalProjectDiagnostics` to surface `ExclusionRadius` target semantics (placed National Project districts and queued map constructions) and full-ring `LiveVisible` fail-closed sight diagnostics (plus city territory sight counts and family `LastCompletion` coordinates) in `map_city` 0-site project gaps and `city_queue(op="start_shared")` invalid-site errors. `NationalProjects` now always surfaces `LockOnCompletion=True` on eligible project definitions and clarifies 0-site catalog summaries, while `CompetitiveDeedPanel` attaches player-scoped feasibility checks for locked `PerNationalProject` deeds and zero-world-supply resource deeds without leaking unexplored fog.
+
+TransferAudit adds `ClockedBuyoutResult` (handling palette updates, expiry, passive tactical-wait lines, and 70% budget notices), disjoint `LateEmpireForecast` / `LateStrategicReport` (supporting 4-24 cities, empty/shared queues, 8+ estimate truncation, and stable mixed settlements), ScienceStock pre-update leads on `attach_outpost`, NationalProject carry-over `InvestedExact` (keeping strict `0` for Wonders), `DirectFoodMultiOrderBatch` monotonic frame ticks and palette/wait tails, owned Garrison (`Extension_Base_Military`) unit recruitment spawns, authenticated live battle-alert prefixes on extractor receipts, open-border zero-source `DeniedMapReplay` alignment, and disjoint `UnconfirmedSiteStop` conservation proofs for pre-dispatch `InvalidWonderPlacementSite`/`PlacementUnverified` view pairs.
+
+## R304 verification
+
+- The primary test suite passed 7424 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22858 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
+- All 825 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,855 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

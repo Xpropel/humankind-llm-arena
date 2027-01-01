@@ -36,6 +36,7 @@ internal sealed partial class Trial
     void AuditLedger()
     {
         ConfirmProjectStops();
+        ConfirmUnconfirmedSiteStops();
         var roster=calls.ToLookup(x=>x.I("CallSequence"));
         var receipts=tools.Where(t=>t.I("OrderRows")>0).ToLookup(t=>t.S("ReceiptId"));
         var grouped=orders.Where(a=>a.S("Outcome")!="TurnControl").ToLookup(a=>a.S("ReceiptId"));

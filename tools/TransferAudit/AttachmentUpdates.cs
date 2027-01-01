@@ -18,7 +18,8 @@ internal sealed partial class Trial
            !UniqueKeys(p) || !UniqueKeys(d) || !DraftCancellationClock(tool,a,b) || d.P("OrderText").Known() ||
            d.P("MovementAlert").Known() || VerifiedBody(d,w.Body)!=w.Body ||
            link.Currency!="Influence" || link.Cost<=0 || w.Body.Contains('\r') ||
-           !w.Body.StartsWith("- **Updated this turn** Money=",StringComparison.Ordinal) ||
+           !(w.Body.StartsWith("- **Updated this turn** Money=",StringComparison.Ordinal) ||
+             w.Body.StartsWith("- **Updated this turn** ScienceStock=",StringComparison.Ordinal)) ||
            w.Body.Split("SUCCESS: ").Length!=2 || a.At("Meta.BridgeVersion").Value()!="0.6.20" ||
            a.At("Meta.BridgeVersion").Value()!=b.At("Meta.BridgeVersion").Value() ||
            !PositiveId(a.At("Meta.EmpireGuid").Value()) || !SameData(a.At("Meta.EmpireGuid"),b.At("Meta.EmpireGuid")) ||
@@ -31,7 +32,6 @@ internal sealed partial class Trial
            !Price39(to,"InfluenceStock",out var paid) || prior-paid!=link.Cost ||
            NativeDecimal(from.P("InfluenceStockRaw"),1000)!=prior || NativeDecimal(to.P("InfluenceStockRaw"),1000)!=paid ||
            from.P("MoneyNetExact").D() is not decimal net || to.P("MoneyNetExact").D() is not decimal next ||
-           AttachmentPreForecast(a,w.T,w.Seat,start,cash) is not {Length:>0} forecast ||
            a.List("Settlements").Count()!=b.List("Settlements").Count()+1 ||
            b.List("Settlements").Any(c=>c.S("Status")!="City") ||
            a.List("Settlements").Where(c=>c.S("Status")!="City").ToArray() is not [var original] ||
@@ -39,10 +39,19 @@ internal sealed partial class Trial
         int split=w.Body.IndexOf("\n\n",StringComparison.Ordinal);
         if(split<=0 || split>8192)return false;
         var leadLines=w.Body[..split].Split('\n');
-        if(leadLines.Length is not (2 or 3) ||
-           leadLines[0]!="- **Updated this turn** Money="+Number(cash) ||
-           leadLines[1]!=forecast ||
-           (leadLines.Length==3 && !TenetMacro(leadLines[2],net)))return false;
+        if(leadLines[0].StartsWith("- **Updated this turn** ScienceStock=",StringComparison.Ordinal)){
+            if(!AttachmentSciencePreLead(a,leadLines[0]))return false;
+            if(LateCityQueueForecast(a,w.T,w.Seat,start,cash,true) is not {} sciForecast)return false;
+            if(sciForecast.Length==0){
+                if(leadLines.Length!=1)return false;
+            }else if(leadLines.Length!=2 || leadLines[1]!=sciForecast)return false;
+        }else{
+            if(AttachmentPreForecast(a,w.T,w.Seat,start,cash) is not {Length:>0} forecast ||
+               leadLines.Length is not (2 or 3) ||
+               leadLines[0]!="- **Updated this turn** Money="+Number(cash) ||
+               leadLines[1]!=forecast ||
+               (leadLines.Length==3 && !TenetMacro(leadLines[2],net)))return false;
+        }
         J Home(J v)=>v.List("Settlements").Single(x=>x.P("SettlementGuid").Value()==link.City);
         var old=Home(a);var town=Home(b);
         if(old.P("StabilityTarget").D() is not decimal low || town.P("StabilityTarget").D() is not decimal high ||

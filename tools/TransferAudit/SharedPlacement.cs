@@ -98,11 +98,14 @@ internal sealed partial class Trial
         bool Candidate(J x)=>x.I("EmpireIndex")==w.Seat && x.B("IsAllocated") &&
             (x.S("DefinitionName")==name || x.I("TileIndex")==tile);
         var site=Unique(next.List(sites).Where(Candidate));
+        bool nationalProject=!offer.B("IsArtificialWonder") && name.StartsWith("Extension_NationalProject_",StringComparison.Ordinal);
         if(prior.List(sites).Any(Candidate) || site.S("DefinitionName")!=name || site.I("TileIndex")!=tile ||
             site.S("Status")!="InConstruction" || site.P("VisibleSiteOnly").ValueKind!=JsonValueKind.False ||
             site.P("IsFrozen").ValueKind!=JsonValueKind.False || site.S("ProjectReference").Length!=64 ||
-            !site.S("ProjectReference").All(char.IsAsciiHexDigit) || site.P("CostExact").D() is not >0 ||
-            site.P("InvestedExact").D()!=0 || site.P("ProductionGainPerTurnExact").D()!=0 ||
+            !site.S("ProjectReference").All(char.IsAsciiHexDigit) || site.P("CostExact").D() is not decimal siteCost || siteCost<=0 ||
+            site.P("InvestedExact").D() is not decimal siteInv ||
+            (nationalProject ? (siteInv<0 || siteInv>=siteCost) : siteInv!=0) ||
+            site.P("ProductionGainPerTurnExact").D()!=0 ||
             !site.B("ParticipantsObserved") || !HasRows(site,"ParticipatingSettlementGuids") ||
             site.List("ParticipatingSettlementGuids").Any())return default;
         var part=site.S("ParticipationDefinitionName");
@@ -126,9 +129,12 @@ internal sealed partial class Trial
             before.List("Projects").Any(Related) || after.List("Projects").Where(Related).Take(2).ToArray() is not [var direct] ||
             !HasRows(direct,"Contributors") || direct.List("Contributors").Any())return false;
         var raw=direct.P("Observed");
+        bool nationalProject=site.S("DefinitionName").StartsWith("Extension_NationalProject_",StringComparison.Ordinal);
         return raw.S("Project")==site.S("DefinitionName") && raw.S("Participation")==site.S("ParticipationDefinitionName") &&
             raw.I("Tile")==site.I("TileIndex") && raw.S("Status")==site.S("Status") &&
-            NativeDecimal(raw.P("Cost"),unit)==site.P("CostExact").D() && NativeDecimal(raw.P("Invested"),unit)==0;
+            site.P("CostExact").D() is decimal cost && cost>0 &&
+            site.P("InvestedExact").D() is decimal inv && (nationalProject ? (inv>=0 && inv<cost) : inv==0) &&
+            NativeDecimal(raw.P("Cost"),unit)==cost && NativeDecimal(raw.P("Invested"),unit)==inv;
     }
     static TargetAssessment SiteTarget(ActionWitness w,SimulationWitness a,SimulationWitness b)
     {
@@ -143,9 +149,11 @@ internal sealed partial class Trial
             remembered?"OwnerListedWonderThenLiveProject":"PlacedProjectWithoutParticipation");
     }
     static bool SitePrinted(ActionWitness w,J site){
-        if(!site.Known() || site.P("CostExact").D() is not decimal cost || cost<=0)return false;
+        if(!site.Known() || site.P("CostExact").D() is not decimal cost || cost<=0 ||
+            site.P("InvestedExact").D() is not decimal invested || invested<0 || invested>=cost)return false;
+        if(!site.S("DefinitionName").StartsWith("Extension_NationalProject_",StringComparison.Ordinal) && invested!=0)return false;
         string expected=$"Shared site | F{w.Before.P("Meta").I("SandboxFrame")} -> F{w.Frame} | E{w.Seat} | city {w.Parameters.S("settlementGuid")} | "+
-            $"{site.S("DefinitionName")} at ({w.Args.I("x")},{w.Args.I("y")}) | InConstruction | invested 0/{Number(cost)} | "+
+            $"{site.S("DefinitionName")} at ({w.Args.I("x")},{w.Args.I("y")}) | InConstruction | invested {Number(invested)}/{Number(cost)} | "+
             "participants 0 | rate 0/t | timer unavailable | Queue unchanged. Placement confirmed. This city has no participation row.";
         var lines=w.Body.Split('\n').Where(x=>x.Contains("Shared site |")).Take(2).ToArray();
         if(lines is not [var line] || !line.Trim().StartsWith(expected,StringComparison.Ordinal))return false;

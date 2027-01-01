@@ -221,7 +221,7 @@ public static partial class EnginePanelInspector
                     string levelTag=d.NationalProjectLevel.HasValue ? $" Level={d.NationalProjectLevel.Value}" : "";
                     string costTag=d.ProductionCostExact is decimal prodCost ? $" ProductionCost={prodCost.ToString("G29",CultureInfo.InvariantCulture)}" : "";
                     string radiusTag=d.ExclusionRadius is int exRad && exRad>=0 ? $" ExclusionRadius={exRad.ToString(CultureInfo.InvariantCulture)}" : "";
-                    string lockTag = d.IsForbidden == true && d.LockOnCompletion == true ? " LockOnCompletion=True" : "";
+                    string lockTag = d.LockOnCompletion == true ? " LockOnCompletion=True" : "";
                     string citySummary=(unlocked || inCatalog) ? FormatNationalProjectCitySummary(view, d.DefinitionName, maxBuildableCitiesShown) : "";
                     sb.AppendLine($"  - definitionName={d.DefinitionName} {statusTag}{levelTag}{costTag}{radiusTag} IsUnlocked={ProjectFlag(d.IsUnlocked)} IsForbidden={ProjectFlag(d.IsForbidden)}{lockTag}{citySummary}");
                 }
@@ -291,7 +291,8 @@ public static partial class EnginePanelInspector
         if (zeroSiteCatalog > 0)
         {
             string zeroNoun = zeroSiteCatalog == 1 ? "city" : "cities";
-            parts.Add($"0-site catalog: {zeroSiteCatalog} {zeroNoun} [PlacementCount=0, unplaceable this turn]");
+            string zeroHint = buildable.Count == 0 ? " (check map_city ExclusionRadius/LiveVisible sight and unlock_fail)" : string.Empty;
+            parts.Add($"0-site catalog: {zeroSiteCatalog} {zeroNoun} [PlacementCount=0, unplaceable this turn]{zeroHint}");
         }
         if (totalBlocked > 0)
         {

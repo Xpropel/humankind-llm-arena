@@ -2,7 +2,7 @@
   "schemaVersion": "MR06-FieldProvenanceAndFallbackRegistry-v1",
   "arenaReleaseVersion": "0.6.20",
   "mode": "strict",
-  "generatedAtUtc": "2026-12-31T13:35:38Z",
+  "generatedAtUtc": "2026-12-31T18:43:07Z",
   "summary": {
     "totalSitesScanned": 4534,
     "mustPurgeCount": 0,
@@ -70689,7 +70689,7 @@
       "domain": "Platform",
       "layer": "CliHost",
       "file": "src/HumankindArena.CliHost/Panels/NationalProjects.cs",
-      "line": 356,
+      "line": 357,
       "column": 72,
       "symbol": "EnginePanelInspector.InspectNationalProjectFamily",
       "dtoType": null,

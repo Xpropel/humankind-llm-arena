@@ -842,8 +842,10 @@ public static partial class LiveMapDatabase
             ? $"Other own cities reporting >0 sites: {string.Join(", ", otherWithSites)}."
             : "0 own cities report >0 sites in this observation" + (otherAvailZero > 0 ? $" ({otherAvailZero} other available city/cities also report 0)" : string.Empty) + ".";
         string unlockDiag = $" Inspect exact flags via `inspect_definition(definitionType=\"unlock_fail:{ac.DefinitionName}:{ownCity.SettlementGuid}\")`.";
+        string sightDiag = NationalProjectDiagnostics.FormatExclusionRadiusAndSightNote(view, ownCity, def);
+        string sightSuffix = sightDiag.Length > 0 ? " " + sightDiag : string.Empty;
         if (ac.IsAvailable && localValidCount == 0)
-            return $"- **Project Site Gap**: This city reports `IsAvailable=True` (`FailureFlags={flagsLabel}`), yet `CatalogueSites={totalLabel}` (order=`{orderLabel}`, truncated=`{truncLabel}`{radiusPart}{lockPart}). Native project enumeration can return 0 tiles despite catalog availability — verify terrain/coastal rules and exclusion radius before `city_queue(op=\"start_shared\")`.{activeLockPart} {crossPart}{unlockDiag}";
+            return $"- **Project Site Gap**: This city reports `IsAvailable=True` (`FailureFlags={flagsLabel}`), yet `CatalogueSites={totalLabel}` (order=`{orderLabel}`, truncated=`{truncLabel}`{radiusPart}{lockPart}). Native project enumeration can return 0 tiles despite catalog availability — verify terrain/coastal rules and exclusion radius before `city_queue(op=\"start_shared\")`.{sightSuffix}{activeLockPart} {crossPart}{unlockDiag}";
         return otherWithSites.Count > 0 ? $"- **Other Eligible Own Cities**: {crossPart}{activeLockPart}" : $"- **Cross-City Project Sites**: {crossPart}{activeLockPart}";
     }
 

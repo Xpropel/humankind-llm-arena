@@ -103,12 +103,27 @@ internal sealed partial class Trial
                    u.P("UnitGuid").ValueKind!=JsonValueKind.Number || !PositiveId(u.P("UnitGuid").GetRawText())))return false;
             return DeniedSelection(obs,side,key,a,actor);
         }
+        static bool ForeignBorderShown(J v,int territory,int viewer,bool destination){
+            if(territory<0 || v.P("Map").List("ExploredTerritories").Where(t=>t.I("TerritoryIndex")==territory)
+                 .Take(2).ToArray() is not [var land] ||
+               land.P("OwnerEmpireIndex").ValueKind!=JsonValueKind.Number ||
+               !land.P("OwnerEmpireIndex").TryGetInt32(out int owner) ||
+               owner<0 || owner>=v.P("Meta").I("NumberOfMajorEmpires") || owner==viewer ||
+               v.P("Diplomacy").List("MajorRelations").Where(x=>x.I("OtherEmpireIndex")==owner)
+                 .Take(2).ToArray() is not [var peer])return false;
+            var access=peer.P("ViewerAccess");
+            return access.I("ViewerEmpireIndex")==viewer && access.I("PartnerEmpireIndex")==owner &&
+                IsReadyFlag(access,"CanCrossTerritory") && (!destination || !access.B("CanCrossTerritory"));
+        }
         if(!Endpoint(before,"Input") || !Endpoint(after,"Returned") ||
            !RefusedMapFacts(before,actor,origin,dest,false,out var first))return false;
         if(body==lead+first+end)return true;
-        return before.At("Meta.IsReady").ValueKind==JsonValueKind.False &&
-            RefusedMapFacts(before,actor,origin,dest,true,out var second) &&
-            body==lead+second+end+DeniedRange(actor.P("ArmyGuid").Value());
+        if(before.At("Meta.IsReady").ValueKind!=JsonValueKind.False ||
+           !RefusedMapFacts(before,actor,origin,dest,true,out var second))return false;
+        bool borderShown=ForeignBorderShown(before,dest.I("TerritoryIndex"),seat,true) ||
+            origin.I("TerritoryIndex")!=dest.I("TerritoryIndex") &&
+            ForeignBorderShown(before,origin.I("TerritoryIndex"),seat,false);
+        return body==lead+second+end+(borderShown?DeniedRange(actor.P("ArmyGuid").Value()):"");
     }
 
     // A global Seq may have intervening seats. The index is not an

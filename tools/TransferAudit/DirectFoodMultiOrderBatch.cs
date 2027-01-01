@@ -63,7 +63,7 @@ internal sealed partial class Trial
                CivicPanelClock(proof,"Input") is not {} inClk || CivicPanelClock(proof,"Returned") is not {} outClk ||
                DecisionUtc(proof,"InputCapturedAtUtc")!=inClk.Time || DecisionUtc(proof,"ReturnedCapturedAtUtc")!=outClk.Time ||
                outClk.Frame<inClk.Frame || outClk.Observation<inClk.Observation || outClk.Time<inClk.Time ||
-               i>0 && (inClk.Frame!=prevOutFrame || inClk.Observation<prevOutObs || inClk.Time<prevOutTime) ||
+               i>0 && (inClk.Frame<prevOutFrame || inClk.Observation<prevOutObs || inClk.Time<prevOutTime) ||
                DecisionUtc(x,"TimestampUtc") is not {} stamp || stamp<priorStamp || stamp<outClk.Time ||
                !TypedEcho(echo[i],x) || reply.S("role")!="tool" || reply.S("tool_call_id")!=key ||
                reply.P("name").Known() && reply.S("name")!=name ||
@@ -109,9 +109,33 @@ internal sealed partial class Trial
                 if(signed!=text)return false;
             }else if(text.Length!=signed.Length){
                 int limit=m.P("RedactedConfig").I("PlayerRoundsPerTurn");
+                if(limit is <4 or >100 || r>=limit)return false;
+                string palette="";
+                var srcActive=source.List("ActiveTools").Select(a=>a.Value()).ToArray();
+                var dstActive=receiver.List("ActiveTools").Select(a=>a.Value()).ToArray();
+                if(srcActive.Length>0 || dstActive.Length>0){
+                    var nextTools=doc.List("tools").Select(a=>a.At("function.name").Value()).ToArray();
+                    var oldSet=new HashSet<string>(srcActive,StringComparer.Ordinal);
+                    var freshSet=new HashSet<string>(dstActive,StringComparer.Ordinal);
+                    if(oldSet.Count!=srcActive.Length || freshSet.Count!=dstActive.Length ||
+                       nextTools.Length==0 || !dstActive.SequenceEqual(nextTools,StringComparer.Ordinal) ||
+                       RetirementPalette(source,receiver,oldSet,freshSet) is not {} computed)return false;
+                    palette=computed;
+                }
+                string prefix=signed+palette;
+                if(!text.StartsWith(prefix,StringComparison.Ordinal))return false;
+                string tail=text[prefix.Length..];
+                if(tail.EndsWith(DeniedLimitNotice,StringComparison.Ordinal)){
+                    J sentDoc;
+                    try{sentDoc=request(source);}
+                    catch(Exception ex) when(ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException){return false;}
+                    if(DeniedClockBody(source,sentDoc,tail) is not {} trimmed)return false;
+                    tail=trimmed;
+                }
                 string tick=FormattableString.Invariant($"\n\n[T{t} E{e} turn response {r+1}/{limit}] {limit-r} response(s) left including this one.");
                 string expired=FormattableString.Invariant($" Tactical instructions from frames before T{t} E{e} F{outClk.Frame} have expired. Check current controls before acting.");
-                if(limit is <4 or >100 || r>=limit || (text!=signed+tick && text!=signed+tick+expired))return false;
+                string passiveWait=FormattableString.Invariant($"\nAt T{t} E{e} F{outClk.Frame}, no tactical input is due from you. Continue other actions if needed. If finished, use end_turn(summary=\"...\") last with your own nonempty summary. This records your intent. The game can ask you for further decisions this turn.");
+                if(tail!=tick && tail!=tick+expired && tail!=tick+passiveWait && tail!=tick+expired+passiveWait)return false;
             }
 
             priorStamp=stamp;

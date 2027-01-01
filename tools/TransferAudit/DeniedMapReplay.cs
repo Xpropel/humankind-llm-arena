@@ -124,10 +124,11 @@ internal sealed partial class Trial
             return true;
         }
         if(origin.I("TerritoryIndex")!=dest.I("TerritoryIndex") && !Access(origin,true,source) ||
-           !Access(dest,false,destination) || destination.Count==0 || source.Count==0 && !closedBorder)return false;
+           !Access(dest,false,destination) || destination.Count==0)return false;
         destination[0]="[Destination] "+destination[0];
-        destination.Add($"[Actor] own trespass flags: IsTrespassing={actor.B("IsTrespassing")}, "+
-            $"CanTrespass={condition.B("CanTrespass")}, TrespassingDemilitarized={condition.B("TrespassingDemilitarized")}");
+        if(source.Count>0 || closedBorder)
+            destination.Add($"[Actor] own trespass flags: IsTrespassing={actor.B("IsTrespassing")}, "+
+                $"CanTrespass={condition.B("CanTrespass")}, TrespassingDemilitarized={condition.B("TrespassingDemilitarized")}");
         if(source.Count>0)source[0]="[Origin context] "+source[0];
         detail=DeniedMapIntro+string.Join("; ",destination.Concat(source))+".";
         return true;
