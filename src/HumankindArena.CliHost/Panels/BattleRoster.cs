@@ -146,6 +146,7 @@ public static partial class EnginePanelInspector
                         : "No outstanding confirmation is established for this seat. Check current options before issuing a response.");
             }
             if (b.BattleState=="ContenderRound")text.AppendLine("No current unit input for this seat. Wait for your own phase before using :unit or tactical orders.");
+            if (b.BattleState=="ContenderRoundAcknowledge")text.AppendLine("Round handover: the Attacker acts first each round (starting at Round 0 immediately after Deployment). ContenderRoundAcknowledge is the automatic transition after the acting side's round resolved — compare Own units and Lost below; no acknowledge command is needed. Wait for ContenderRound with ActingSide=own before issuing tactical orders.");
             List("Own units",own.Where(u=>!u.IsDead));
         }
         List("Lost",own.Where(u=>u.IsDead));

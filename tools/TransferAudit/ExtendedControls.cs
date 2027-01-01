@@ -72,6 +72,7 @@ internal sealed partial class Trial
         SiteStopControls(check,Change);
         StopMarchControls(check,Change);
         PurchaseControls(check,Change);
+        LiveTransfer302Controls(check,Change);
         ExtractorControls(check,Change);
         InvestorCampControls(check);
         LuxuryControls(check,Change);

@@ -512,7 +512,7 @@ public static partial class CurrentRulesPanel
         {
             return " [inactive — Together We Rule DLC not enabled in this match]";
         }
-        return string.Empty;
+        return EndGameEffectiveTriggers.FormatSessionOptionOverrideNote(view, rules, key, val);
     }
 
     internal static bool IsPollutionEndGameDisabledWithActiveAtmosphere(EmpireCompleteHumanView? view, MatchRulesSnapshotDto? rules)

@@ -97,6 +97,24 @@ internal sealed partial class Trial
             w=w with{Body=opened??""};
         }
         string? blocked=null;
+        bool catalogFramed=false;
+        if(kind=="buyout_available_construction" && !c.Queued && c.Tile==null &&
+           c.Item.StartsWith("Infrastructure_",StringComparison.Ordinal) &&
+           (tool.At("Delivery.OrderText").ValueKind!=JsonValueKind.Undefined ||
+            w.Body.StartsWith("- **Updated this turn** ",StringComparison.Ordinal))){
+            var opened=CatalogBuyoutNotice(w,row,tool,slot,count,c,start,out var catConflict);
+            string envSource=tool.At("Delivery.OrderText").ValueKind==JsonValueKind.Undefined?"LegacyPreReadCash":"OrderText";
+            CheckValue("PurchaseEnvelope",w.T,w.Seat,w.Round,w.Frame,envSource,"bound",
+                opened==null?"":"bound",w.Delivery??(opened==null?"Unbound":"Match"));
+            if(opened!=null){
+                catalogFramed=true;
+                conflict|=catConflict;
+                w=w with{Body=opened};
+            }else{
+                blocked="UnboundPurchase";
+                w=w with{Body=""};
+            }
+        }
         if(plainId){
             bool valid=CashPacket(w,row,tool,slot,count,c,start,suffix,out var supplement);
             if(!valid)blocked="UnboundPurchase";
@@ -119,7 +137,7 @@ internal sealed partial class Trial
         bool header=PurchaseText(w.Body,c,w.Frame);
         // A catalog infrastructure has no tile. Bind its existing payment
         // sentence to the issued ticket before accepting a reported balance.
-        if(header && w.Delivery==null && !c.Queued && c.Tile==null &&
+        if(!catalogFramed && header && w.Delivery==null && !c.Queued && c.Tile==null &&
            c.Item.StartsWith("Infrastructure_",StringComparison.Ordinal)){
             string message=w.Primary.S("VerificationMessage");
             string packet="SUCCESS: "+message.TrimEnd();

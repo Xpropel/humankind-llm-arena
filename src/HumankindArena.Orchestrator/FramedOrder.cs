@@ -49,7 +49,8 @@ public sealed partial record ToolDeliveryProof
               ("diplomacy","diplomatic_action","OrderDiplomaticAction") or
               ("resolve_event","resolve_osmosis_event","OrderPurchaseCulturalOsmosisEvent") or
               ("pick_tenet","choose_religious_tenet","OrderChooseNextTenet") or
-              ("city_buyout","buyout_construction","OrderBuyoutConstructionAt")) ||
+              ("city_buyout","buyout_construction","OrderBuyoutConstructionAt") or
+              ("city_buyout","buyout_available_construction","OrderBuyoutAvailableConstruction")) ||
            !result.Succeeded || result.IsTimeout || result.OrderResponse!="Valid" || result.PostOrderResponse!="Valid" ||
            OrderAudit.Kind(result)!=OrderAudit.Applied || string.IsNullOrWhiteSpace(result.VerificationMessage) ||
            source?.Meta is not {} a || after?.Meta is not {} b || !PlayerViewBoundary.SameFrameScope(source,after) ||
@@ -60,19 +61,29 @@ public sealed partial record ToolDeliveryProof
            !(ReturnedCapturedAtUtc>InputCapturedAtUtc) || !HasFullBody(delivered) ||
            delivered[..BodyChars]!=outcome.Feedback.TrimEnd())return Empty();
         // Keep both notices. The separate buyout ledger remains the source of the payment.
-        if(call.Name=="city_buyout" && (head==null || result.PostOrderResponseValue!=1 ||
-           !string.IsNullOrEmpty(result.FailureCode) || result.EngineFailureFlags is {Count:>0} ||
-           cmd.Parameters?.GetValueOrDefault("currency")!="Money" ||
-           result.ObservedBuyout is not {Completed:true,HasBeenBoughtOut:true,OrderCurrencyType:"Money",
-               HasBeenBuyWith:"Money",FailureFlags:"None",TileIndex:>=0,Project:null,MoneyPaidExact:>=0,
-               InfluencePaidExact:null,PopulationInvested:null,CompletionMoneyPaidExact:null,
-               CompletionPopulationInvestedExact:null,SettlementGuid:>0,ConstructionId:>0} stamp ||
-           stamp.ActionId!=call.Id || stamp.OrderType!=result.OrderType || stamp.ViewerEmpireIndex!=viewer ||
-           stamp.Turn!=turn || stamp.GameId!=a.GameId || stamp.LoadId!=a.LoadId ||
-           string.IsNullOrWhiteSpace(a.GameId) || string.IsNullOrWhiteSpace(a.LoadId) ||
-           cmd.Parameters.Count!=4 || cmd.Parameters.GetValueOrDefault("constructionIndex")!="0" ||
-           cmd.Parameters.GetValueOrDefault("settlementGuid")!=stamp.SettlementGuid.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
-           cmd.Parameters.GetValueOrDefault("constructionId")!=stamp.ConstructionId.ToString(System.Globalization.CultureInfo.InvariantCulture)))return Empty();
+        if(call.Name=="city_buyout"){
+            bool queuedBuyout=result.ActionType=="buyout_construction";
+            if(head==null || result.PostOrderResponseValue!=1 ||
+               !string.IsNullOrEmpty(result.FailureCode) || result.EngineFailureFlags is {Count:>0} ||
+               cmd.Parameters?.GetValueOrDefault("currency")!="Money" ||
+               result.ObservedBuyout is not {Completed:true,HasBeenBoughtOut:true,OrderCurrencyType:"Money",
+                   HasBeenBuyWith:"Money",FailureFlags:"None",Project:null,MoneyPaidExact:>=0,
+                   PopulationInvested:null,CompletionMoneyPaidExact:null,
+                   CompletionPopulationInvestedExact:null,SettlementGuid:>0,ConstructionId:>0} stamp ||
+               stamp.ActionId!=call.Id || stamp.OrderType!=result.OrderType || stamp.ViewerEmpireIndex!=viewer ||
+               stamp.Turn!=turn || stamp.GameId!=a.GameId || stamp.LoadId!=a.LoadId ||
+               string.IsNullOrWhiteSpace(a.GameId) || string.IsNullOrWhiteSpace(a.LoadId) ||
+               cmd.Parameters.GetValueOrDefault("settlementGuid")!=stamp.SettlementGuid.ToString(System.Globalization.CultureInfo.InvariantCulture))return Empty();
+            if(queuedBuyout){
+                if(stamp.TileIndex is not >=0 || stamp.InfluencePaidExact!=null || cmd.Parameters.Count!=4 ||
+                   cmd.Parameters.GetValueOrDefault("constructionIndex")!="0" ||
+                   cmd.Parameters.GetValueOrDefault("constructionId")!=stamp.ConstructionId.ToString(System.Globalization.CultureInfo.InvariantCulture))return Empty();
+            }else{
+                if(stamp.TileIndex!=null || stamp.InfluencePaidExact is not (null or 0m) ||
+                   string.IsNullOrWhiteSpace(stamp.DefinitionName) || !stamp.DefinitionName.StartsWith("Infrastructure_",StringComparison.Ordinal) || cmd.Parameters.Count!=3 ||
+                   cmd.Parameters.GetValueOrDefault("constructibleName")!=stamp.DefinitionName)return Empty();
+            }
+        }
         int first=head?.Chars??0,last=end?.Chars??0;
         if(first is <0 or >8192 || last is <0 or >8192 || first+last>=BodyChars)return Empty();
         string prefix=delivered[..first],suffix=delivered[(BodyChars-last)..BodyChars];

@@ -143,6 +143,7 @@ internal static class LiveBattleChoices
             new(),v,"InvalidPage","military");
         var text=new StringBuilder($"Battle {id} | own unit → visible cell | cursor page {index}/{pages}\n");
         int known=0;
+        bool anyMissingPair=false;
         var clock=(v.Meta.SandboxFrame,v.Meta.SeatObservationSequence,v.Meta.CapturedAtUtc,b.CurrentRound,b.ViewerTurn.CurrentTurn);
         var selected=options.Skip((index-1)*Size).Take(Size).ToArray();
         var answers=await InspectPageAsync(selected,inspect,ct,inspectBatch);
@@ -154,6 +155,7 @@ internal static class LiveBattleChoices
                 text.Append(a.Action);
                 if(a.Ranged)text.Append(" ranged");
                 AppendPair(text,q,a,width);
+                if(a.Forecast==null)anyMissingPair=true;
                 text.AppendLine();
                 known++;
             }
@@ -185,6 +187,7 @@ internal static class LiveBattleChoices
             return new(false,$"ERROR [BattleCellUnavailable] frame=F{v.Meta.SandboxFrame} No cursor result confirmed. (reason=no_usable_cursor) Do not repeat this same query on this same frame; refresh battle:"+id+
                 ":roster before selecting again. No order sent.",new(),v,"BattleCellUnavailable","military");
         if(index<pages)text.AppendLine($"More with page={index+1}.");
+        if(anyMissingPair)text.AppendLine("Note: rows marked 'no pair estimate' have an adjacent arena hex around the attack origin or target outside live battle sight, so battle:"+id+":unit:<id>:<x>:<y> also withholds their damage/strength breakdown until sight changes.");
         text.Append("Read only. For strength breakdowns use battle:"+id+":unit:<id>:<x>:<y>. Refresh after any change.");
         return new(true,text.ToString(),new(),v,TargetKey:"military");
     }

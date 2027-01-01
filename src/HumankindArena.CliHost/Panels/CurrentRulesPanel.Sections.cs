@@ -67,6 +67,8 @@ public static partial class CurrentRulesPanel
                 var unknownNames = eg.Conditions.Where(c => !c.IsEnabled.HasValue).Select(c => c.TypeName ?? c.DefinitionName ?? "unknown").ToList();
                 string unknownPart = unknownNames.Count > 0 ? $" | unknown=[{string.Join(", ", unknownNames)}]" : string.Empty;
                 sb.AppendLine($"- ActivationSwitches: enabled=[{(enabledNames.Count > 0 ? string.Join(", ", enabledNames) : "none")}] | disabled=[{(disabledNames.Count > 0 ? string.Join(", ", disabledNames) : "none")}]{unknownPart}");
+                string? effectiveLine = EndGameEffectiveTriggers.FormatEffectiveMatchEndTriggersLine(view, rules, eg.Conditions);
+                if (!string.IsNullOrEmpty(effectiveLine)) sb.AppendLine(effectiveLine);
                 foreach (var c in eg.Conditions)
                 {
                     var parts = new List<string> { $"enabled={BoolState(c.IsEnabled)}" };

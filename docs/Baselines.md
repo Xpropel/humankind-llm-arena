@@ -25,6 +25,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r299` | City placement guidance, in-transit reminders, military counteroffers and separate exploration diagnostics. | 3,835 |
 | `sr37-r300` | Attached-territory settlement notes, research queue confirmation, ideology limit replies, spectator filters and shared-project diagnostics. | 3,837 |
 | `sr37-r301` | City FoodProduced breakdown pointers, CivicsShakedown enacted-vs-incoming comparison, OsmosisEffects rule redirects and civic unlocked city-action links. | 3,842 |
+| `sr37-r302` | Battle handover and pair-sight disclosures, GameOption end-game trigger reconciliation, direct buyout map hints, framed catalog buyouts and multi-tool TransferAudit bindings. | 3,848 |
 
 ### SHA-256 of the original packages
 
@@ -51,6 +52,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R299 | `065EF5F4F4D9B176C035366709BD20F516DC024D2A96AD88252E355C90912B14` |
 | R300 | `2F94386B7E97E1C6EB9090DE4F691C9EE604ECE2E4FC6C29DB01A2319A7A9C67` |
 | R301 | `1063DCF69260728C67A4BB09EAA23A888CD136FC51BF4CECF75D5A68FEB7A1F5` |
+| R302 | `7D953B47A7B76FE6D7F1F4FAF434A799C1E48EB7D96C39E78A7BAE87ABF103B0` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -404,6 +406,21 @@ Failed status definition lookups for Cultural Osmosis event rule identifiers red
 - The transfer auditor passed 22,776 in-memory controls. The strict fallback review found no unresolved violations across 4530 sites.
 - All 812 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,842 file digests with Bridge and Contracts binaries unchanged.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R302 changes
+
+Battle roster panels clarify attacker-first round ordering and automatic ContenderRoundAcknowledge handovers without altering ContenderRound wait phrasing. Tactical targets and single-cell previews explain that pair damage and combat strength breakdowns require live battle sight on all adjacent arena hexes around the attack origin and target.
+
+Rules speed_endgame and the end-game status panel reconcile live GameOption_PollutionEnabled and GameOption_VassalizationEnabled overrides alongside verbatim EndGameDefinition preset switches. Direct buyout ledgers retain per-row placement markers while directing positionable buyouts to compact freeOnly map_city previews. FramedOrder and TransferAudit add bound verification for catalog buyouts with pre-read cash notices, clocked final trade_buy receipts, shared-project skips in luxury trade annexes, multi-tool historical panel chaining and verified multi-order Repeatable_Food buyout batches.
+
+## R302 verification
+
+- The primary test suite passed 7416 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22791 in-memory controls. The strict fallback review found no unresolved violations across 4532 sites.
+- All 817 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,848 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

@@ -925,6 +925,8 @@ public static partial class EnginePanelInspector
                 })
                 .ToList();
             sb.AppendLine("- **Condition Rules (engine activation switch — NOT progress / NOT \"already met\")**: " + string.Join("; ", rules));
+            string? sessionOverrideLine = EndGameEffectiveTriggers.FormatViewSessionOverridesLine(view);
+            if (!string.IsNullOrEmpty(sessionOverrideLine)) sb.AppendLine(sessionOverrideLine);
         }
 
         var explanation = EndGameRuleText.Describe(end);

@@ -464,6 +464,8 @@ public static class BuyoutLedger
         if (selected==null)
             sb.AppendLine($"  Select one price with targetId={city.SettlementGuid}:buyout:item:<definitionName>. "+
                 "Follow next page with the same targetId. A catalog check is not an order receipt.");
+        if (selected==null && groups[0].Count>0)
+            sb.AppendLine($"  For [map x,y required] items, inspect valid hexes via map_city(cityId=\"{city.SettlementGuid}\", previewItem=\"<definitionName>\", compact=true, freeOnly=true) before passing x,y to city_buyout(available=true).");
         string[] groupNames = { "Districts", "Infrastructures", "Units/Projects" };
         for(int g=0;g<groups.Length;g++)
         {

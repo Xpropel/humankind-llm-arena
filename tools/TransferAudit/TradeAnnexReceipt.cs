@@ -111,7 +111,7 @@ internal sealed partial class Trial
                    q.P("QueueIndex").ValueKind!=JsonValueKind.Number || q.S("Category")=="" || !UniqueKeys(ui) ||
                    ui.P("Frozen").ValueKind!=JsonValueKind.False || ui.S("FailureFlags")!="None" || q.S("FailureFlags")!="None")return null;
                 if(skip){
-                    if(!sharedRequired || ui.P("MoneyAllowed").ValueKind!=JsonValueKind.False ||
+                    if(ui.P("MoneyAllowed").ValueKind!=JsonValueKind.False ||
                        q.P("BuyoutMoneyExact").ValueKind!=JsonValueKind.Null ||
                        q.P("BuyoutMoneyCost").ValueKind!=JsonValueKind.Null)return null;
                 }else{
@@ -128,7 +128,7 @@ internal sealed partial class Trial
             string rest=value>funds?"short "+Number(value-funds):Number(funds-value)+" left";
             prices.Add($"cityId={id} constructionId={b.Rows[0].P("ConstructionId").Value()} cost {Number(value)}, {rest}");
         }
-        if((shared>0)!=sharedRequired || prices.Count==0)return null;
+        if(sharedRequired && shared==0 || prices.Count==0)return null;
         string count=prices.Count>3?FormattableString.Invariant($" | {prices.Count}/{prices.Count} estimates shown."):"";
         return FormattableString.Invariant($"- Buyout estimates F{w.Frame}, each from {Number(funds)} Money | ")+string.Join(" | ",prices)+count;
     }

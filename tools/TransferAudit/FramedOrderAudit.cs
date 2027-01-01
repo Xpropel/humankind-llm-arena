@@ -24,7 +24,7 @@ internal sealed partial class Trial
         var tag=proof.P("OrderText");
         if(tag.ValueKind!=JsonValueKind.Object || !UniqueKeys(tag) || tag.I("Schema")!=1 ||
            tag.EnumerateObject().Any(x=>x.Name is not ("Leading" or "Reply" or "Trailing" or "Action" or "Schema")) ||
-           action is not ("move_army" or "adjust_workplace_population" or "activate_civic" or "buyout_construction" or "resolve_osmosis_event" or "diplomatic_action" or "choose_religious_tenet") || tag.S("Action")!=action ||
+           action is not ("move_army" or "adjust_workplace_population" or "activate_civic" or "buyout_construction" or "buyout_available_construction" or "resolve_osmosis_event" or "diplomatic_action" or "choose_religious_tenet") || tag.S("Action")!=action ||
            string.IsNullOrWhiteSpace(verified) || VerifiedBody(proof,body)!=body)return null;
         var head=tag.P("Leading");var core=tag.P("Reply");var tail=tag.P("Trailing");
         bool Bound(J row,string piece)=>row.ValueKind==JsonValueKind.Object && row.EnumerateObject().Count()==2 &&
@@ -64,7 +64,7 @@ internal sealed partial class Trial
            Stamp(proof,name+"CapturedAtUtc")==Stamp(m,"CapturedAtUtc") && m.I("EmpireIndex")==w.Seat && m.I("Turn")==w.T &&
            m.B("IsAlive") && !m.P("WorldSeed").Known();
         if(w.Delivery!=null || !UniqueKeys(tool) || id=="" || id!=w.Primary.S("ActionId") ||
-           tool.S("ToolName")!=(w.Kind=="diplomatic_action"?"diplomacy":w.Kind=="move_army"?"move_army":w.Kind=="activate_civic"?"enact_civic":w.Kind=="buyout_construction"?"city_buyout":"city_workers") || tool.S("ReceiptId")=="" ||
+           tool.S("ToolName")!=(w.Kind=="diplomatic_action"?"diplomacy":w.Kind=="move_army"?"move_army":w.Kind=="activate_civic"?"enact_civic":w.Kind is "buyout_construction" or "buyout_available_construction"?"city_buyout":"city_workers") || tool.S("ReceiptId")=="" ||
            tool.I("Turn")!=w.T || tool.I("EmpireIndex")!=w.Seat || tool.I("Round")!=w.Round || !tool.B("Succeeded") ||
            tool.P("PendingVerification").ValueKind!=JsonValueKind.False || tool.I("VerifiedActions")!=1 || tool.I("OrderRows")!=1 ||
            tool.I("ProviderCallSequence")<=0 || tool.S("ArgumentsJson").Trim()!=w.Args.GetRawText() ||

@@ -46,6 +46,9 @@ public static partial class CurrentRulesPanel
             // Matches EndGameRuleText.Describe Q1 wording so rules:speed_endgame exposes it offline too.
             warnings.Add(
                 "NumberOfConcurentTurnBeforeEnd unused; Q1: TryNotify suppresses approaching alert when aliveCount == 2");
+            if (EndGameEffectiveTriggers.IsVassalizationDisabledBySession(rules))
+                warnings.Add(
+                    "overridden inactive by GameOption_VassalizationEnabled=False (vassalization disabled in this session; cannot trigger endgame)");
         }
 
         return warnings.Count == 0 ? string.Empty : " | [" + string.Join("; ", warnings) + "]";

@@ -108,12 +108,15 @@ internal sealed partial class Trial
         int seq=source.I("CallSequence"),t=w.T,e=w.Seat,r=w.Round;
         var batch=tools.Where(x=>x.I("ProviderCallSequence")==seq).ToArray();
         var returned=source.List("ReturnedToolDigests").ToArray();
-        if(batch.Length is <1 or >64 || !SameData(batch[^1],tool) ||
+        if(batch.Length is <1 or >64 ||
             returned.Any(x=>x.ValueKind!=JsonValueKind.String))return false;
         var hashes=returned.Select(x=>x.Value()).ToArray();
         if(!OneToOne(batch,hashes) || !batch.Select(x=>ToolDigest(x.S("ToolCallId"),x.S("ToolName"),x.S("ArgumentsJson")))
             .SequenceEqual(hashes,StringComparer.OrdinalIgnoreCase))return false;
-        if(batch.Length==1)return true;
+        if(batch.Length==1)return SameData(batch[0],tool);
+        if(orders.Count(x=>x.I("Turn")==t && x.I("EmpireIndex")==e && x.I("Round")==r && x.I("SubPhaseIndex")==1)>1)
+            return DirectFoodMultiOrderBatch(w,tool,row,source,batch,request);
+        if(!SameData(batch[^1],tool))return false;
         if(w.Delivery!=null || w.Body=="" || !SignPassage(source) || source.I("CallIndexWithinTurn")<1 ||
             NoticePeriod(source) is not {} from ||
             CivicPanelClock(tool.P("Delivery"),"Input") is not {} before ||
@@ -246,7 +249,12 @@ internal sealed partial class Trial
             if(!HasRows(city,"ActiveStatuses") || states.Any(x=>x.S("DefinitionName")=="" ||
                 x.P("CategoryName").ValueKind!=JsonValueKind.String))return false;
             var relevant=states.Where(x=>x.S("DefinitionName").Same(status) || x.S("CategoryName").Same(category)).ToArray();
-            return !after?relevant.Length==0:relevant is [var current] && current.S("DefinitionName")==status &&
+            if(!after)return relevant.Length==0 ||
+                relevant is [var old] && old.S("DefinitionName")==status && old.S("CategoryName")==category &&
+                old.S("State")=="TimedOut" && old.I("RemainingTurns")==0 &&
+                old.I("InitialDuration") is >0 and <int.MaxValue &&
+                old.I("TurnWhenApplied")>0 && (long)old.I("TurnWhenApplied")+old.I("InitialDuration")<w.T;
+            return relevant is [var current] && current.S("DefinitionName")==status &&
                 current.S("CategoryName")==category && current.S("State")=="Running" && current.I("TurnWhenApplied")==w.T &&
                 current.I("InitialDuration") is >0 and <int.MaxValue && current.I("InitialDuration")==current.I("RemainingTurns");
         }

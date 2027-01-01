@@ -116,8 +116,9 @@ internal sealed partial class Trial
         if(sent.Length<2 || first.S("PhaseKind")!=next.S("PhaseKind") ||
            !OneToOne(sent,first.List("ReturnedToolDigests").Select(x=>x.Value()).ToArray()))return false;
         var batch=request.List("messages").Reverse().TakeWhile(m=>m.S("role")=="tool").Reverse().ToArray();
+        int idx=Array.FindIndex(sent,s=>s.S("ToolCallId")==tool.S("ToolCallId"));
         if(batch.Length!=sent.Length || !batch.Select(m=>m.S("tool_call_id")).SequenceEqual(sent.Select(s=>s.S("ToolCallId"))) ||
-           sent[^1].S("ToolCallId")==tool.S("ToolCallId"))return false;
+           idx<0 || idx>=sent.Length-1)return false;
         var anchor=sent[^1];
         int t=tool.I("Turn"),e=tool.I("EmpireIndex"),r=tool.I("Round");
         var start=tool.P("Delivery");var stamp=anchor.P("Delivery");
@@ -132,10 +133,18 @@ internal sealed partial class Trial
                   k.At("Delivery.InputObservation").D()!=start.P("InputObservation").D() ||
                   k.At("Delivery.ReturnedObservation").D()!=start.P("ReturnedObservation").D()))return false;
         }
-        if(!anchor.B("Succeeded") || anchor.I("Turn")!=t || anchor.I("EmpireIndex")!=e || anchor.I("Round")!=r ||
-           stamp.I("InputFrame")!=start.I("ReturnedFrame") ||
-           stamp.P("InputObservation").D()!=start.P("ReturnedObservation").D() ||
-           !waited && stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() ||
+        var prev=start;
+        for(int k=idx+1;k<sent.Length;k++){
+            var peer=sent[k];var pd=peer.P("Delivery");
+            if(!peer.B("Succeeded") || peer.I("Turn")!=t || peer.I("EmpireIndex")!=e || peer.I("Round")!=r ||
+               pd.I("InputFrame")!=prev.I("ReturnedFrame") || pd.I("ReturnedFrame")<pd.I("InputFrame") ||
+               pd.P("InputObservation").D()!=prev.P("ReturnedObservation").D() ||
+               pd.P("ReturnedObservation").D()<pd.P("InputObservation").D())return false;
+            prev=pd;
+        }
+        if(!waited && (stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() ||
+               stamp.I("ReturnedFrame")<=start.I("ReturnedFrame") ||
+               stamp.P("ReturnedObservation").D()<=start.P("ReturnedObservation").D()) ||
            !SharedHistoryClock(stamp,batch[^1].S("content"),t,e,r+1,current,next.S("PhaseKind"),waited))return false;
         // ToolDeliveryProof.Record hashes TrimEnd(). Earlier Windows panels,
         // unlike the last message, may still carry one renderer CRLF.
