@@ -9,11 +9,7 @@ internal sealed partial class Trial
         c.I("SseChunkCount")==0 && c.S("RequestedModel").Length>0 && c.S("RequestedModel")==c.S("ServedModel") &&
         (!CodexExpected(c) || LocalCodexReceipt(c));
     J Request(J c){
-        string rel=$"turns/turn_{c.I("Turn"):D4}/empire_{c.I("EmpireIndex")}/call_{c.I("CallIndexWithinTurn"):D2}_request.json";
-        var data=ReadPublishedBytes(Child(rel));
-        Require(c.S("RequestSha256").Same(Digest(data)),"Request digest mismatch");
-        var d=Parse(data);
-        Require(d.P("stream").ValueKind==JsonValueKind.False && d.S("model")==c.S("RequestedModel") && UniqueKeys(d),"Envelope mismatch");
+        var d=FilesForCall(c).VerifiedRequest(ReadCallFile);
         Require(PermitProviderInput(c,d),"Provider input mismatch");
         return d;
     }

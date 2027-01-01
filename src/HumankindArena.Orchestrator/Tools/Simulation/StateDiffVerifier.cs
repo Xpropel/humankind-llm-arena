@@ -400,10 +400,10 @@ public sealed partial class SimulationOrderToolHandler
                 }
                 if (boundOrder && movedTile && battleContextOnly)
                     return (OrderOutcomeKind.PendingOrUnverified,
-                        $"OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit. Army {selected} at " +
+                        $"{PendingMoveVerdict} Army {selected} at " +
                         $"({moved.Column},{moved.Row}), requested ({targetCol},{targetRow}). No new active battle verified " +
                         "for this army. Check view_panel(tab=\"military\").");
-                return (OrderOutcomeKind.PendingOrUnverified,
+                return (OrderOutcomeKind.PendingOrUnverified, StationaryMoveDetail(cmd,bridgeRes,before,after,old,moved,cell) ??
                     FormatMoveArmyPendingDetail(selected, old, moved, cell, targetCol, targetRow, w,
                         before.Meta.SandboxFrame, after.Meta.SandboxFrame, movedTile, ownGenericLock, boundOrder));
             }

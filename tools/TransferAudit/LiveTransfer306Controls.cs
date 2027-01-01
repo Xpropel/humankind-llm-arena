@@ -174,7 +174,7 @@ internal sealed partial class Trial
                 "| Visible destination observations for (51,37): [Destination] visible district: Extension_Base_CityCenter; native IsFortified=True "+
                 "Observed MP F4782 8/8 -> F4805 1/8. No active GoTo route. Map change across these observations (all sources) | NewlyRevealedHexes=`+0`.";
             C(tripVis!=null && StoppedText(tripVis,visBody)=="Complete","StoppedVisibleDest.Positive");
-            C(StoppedText(tripVis,visBody.Replace("IsFortified=True","IsFortified=False"))=="Different","StoppedVisibleDest.TamperedFortifiedRejected");
+            C(tripVis!=null && StoppedText(tripVis,visBody.Replace("IsFortified=True","IsFortified=False"))=="Different","StoppedVisibleDest.TamperedFortifiedRejected");
             var tripFog=ShortTrip(MakeStop(false,"ExploredFogged"),MakeStop(true,"ExploredFogged"),2,"10487",target)!;
             C(tripFog!=null && tripFog.DestBlockerNote=="" && StoppedText(tripFog,visBody)=="Different","StoppedVisibleDest.FoggedRejected");
         }

@@ -383,7 +383,7 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (popOk) modes.Add("pop");
         if (infOk) modes.Add("influence");
         if (modes.Count > 0)
-            SetNarrowedEnum(modeProp, modes, $"Live buyout modes: {string.Join("|", modes)}.");
+            SetNarrowedEnum(modeProp, modes, moneyOk ? "Cities share Money. Recheck between batches." : $"Live buyout modes: {string.Join("|", modes)}.");
     }
 
     private static void EnrichDevelopDeposit(JsonObject props, EmpireCompleteHumanView view)

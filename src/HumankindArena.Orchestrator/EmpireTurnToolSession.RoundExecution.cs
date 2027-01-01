@@ -105,15 +105,8 @@ public sealed partial class EmpireTurnToolSession
             tc.Name is ("found_outpost" or "army_transfer"))
             brief=SimulationOrderToolHandler.ArmyOrderSummaries(tc,toolInput,outcome,_ctx,round,toolFeedbackById[tc.Id],out routeHistory) ?? brief;
         bool trackPreview=outcome.PreviewIssue!=null && !isWakeUpSubPhase && subPhaseIndex==1 && !_ctx.InputClosed && !_ctx.LastRefreshFailed;
-        if ((!trackPreview || outcome.Succeeded) && !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError))
-        {
-            // Only the carry-over reminder changes. Preserve the signed body and the audit excerpt.
-            string history = EarlierGoals.Record(tc,toolInput,outcome,_ctx,brief,
-                !pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null);
-            if(routeHistory!=null && pending && history==outcome.Feedback)
-                history=routeHistory;
-            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
-        }
+        bool remember=(!trackPreview || outcome.Succeeded) &&
+            !_ctx.RecordBatchRejection(callSequence,subPhaseIndex,round,toolInput,outcome,expiredAfterReady,localError);
         var toolLine = new ToolCallAuditLine
         {
             Turn = _turn,
@@ -140,6 +133,12 @@ public sealed partial class EmpireTurnToolSession
             DurationMs = Math.Round(elapsedMs, 2),
             StateDiffSummary = FirstLineSummary(brief, 220)
         };
+        if (remember)
+        {
+            string history=EarlierGoals.Reminder(tc,toolInput,outcome,_ctx,toolLine,toolFeedbackById[tc.Id],
+                brief,routeHistory,!pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null);
+            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
+        }
         _recorder.CommitTool(toolLine, outcome.AuditedActions, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive");
         if (trackPreview && !_recorder.PreviewIssues.Record(toolLine,toolInput,outcome,toolFeedbackById[tc.Id],toolFeedbackById.Count) && !outcome.Succeeded)
             _ctx.RecordToolOutcomeForRejectionFeedback(toolLine.ToolName, outcome.TargetKey, false, errCode, outcome.Feedback);

@@ -38,7 +38,7 @@ public sealed partial class MatchTelemetryRecorder
 
     // F01/G06: Restore and verify every indexed action view (keys, contiguous seq 1..N,
     // canonical path/dedup chain, file bytes/SHA-256, Meta match, and zero orphan files).
-    private void RestoreActionViewIndex()
+    private void RestoreActionViewIndex(CancellationToken token)
     {
         string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
         string viewsDir = Path.Combine(RunDirectory, "action_views");
@@ -53,6 +53,7 @@ public sealed partial class MatchTelemetryRecorder
         long rowCount = 0;
         foreach (string line in File.ReadLines(indexPath))
         {
+            token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(line)) continue;
             rowCount++;
             ActionViewIndexLine? row;
@@ -75,6 +76,7 @@ public sealed partial class MatchTelemetryRecorder
             string fullPath = Path.GetFullPath(Path.Combine(rootFull, normRel.Replace('/', Path.DirectorySeparatorChar)));
             if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                 throw new InvalidDataException($"Invalid or missing action view path at index row {rowCount}: '{row.RelativePath}'.");
+            RememberPage(fullPath,row.Bytes);
             byte[] raw = File.ReadAllBytes(fullPath);
             string actualSha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
             string expectedSha = row.Sha256.ToLowerInvariant();

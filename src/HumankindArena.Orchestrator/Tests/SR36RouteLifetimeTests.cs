@@ -343,6 +343,7 @@ public static class SR36RouteLifetimeTests
         LiveFeedback304Tests.Register(run);
         LiveFeedback305Tests.Register(run);
         LiveFeedback306Tests.Register(run);
+        ArchitectureUnitTests.RegisterTrade307(run);
         run("SR36 T96 direct outpost at a different tile retires the earlier march through resume",()=>
         {
             using var c=new Case();

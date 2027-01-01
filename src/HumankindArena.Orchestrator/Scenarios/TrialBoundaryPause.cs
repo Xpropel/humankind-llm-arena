@@ -67,9 +67,10 @@ internal sealed record TrialBoundaryPause(string RunId,string PreparationId,stri
         return data;
     }
 
-    internal void Claim(string path)
+    internal void Claim(string path, CancellationToken cancellationToken = default)
     {
         CheckClosingReceipts(path);
+        cancellationToken.ThrowIfCancellationRequested();
         using var claim=new FileStream(FileName(path,NextTurn)+".claimed",FileMode.CreateNew,FileAccess.Write,FileShare.None);
         JsonSerializer.Serialize(claim,new { RunId,PreparationId,GameId,LoadId,NextTurn,NextFrame });
         claim.Flush(true);
@@ -96,6 +97,7 @@ public sealed partial class MatchTelemetryRecorder
             var data=new TrialBoundaryPause(RunId,prep.Id,next.GameId,next.LoadId,turn,next.ReadFrame(),
                 memories,TrialBoundaryPause.Receipts(RunDirectory,turn));
             data=data with{ClosingReceiptsSha256=data.ClosingReceipts(RunDirectory)};
+            _manifest.BoundaryRecoverySha256=RecoveryDigest();
             string file=TrialBoundaryPause.FileName(RunDirectory,turn);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             using (var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))

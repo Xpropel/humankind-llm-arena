@@ -18,6 +18,7 @@ internal sealed partial class Trial
 
     static void CaptureReadControls(Action<bool,string> check)
     {
+        VerifiedPageControls(check);
         string[] lines=["{\"key\":\"科技\"}\r\n","{\"n\":9}\n","{\"key\":\"粮食\"}\r\n"];
         var bytes=Encoding.UTF8.GetBytes(string.Concat(lines));
         var sizes=lines.Select(Encoding.UTF8.GetByteCount).ToArray();

@@ -71,6 +71,7 @@ public static partial class ArchitectureUnitTests
             Assert(!Applied(),"Missing army treated as successful merge or capture.");
         });
         RunAirMission19Tests(Run);
+        RunFlightReview307Tests(Run);
         Run("Busy squadron refresh reads only its own mission and preserves the current load",()=>
         {
             var v=FieldView();var busy=FieldView();var back=FieldView();

@@ -10,6 +10,7 @@ public static partial class ArchitectureUnitTests
     {
         DeploymentDiscovery292Tests(run);
         DeploymentSight296Tests(run);
+        RunBattleCursor307Tests(run);
         static BattleCellResult Pair(BattleCellRequest q,bool moving=true)
         {
             return new(){Selection=q,Action=moving?TacticalRules.MoveAttack:TacticalRules.Attack,

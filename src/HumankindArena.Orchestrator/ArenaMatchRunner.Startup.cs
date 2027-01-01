@@ -112,7 +112,6 @@ public sealed partial class ArenaMatchRunner
         }
         else if (_config.ResumeOnOfficialDeepSeek)
             throw new InvalidDataException("The recovery profile requires the original interrupted trial.");
-        if (Replies?.Boundary is {} stop)stop.Claim(resumeRunDirectory!);
     }
 
     private async Task<TurnBarrierStatusDto> ReserveAsync(List<int> seats,CancellationToken ct)

@@ -7,6 +7,7 @@ internal sealed partial class Trial
     // These inputs are controls only. None are saved as evidence for a provider.
     void ExerciseMaxEnvelope(Action<bool,string> verify)
     {
+        ArchiveCallControls(verify);
         var c=calls.First(x=>Valid(x) && x.S("RequestedModel")==RelayModel && x.B("ParallelToolCallsWireSent"));
         J Edited(J source,Action<JsonNode> edit){
             var node=JsonNode.Parse(source.GetRawText())!;
@@ -14,8 +15,7 @@ internal sealed partial class Trial
                 Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
         }
         J wire=Request(c);
-        string rel=$"turns/turn_{c.I("Turn"):D4}/empire_{c.I("EmpireIndex")}/call_{c.I("CallIndexWithinTurn"):D2}_raw_response.json";
-        var raw=Parse(File.ReadAllBytes(Child(rel)));
+        var raw=FilesForCall(c).RawResponse(ReadCallFile);
         var cfg=m.P("RedactedConfig");
         J before=cfg.P("DefaultModelProfile");
         var baseLine=XsMax(cfg,before,c,wire,raw);

@@ -56,18 +56,9 @@ internal sealed partial class Trial
            !CodexProfile(AuditProfile(m.P("RedactedConfig"),e)) ||
            tools.Any(x=>x.I("ProviderCallSequence")==failed.I("CallSequence")) ||
            calls.Count(c=>c.I("Turn")==t && c.I("EmpireIndex")==e && c.I("CallIndexWithinTurn")==i)!=1)return;
-        void Record(string state,int n=0)=>preparedInputs.Add(new(t,e,prior.I("SubPhaseIndex"),prior.I("CallSequence"),
-            failed.I("CallSequence"),batch.Length,state,n,false,0));
-        var file=Child(FormattableString.Invariant($"turns/turn_{t:D4}/empire_{e}/call_{i:D2}_request.json"));
-        try{
-            if(!File.Exists(file)){Record("NotArchived");return;}
-            var bytes=ReadPublishedBytes(file);
-            if(!Digest(bytes).Same(failed.S("RequestSha256"))){Record("HashMismatch");return;}
-            if(CompleteLocalBatch(Parse(bytes),batch))Record("ExactLocalBatch",batch.Length);
-            else Record("UnverifiedBatch");
-        }catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException){
-            Record("Unreadable");
-        }
+        var reading=OptionalAttemptInput(failed,batch.Length,"ExactLocalBatch",doc=>CompleteLocalBatch(doc,batch));
+        preparedInputs.Add(new(t,e,prior.I("SubPhaseIndex"),prior.I("CallSequence"),
+            failed.I("CallSequence"),batch.Length,reading.State,reading.Count,false,0));
     }
 
     static void LocalAttemptControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit)

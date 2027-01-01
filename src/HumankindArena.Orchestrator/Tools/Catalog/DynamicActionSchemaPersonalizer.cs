@@ -386,7 +386,7 @@ internal static partial class DynamicActionSchemaPersonalizer
                 options.OrderBy(kv => kv.Key)
                     .Select(kv => $"E{kv.Key}:{string.Join("/", kv.Value.Where(IsSafeActionName))}"));
             opProp["description"] = DiplomacyAgreementOptions.TermsSnapshot(view,pairs,replyOnly,
-                ops.Any(op=>op is "force" or "propose"));
+                ops.Any(op=>op is "force" or "propose"),options);
         }
     }
 
@@ -621,7 +621,7 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (props["maxTurns"] is JsonObject maxTurnsProp)
         {
             string baseDesc = StripLiveNote(maxTurnsProp["description"]?.GetValue<string>() ?? string.Empty);
-            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} PlayerPathUnavailable leaves hidden causes unconfirmed. For a fogged goal, wait for fresh sight or check military range:<armyId>:1, then map_route for a listed visible stop. Review a deferred end_turn. No move retry required.";
+            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} PlayerPathUnavailable leaves hidden causes unconfirmed. A visible goal may be unreachable. Check military range:<armyId>:1, then map_route for a listed visible stop. For a fogged goal, wait for fresh sight. Review a deferred end_turn. No move retry required.";
         }
 
         if (props["armyId"] is JsonObject armyProp)

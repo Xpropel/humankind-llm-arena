@@ -7,6 +7,8 @@ public static partial class ArchitectureUnitTests
 {
     private static void TrialBoundaryPauseTests(Action<string,Action> run)
     {
+        RecordingSpaceTests(run);
+        BoundaryRecoveryTests(run);
         run("Crossover request hashes bind the exact first player input to both metadata artifacts",()=>
         {
             var temp=Directory.CreateTempSubdirectory("request20-");
@@ -135,6 +137,11 @@ public static partial class ArchitectureUnitTests
                 string active=Path.Combine(path,"operator_control/turn_0002.json");
                 File.WriteAllText(active,"{}");Assert(!Check(),"A new strategic turn had already started.");File.Delete(active);
                 Assert(Check(),"Existing evidence lost.");
+                bool cancelled=false;
+                try { pause.Claim(path,new CancellationToken(true)); }
+                catch (OperationCanceledException) { cancelled=true; }
+                Assert(cancelled && !File.Exists(file+".claimed") && Check(),
+                    "A cancelled request consumed the unused boundary.");
                 pause.Claim(path);
                 Assert(!Check(),"Previously consumed pause.");
                 bool blocked=false;

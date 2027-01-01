@@ -86,19 +86,9 @@ internal sealed partial class Trial
               x.I("Round")==i && x.I("SubPhaseIndex")==1) ||
            orders.Any(x=>x.I("Turn")==t && x.I("EmpireIndex")==e && x.I("SubPhaseIndex")==1 && x.I("Round")==i) ||
            calls.Count(c=>c.I("Turn")==t && c.I("EmpireIndex")==e && c.I("CallIndexWithinTurn")==i)!=1)return;
-        void Record(string status,int n=0)=>relayInputs.Add(new(t,e,prior.I("CallSequence"),seq,failed.I("HttpStatusCode"),
-            failed.I("Attempts"),batch.Length,status,n,false,0));
-        var file=Child(FormattableString.Invariant($"turns/turn_{t:D4}/empire_{e}/call_{i:D2}_request.json"));
-        try{
-            if(!File.Exists(file)){Record("NotArchived");return;}
-            var bytes=ReadPublishedBytes(file);
-            if(!Digest(bytes).Same(failed.S("RequestSha256"))){Record("HashMismatch");return;}
-            var doc=Parse(bytes);
-            if(PackedRelayReads(doc,prior,batch,cfg.I("PlayerRoundsPerTurn")) &&
-                MeasuredAllowance(cfg,failed,doc))Record("BodiesInSavedInput",batch.Length);
-            else Record("UnverifiedBatch");
-        }catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException or InvalidDataException){
-            Record("Unreadable");
-        }
+        var reading=OptionalAttemptInput(failed,batch.Length,"BodiesInSavedInput",
+            doc=>PackedRelayReads(doc,prior,batch,cfg.I("PlayerRoundsPerTurn")) && MeasuredAllowance(cfg,failed,doc));
+        relayInputs.Add(new(t,e,prior.I("CallSequence"),seq,failed.I("HttpStatusCode"),
+            failed.I("Attempts"),batch.Length,reading.State,reading.Count,false,0));
     }
 }

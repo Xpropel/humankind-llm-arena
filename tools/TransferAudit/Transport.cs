@@ -4,13 +4,30 @@ using static Source;
 
 internal sealed partial class Trial
 {
+    // Remote success only. ParseNonStreamingResponse records request_id first,
+    // then id. These opaque strings are case-sensitive and are never reported.
+    // Older ledgers may predate the field. An empty current value means neither
+    // key supplied a nonempty string. CLI adapters retain their own proofs.
+    static bool RemoteReplyIdMatches(J c,J raw)
+    {
+        if(!c.B("Succeeded") || !c.B("ParseSucceeded") || c.I("HttpStatusCode")!=200 ||
+            c.P("StreamRequested").ValueKind!=JsonValueKind.False || c.I("SseChunkCount")!=0 ||
+            CodexExpected(c) || c.P("AgyWrite").Known())return true;
+        var saved=c.P("RequestId");
+        string id=raw.S("request_id");
+        if(id.Length==0)id=raw.S("id");
+        if(saved.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+            return !c.P("TransportTraceVersion").Known() || id.Length==0;
+        return saved.ValueKind==JsonValueKind.String && saved.GetString()==id;
+    }
+
     // Use the persisted HTTP envelope (the local CLI adapter's output for AGY).
     // Never print a reply, tool argument, message, provider ID or hidden reasoning.
     static bool RawReply(J c,J raw)
     {
         var choices=raw.List("choices").ToArray();
         if(UnclosedMarker(c) || choices.Length!=1 || !UniqueKeys(raw) || raw.S("model")!=c.S("ServedModel") ||
-            choices[0].S("finish_reason")!=c.S("FinishReason"))return false;
+            choices[0].S("finish_reason")!=c.S("FinishReason") || !RemoteReplyIdMatches(c,raw))return false;
         var reply=choices[0].P("message");
         if(reply.S("role")!="assistant" || reply.P("tool_calls").Known() &&
             reply.P("tool_calls").ValueKind!=JsonValueKind.Array)return false;
@@ -95,8 +112,7 @@ internal sealed partial class Trial
     {
         int e=c.I("EmpireIndex"),t=c.I("Turn"),r=c.I("Round"),providerStart=checks.Count;
         void Fact(string key,bool ok,string? status=null)=>CheckValue("ProviderProof",t,e,r,-1,key,"1",ok?"1":"0",status);
-        string prefix=$"turns/turn_{t:D4}/empire_{e}/call_{c.I("CallIndexWithinTurn"):D2}_";
-        J raw=Parse(ReadPublishedBytes(Child(prefix+"raw_response.json")));
+        J raw=FilesForCall(c).RawResponse(ReadCallFile);
         var cfg=m.P("RedactedConfig");J profile=cfg.P("EmpireModelOverrides").P(e.ToString());
         if(!profile.Known())profile=cfg.P("DefaultModelProfile");
         Fact("ModelAndLimits",profile.S("Model")==c.S("RequestedModel") && profile.S("ReasoningEffort")==c.S("ReasoningEffort") &&

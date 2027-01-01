@@ -10,6 +10,7 @@ internal sealed partial class Trial
     static void DeferredGroupControls(Action<bool,string> check,Func<J,Action<JsonNode>,J> edit,Trial seed,
         J parameters,J nextPage,SimulationWitness nextSample)
     {
+        OpeningRosterControls(check);
         void Case(bool value,string name)=>check(value,"transit.deferred-group."+name);
         J D(object x)=>JsonSerializer.SerializeToElement(x);
         J Group(object? armyIds,object? origins=null,string outcome="Applied",int seat=1,int turn=8)=>
@@ -146,5 +147,41 @@ internal sealed partial class Trial
                 mapped.S("NextOpening")=="" && !end.P("OperatorOnly").Known() &&
                 end.S("LaterObservation")=="NoNextOpening","summary-"+mode);
         }
+    }
+
+    static void OpeningRosterControls(Action<bool,string> check)
+    {
+        void Case(bool value,string name)=>check(value,"transit.opening-roster."+name);
+        var trial=new Trial(new TransitControl([],[]));
+        const string text="""
+            {"Meta":{"WorldWidth":7,"WorldHeight":4},"Map":{"ExploredHexTiles":[{"TileIndex":8}]},
+             "Military":{"OwnArmies":[
+                {"ArmyGuid":18446744073709551615,"OwnerEmpireIndex":1,"TileIndex":8,"Column":1,"Row":1,
+                 "GoToDestinationTileIndex":12,"OwnCondition":{"HasGoToAction":true},
+                 "Units":[{"UnitGuid":"82","Name":"Probe\u0031","MovementRatioExact":0.5000,"Value":2e-5}]},
+                {"ArmyGuid":"18","OwnCondition":{"HasGoToAction":false},"GoToDestinationTileIndex":null},
+                {"ArmyGuid":"18","OwnCondition":{"HasGoToAction":null}}]}}
+            """;
+        // Parse returns a cloned root, as in the verified opening reader.
+        var view=Parse(text);
+        var original=view.P("Military").List("OwnArmies").ToArray();
+        string hash=Digest(text).ToLowerInvariant();
+        trial.NoteArmyOpening(view,3,1,11,hash);
+        var opening=trial.armyOpenings[(3,1)];
+        var rows=opening.Published;
+        // JsonElement equality checks backing document and index, not JSON contents.
+        Case(rows.Length==3 && rows.Zip(original).All(p=>!p.First.Equals(p.Second)),"detached");
+        Case(rows.Select(x=>x.GetRawText()).SequenceEqual(original.Select(x=>x.GetRawText())),"exact-row-text");
+        Case(opening.Frame==11 && opening.Width==7 && opening.Height==4 && opening.ViewHash==hash,"source-identity");
+        Case(opening.Rows.SequenceEqual(original.Select(ArmyMark)) &&
+            opening.Rows[0]==new ArmyEnd("18446744073709551615",1,8,1,1,12,true),"exact-marks");
+        Case(opening.Rows.Count(x=>x.Id=="18")==2 && opening.Rows[1].Moving==false &&
+            opening.Rows[2].Moving==null,"duplicates-and-unknown");
+        foreach(string page in new[]{"{}", """{"Military":{"OwnArmies":null}}""", """{"Military":{"OwnArmies":{}}}"""})
+            trial.NoteArmyOpening(Parse(page),4,1,15,hash);
+        Case(!trial.armyOpenings.ContainsKey((4,1)),"absent-or-invalid");
+        trial.NoteArmyOpening(Parse("""{"Military":{"OwnArmies":[]}}"""),4,1,15,hash);
+        var empty=trial.armyOpenings[(4,1)];
+        Case(empty.Published.Length==0 && empty.Rows.Length==0 && trial.armyOpenings.Count==2,"empty");
     }
 }

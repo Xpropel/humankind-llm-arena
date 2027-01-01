@@ -21,13 +21,13 @@ internal sealed partial class Trial
     // compared the two successful calls and verified their request bytes.
     void NoteResumedReads(J prior,J current,J prev,J doc,J[] session)
     {
-        int r=prior.I("Round"),t=prior.I("Turn"),e=prior.I("EmpireIndex");
+        int r=prior.I("Round");
         if(current.I("Round")!=r+2 || !SignPassage(prior) || !SignPassage(current) ||
            session.Where(x=>x.I("CallSequence")>prior.I("CallSequence") &&
                x.I("CallSequence")<current.I("CallSequence")).Take(2).ToArray() is not [var failed] ||
            failed.I("HttpStatusCode")!=502 || !EmptyRelayReply(prior,failed))return;
         try{
-            var file=Child(FormattableString.Invariant($"turns/turn_{t:D4}/empire_{e}/call_{r+1:D2}_request.json"));
+            var file=Child(FilesForCall(failed).RequestPath);
             if(!File.Exists(file))return;
             var bytes=ReadPublishedBytes(file);
             if(Digest(bytes)!=failed.S("RequestSha256"))return;

@@ -65,6 +65,16 @@ The viewer supports up to 64 segments, maps up to 512 cells per axis with at mos
 - The battle strip can center the map on a confirmed battlefield. If the field is unknown, a separately labeled button can locate a main army using its matching roster. This does not place a battlefield marker at that army's location. Conflicting battle flags from a newer overview hide stale battle controls.
 - Manifest counters are recorded totals. An absent counter in any segment makes that total unavailable. Cache and reasoning counts are shown separately and never added to input plus output. This viewer does not authenticate the model, verify billing or independently audit outcomes.
 
+## Recording space and prepared matches
+
+The viewer samples the volume containing the last bound recording directory. It displays available capacity in GiB, rounded down to one decimal place. All open tabs share the same sample. A sample more than 60 seconds old is treated as unavailable. The viewer warns below 25 GiB and discloses no directory names. A warning alone does not indicate a pause.
+
+During prepared play, the host checks available bytes before consuming a handoff or resuming a session. It reserves the smaller of 25 GiB and ten percent of the volume. On Windows it queries the recording path to account for mount points and user quotas. If the reading is unavailable, the host logs a warning and preserves the normal launch and turn rules.
+
+The host checks again after a complete turn, once the next game state and turn metrics have been recorded. A confirmed game ending takes priority. At low space, the host can write the existing boundary checkpoint and set the status to `Paused` with `CompletionReason` equal to `RecordingSpaceLow`. A manual pause retains its own reason. The last turn of a prepared trial keeps its normal completion rules.
+
+The viewer shows the storage pause reason only when the last segment, boundary digest format and current overview agree on the transition. It does not validate the checkpoint file or control the game. A boundary checkpoint records operator state and creates no game save. Recovery requires the original load, intact history, a compatible controller policy and an unused checkpoint. Freeing space alone never restarts the session.
+
 ## Local data boundary
 
 Startup writes only `atlas-map.json`, `relief.png` and `preview.png` to the new cache. These files reveal the recorded map. Keep them private and outside source control. A failed startup may leave a partial cache. The viewer never overwrites or deletes one.

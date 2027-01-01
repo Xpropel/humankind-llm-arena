@@ -13,7 +13,7 @@ public static partial class ArchitectureUnitTests
         Func<GameActionResultDto> ticket)
     {
         const string prefix="WARNING [PendingOrUnverified] ";
-        const string expected=prefix+"OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit. Pre-order alert.";
+        const string expected=prefix+"OrderGoTo result Valid/Valid. Effect unconfirmed. Do not resubmit yet. Pre-order alert.";
         const string tail="- **Updated this turn** Money=400";
         static ToolSessionContext Context()=>new(7,1,null!,null!,null!,null!);
         (LlmToolCall Call,EmpireCompleteHumanView Input,ToolProcessOutcome Result) Sample(string mode)
@@ -68,7 +68,7 @@ public static partial class ArchitectureUnitTests
                 void Save(string text)=>ctx.RecordToolOutcomeForRejectionFeedback(call.Name,outcome.TargetKey,false,OrderAudit.Pending,text);
                 Save(full);
                 var old=ctx.CollectTopUnrecoverableRejections().Single();
-                Assert(old.Contains("WAR ALERT") && !old.Contains("Do not resubmit."),"Leading notice did not hide the warning.");
+                Assert(old.Contains("WAR ALERT") && !old.Contains("Do not resubmit yet."),"Leading notice did not hide the warning.");
                 var brief=Sim.PendingMoveBrief(call,first,outcome,1,7);
                 Save(brief);Save(brief);
                 var visible=ctx.CollectTopUnrecoverableRejections().Single();

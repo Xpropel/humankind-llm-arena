@@ -190,10 +190,15 @@ public sealed partial class SimulationOrderToolHandler
                             string nextHint = live && (offer.PurchasedCount==int.MaxValue ||
                                 !TradeSelection.CanAdjust(offer,offer.PurchasedCount+1))
                                 ? "review additional supply, affordability and the current buy flag first"
+                                : live && partnerTrade is {RoadStatus:"Destroyed" or "Suspended"}
+                                ? $"check delivery and costs first (Road={partnerTrade.RoadStatus}, delivery may be zero)"
                                 : offer.AvailableCount > offer.PurchasedCount
                                 ? $"pass `count={offer.PurchasedCount + 1}` with `op=\"buy\"` to buy 1 additional license"
                                 : "all available copies from this partner are already purchased";
-                            return $"ERROR [TradeCountEqualsCurrent] You already hold `PurchasedCount={offer.PurchasedCount}` of {rLabel} from Empire #{otherIdx} (`AvailableCount={offer.AvailableCount}`). Use the new **TOTAL**. For an increase {nextHint}. For zero choose `op=\"reduce\"` and `count=0` — 0% refund (B12).";
+                            string cancellation=live && !TradeSelection.CanAdjust(offer,0)
+                                ? "Check the current Cancel flag. Reductions, when allowed, give 0% refund (B12)."
+                                : "For zero choose `op=\"reduce\"` and `count=0` — 0% refund (B12).";
+                            return $"ERROR [TradeCountEqualsCurrent] You already hold `PurchasedCount={offer.PurchasedCount}` of {rLabel} from Empire #{otherIdx} (`AvailableCount={offer.AvailableCount}`). Use the new **TOTAL**. For an increase {nextHint}. {cancellation}";
                         }
                         if (targetCount > offer.PurchasedCount && targetCount > offer.AvailableCount)
                         {

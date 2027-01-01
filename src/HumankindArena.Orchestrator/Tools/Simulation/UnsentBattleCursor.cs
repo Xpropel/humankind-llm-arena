@@ -11,7 +11,6 @@ public sealed partial class SimulationOrderToolHandler
     internal static string UnsentBattleCursor(GameActionCommandDto cmd,GameActionResultDto ticket,
         EmpireCompleteHumanView view,int seat,int turn)
     {
-        const string reason="OutOfRoundMovement";
         if(cmd?.ActionType!="battle_tactical" || string.IsNullOrWhiteSpace(cmd.ActionId) ||
            ticket?.ActionId!=cmd.ActionId || ticket.ActionType!=cmd.ActionType || ticket.OutcomeKind!=OrderOutcomeKind.Failed ||
            ticket.Succeeded || ticket.IsTimeout || ticket.OrderType!="" || ticket.OrderResponse!="BattleCursorUnavailable" ||
@@ -22,11 +21,19 @@ public sealed partial class SimulationOrderToolHandler
            ticket.EngagementReceipt!=null || ticket.SubmittedTargetKind!=null || ticket.SubmittedTargetTile!=null ||
            ticket.SubmittedVisibleSettlement!=null || ticket.ObservedAirReport!=null || ticket.ObservedBuyout!=null ||
            ticket.ObservedDisband!=null || ticket.ObservedLicenseChange!=null || ticket.ObservedPingAcknowledgement!=null ||
-           ticket.Message!=reason || ticket.EngineFailureFlags is not [reason] ||
+           ticket.EngineFailureFlags is not [var reason] || ticket.Message!=reason ||
            ticket.ValidationReadings is not [{Source:"RequestBattleUnitActionAt.ActionFailureFlags",
                Accepted:null,OwnUnitId:null,ProviderEmpireIndex:null,Conditions:null,CampPrice:null,
-               Masks:[{EnumType:"BattleAttackFailureFlags",MaskHex:"0x100000",Names:[reason]} mask]}] ||
-           !BattleRestrictionFlags.Match(mask))return "";
+               Masks:[{EnumType:"BattleAttackFailureFlags",Names:[var flag]} mask]}] ||
+           flag!=reason || !BattleRestrictionFlags.Match(mask))return "";
+
+        string? operation=(reason,mask.MaskHex) switch
+        {
+            ("OutOfRoundMovement","0x100000") or ("NeedToMoveFirst","0x20000") => TacticalRules.MoveAttack,
+            ("OutOfSight","0x4") => TacticalRules.Attack,
+            _ => null
+        };
+        if(operation==null)return "";
 
         // All labels below describe the submitted view. Never use a later
         // unit, another participant or a nearby cell to fill a missing fact.
@@ -37,7 +44,7 @@ public sealed partial class SimulationOrderToolHandler
            view.UnavailableSections is not {Count:0} || view.Map?.HexTilesIncluded!=true ||
            view.Map.ExploredHexTiles==null || view.Map.ExploredHexTiles.Any(x=>x==null) ||
            (long)m.WorldHeight*m.WorldWidth>int.MaxValue || cmd.Parameters is not {Count:9} args ||
-           args.GetValueOrDefault("operation")!=TacticalRules.MoveAttack ||
+           args.GetValueOrDefault("operation")!=operation ||
            !ulong.TryParse(args.GetValueOrDefault("battleGuid"),out var id) || id==0 ||
            TacticalRules.Find(view,id) is not {BattleState:"ContenderRound",IsFinished:false} b ||
            !BattleCellVisibility.Current(b,seat) || !TacticalRules.IsOurPhase(b,seat) ||
@@ -49,13 +56,33 @@ public sealed partial class SimulationOrderToolHandler
            !TacticalRules.VisibleAttackTarget(view,q) || TacticalRules.UnitAt(b,q.From) is not {} own ||
            own.BattleUnitGuid!=q.Unit || own.UnitGuid==0 || own.ArmyGuid==0 || own.BattleUnitState!="Deployed" ||
            own.Column!=q.From%m.WorldWidth || own.Row!=q.From/m.WorldWidth ||
-           !TacticalRules.CanSelect(b,own,seat,TacticalRules.MoveAttack) ||
+           !TacticalRules.CanSelect(b,own,seat,operation) ||
            !Single(q.To) || !Single(q.From) ||
            b.BattleUnits.Count(x=>x.IsVisibleToViewer && !x.IsDead && x.TileIndex==q.To)!=1)return "";
         bool Single(int tile)=>
             b.ViewerTurn.VisibleArenaTiles.Count(k=>k==tile)==1 && !b.ViewerTurn.BattleSightOnly.Contains(tile) &&
             view.Map.ExploredHexTiles.Where(x=>x.TileIndex==tile).Take(2).ToArray() is [{ VisibilityState:"LiveVisible" } h] &&
             h.Column==tile%m.WorldWidth && h.Row==tile/m.WorldWidth;
-        return FormattableString.Invariant($" No order sent. The F{m.SandboxFrame} cursor check stopped before order creation. Battle {id} round {q.Round}, unit {q.Unit} lacked movement for this attack to ({q.To%m.WorldWidth},{q.To/m.WorldWidth}). Check battle:{id}:roster for current options.");
+        if(reason=="OutOfRoundMovement")
+            return FormattableString.Invariant($" No order sent. The F{m.SandboxFrame} cursor check stopped before order creation. Battle {id} round {q.Round}, unit {q.Unit} lacked movement for this attack to ({q.To%m.WorldWidth},{q.To/m.WorldWidth}). Check battle:{id}:roster for current options.");
+
+        // These reads refer only to the selected actor at the cursor frame. The
+        // refresh after the refusal can already show another round or position.
+        if(m.EmpireGuid==0 || m.NumberOfMajorEmpires<=seat ||
+           b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)!=1 || b.BattleUnits.Count(u=>u.OwnBattleUnitGuid==q.Unit)!=1 ||
+           TacticalRules.UnitAt(b,q.To) is not {BattleUnitGuid:0,UnitGuid:0,ArmyGuid:0,ViewerTurn:null} contact ||
+           string.IsNullOrWhiteSpace(contact.DefinitionName) ||
+           !SameCell(own,q.Unit) || !SameCell(contact,null))return "";
+        bool priorMove=operation==TacticalRules.MoveAttack;
+        if(priorMove && !LiveBattleMoves.Actor(view,seat,turn,id,q.Unit))return "";
+        string why=priorMove ? "requires movement first" : "failed the line of sight check";
+        string page=priorMove ? "moves" : "targets";
+        return FormattableString.Invariant($" No order sent. F{m.SandboxFrame} {operation} at ({q.To%m.WorldWidth},{q.To/m.WorldWidth}) {why}. If still acting, check battle:{id}:unit:{q.Unit}:{page}.");
+
+        bool SameCell(BattleReportUnitDto row,ulong? actor) =>
+            b.BattleUnits.Where(u=>u.TileIndex==row.TileIndex && !u.IsDead).Take(2).ToArray() is
+                [{ IsVisibleToViewer:true, BattleSightOnly:false, State:"Deployed" } seen] &&
+            seen.OwnBattleUnitGuid==actor && seen.EmpireIndex==row.EmpireIndex &&
+            seen.Column==row.Column && seen.Row==row.Row && seen.DefinitionName==row.DefinitionName;
     }
 }

@@ -91,6 +91,7 @@ internal static class ScenarioRunner
             cfg.EnableTacticalBattles=true;
             cfg.AutoSaveEveryNTurns=0; // preserve the human's quick save in experiment mode
             if (plan.NewGame!=null) cfg.NewGameOptions = plan.NewGame;
+            RecordingSpace.Require(resume ?? cfg.RunsOutputDirectory);
         }
         using var bridge = new BridgeApiClient(Local);
         var health=await bridge.TryGetHealthAsync(ct);
@@ -340,6 +341,8 @@ internal static class ScenarioRunner
         var living = cfg.SelectPlayerSeats(current);
         if (living.Count==0 || cfg.PlayerSeats!=null && living.Count!=cfg.PlayerSeats.Length)
             throw new InvalidDataException("A requested player seat is no longer alive.");
+        // Scenario preparation can take time. Protect the one-use handoff.
+        RecordingSpace.Require(cfg.RunsOutputDirectory);
         PreparedBranch.Claim(id,current,cfg.MaxTurns);
         using var llm = new OpenAiStreamingClient();
         var runner=new ArenaMatchRunner(cfg,bridge,llm,new ManualRepository())

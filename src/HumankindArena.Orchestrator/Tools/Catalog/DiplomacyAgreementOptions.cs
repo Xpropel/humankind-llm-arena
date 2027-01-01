@@ -239,7 +239,8 @@ internal static class DiplomacyAgreementOptions
     }
 
     // A menu describes the request snapshot. A read in the same batch may refresh it.
-    internal static string TermsSnapshot(EmpireCompleteHumanView v,string pairs,bool replies,bool editor)
+    internal static string TermsSnapshot(EmpireCompleteHumanView v,string pairs,bool replies,bool editor,
+        IReadOnlyDictionary<int,List<string>>? options=null)
     {
         if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20)) return pairs;
         var m=v.Meta;
@@ -250,7 +251,57 @@ internal static class DiplomacyAgreementOptions
         string stamp=timed?$"T{m.Turn} E{m.EmpireIndex} F{m.SandboxFrame} ":"";
         string note=replies ? " Required replies only." : editor ?
             " A new draft requires submit=false and no edits. Read it before submitting." : "";
-        return stamp+pairs+". Only these pairs apply. Availability can change during the batch."+note;
+        string text=stamp+pairs+". Only these pairs apply. Availability can change during the batch."+note;
+        if (!timed || !editor || options==null || m.BridgeVersion!="0.6.20") return text;
+        // Use only pairs already admitted by the current palette, including on a wake.
+        string limits="";
+        foreach (var (peer,choices) in options.OrderBy(x=>x.Key))
+        {
+            if (choices.Where(x=>x is "force" or "propose").Take(2).ToArray() is not [var op] ||
+                BlockedSubmission(v,peer,op)==null) continue;
+            limits+=$" E{peer} {op}: draft only (submit=true blocked).";
+            if (limits.Length>160) return text;
+        }
+        return text+limits;
+    }
+
+    private static MajorDiplomaticRelationDto? SurrenderWar(EmpireCompleteHumanView v,int peer)
+    {
+        var m=v.Meta;
+        if (m.BridgeVersion!="0.6.20" || m.EmpireGuid==0 || m.WorldWidth<=0 || m.WorldHeight<=0 ||
+            m.CapturedAtUtc.Offset!=TimeSpan.Zero || m.ObservationSequence is <=0 ||
+            v.Diplomacy is not {MajorRelations:{} relations,SurrenderPropositions:{} offers} ||
+            relations.Any(x=>x==null) || offers.Any(x=>x==null) ||
+            relations.Where(x=>x.OtherEmpireIndex==peer).Take(2).ToArray() is not
+                [{IsAtWar:true,DiplomaticState:"War",WarScoreStatus:"Direct",AvailableActions:{} actions,
+                  Conflict:{RelationState:"War",EffectiveState:"War",SurrenderSlotsRead:true}} r] ||
+            actions.Any(a=>a==null) || !Scoped(v,r) ||
+            m.KnownFameStandings.Count(x=>x.IsSelf && x.IsAlive)!=1 ||
+            r.WarStartingTurn<0 || r.WarStartingTurn>m.Turn ||
+            r.WarInitiatorEmpireIndex!=peer && r.WarInitiatorEmpireIndex!=m.EmpireIndex) return null;
+        return r;
+    }
+
+    // Opening or editing a draft and submitting it use different native buttons.
+    // Missing controls, partial terms and simultaneous slots are inconclusive.
+    private static DiplomaticActionOptionDto? BlockedSubmission(EmpireCompleteHumanView v,int peer,string op)
+    {
+        if (op is not ("propose" or "force") || SurrenderWar(v,peer) is not {} r) return null;
+        var q=new SurrenderSelection{Other=peer,Op=op};
+        var offers=v.Diplomacy.SurrenderPropositions;
+        if (offers.Count(x=>x.WinnerEmpireIndex==peer || x.LoserEmpireIndex==peer)!=1 ||
+            q.Current(v) is not {Status:"None",ReceivesEdits:true,IncludedTermsComplete:true,
+                IsForced:null,ProposedAtTurn:null} draft ||
+            !q.OwnDraft(v.Meta.EmpireIndex,draft) || !SurrenderBinding.IsPrivateOffer(draft) ||
+            offers.Count(x=>x.OfferReference==draft.OfferReference)!=1 ||
+            !SurrenderDecision.HasUnambiguousTerms(draft) || !SurrenderSelection.Confirmed(v,draft) ||
+            q.Check(v)!=null) return null;
+        string button=q.Force?"DeclareSurrender":"ProposeToSurrender";
+        if (r.AvailableActions.Where(x=>string.Equals(x.Action?.Trim(),button,StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray() is not [var a] || a.Action!=button || string.IsNullOrWhiteSpace(a.FailureFlags) ||
+            a.IsAvailable!=(a.FailureFlags=="None") || a.IsAvailable && a.CanAfford) return null;
+        q.Submit=true;
+        return q.Check(v)!=null ? a : null;
     }
 
     // Called solely on the handler's rejection path before the bridge dispatch.
@@ -258,6 +309,28 @@ internal static class DiplomacyAgreementOptions
         string code, string error)
     {
         if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(v,0,6,20)) return error;
+        const string prefix="ERROR [InvalidTerms]: ";
+        if (code=="InvalidTerms" && cmd.ActionType=="configure_surrender_terms" &&
+            ctx.EmpireIndex==v.Meta.EmpireIndex && ctx.Turn==v.Meta.Turn && !ctx.InputClosed && !ctx.LastRefreshFailed &&
+            error.StartsWith(prefix,StringComparison.Ordinal) && !error.Contains("No order sent.",StringComparison.Ordinal) &&
+            SurrenderBinding.ParsePlayerInput<SurrenderSelection>(cmd.Parameters) is {Configuring:true,Edits:false} q)
+        {
+            string detail=error[prefix.Length..];
+            if (!q.Submit && cmd.Parameters.Count==3 && SurrenderWar(v,q.Other)!=null &&
+                q.Current(v)==null && detail.StartsWith($"No current surrender control for E{q.Other} on your side.",StringComparison.Ordinal))
+                return prefix+"No order sent. "+detail;
+            if (q.Submit && BlockedSubmission(v,q.Other,q.Op) is {} button &&
+                cmd.Parameters.GetValueOrDefault("review")==SurrenderBinding.Review(q.Current(v)))
+            {
+                if (button is {FailureFlags:"NotEnoughInfluence",CanAfford:false} &&
+                    detail=="Check the current diplomacy panel and choose the correct side and operation.")
+                    detail=$"E{q.Other} {q.Op}: submit=true blocked (NotEnoughInfluence). Check view_panel(tab=\"diplomacy\",targetId=\"{q.Other}\").";
+                if (button.FailureFlags=="BetterPropositionPossible")
+                    detail=detail.Replace("Add demands, eligible territories, or vassalize=true (submit=false) and recheck native availability before submitting.",
+                        "Review eligible additions. Use submit=false for one eligible edit.",StringComparison.Ordinal);
+                return prefix+"No order sent. "+detail;
+            }
+        }
         bool opening=code=="InvalidTerms" && cmd.ActionType=="configure_surrender_terms" &&
             SurrenderSelection.Parse(cmd.Parameters) is { Op:"propose", Submit:false, Edits:false };
         bool truce=code=="DiplomacyUnavailable" && cmd.ActionType=="diplomatic_action" &&

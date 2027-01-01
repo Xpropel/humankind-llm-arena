@@ -111,7 +111,7 @@ public sealed partial class SimulationOrderToolHandler
         bool comparable=SameMovementRoster(first,last) && Unique(before,first) && Unique(after,last);
         if(!previous && comparable)return null;
 
-        const string status="OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit.";
+        const string status=PendingMoveVerdict;
         const string inspect=" Recheck view_panel(tab=\"military\").";
         var a=before.Meta;var b=after.Meta;
         if(a.SeatObservationSequence is long old && b.SeatObservationSequence is long now && now<=old ||

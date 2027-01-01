@@ -26,7 +26,14 @@ function battleLabel(b){
  return state+(Number.isSafeInteger(b.round)&&b.round>=0?' · 轮次 '+b.round:
   b.state==='ContenderRound'||b.state==='ContenderRoundAcknowledge'?' · 轮次待核':'');
 }
-function overviewLabels(b,source,summary){
+function recordingLabel(sample,now){
+ const {at,tenths}=sample??{};
+ if(!Number.isSafeInteger(at)||at<0||!Number.isSafeInteger(now)||now<at||now-at>=60000||
+    !Number.isSafeInteger(tenths)||tenths<0)return null;
+ const line='记录盘可用'+(tenths===0?'不足 0.1':' '+(tenths/10).toFixed(1))+' GiB';
+ return {line,warning:tenths<250?line+'，低于 25 GiB，请及时腾出空间。':''};
+}
+function overviewLabels(b,source,summary,space=null){
  const live=source==='live',historical=!live&&source!=='last';
  const known=b.roster.every(e=>typeof e.alive==='boolean'),alive=b.roster.filter(e=>e.alive===true);
  const sources={archive:'录制快照',waiting:'正在连接',offline:'录制快照',last:'上次观测',live:'实况'};
@@ -40,7 +47,10 @@ function overviewLabels(b,source,summary){
  else if(live&&known&&alive.length===1)alerts.push('仅剩一个帝国，等待引擎确认结算。');
  const halted=summary&&!b.end&&!summary.ended&&['Paused','PausedForPlayerInput','PausedProviderOutage',
   'Stopped','Interrupted','Failed'].includes(summary.runState);
- if(halted)alerts.push('末段记录状态为“'+runLabel(summary.runState)+'”。');
+ if(halted)alerts.push(live&&b.end===false&&summary.ended===false&&summary.runState==='Paused'&&
+  Number.isSafeInteger(summary.spacePauseAfter)&&summary.spacePauseAfter===summary.last&&b.turn===summary.last+1?
+  '第 '+summary.last+' 回合已完成，因记录盘空间不足已暂停后续回合。':'末段记录状态为“'+runLabel(summary.runState)+'”。');
+ if(space?.warning)alerts.push(space.warning);
  return {
   notice:alerts.join(' '),connection:b.end&&live?'对局结束':label(sources,source,'观测待核'),
   phase:b.end?'已结束':historical?'录制画面':summary?.ended?'结算待核':live?'观测中':'待更新',
@@ -154,7 +164,7 @@ function paintBadges(ctx,badges,col,selected){
  ctx.restore();
 }
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime};
+ if(typeof module!=='undefined')module.exports={tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
 }else startAtlas();
 
 function startAtlas(){
@@ -564,7 +574,7 @@ function observations(){
  $('events').replaceChildren(...lines);
  txt('stamp',d?'地图帧 '+d.frame:'等待地图');
 }
-function accounting(summary){
+function accounting(summary,space){
  const a=summary?.totals;
  txt('calls',fmt(a?.TotalLlmCalls));
  const total=a?.TotalPromptTokens!=null&&a.TotalCompletionTokens!=null?a.TotalPromptTokens+a.TotalCompletionTokens:null;
@@ -582,12 +592,13 @@ function accounting(summary){
   amount.title=fmt(value);
   box.append(node('small','',name),amount);return box;
  }));
- txt('healthline','工具调用 '+fmt(a?.TotalToolCalls)+' 次 · 缓存和推理词元不重复累加');
+ txt('healthline','工具调用 '+fmt(a?.TotalToolCalls)+' 次 · 缓存和推理词元不重复累加 · '+(space?.line??'记录盘可用空间待核'));
 }
 function render(){
  if(!data||!world)return;
  const {board:b,details:d,source,summary}=data;
- const display=overviewLabels(b,source,summary);
+ const space=recordingLabel(data.space,Date.now());
+ const display=overviewLabels(b,source,summary,space);
  $('notice').hidden=!display.notice;txt('notice',display.notice);
  txt('live',display.connection);
  $('live').className=source==='last'||source==='offline'?'bad':'';
@@ -618,7 +629,7 @@ function render(){
  txt('focus',e?hint+id(selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
   ' · 科研 '+fmt(e.science)+' · 战争 '+fmt(v?.wars)+' · 同盟 '+fmt(v?.allies):
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
- observations();accounting(summary);
+ observations();accounting(summary,space);
 }
 let receivedAt=0,reloading=false;
 const checkOpening=firstMapPeek(()=>data,()=>document.visibilityState==='visible'&&!document.prerendering,()=>poll(true));
@@ -645,7 +656,7 @@ async function poll(peek=false){
   render();draw();checkOpening();
  }catch{
   if(data&&world){
-   data.summary=null;
+   data.summary=null;data.space=null;
    if(data.source==='live'&&!data.board.end){data.source='last';data.details=null}
    txt('legendNote','');render();draw();
   }else{
@@ -656,6 +667,7 @@ async function poll(peek=false){
  }finally{pending=false}
 }
 function expire(){
+ if(data?.space&&!recordingLabel(data.space,Date.now())){data.space=null;render()}
  if(data?.source!=='live'||data.board.end)return;
  const now=data.now+Date.now()-receivedAt;
  if(now-data.beat>25000){data.source='last';data.details=null}

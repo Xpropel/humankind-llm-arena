@@ -114,15 +114,10 @@ internal sealed partial class Trial
     // discrepancies to the earlier order. The sibling keeps its own audit.
     J DecodeVerifiedView(string rel,int t,int e,int frame,string hash,bool gz){
         var file=Child(rel);
-        using Stream fs=live?new MemoryStream(ReadPublishedBytes(file),false):File.OpenRead(file);
-        using var ms=new MemoryStream();
-        if(gz){using var zip=new GZipStream(fs,CompressionMode.Decompress,true);zip.CopyTo(ms);}else fs.CopyTo(ms);
-        var data=ms.ToArray();
-        Require(hash.Same(Digest(data)),"View digest mismatch");
-        var v=Parse(data);
+        var v=VerifiedViewBody(ViewBytes(file,live,gz),hash);
         var meta=v.P("Meta");
         Require(meta.I("Turn")==t && meta.I("EmpireIndex")==e && meta.S("GameId")==game && meta.S("LoadId")==load &&
-            meta.I("SandboxFrame")==frame && UniqueKeys(v),"View identity or structure mismatch");
+            meta.I("SandboxFrame")==frame && UniqueViewKeys(v),"View identity or structure mismatch");
         return v;
     }
     J ReadView(string rel,int t,int e,int frame,string hash,bool gz){

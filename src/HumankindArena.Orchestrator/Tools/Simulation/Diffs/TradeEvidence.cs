@@ -98,6 +98,23 @@ public sealed partial class SimulationOrderToolHandler
         // supply. One unconfirmed line makes the whole receipt uncertain.
         var rows=new List<string>();
         bool anyReduction=false;
+        bool observedBrokenRoad=false;
+        // A basket also contains unchanged licenses. Only a verified increase on
+        // this specific row can carry a delivery or cancellation observation.
+        string RoadReading(TradedResourceOfferDto prior,TradedResourceOfferDto purchased)
+        {
+            if (purchased.PurchasedCount<=prior.PurchasedCount ||
+                fresh.RoadStatus is not ("Suspended" or "Destroyed") || !ConsistentNativeResult(ticket))return "";
+            observedBrokenRoad=true;
+            bool frozen=fresh.RoadStatus=="Suspended" && fresh.HasSharedResourcesDescriptor!=true &&
+                purchased is {IsSharedExchange:false,SharedCount:0,ExchangeRoadStatus:"Suspended",
+                    NativeDeliveredAccessCount:0m,ValidAccesses.Count:0,FrozenAccesses:[{Value:>0}]} &&
+                purchased.Received()==0;
+            var flags=purchased.DecreaseTradeFailures?.Split(',',StringSplitOptions.TrimEntries);
+            bool blocked=flags!=null && flags.Contains("TradeLinkSuspended") && !flags.Contains("None");
+            return (frozen?" | frozen at 0 delivered access":"")+
+                (blocked?" | Cancel blocked (TradeLinkSuspended)":"");
+        }
         if (basket)
         {
             var latestByType=latest.ToDictionary(x=>x.ResourceType,StringComparer.Ordinal);
@@ -111,7 +128,7 @@ public sealed partial class SimulationOrderToolHandler
                         a.PurchasedCount<0 || b.PurchasedCount<0 || b.PurchasedCount!=a.AvailableCount ||
                         SelectedResource(before,a)==null || SelectedResource(after,b)==null)return null;
                     if (b.PurchasedCount<a.PurchasedCount)anyReduction=true;
-                    if (a.PurchasedCount!=b.PurchasedCount)rows.Add(TradeDelta(before,after,a,b));
+                    if (a.PurchasedCount!=b.PurchasedCount)rows.Add(TradeDelta(before,after,a,b)+RoadReading(a,b));
                 }
                 else
                 {
@@ -143,7 +160,7 @@ public sealed partial class SimulationOrderToolHandler
                     AdditionalTradeQuote(before,after,seller,a,b,batch):"";
                 bool cleared=count==0 && ticket.ObservedLicenseChange!=null && ConsistentNativeResult(ticket) &&
                     ExplicitDeliveryZero(before,after,seller,a,b);
-                rows.Add(TradeDelta(before,after,a,b,quote,batch && extra.Length!=0,cleared)+extra);
+                rows.Add(TradeDelta(before,after,a,b,quote,batch && extra.Length!=0,cleared)+extra+RoadReading(a,b));
             }
         }
         if (rows.Count==0)return null;
@@ -153,12 +170,8 @@ public sealed partial class SimulationOrderToolHandler
         string upkeep=DiplomacyNumbers.UpkeepChange(EnginePanelInspector.ExactTotalTradeUpkeep(before),
             EnginePanelInspector.ExactTotalTradeUpkeep(after));
         string refundNote=anyReduction ? " License reduction yields 0% refund (B12)." : "";
-        bool frozenRoad=!anyReduction &&
-            (old.RoadStatus is "Destroyed" or "Suspended" || fresh.RoadStatus is "Destroyed" or "Suspended") &&
-            latest.Any(x=>x.Received()==0m && (x.FrozenAccesses is {Count:>0} ||
-                x.DecreaseTradeFailures?.Contains("TradeLinkSuspended",StringComparison.Ordinal)==true));
-        string frozenRoadNote=frozenRoad
-            ? $" Note: Partner road is {fresh.RoadStatus} ({fresh.TradeFailureFlags}) — newly purchased licenses are frozen at 0 delivered access while incurring setup + recurring link upkeep, and cannot be reduced/cancelled while TradeLinkSuspended."
+        string frozenRoadNote=observedBrokenRoad
+            ? $" Note: Partner road is {fresh.RoadStatus} ({fresh.TradeFailureFlags})."
             : string.Empty;
         string b1Warn=basket ? (FormatB1BuyAllWarning(before,old,group,seller) ?? string.Empty) : string.Empty;
         string b1Note=b1Warn.Length>0 ? " "+b1Warn : string.Empty;

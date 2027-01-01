@@ -33,6 +33,11 @@ public sealed partial class ArenaMatchRunner
         _manuals = manuals;
     }
 
+    // A cancellation during synchronous boundary serialization must not invalidate
+    // the pause after its checkpoint has been flushed and the digest recorded.
+    internal static bool InterruptedAtExit(bool cancelled, bool prepared, string status)
+        => cancelled && !(prepared && status == "Paused");
+
     public async Task<string> RunMatchAsync(
         int waitForGameSeconds,
         bool attachExisting,
@@ -40,11 +45,19 @@ public sealed partial class ArenaMatchRunner
         string? resumeRunDirectory = null,
         bool startFresh = false)
     {
+        if (Prepared != null && !string.IsNullOrWhiteSpace(resumeRunDirectory))
+            RecordingSpace.Require(resumeRunDirectory);
         var overview=await ConnectMatchAsync(waitForGameSeconds,attachExisting,ct,resumeRunDirectory,startFresh);
         if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
             MatchTelemetryRecorder.ValidateResume(resumeRunDirectory, overview, _config);
         await PrepareRunAsync(overview,resumeRunDirectory,ct);
-        var recorder = new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
+        var recorder = Replies is { Boundary: {} pauseReceipt } continuation
+            ? await MatchTelemetryRecorder.ContinueBoundaryAsync(_config, resumeRunDirectory!, pauseReceipt,
+                async token =>
+                {
+                    overview = await VerifyBoundaryAsync(continuation,overview,resumeRunDirectory!,token);
+                },ct)
+            : new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
         recorder.UpdateGameMetadata(overview);
         Console.WriteLine($"[Arena] Telemetry Archive Directory: {recorder.RunDirectory}{(!string.IsNullOrWhiteSpace(resumeRunDirectory) ? " (RESUMED IN-PLACE)" : "")}");
 
@@ -403,22 +416,29 @@ public sealed partial class ArenaMatchRunner
                 }
 
                 string pauseFlagPath = Path.Combine(recorder.RunDirectory, "pause_after_turn.flag");
-                if (File.Exists(pauseFlagPath) && (Prepared==null || currentTurn<_config.MaxTurns))
+                var pause = RecordingSpace.AtBoundary(Prepared != null, currentTurn < _config.MaxTurns,
+                    File.Exists(pauseFlagPath), recorder.RunDirectory);
+                if (pause != RecordingSpace.Pause.None)
                 {
                     if (Prepared!=null)recorder.PauseAtBoundary(Prepared,nextOverview!,currentTurn,_previousTurnRejections,_proposalHistory);
-                    try { File.Delete(pauseFlagPath); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    if (pause == RecordingSpace.Pause.Manual)
                     {
-                        Console.Error.WriteLine($"[Arena] Best-effort pause flag cleanup failed for '{pauseFlagPath}': {ex.GetType().Name}: {ex.Message}");
+                        try { File.Delete(pauseFlagPath); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            Console.Error.WriteLine($"[Arena] Best-effort pause flag cleanup failed for '{pauseFlagPath}': {ex.GetType().Name}: {ex.Message}");
+                        }
                     }
                     finalStatus = "Paused";
-                    completionReason = $"Cleanly paused at turn boundary after Turn {currentTurn} (next Turn={nextOverview?.Turn ?? (currentTurn + 1)}).";
+                    completionReason = pause == RecordingSpace.Pause.Space
+                        ? RecordingSpace.PauseReason
+                        : $"Cleanly paused at turn boundary after Turn {currentTurn} (next Turn={nextOverview?.Turn ?? (currentTurn + 1)}).";
                     Console.WriteLine($"[Arena] {completionReason}");
                     break;
                 }
             }
 
-            if (ct.IsCancellationRequested)
+            if (InterruptedAtExit(ct.IsCancellationRequested, Prepared != null, finalStatus))
             {
                 finalStatus = "Interrupted";
                 completionReason = "Gracefully stopped by user cancellation (Ctrl+C).";

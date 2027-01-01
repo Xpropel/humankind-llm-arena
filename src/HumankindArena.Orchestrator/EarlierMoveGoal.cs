@@ -55,6 +55,20 @@ internal sealed class EarlierMoveGoal
         (m.SeatObservationSequence>r.LastRead && m.CapturedAtUtc>r.Time ||
          m.SeatObservationSequence==r.LastRead && m.CapturedAtUtc==r.Time && m.SandboxFrame==r.LastFrame);
 
+    // Carry-over history has its own length limit. Preserve the signed body and
+    // the audit excerpt, and let the fog ledger see the original outcome first.
+    internal string Reminder(LlmToolCall call, EmpireCompleteHumanView? input, ToolProcessOutcome outcome,
+        ToolSessionContext context, ToolCallAuditLine tool, string delivered,
+        string brief, string? routeHistory, bool primary)
+    {
+        string history = Record(call, input, outcome, context, brief, primary);
+        if (call.Name == "move_army" && tool.ErrorCode == "PlayerPathUnavailable")
+            history = SimulationOrderToolHandler.VisibleMoveMemory(call, input, outcome, context, tool,
+                delivered, history, primary);
+        return routeHistory != null && tool.PendingVerification && history == outcome.Feedback
+            ? routeHistory : history;
+    }
+
     public string Record(LlmToolCall call, EmpireCompleteHumanView? input, ToolProcessOutcome outcome,
         ToolSessionContext context, string fallback, bool primary)
     {

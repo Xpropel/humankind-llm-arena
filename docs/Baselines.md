@@ -30,6 +30,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r304` | NationalProject ExclusionRadius and LiveVisible full-ring sight diagnostics, unconditional LockOnCompletion and deed feasibility hints, plus Era 6 multi-city/Garrison/battle-alert/unconfirmed-stop TransferAudit bindings. | 3,855 |
 | `sr37-r305` | Era 6 nuclear launch-eligibility and Missile Silo queue diagnostics with fog-safe failure echoes, plus zero-conflict squadron roster, besieged extractor, trailing read-only companion panel, and 0-MP saved-route TransferAudit bindings. | 3,857 |
 | `sr37-r306` | BeingSettled buyout and broken-road trade diagnostics plus zero-conflict T100-T108 TransferAudit bindings across battle alerts, historical panels, denied moves, recruitment, and stopped movement. | 3,859 |
+| `sr37-r307` | Recording space checks, verified resume, clearer movement and diplomacy feedback, sequence-bound replay and smaller retained audit views. | 3,877 |
 
 ### SHA-256 of the original packages
 
@@ -61,6 +62,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R304 | `1F1DAE474329C86556166FE1FF6AFAB91B6C07C03147991DF858429C4A5360A2` |
 | R305 | `30D691F8A35096A358F14E26CBC01A3EBBB1F5A746BF2705025AEA964C71CE9E` |
 | R306 | `8472F804FA97FE31C0056ADBD706DBAF8D902B85184EE3E8585532CA9454ED66` |
+| R307 | `A3DE6F60EE5FF15FC476F58D9A8AEFD64C5C604ED157D7D96CEF8CAEE4FD343C` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -491,6 +493,25 @@ Extended `TransferAudit` to achieve zero conflicts across the closed T100-T108 E
 - The sealed source archive matched 3,859 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R307 changes
+
+Prepared matches check the recording volume before acquiring a fresh or resumed run and after each completed turn. The reserve is the smaller of 25 GiB and a tenth of the volume. A low reading holds the next turn for the operator. An unreadable volume produces a warning. A manual pause retains its own reason, and a published game result takes precedence. This check cannot guarantee that an unusually large individual turn will fit. The observer shows remaining capacity and identifies a storage pause.
+
+Resume now restores the recorded evidence before claiming a one-use boundary. It checks the original load, controller roster, manual battle controls and live clock again after the indexed pages have been read. A new optional manifest digest covers the sequence, index and auxiliary journals. The final metadata pass detects missing, resized or visibly changed pages without decoding them again. Preserve the original directory and keep it free of concurrent writers. A clean boundary is a local operator record. Cross-version reloads still require a separate save and a new handoff.
+
+Move feedback distinguishes an accepted order with no confirmed movement from an arrival. Recent denied destinations carry forward only when the formation, view and delivery agree. Tactics report two more pre-dispatch cursor blocks. An invalid flight can offer a narrow base recheck without claiming a cause. Diplomacy distinguishes editing a draft from submitting it, and city purchases now mention the shared treasury. Trade reminders keep the observed road status and distinguish a frozen delivery from a new purchase.
+
+TransferAudit binds repeated call filenames to the correct sequence and receipt. The offline reader verifies exact page bytes, including decompressed openings, and retains detached army projections for later movement checks. Duplicate JSON keys remain invalid.
+
+## R307 verification
+
+- The private source package passed 7,550 unit checks, 212 native checks, 1,090 focused checks and 22,998 transfer controls. Focused checks overlap the unit suite. The public and private observers passed 61 and 6 checks respectively. The strict fallback audit examined 4,542 sites with no unapproved findings.
+- The historical regression suite covered 36 frames in eight runs. Six counterfactual visibility pairs covered 24 seat trials and rejected the leaky variants. Historical checks are offline evidence.
+- A replay of 17 rejected movement orders retained a compact exact goal in 15 eligible cases. The other two retained their original text because visibility or delivery offsets were insufficient. Seven further comparisons covered tactical refusals, flights and unresolved movement followed by a later verified arrival. No earlier pending order gained success credit.
+- Six archived segments produced 876,414 checks. Four check ledgers matched earlier runs of the reader byte for byte. The two largest ledgers matched R306 byte for byte. Raw mismatches remain open. The largest ledger retains 68 technology queue differences across seven observations and 16 differences between a city faith field and district sums. The other large ledger has no mismatches.
+- The source-only verification uses synthetic controls, a reserved provider hostname, observer tests and a local offline fixture outside Git. Private game and relay data are excluded. These figures describe offline tests. A new game result requires a separately observed match.
+- These checks do not measure an overall completion percentage. A verified launch is separate from its eventual result. The formal research gate remains closed.
 
 ## Import policy
 

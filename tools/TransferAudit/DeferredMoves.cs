@@ -15,8 +15,12 @@ internal sealed partial class Trial
     {
         var side=view.P("Military");
         if(!HasRows(side,"OwnArmies"))return;
+        // Cloning a child of an already cloned view can keep the whole document alive.
+        // Detach the array once, preserving the exact JSON for every published row.
+        var roster=side.P("OwnArmies");
+        var published=roster.GetArrayLength()==0?Array.Empty<J>():Parse(roster.GetRawText()).EnumerateArray().ToArray();
         armyOpenings.Add((t,seat),new(frame,view.P("Meta").I("WorldWidth"),view.P("Meta").I("WorldHeight"),
-            hash,side.List("OwnArmies").Select(ArmyMark).ToArray(),side.List("OwnArmies").Select(x=>x.Clone()).ToArray()));
+            hash,published.Select(ArmyMark).ToArray(),published));
     }
     static bool KnownPosition(ArmyEnd row,int width,int height,int seat)=>width>0 && height>0 && seat>=0 &&
         PositiveId(row.Id) && row.Viewer==seat && row.X>=0 && row.Y>=0 && row.X<width && row.Y<height &&

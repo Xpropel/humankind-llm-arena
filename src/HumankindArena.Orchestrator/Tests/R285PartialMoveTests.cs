@@ -8,7 +8,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunPartialMove285(Action<string,Action> run)
     {
-        const string pending="OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit.";
+        const string pending="OrderGoTo result Valid/Valid. Effect unconfirmed. Do not resubmit yet.";
         const string cost="Movement cost cannot be compared across these rosters.";
         static GameActionCommandDto Move()=>new(){ActionId="turn",ActionType="move_army",
             Parameters=new(){["armyGuid"]="31",["tileIndex"]="12",["maxTurns"]="2"}};
@@ -50,6 +50,7 @@ public static partial class ArchitectureUnitTests
             return window.Finish(last,cmd,ticket,call);
         }
         RunPendingBrief285(run,Page,Move,Ticket);
+        RunStationaryMove307(run,Page,Move,Ticket);
 
         run("R285 displacement and reduced allowance cannot confirm a redirect away from an old active goal",()=>{
             var first=Page(10,8,10,1);

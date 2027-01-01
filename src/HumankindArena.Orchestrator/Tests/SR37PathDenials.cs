@@ -48,7 +48,8 @@ public static partial class ArchitectureUnitTests
                     ["parameters"]!["properties"]!["maxTurns"]!["description"]!.GetValue<string>();
             }
             var v=Scout();string hint=Hint(v);
-            Assert(hint.Contains("For a fogged goal, wait for fresh sight") &&
+            Assert(hint.Contains("A visible goal may be unreachable. Check military range:<armyId>:1") &&
+                   hint.Contains("For a fogged goal, wait for fresh sight") &&
                 hint.Contains("range:<armyId>:1, then map_route for a listed visible stop.") &&
                 hint.Contains("Review a deferred end_turn. No move retry required.") &&
                 !hint.Contains("then map_route.") && hint.Split(" Live note:").Length==2,

@@ -76,9 +76,13 @@ function manifestData(m){
  check(nonnegative(m.FirstRecordedTurn)&&integer(m.LastRecordedTurn)&&m.LastRecordedTurn>=m.FirstRecordedTurn,'turns');
  const totals={};
  for(const key of fields)totals[key]=nonnegative(m[key])?m[key]:null;
+ const pauseFrame=m.Status==='Paused'&&m.CompletionReason==='RecordingSpaceLow'&&m.ConfirmedGameEnd===false&&m.GameResult==null&&
+   nonnegative(m.StandingsObservedTurn)&&m.StandingsObservedTurn===m.LastRecordedTurn+1&&nonnegative(m.StandingsObservedFrame)&&
+   m.TotalTurnsCompleted===m.StandingsObservedTurn-m.FirstRecordedTurn&&typeof m.BoundaryPauseSha256==='string'&&
+   m.BoundaryPauseSha256.length===64&&/^[A-F0-9]{64}$/.test(m.BoundaryPauseSha256)?m.StandingsObservedFrame:null;
  return {game:m.GameId,load:m.LastLoadId,seed:m.WorldSeed,w,h,wrap:m.WorldWrap,
    start:m.FirstRecordedTurn,last:m.LastRecordedTurn,ended:m.ConfirmedGameEnd===true,
-   runState:runStates.has(m.Status)?m.Status:null,totals};
+   runState:runStates.has(m.Status)?m.Status:null,totals,pauseFrame};
 }
 function sameWorld(a,b){
  return a.seed===b.seed&&a.w===b.w&&a.h===b.h&&a.wrap===b.wrap;
@@ -417,7 +421,6 @@ function turnReader(root,m,base,first,openingLayer){
   openingLayer:decodeInWorker({root,m,base,turn,stamp})).poll;
  return (turn,now)=>publishedLayer(poll(turn,now),()=>versionAt(root,turn));
 }
-
 function opening(m,v,turn=m.start){
  overview(m,v);
  check(v.Turn===turn,'opening turn');
@@ -470,9 +473,12 @@ function survey(roots,project){
   previous=m;
  }
  const base=history.pop(),root=roots.at(-1);
+ return {...last,current:base,counters:latestCounters(history,base,()=>manifest(root))};
+}
+function latestCounters(history,base,read){
  let lastTurn=base.last,endSeen=base.ended;
- function counters(){
-  const current=manifest(root);
+ return ()=>{
+  const current=read();
   check(sameWorld(current,base)&&current.game===base.game&&current.load===base.load&&
    current.start===base.start&&current.last>=lastTurn&&(!endSeen||current.ended),'changed manifest');
   lastTurn=current.last;endSeen=current.ended;
@@ -486,10 +492,9 @@ function survey(roots,project){
    }
    totals[key]=sum;
   }
-  return {totals,segments:roots.length,last:current.last,ended:current.ended,runState:current.runState};
- }
- return {...last,current:base,counters};
+  return {totals,segments:history.length+1,last:lastTurn,ended:endSeen,runState:current.runState,pauseFrame:current.pauseFrame};
+ };
 }
 module.exports={directory,newCache,saveCache,localFile,survey,overview,seat,tile,bound,nonnegative,parse,
- manifestData,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer,recordedGrid,
+ manifestData,latestCounters,opening,atlas,topology,admit,checkTopology,playerBound,utcKey,reference,turnLayer,recordedGrid,
  decodeSnapshot,turnStamp,layerCache,readPublication,publicationClock};

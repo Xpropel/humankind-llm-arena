@@ -290,7 +290,6 @@ internal static partial class DynamicActionSchemaPersonalizer
     {
         if (props["op"] is not JsonObject opProp)
             return;
-
         int me = view.Meta.EmpireIndex;
         var ownSquadrons = (view.Military.OwnSquadrons ?? new List<SquadronCompleteState>())
             .Where(s => s != null && s.OwnerEmpireIndex == me && s.SquadronGuid != 0)
@@ -304,8 +303,7 @@ internal static partial class DynamicActionSchemaPersonalizer
             .ToList();
 
         var liveOps = new List<string>();
-        if (ready.Any(s => s.CanFlyWholeSquadronNow == true || s.Units!.Any(u => u != null && u.MovementRatio is > 0f)))
-            liveOps.Add("fly_to");
+        if (ready.Any(s => s.CanFlyWholeSquadronNow == true)) liveOps.Add("fly_to");
         if (ready.Any(s => s.Units!.Any(u => FieldOperationRules.TagMatches(u, "air_strike"))))
             liveOps.Add("air_strike");
         if (ready.Count > 0)
@@ -323,6 +321,8 @@ internal static partial class DynamicActionSchemaPersonalizer
 
         opProp.Remove("enum");
         ApplyLiveExamples(opProp, liveOps);
+        if (liveOps.Contains("fly_to"))
+            opProp["description"] = opProp["description"]!.GetValue<string>() + " At least one squadron reports flight readiness. Check the destination base separately.";
     }
 
     private static void EnrichAgentAction(JsonObject props, EmpireCompleteHumanView view)

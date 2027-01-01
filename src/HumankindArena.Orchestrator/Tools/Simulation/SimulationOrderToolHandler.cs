@@ -155,13 +155,13 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             string purchase=PurchaseReadback(cmd,primaryRes,view,observed?.View,ctx.LastRefreshFailed);
             if(site!=null)site+=CampRejectionDetail(cmd,primaryRes,view,observed?.View,ctx.LastRefreshFailed);
             string readback=DecisionReadback(lower,view,nextView,ctx.LastRefreshFailed);
+            if(lower=="air_command")readback+=FlightRecheckDetail(ctx,call.Id,cmd,primaryRes,view,nextView);
             if(split!=null && observed is {EarlyError:null,ErrorCode:null})readback+=split.Hint(ctx,view,call.Id,cmd,primaryRes,nextView);
             if(lower=="battle_command")readback+=BattleCommandRejection(code,cmd,primaryRes,view,ctx);
             ctx.Recorder?.RecordActionView(ctx.Turn, ctx.EmpireIndex, lower, cmd.ActionType, "post_reject", nextView, cmd.ActionId);
             return new ToolProcessOutcome(false,AppendUnique($"ERROR [{code}]{purchase} {site??primaryRes.Message}{flags}{validationDiag}{route}{readback}",b1Suffix),
                 audited,nextView,code,targetScopeKey);
         }
-
         if (IsMetaOrderSuccess(primaryRes, cmd.ActionType))
         {
             primaryRes.OutcomeKind = primaryRes.Succeeded ? OrderOutcomeKind.Applied : primaryRes.OutcomeKind;

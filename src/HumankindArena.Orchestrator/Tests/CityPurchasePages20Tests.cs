@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 using HumankindArena.Orchestrator.Tools;
@@ -37,6 +39,72 @@ public static partial class ArchitectureUnitTests
                 new(){Id="show",Name="view_panel"},TurnToolCatalog.AllSpecs["view_panel"],
                 args,v,default).GetAwaiter().GetResult();
         }
+        run("R307 city buyouts share Money across cities without changing the currency options",()=>
+        {
+            const string hint="Cities share Money. Recheck between batches.";
+            const string item="LandUnit_Fixture";
+            var v=Build();
+            void Balance(int amount)
+            {
+                v.Economy.MoneyStock=amount;v.Economy.MoneyStockExact=amount;
+                v.Economy.FixedPointScale=1000;v.Economy.MoneyStockRaw=amount*1000;
+            }
+            AvailableConstructionDto Card(int index,int cost,bool affordable)
+            {
+                var row=Price(item,cost,affordable);
+                row.Category="Unit";
+                row.BuyoutInputs!.DefinitionAllowsPopulation=false;
+                row.BuyoutInputs.BuyoutWithInfluence=false;
+                v.Settlements[index].ConstructionQueue=[];
+                v.Settlements[index].AvailableConstructions=[row];
+                return row;
+            }
+            var spec=TurnToolCatalog.AllSpecs["city_buyout"].OpenAiDefinition;
+            JsonObject Copy()=>JsonSerializer.SerializeToNode(spec)!.AsObject();
+            string original=Copy().ToJsonString();
+            void Check(params string[] modes)
+            {
+                var actual=Copy();
+                DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(new List<JsonObject>{actual},v);
+                var expected=Copy();
+                if(modes.Length>0)
+                {
+                    var mode=expected["function"]!["parameters"]!["properties"]!["mode"]!;
+                    mode["enum"]=JsonSerializer.SerializeToNode(modes);
+                    mode["description"]=$"Live buyout modes: {string.Join("|",modes)}.";
+                    if(modes.Contains("money"))
+                    {
+                        var prior=EmpireTurnToolSession.MeasureSystemAndToolOverhead("",new object[]{expected});
+                        var now=EmpireTurnToolSession.MeasureSystemAndToolOverhead("",new object[]{actual});
+                        Assert(now.ToolSchemaChars<=prior.ToolSchemaChars+19 &&
+                            now.EstimatedSystemAndToolTokens<=prior.EstimatedSystemAndToolTokens+8,
+                            "The shared treasury hint exceeded its schema budget.");
+                        mode["description"]=hint;
+                    }
+                }
+                Assert(actual.ToJsonString()==expected.ToJsonString() && Copy().ToJsonString()==original,
+                    "Unexpected buyout guidance, selector, currency list or shared catalog mutation.");
+            }
+            Balance(100);
+            var first=Card(0,65,true);var second=Card(1,55,true);
+            Check("money");
+            Assert(Panel(v,"732:buyout:item:"+item).Feedback.Contains("Money=65 [catalog Affordable]") &&
+                Panel(v,"1350:buyout:item:"+item).Feedback.Contains("Money=55 [catalog Affordable]"),
+                "Independent prices and card checks must stay visible even when their sum exceeds the treasury.");
+            second.BuyoutInputs!.BuyoutWithInfluence=true;
+            second.BuyoutInputs.BuyConstructionWithInfluence=true;
+            second.UiBuyoutPrices!.TotalBuyoutWithInfluenceCost=10m;
+            second.CanAffordInfluenceBuyout=true;
+            Check("money","influence");
+            Balance(35);first.CanAffordMoneyBuyout=false;second.CanAffordMoneyBuyout=false;
+            Check("influence");
+            Card(0,25,true);
+            Check("money","influence");
+            Balance(-1);Card(0,0,true);
+            Check("money","influence");
+            second.BuyoutInputs.DefinitionAllowsBuyout=null;
+            Check(); // An incomplete currency reading retains the original, unpersonalized schema.
+        });
         run("Food status retained after expiry needs one matching new running entry and a disjoint old interval",()=>
         {
             static ActiveStatusDto Status(bool prior)=>new(){DefinitionName="Status_City_RepeatableFood",

@@ -335,6 +335,16 @@ function source(input,bridge,request=readBridge,clock=Date.now){
  function warm(){
   if(!current?.end&&summary?.ended!==true&&(!current||clock()-beat>25000))return refresh();
  }
+ // A fresh overview must corroborate the last segment's completed boundary.
+ // Do not publish the reason string, digest, internal clock or resume claims.
+ function shownSummary(live){
+  if(!summary)return null;
+  const {pauseFrame,...out}=summary;
+  if(live&&current?.end===false&&out.ended===false&&out.runState==='Paused'&&
+     nonnegative(pauseFrame)&&nonnegative(out.last)&&current.turn===out.last+1&&current.frame>=pauseFrame)
+   out.spacePauseAfter=out.last;
+  return out;
+ }
  function getState(peek=false){
   const now=clock();
   if(now>=nextStats){
@@ -342,13 +352,13 @@ function source(input,bridge,request=readBridge,clock=Date.now){
    try{summary=input.counters()}catch{summary=null}
   }
   if(!peek)void refresh();
-  if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary,...recorded,ground:opening};
+  if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary:shownSummary(false),...recorded,ground:opening};
   const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
   const show=layer&&!stale&&mapCurrent(current,layer.board,now-received);
   const details=show?battleView(current,layer.details):null;
   const ground=details&&summary&&!mapIssue&&!offline?
    groundView(input.layerAt(current.turn,now),current,layer.board):{status:'waiting'};
-  return {now,source:stale?'last':'live',summary,board:current,details,ground,beat,received,mapIssue};
+  return {now,source:stale?'last':'live',summary:shownSummary(!stale&&now>=beat),board:current,details,ground,beat,received,mapIssue};
  }
  return {getState,warm};
 }
@@ -371,8 +381,33 @@ function filesFor(world,images){
  return {assets,revision,suffix};
 }
 
+// One asynchronous sample per server, shared by all tabs. Only the last
+// recording directory is probed. No path or filesystem error leaves this closure.
+function recordingSpace(run,statfs=require('node:fs').statfs){
+ let sample=null,busy=false,next=0;
+ return now=>{
+  if(!Number.isSafeInteger(now)||now<0)return null;
+  if(sample&&(now<sample.at||now-sample.at>=60000))sample=null;
+  if(!busy&&(now>=next||now<next-30000)){
+   busy=true;next=now+30000;
+   const finish=(err,stat)=>{
+    busy=false;sample=null;
+    if(err||typeof stat?.bsize!=='bigint'||stat.bsize<=0n||
+       typeof stat.blocks!=='bigint'||stat.blocks<=0n||
+       typeof stat.bavail!=='bigint'||stat.bavail<0n||stat.bavail>stat.blocks)return;
+    // Round down so even a one-byte shortfall triggers the warning.
+    const tenths=stat.bavail*stat.bsize*10n/1073741824n;
+    if(tenths<=BigInt(Number.MAX_SAFE_INTEGER))sample={at:now,tenths:Number(tenths)};
+   };
+   try{statfs(run,{bigint:true},finish)}catch{finish(true)}
+  }
+  return sample;
+ };
+}
+
 function start(){
  const opts=options(),input=survey(opts.roots,project);
+ const disk=recordingSpace(opts.roots.at(-1));
  const images=landscape(input.world);
  const {assets,revision,suffix}=filesFor(input.world,images);
  const {getState,warm}=source(input,opts.bridge);
@@ -394,7 +429,11 @@ function start(){
     (req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])))
    return send(403,'拒绝访问');
   try{
-   if(req.url==='/state')return send(200,JSON.stringify({...getState(req.headers['x-atlas-peek']==='1'),revision}),'application/json; charset=utf-8');
+   if(req.url==='/state'){
+    const state=getState(req.headers['x-atlas-peek']==='1');
+    const space=state.summary?disk(state.now):null;
+    return send(200,JSON.stringify({...state,space,revision}),'application/json; charset=utf-8');
+   }
    const versioned=req.url.endsWith(suffix);
    const key=versioned?req.url.slice(0,-suffix.length):req.url;
    const file=assets.get(key);
@@ -408,7 +447,7 @@ function start(){
  server.on('error',()=>{console.error('Unable to bind the local spectator.');process.exitCode=1});
  server.listen(opts.web,HOST,()=>console.log('Local spectator: http://'+HOST+':'+server.address().port+'/'));
 }
-module.exports={project,mapCurrent,mapReceipt,mapOverview,battleView,groundView,source,warmHome};
+module.exports={project,mapCurrent,mapReceipt,mapOverview,battleView,groundView,source,warmHome,recordingSpace};
 if(require.main===module){
  try{start()}catch{
   console.error('Unable to prepare the spectator. Check the run sequence, complete maps and unused cache path.');

@@ -5,12 +5,14 @@ namespace HumankindArena.Orchestrator.Tools;
 
 public sealed partial class SimulationOrderToolHandler
 {
+    // Keep this first line within the existing 180-character opening budget, including scope.
+    private const string PendingMoveVerdict="OrderGoTo result Valid/Valid. Effect unconfirmed. Do not resubmit yet.";
+
     // Keep the full alert and the original body in the signed tool slot.
     // Only the two short, first-line projections can use this compact reminder.
     internal static string PendingMoveBrief(LlmToolCall call,EmpireCompleteHumanView? input,
         ToolProcessOutcome outcome,int seat,int turn)
     {
-        const string verdict="OrderGoTo accepted (Valid/Valid). Effect unconfirmed. Do not resubmit.";
         const string warning="WARNING [PendingOrUnverified] ";
         string raw=outcome.Feedback;
         if(call.Name!="move_army" || outcome is not {Succeeded:false,ErrorCode:OrderAudit.Pending,
@@ -18,7 +20,7 @@ public sealed partial class SimulationOrderToolHandler
             UpdatedView:{Meta:{} b} after,
             AuditedActions:[{Cmd:{ActionType:"move_army",Parameters:{} p} cmd,Res:{
                 OutcomeKind:OrderOutcomeKind.PendingOrUnverified,VerificationMessage:{Length:>0 and <=16384} vm} ticket}]} ||
-            !vm.StartsWith(verdict+" Army ",StringComparison.Ordinal) || raw.Length>32768 ||
+            !vm.StartsWith(PendingMoveVerdict+" Army ",StringComparison.Ordinal) || raw.Length>32768 ||
             raw.Length<=leading.Chars || call.Id!=cmd.ActionId || string.IsNullOrWhiteSpace(call.Id))return raw;
 
         try{
@@ -49,7 +51,7 @@ public sealed partial class SimulationOrderToolHandler
             var read=ClassifyStateDiffOutcome(seat,cmd,ticket,input,after,null);
             if(read.Outcome!=OrderOutcomeKind.PendingOrUnverified ||
                 read.Feedback+FormatNewlySpawnedActiveBattlesAlert(input,after,cmd.ActionType)!=vm)return raw;
-            return warning+verdict+" Pre-order alert.";
+            return warning+PendingMoveVerdict+" Pre-order alert.";
         }catch(Exception ex) when(ex is not (OperationCanceledException or OutOfMemoryException)){
             System.Diagnostics.Trace.TraceWarning("Kept the original pending movement summary ({0}).",ex.GetType().Name);
             return raw;

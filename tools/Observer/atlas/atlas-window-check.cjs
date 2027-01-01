@@ -7,13 +7,45 @@ const {createHash}=require('node:crypto');
 const {gzipSync}=require('node:zlib');
 const {readPublication,layerCache,publicationClock,turnStamp}=require('./survey.cjs');
 const {publishedLayer}=require('./observer-window.cjs');
-const {project,groundView,source,warmHome,battleView}=require('./observer.cjs');
-const {groundTime,firstMapPeek,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges}=require('./arena.js');
+const {project,groundView,source,warmHome,battleView,recordingSpace}=require('./observer.cjs');
+const {groundTime,firstMapPeek,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,recordingLabel,overviewLabels}=require('./arena.js');
 const clone=x=>JSON.parse(JSON.stringify(x));
 const bytes=x=>Buffer.from(JSON.stringify(x));
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const point=(SandboxFrame,tick)=>({SandboxFrame,CapturedAtUtc:'2024-02-28T15:30:40.000000'+tick+'Z'});
 const versions={Window:'w',Player:'p',Grid:'g',Summary:'s'};
+
+test('One recording volume sample serves all tabs and warns only below 25 GiB',()=>{
+ const jobs=[],disk=recordingSpace('latest',(...args)=>jobs.push(args)),limit=25n*1073741824n;
+ const full={bsize:1n,blocks:limit*2n,bfree:limit,bavail:limit};
+ assert.equal(disk(0),null);assert.equal(disk(1),null);assert.equal(jobs.length,1);
+ assert.deepEqual(jobs[0].slice(0,2),['latest',{bigint:true}]);
+ jobs[0][2](null,full);
+ assert.deepEqual(disk(29999),{at:0,tenths:250});
+ assert.equal(recordingLabel(disk(29999),29999).warning,'');
+ disk(30000);disk(30001);assert.equal(jobs.length,2);
+ jobs[1][2](null,{...full,bavail:limit-1n});
+ const low=disk(30002);
+ assert.deepEqual(low,{at:30000,tenths:249});
+ assert.match(recordingLabel(low,30002).warning,/24\.9 GiB.*低于 25 GiB/);
+ assert.equal(recordingLabel(low,90000),null);assert.equal(recordingLabel(low,29999),null);
+ const old=overviewLabels({roster:[]},'archive',null),label=recordingLabel(low,30002);
+ assert.equal(overviewLabels({roster:[]},'archive',null,label).notice,old.notice+' '+label.warning);
+ disk(60000);jobs[2][2](Error('synthetic failure'));
+ assert.equal(disk(60001),null);assert.equal(jobs.length,3);
+ disk(90000);jobs[3][2](null,{...full,bavail:0n});
+ assert.match(recordingLabel(disk(90001),90001).line,/不足 0\.1 GiB/);
+ disk(120000);assert.equal(disk(150000),null);assert.equal(jobs.length,5);
+});
+test('Missing readings, invalid units and read errors do not invent free space',()=>{
+ for(const value of [null,{}, {blocks:4n,bavail:5n,bsize:1n},{blocks:4n,bavail:0n,bsize:0n}]){
+  assert.equal(recordingSpace('test',(_,opts,done)=>done(null,value))(0),null);
+ }
+ assert.equal(recordingSpace('test',()=>{throw Error('synthetic failure')})(0),null);
+ const large=recordingSpace('test',(_,opts,done)=>done(null,{bsize:4096n,blocks:9999999n,bavail:6553600n}));
+ assert.deepEqual(large(1),{at:1,tenths:250});
+ assert.equal(recordingLabel(null,1),null);assert.equal(recordingLabel({at:1,tenths:-1},1),null);
+});
 
 module.exports=({construction})=>{
  function fixture(){
@@ -50,6 +82,7 @@ module.exports=({construction})=>{
   };
   return Object.assign(s,source(data,bridge,request,()=>s.now));
  }
+ require('./atlas-pause-check.cjs')(fixture);
  test('Home preheating is asynchronous, document-only and shared with in-flight state reads',async()=>{
   const s=viewer(),jobs=[];
   const home=(url,headers)=>warmHome(url,headers,s.warm,job=>jobs.push(job));

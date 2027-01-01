@@ -168,8 +168,13 @@ public sealed partial class EmpireTurnToolSession
             _reviewedRoutes?.Check(tc,args,view) is {} routeStop) return routeStop;
         if (handler is EditableQueueToolHandler editor)
             return await editor.ExecuteSelectionAsync(_ctx, tc, spec!, args, view, decisionQueues, ct);
-        if (handler is SimulationOrderToolHandler orders && spec!.Name is ("surrender_terms" or "diplomacy"))
-            return await orders.ExecuteDecisionAsync(_ctx,tc,spec,args,view,terms,ct);
+        if (handler is SimulationOrderToolHandler orders && spec!.Name is ("surrender_terms" or "diplomacy" or "trade_buy"))
+        {
+            var result=await orders.ExecuteDecisionAsync(_ctx,tc,spec,args,view,terms,ct);
+            return spec.Name=="trade_buy" && result is {Succeeded:false,ErrorCode:SurrenderDecision.TradeRoadReviewRequired,AuditedActions.Count:0}
+                ? result with {TargetKey=ToolSessionContext.BuildTargetScopeKey(spec,args)}
+                : result;
+        }
         if (ParallelSafeReadOnlyTools.Contains(tc.Name) && string.Equals(tc.Name,spec!.Name,StringComparison.OrdinalIgnoreCase))
             return await ExecuteQueryAsync(tc,spec,view,()=>handler!.ExecuteAsync(_ctx,tc,spec,args,view,ct),ct);
         return await handler!.ExecuteAsync(_ctx, tc, spec!, args, view, ct);

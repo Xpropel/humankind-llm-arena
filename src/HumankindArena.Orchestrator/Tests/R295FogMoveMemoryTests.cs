@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunR295FogMoveMemory(Action<string,Action> run)
     {
+        RunVisibleMove307(run);
         const string code="PlayerPathUnavailable";
         const string message="A complete player route could not be confirmed. No order sent.";
         const string expected="T127 F332. Goal (3,0), maxTurns=2. Fogged then. No order sent. Recheck sight or a visible waypoint.";

@@ -68,6 +68,10 @@ public sealed partial class MatchTelemetryRecorder
     }
 
     public MatchTelemetryRecorder(ArenaMatchConfig config, string runSuffix = "", string? resumeRunDirectory = null)
+        : this(config,runSuffix,resumeRunDirectory,null,default) { }
+
+    private MatchTelemetryRecorder(ArenaMatchConfig config, string runSuffix, string? resumeRunDirectory,
+        TrialBoundaryPause? boundary, CancellationToken token)
     {
         bool resuming = !string.IsNullOrWhiteSpace(resumeRunDirectory);
         if (resuming)
@@ -114,18 +118,17 @@ public sealed partial class MatchTelemetryRecorder
             if (loaded.FinalStandings.Count>0 && loaded.LatestStandings.Count==0)
                 loaded.LatestStandings=loaded.FinalStandings;
             loaded.FinalStandings=new();
+            if (boundary != null) RequireBoundary(loaded,boundary);
             _manifest = loaded;
             _manifest.Status = "Running";
             _manifest.CompletionReason = string.Empty;
             _manifest.EndedAtUtc = null;
             _callSequence = _manifest.TotalLlmCalls;
             _feedbackSequence = _manifest.TotalBridgeFeedbackItems;
-
+            token.ThrowIfCancellationRequested();
             RestoreTelegramArchive();
             RestoreActionAuditHashChain();
-            RestoreAttemptAccounting();
-            RestoreDeferredSettlements();
-            RestoreActionViewIndex();
+            RestoreJournals(token,boundary != null);
         }
         else
         {
@@ -139,10 +142,7 @@ public sealed partial class MatchTelemetryRecorder
             PopulateStartupProvenance(_manifest, config);
         }
 
-        if (!resuming)Directory.CreateDirectory(RunDirectory);
-        Directory.CreateDirectory(Path.Combine(RunDirectory, "turns"));
-        Directory.CreateDirectory(Path.Combine(RunDirectory, "checkpoints"));
-        FlushManifest();
+        if (boundary == null) PublishRecorder(resuming);
     }
 
     public void UpdateGameMetadata(GameOverviewDto overview)
