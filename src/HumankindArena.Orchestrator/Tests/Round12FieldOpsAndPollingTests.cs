@@ -14,7 +14,7 @@ using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator;
 
-public static class Round12FieldOpsAndPollingTests
+public static partial class Round12FieldOpsAndPollingTests
 {
     private sealed class ScriptedBridgeHandler : HttpMessageHandler
     {
@@ -155,6 +155,7 @@ public static class Round12FieldOpsAndPollingTests
 
     public static void RunAll(Action<string, Action> Run, Action<bool, string> Assert)
     {
+        RegisterAirClock314(Run, Assert);
         Run("Round12-1: BUG 1.1 nuclear_strike verifies T+0 ActiveNuclearStrikes paired with launcher mission state or missile consumption", () =>
         {
             var before = BuildFieldView(500);
@@ -201,10 +202,9 @@ public static class Round12FieldOpsAndPollingTests
             var rD = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, cmd, ticket, before, afterConsumed);
             Assert(rD.Outcome == OrderOutcomeKind.Applied && rD.Feedback.Contains("missile consumed", StringComparison.Ordinal),
                 $"Nuclear launch with consumed missile must verify Applied, got {rD.Outcome}: {rD.Feedback}");
-
-            // Case E: Primary OwnStrikeReport path still verifies.
             var afterReport = BuildFieldView(501);
-            afterReport.Military.OwnStrikeReports.Add(new() { Viewer = 1, AsInitiator = true, Action = "NuclearStrike", OwnFormation = 701, TileIndex = 2, OwnUnitIds = new() { 73 } });
+            AddNuclearReport314(afterReport, 'A');
+            ticket.PostOrderResponseValue = 1;
             var rE = SimulationOrderToolHandler.VerifySimulationStateDiffOutcome(1, cmd, ticket, before, afterReport);
             Assert(rE.Outcome == OrderOutcomeKind.Applied, $"Nuclear primary OwnStrikeReport must still verify, got {rE.Outcome}.");
         });

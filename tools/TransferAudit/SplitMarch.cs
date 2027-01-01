@@ -53,8 +53,8 @@ internal sealed partial class Trial
         }
         return seen.Count>0;
     }
-    static bool SplitClocks(J first,J last){
-        var a=first.P("Meta");var b=last.P("Meta");
+    static bool SplitClocks(J first,J last)=>SplitMetaClocks(first.P("Meta"),last.P("Meta"));
+    static bool SplitMetaClocks(J a,J b){
         return a.I("SandboxFrame")<b.I("SandboxFrame") && a.P("SeatObservationSequence").D()<b.P("SeatObservationSequence").D() &&
             Stamp(a,"CapturedAtUtc")<Stamp(b,"CapturedAtUtc") &&
             new[]{"GameId","LoadId","BridgeVersion","EmpireGuid","WorldHeight","WorldWidth","WorldWrap"}.All(k=>

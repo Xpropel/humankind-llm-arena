@@ -31,6 +31,12 @@ public sealed partial record ToolDeliveryProof
         {
             private Dictionary<string,FirstPanelFailure>? markers;
             internal FirstPanelFailure? Find(string id)=>markers?.GetValueOrDefault(id);
+            // Compare the submitted slot with the independent history copy before recording a read.
+            internal bool MatchesOriginalSlot(int at,LlmToolCall call) =>
+                history is {Count:>0 and <=64} && at>=0 && at<history.Count && history[at] is {} sent &&
+                !string.IsNullOrWhiteSpace(call.Id) && sent.Id==call.Id && sent.Name==call.Name &&
+                sent.ArgumentsJson==call.ArgumentsJson && history.Count(x=>x?.Id==call.Id)==1;
+
             internal void Capture(int seat,int turn,int round,long sequence,int at,LlmToolCall call,
                 ToolProcessOutcome outcome,EmpireCompleteHumanView? view,ToolCallAuditLine row,string text)
             {

@@ -175,20 +175,35 @@ function tileRead(n,t){
  const p=Math.round(n*10000/t);
  return n+'/'+t+' '+(p===10000&&n<t?'>99.99':p===0&&n>0?'<0.01':p/100)+'%';
 }
+const fmt=n=>n==null?'–':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1});
+const frameKnown=b=>Number.isSafeInteger(b?.turn)&&b.turn>0&&Number.isSafeInteger(b.frame)&&b.frame>=0;
+const sightCaption=({source,board:b},e)=>source==='live'&&frameKnown(b)&&b.end===false&&e.alive===true?'当前可见':'当时可见';
+// Keep the opening scope, overview metrics and map diplomacy in separate clock domains.
+function focusReadings({board:b,details:d,sharing:p},seat){
+ const e=b?.roster?.[seat];
+ if(!Number.isInteger(seat)||seat<0||seat>3||e?.seat!==seat||!frameKnown(b))return '概览帧待核 · 地图待核';
+ const bound=frameKnown(d)&&d.turn===b.turn&&d.frame<=b.frame&&(!b.end||d.frame===b.frame);
+ const lag=bound&&d.frame<b.frame;
+ const title=lag||p?.kind==='opening'?'概览 F'+b.frame+' · ':'';
+ const own=title+'领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+' · 科研 '+fmt(e.science);
+ if(!bound)return own+' · 地图待核';
+ const v=Array.isArray(d.empires)?d.empires[seat]:null,count=n=>Number.isSafeInteger(n)&&n>=0?fmt(n):'待核';
+ return own+(lag?' · 地图 F'+d.frame:'')+' · 战争 '+count(v?.wars)+' · 同盟 '+count(v?.allies);
+}
 // A scope lists seat numbers for one channel. It says nothing about the
 // origin of a particular cell or how a diplomatic relationship was formed.
 function sharingText(page,seat){
  const {sharing:p,board:b,details:d,source}=page;
  const pending='共享情况待核';
- if(!p||!b||!d||b.end||p.turn!==b.turn||d.turn!==b.turn||!Number.isSafeInteger(p.frame)||p.frame<0||
+ if(!p||!frameKnown(b)||!d||b.end||p.turn!==b.turn||d.turn!==b.turn||!Number.isSafeInteger(p.frame)||p.frame<0||
     !Number.isSafeInteger(d.frame)||p.frame>d.frame||d.frame>b.frame||!Array.isArray(p.rows)||p.rows.length!==4||
     !['archive','live'].includes(source)||!(p.kind==='opening'||p.kind==='live'&&source==='live'&&p.frame===b.frame))return pending;
  const label=p.kind==='opening'?'开局 T'+p.turn+' F'+p.frame+' · ':'';
  function names(list,s){
   if(!Array.isArray(list)||list.length>4||list.some((n,i)=>!Number.isInteger(n)||n<0||n>3||(i&&n<=list[i-1])))return '待核';
   if(!list.length)return '未列席位';
-  if(list.length===1&&list[0]===s)return '仅本席';
-  return list.map(n=>'E'+n).join('、');
+  if(!list.includes(s)||list.some(i=>b.roster?.[i]?.seat!==i||b.roster[i].alive!==true))return '待核';
+  return list.length===1?'仅本席':list.map(n=>'E'+n).join('、');
  }
  const full=list=>Array.isArray(list)&&list.length===4&&list.every((n,i)=>n===i);
  if(p.all===true&&b.sameTileCounts===true&&p.frame===b.frame&&p.rows.every((r,i)=>
@@ -200,7 +215,7 @@ function sharingText(page,seat){
  return label+(maps===vision?'地图与视野共享范围 '+maps:'地图共享范围 '+maps+' · 视野共享范围 '+vision);
 }
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={tileRead,sharingText,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,pageAt,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
+ if(typeof module!=='undefined')module.exports={tileRead,sharingText,focusReadings,sightCaption,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,pageAt,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
 }else startAtlas();
 function startAtlas(){
 const $=s=>document.getElementById(s),txt=(s,x)=>$(s).textContent=x;
@@ -212,7 +227,6 @@ const node=(tag,name='',value='')=>{
 };
 const col=['#6ff6de','#ff9576','#bcb2ff','#ffdc75'],fill=['#117663','#b44026','#6244bf','#a26906'];
 const id=s=>s<0?'身份待核':'E'+s;
-const fmt=n=>n==null?'–':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1});
 const short=n=>n>=1e8?(n/1e8).toFixed(2)+'亿':n>=1e4?(n/1e4).toFixed(2)+'万':fmt(n);
 const clock=x=>new Date(x).toLocaleTimeString('zh-CN',{hourCycle:'h23'});
 const revision=document.querySelector('meta[name="atlas-revision"]').content;
@@ -585,7 +599,7 @@ function row(e){
  const foot=node('span','rfoot map-metrics');
  foot.title=sharingText(data,s)+'。共享范围不能说明某一格的视野由谁提供。';
  foot.append(mapGauge('已探索',e.explored,t,'已探索的地块包含当前在战雾中的区域。'),
-  mapGauge(data.source==='live'&&!data.board.end?'当前可见':'当时可见',e.sight,t,'可见地块是该席在本次观测中能看到的区域。'),
+  mapGauge(sightCaption(data,e),e.sight,t,'可见地块是该席在本次观测中能看到的区域。'),
   node('span','','领土 '+fmt(e.area)+' · 科研 '+fmt(e.science)));
  r.append(head,stat,foot);return r;
 }
@@ -649,7 +663,7 @@ function render(){
  txt('size',world.w+' × '+world.h);
  txt('alive',display.alive);txt('ready',display.ready);
  txt('battle',d?.battlesKnown?d.battles.length:'–');
- txt('ctrl','概览帧 '+b.frame);
+ txt('ctrl','概览帧 '+(frameKnown(b)?b.frame:'待核'));
  const src=['第 '+world.baseTurn+' 回合地形底图'];
  if(d){
   src.push('地图观测 第 '+d.turn+' 回合 · 帧 '+d.frame);
@@ -662,15 +676,14 @@ function render(){
  txt('pose',src.join(' · '));
  groundLegend();battleStrip(d);
  $('pose').classList.toggle('mapWarn',!d||!!d.unknown||d.partialArmies||d.partialCities||!d.battlesKnown||data.mapIssue===true);
- const coverage=data.sharing?.all?sharingText(data,0):b.sameTileCounts?'四席计数相同，按游戏记录展示':'';
+ const coverage=data.sharing?.all?sharingText(data,0):b.sameTileCounts&&b.roster.every(e=>e.alive===true)?'四席计数相同，按游戏记录展示':'';
  txt('time','概览时间（本地） '+(b.at==null?'待核':new Date(b.at).toLocaleString('zh-CN',{hourCycle:'h23'}))+(coverage?' · '+coverage:''));
  const prior=document.activeElement?.dataset?.seat;
  $('roster').replaceChildren(...b.roster.map(row));
  if(prior!=null)$('roster').children[+prior]?.focus({preventScroll:true});
- const e=b.roster[selection],v=d?.empires?.[selection];
+ const e=b.roster[selection];
  const hint=seatFocus(data,world,selection,selection,locatedTurn)?.hint||'';
- txt('focus',e?hint+id(selection)+' · '+sharingText(data,selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
-  ' · 科研 '+fmt(e.science)+' · 战争 '+fmt(v?.wars)+' · 同盟 '+fmt(v?.allies):
+ txt('focus',e?hint+id(selection)+' · '+sharingText(data,selection)+' · '+focusReadings(data,selection):
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary,space);
 }

@@ -4,17 +4,34 @@ using J=System.Text.Json.JsonElement;
 using static Source;
 internal sealed partial class Trial
 {
-    sealed record CellAt(int Index,int X,int Y,int Region,string Sight,string Terrain,int Height,string Biome);
+    readonly record struct CellAt(int Index,int X,int Y,int Region,string Sight,string Terrain,int Height,string Biome);
     sealed record PageSource(int Width,int Height,int Known,int Visible,int Detected,CellAt[] Cells,
         int Observation=-1,DateTimeOffset? Captured=null);
     readonly Dictionary<(int,int,int),PageSource> archivedMaps=[];
-    static PageSource ReadMap(J v)
+    void StoreOpeningMap(J v,int turn,int seat,int frame)
     {
-        var m=v.P("Map");
-        return new(v.P("Meta").I("WorldWidth"),v.P("Meta").I("WorldHeight"),m.I("ExploredTileCount"),m.I("VisibleTileCount"),
-            m.I("DetectedTileCount"),m.List("ExploredHexTiles").Select(h=>new CellAt(h.I("TileIndex"),h.I("Column"),h.I("Row"),
-                h.I("TerritoryIndex"),h.S("VisibilityState"),h.S("TerrainType"),h.I("Elevation"),h.S("Biome"))).ToArray(),
-            v.P("Meta").I("SeatObservationSequence"),Stamp(v.P("Meta"),"CapturedAtUtc"));
+        var key=(turn,seat,frame,v.P("Meta").I("SeatObservationSequence"));
+        if(ReadMap(v,PanelBounds.Maps.Contains(key)) is {} page)archivedMaps[(turn,seat,frame)]=page;
+    }
+
+    // Read the same fields, in order, even if no tool can use this opening.
+    // Do not allocate an array of cells or retain their strings in that case.
+    static PageSource? ReadMap(J v,bool retain)
+    {
+        var meta=v.P("Meta");var m=v.P("Map");
+        int width=meta.I("WorldWidth"),height=meta.I("WorldHeight"),known=m.I("ExploredTileCount");
+        int visible=m.I("VisibleTileCount"),detected=m.I("DetectedTileCount");
+        var tiles=m.P("ExploredHexTiles");
+        CellAt[]? rows=retain?new CellAt[tiles.ValueKind==JsonValueKind.Array?tiles.GetArrayLength():0]:null;
+        int i=0;
+        foreach(var h in m.List("ExploredHexTiles")){
+            var cell=new CellAt(h.I("TileIndex"),h.I("Column"),h.I("Row"),h.I("TerritoryIndex"),
+                h.S("VisibilityState"),h.S("TerrainType"),h.I("Elevation"),h.S("Biome"));
+            if(rows!=null)rows[i++]=cell;
+        }
+        int observation=meta.I("SeatObservationSequence");
+        var captured=Stamp(meta,"CapturedAtUtc");
+        return rows==null?null:new(width,height,known,visible,detected,rows,observation,captured);
     }
 
     PageSource? FromPlayer(J tool,int t,int e,int frame)
@@ -43,7 +60,7 @@ internal sealed partial class Trial
         foreach(var src in rows)
         {
             var view=ReadView(src.S("RelativePath"),t,e,frame,src.S("Sha256"),false);
-            var from=ReadMap(view);
+            var from=ReadMap(view,true)!;
             if(!SameRead(from))continue;
             if(first==null)first=from;
             else if(first.Width!=from.Width || first.Height!=from.Height || first.Known!=from.Known ||

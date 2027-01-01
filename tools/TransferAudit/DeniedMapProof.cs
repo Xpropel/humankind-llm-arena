@@ -178,7 +178,7 @@ internal sealed partial class Trial
     }
 
     // No successful tool, native post or positive transit receipt enters this table.
-    sealed record DeniedMapPair(TransitEcho Echo,bool Standalone,bool ClockedPlain,J? BusyOrder=null);
+    sealed record DeniedMapPair(TransitEcho Echo,bool Standalone,bool ClockedPlain,J? BusyOrder=null,bool Detected=false);
     readonly Dictionary<J,DeniedMapPair> deniedMapPairs=[];
     readonly Dictionary<J,bool> deniedMapWindows=[];
 
@@ -215,7 +215,7 @@ internal sealed partial class Trial
             // Only the last tool can carry the host clock. For an enforced XS
             // sender a bare last slot must also survive the budget check: an
             // absent clock and advisory cannot bypass the missing-notice test.
-            if(wire==signed && pending.BusyOrder.HasValue)return index+1<count;
+            if(wire==signed && (pending.BusyOrder.HasValue || pending.Detected))return index+1<count;
             if(wire==signed)return pending.Standalone && (index+1<count ||
                 from.S("RequestedModel")!=RelayModel || !from.P("BudgetCheck").B("Enforced") ||
                 DeniedClockBody(from,sent,"")=="");
@@ -273,6 +273,7 @@ internal sealed partial class Trial
             }
             void Note(string key)=>CheckValue("MoveDeniedFeedback",tool.I("Turn"),tool.I("EmpireIndex"),tool.I("Round"),
                 tool.P("Delivery").I("InputFrame"),key,"1",ok?"1":"0",ok || entry.ClockedPlain?null:"Unbound");
+            if(entry.Detected){Note("Detected");continue;}
             Note("NoPost");if(ok){Note("Input");Note("Live");}
         }
         deniedMapPairs.Clear();deniedMapWindows.Clear();

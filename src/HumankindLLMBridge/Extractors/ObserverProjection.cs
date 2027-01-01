@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 using HumankindArena.Contracts;
 
 namespace HumankindLLMBridge
@@ -9,6 +10,27 @@ namespace HumankindLLMBridge
     // assigned LoadId or unified the seat clocks. TryComplete and Covers do that.
     internal static class ObserverProjection
     {
+        // Only the unpublished summary owns this replacement list. The source seats and
+        // the last complete map still need their tiles. TryComplete stamps the shared
+        // metadata after an eager capture, so a copied or substituted clock is unsafe.
+        internal static bool DetachSummary(SpectatorGodViewDto summary,
+            Func<EmpireCompleteHumanView, EmpireCompleteHumanView> withoutHexes)
+        {
+            if (summary?.HexTilesIncluded != false || summary.AllGodHexTiles?.Count != 0 ||
+                summary.MajorEmpireViews == null || withoutHexes == null) return false;
+            var seats = new List<EmpireCompleteHumanView>(summary.MajorEmpireViews.Count);
+            foreach (var source in summary.MajorEmpireViews)
+            {
+                if (source?.Meta == null || source.Map == null) return false;
+                var seat = source.Map.HexTilesIncluded ? withoutHexes(source) : source;
+                if (seat?.Map == null || seat.Map.HexTilesIncluded || seat.Map.ExploredHexTiles?.Count != 0 ||
+                    !ReferenceEquals(seat.Meta, source.Meta)) return false;
+                seats.Add(seat);
+            }
+            summary.MajorEmpireViews = seats;
+            return true;
+        }
+
         private static bool Sized(SpectatorGodViewDto view)
         {
             var header = view?.Overview;

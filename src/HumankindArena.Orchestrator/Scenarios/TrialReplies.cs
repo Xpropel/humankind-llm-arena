@@ -13,34 +13,6 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
     // eligible interruption. We restore counters, never the old request body.
     internal Dictionary<int,ProviderPause> Interrupted {get;init;}=new();
 
-    internal static (bool Recoverable, string Stage, string Reason) InspectPauseRecoverability(
-        LlmCallAuditRecord row, int limit, LlmEndpointProfile profile)
-    {
-        if (row.Succeeded && row.CodexUnclosed!=null) return (false, "AmbiguousPostSend", "contradictory_cli_record");
-        if (row.Succeeded) return (false, "Succeeded", "call_succeeded");
-        if (row.PhaseKind != "Interactive" || row.SubPhaseIndex != 1) return (false, "NonInteractive", "other_phase");
-        if (row.Round <= 0 || row.Round >= limit) return (false, "RoundBudget", "no_round_left");
-        if (row.StreamRequested == true) return (false, "StreamMode", "stream_requested_not_false");
-        if (row.PromptTokens is not (null or 0) || row.CompletionTokens is not (null or 0) || row.ReasoningTokens is not (null or 0))
-            return (false, "TokensReceived", "positive_tokens");
-        if (row.SseChunkCount != 0) return (false, "SseReceived", "sse_chunks_nonzero");
-        if (row.CommandCount != 0) return (false, "CommandsRecorded", "positive_command_count");
-        if (row.ResponseChars != 0) return (false, "ReplyTextRecorded", "reported_reply_text");
-        if (row.ReturnedToolDigests is { Length: > 0 })
-            return (false, "ToolDigestsRecorded", "nonempty_tool_digest");
-        if (row.RequestedModel != profile.Model || row.ReasoningEffort != profile.ReasoningEffort ||
-            row.MaxOutputTokens != profile.MaxOutputTokens)
-            return (false, "ProfileMismatch", "wrong_profile");
-        if (!string.IsNullOrEmpty(row.FinishReason)) return (false, "FinishReasonPresent", "finish_reason_present");
-        if (row.FinalTransportStage=="BudgetPreflight" && row.CodexUnclosed==null)
-            return LocalInputLimit.Proven(row,profile) ? (true,"BudgetPreflight","verified_input_limit_before_send") :
-                (false,"BudgetPreflight","unverified_local_limit");
-        return AttemptAccounting.Interruption(row,profile);
-    }
-
-    internal static bool Recoverable(LlmCallAuditRecord row,int limit,LlmEndpointProfile profile) =>
-        InspectPauseRecoverability(row, limit, profile).Recoverable;
-
     internal sealed record ProviderPause(int Seat,int Turn,int Spent,List<ToolCallAuditLine> History)
     {
         internal bool Valid(int seat,int turn,int max) => Seat==seat && Turn==turn && Spent>0 && Spent<max &&
@@ -367,7 +339,11 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
         bool Verified,string GameId,string LoadId,int SandboxFrame,int[] Players,bool RequireManualBattles,int? SameTurnIndexSchema=null);
 
     internal static TrialReplies LoadPaused(string directory,PreparedBranch branch,GameOverviewDto game,
-        TurnBarrierStatusDto state,ArenaMatchConfig config,Func<string,string>? claimPath=null)
+        TurnBarrierStatusDto state,ArenaMatchConfig config,Func<string,string>? claimPath=null) =>
+        LoadPausedCore(directory,branch,game,state,config,claimPath,null);
+
+    private static TrialReplies LoadPausedCore(string directory,PreparedBranch branch,GameOverviewDto game,
+        TurnBarrierStatusDto state,ArenaMatchConfig config,Func<string,string>? claimPath,HeldDecisionScan? held)
     {
         string path=Path.GetFullPath(directory);
         string manifest=Path.Combine(path,"match_manifest.json");
@@ -389,6 +365,7 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
         bool transition=SameControlsForFallback(priorConfig,config);
         string transitions=Path.Combine(path,"provider_changes.jsonl");
         bool previouslyChanged=File.Exists(transitions);
+        held?.Begin(saved,priorConfig,config,state,players,turn,transition,previouslyChanged || Directory.Exists(transitions));
         Require(!previouslyChanged || transition,"An official continuation cannot be returned to the relay.");
         bool boundary=saved.Status=="Paused" && !transition && !previouslyChanged && turn>r.Turn && saved.LastRecordedTurn==turn-1;
         Require((boundary || saved.Status is "PausedForPlayerInput" or "PausedProviderOutage") && saved.RunId==Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) &&
@@ -441,6 +418,7 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
             var x=doc.RootElement;
             scope.Observe(x);
             count++;
+            held?.Observe(x,count);
             if(x.GetProperty("Turn").GetInt32()!=turn)continue;
             var checkedCall=ReadTurnCall(x,r.SameTurnIndexSchema);
             earlier.Add(checkedCall);
@@ -452,9 +430,11 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
             if (!x.GetProperty("Succeeded").GetBoolean())
             {
                 var failed=checkedCall;
-                Require((Recoverable(failed,limit,priorConfig.ResolveProfileForEmpire(me)) ||
-                    previouslyChanged && Recoverable(failed,limit,config.ResolveProfileForEmpire(me))) &&
-                    noReply.Add((me,round)), "No verified provider interruption before tool dispatch.");
+                bool recoverable=Recoverable(failed,limit,priorConfig.ResolveProfileForEmpire(me)) ||
+                    previouslyChanged && Recoverable(failed,limit,config.ResolveProfileForEmpire(me));
+                held?.SelectFailure(failed,limit,recoverable);
+                Require((recoverable || held!=null) && noReply.Add((me,round)),
+                    "No verified provider interruption before tool dispatch.");
                 if (failed.FinalTransportStage=="BudgetPreflight")
                     Require(!transition && !previouslyChanged && LocalInputLimit.FilesMatch(path,failed,line),
                         "Local limit proof missing or incompatible with a provider change.");
@@ -506,6 +486,7 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
             var action=scope?.Tool(line)??JsonSerializer.Deserialize<ToolCallAuditLine>(line)??throw new InvalidDataException();
             tools++;
             if(action.Turn!=turn)continue;
+            held?.Tool(action);
             Require(opened.Contains(action.EmpireIndex) && action.TimestampUtc!=default,
                 "Tool audit is missing a seat or a timestamp.");
             Require(!(action.ProviderCallSequence is long failedSeq && noReplySeqs.Contains(failedSeq)),
@@ -539,6 +520,7 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
                 var action=scope?.Order(line)??JsonSerializer.Deserialize<ActionAuditLine>(line)??throw new InvalidDataException();
                 actions++;
                 if (action.Turn!=turn)continue;
+                held?.Order(action);
                 // A verified receipt maps to a specific successful wake call.
                 // Its round number can also occur in the earlier failed session.
                 if (replay!=null && action.PhaseKind=="WakeUp")continue;
@@ -601,6 +583,8 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
             }
             if (paused.TryGetValue(me,out var interrupted))
             {
+                if(held!=null)Require(ReadClosingReply(path,game,me,limit)==null && ReadTacticalContinuation(path,game,me,limit)==null,
+                    "A held decision cannot replace a closing or tactical reply.");
                 Require(!done && interrupted.Valid(me,turn,limit) && rounds.GetValueOrDefault(me)==interrupted.Spent,
                     "The interrupted session has already ended or exhausted its budget.");
                 continue;
@@ -709,6 +693,7 @@ internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,i
         var resume=new TrialReplies(turn,players,pending.ToArray(),input,output,reasoning,r.GameId,r.LoadId,r.Id,r.Turn,stop,r.SandboxFrame,waves){OriginalOpening=opening,EarlierCalls=earlier,Controllers=r.Players,Interrupted=paused,OfficialProof=permit,TacticalPending=tactical.ToArray(),TacticalReceipts=tacticalReceipts,DraftPending=draft.ToArray(),ClosingPending=closing.ToArray(),ReviewPending=review.ToArray(),RegularWaves=spent.Regular,TacticalWaves=spent.Tactical,SeatRegularWaves=spent.Seats,ScannedThrough=spent.Through};
         if(preCall)resume=resume with {BeforeFirstReply=true};
         Require(resume.Matches(game,state,config),"The held player barrier no longer matches the trial.");
+        held?.Finish(resume,terminal,limit,priorConfig);
         return resume;
     }
 }

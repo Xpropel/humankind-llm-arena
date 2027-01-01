@@ -714,7 +714,7 @@ internal static class LiveCombatPreviewPanel
                 if (req.TileIndex.HasValue &&
                     (!CombatPreviewChecks.ExploredTile(view, req.TileIndex.Value) ||
                      !CombatPreviewChecks.VisibleTile(view, req.TileIndex.Value)))
-                    return $"Tile `{req.TileIndex.Value}` is not live-visible in your current map view.";
+                    return $"Tile `{req.TileIndex.Value}` is not confirmed LiveVisible on your map. No range or target check ran. Omit the tile for unit readiness only.";
                 return null;
 
             default:

@@ -396,7 +396,10 @@ internal sealed partial class Trial
                 ReviewOfferEnvelope(c,a,tool,befores[0],afters[0],at,offerReceiver,DecodeVerifiedView);
             }
             else if(name=="surrender_terms" && IsDraftCancel(a))CheckDraftCancellation(c);
-            else if(name=="surrender_terms" && ForceCase(c))CheckWinTerms(c,a,tool,befores[0],afters[0],position,rows.Length,winnerReceiver);
+            else if(name=="surrender_terms" && ForceCase(c)){
+                CheckWinTerms(c,a,tool,befores[0],afters[0],position,rows.Length,winnerReceiver);
+                NoteLandPair(c,a,tool,befores[0],afters[0],position,rows.Length,windowReceiver);
+            }
             else if(kind=="configure_surrender_terms" && name=="surrender_terms" &&
                 OpeningDraft(c))CheckObservedDraft(c);
             else if(name=="attack" && kind is "create_battle" or "goto_and_create_battle")CheckBattleCreation(c,primary,a,tool);
@@ -484,7 +487,7 @@ internal sealed partial class Trial
                 ObserveTradePolicyWindow(c,a,tool,befores[0],afters[0],checks.Skip(start).ToArray(),independent,windowReceiver);
             if(window!=null && name=="move_army" && kind=="move_army" && rows.Length==1)
                 KeepArrival(window,c,tool,a,befores[0],afters[0],independent,start);
-            if(SplitRequested(c) && independent.State=="InTransit")splitFollowups.Add((c,a,tool,afters[0],independent));
+            if(SplitRequested(c) && independent.State=="InTransit")QueueSplitObservations(c,a,tool,afters[0],independent);
             if(rows.Length==1 && name=="army_upkeep" && kind=="further_actions")
                 NoteSitePlayerStep(a,tool,c,independent);
             if(name=="battle_command" && kind=="retreat_battle" && independent.Evidence=="NoRetainedContender")

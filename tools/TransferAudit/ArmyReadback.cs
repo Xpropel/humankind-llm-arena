@@ -28,6 +28,17 @@ internal sealed partial class Trial
     void StoreRosters(J v,int t,int e,int frame,string hash)
     {
         if(v.At("Military.OwnArmies").ValueKind!=JsonValueKind.Array)return;
+        var bounds=PanelBounds;
+        if(!bounds.Rosters.Contains((t,e,frame))){
+            // Preserve the original per-digest parsing and error behavior.
+            // No later panel in this ledger can consume this roster.
+            var key=(t,e,frame,hash);
+            if(bounds.DiscardedRosters.Contains(key))return;
+            _=Stamp(v.P("Meta"),"CapturedAtUtc");
+            _=ProjectForces(v);
+            bounds.DiscardedRosters.Add(key);
+            return;
+        }
         if(!armySnapshots.TryGetValue((t,e,frame),out var list))armySnapshots[(t,e,frame)]=list=[];
         if(list.Any(x=>x.Hash==hash))return;
         list.Add(new(hash,Stamp(v.P("Meta"),"CapturedAtUtc"),ProjectForces(v)));

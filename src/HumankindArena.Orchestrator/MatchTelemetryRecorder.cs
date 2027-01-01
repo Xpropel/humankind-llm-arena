@@ -71,7 +71,7 @@ public sealed partial class MatchTelemetryRecorder
         : this(config,runSuffix,resumeRunDirectory,null,default) { }
 
     private MatchTelemetryRecorder(ArenaMatchConfig config, string runSuffix, string? resumeRunDirectory,
-        TrialBoundaryPause? boundary, CancellationToken token, Action<MatchTelemetryRecorder>? publishOfficial = null)
+        TrialBoundaryPause? boundary, CancellationToken token, Action<MatchTelemetryRecorder>? publishOfficial = null, bool inspectOnly = false)
     {
         bool resuming = !string.IsNullOrWhiteSpace(resumeRunDirectory);
         if (resuming)
@@ -125,7 +125,7 @@ public sealed partial class MatchTelemetryRecorder
             token.ThrowIfCancellationRequested();
             RestoreTelegramArchive();
             RestoreActionAuditHashChain();
-            RestoreJournals(token,boundary != null);
+            RestoreJournals(token,boundary != null || inspectOnly);
             FinishManifestRecovery();
         }
         else
@@ -140,7 +140,8 @@ public sealed partial class MatchTelemetryRecorder
             PopulateStartupProvenance(_manifest, config);
         }
 
-        if (boundary == null) PublishRecorder(resuming, publishOfficial);
+        if (inspectOnly) RequireHeldInspection(resuming, loaded, boundary, publishOfficial);
+        else if (boundary == null) PublishRecorder(resuming, publishOfficial);
     }
 
     public void UpdateGameMetadata(GameOverviewDto overview)

@@ -22,8 +22,8 @@ internal sealed partial class Trial
             tool.P("Delivery").I("InputFrame"),"NoPost","1",ok?"1":"0");
     }
 
-    static bool BusyReadTicket(J item)=>
-        UniqueKeys(item) && item.S("ActionType")=="move_army" && item.S("Message")==BusyPathMessage &&
+    static bool UnpostedReadTicket(J item,string message)=>
+        UniqueKeys(item) && item.S("ActionType")=="move_army" && item.S("Message")==message &&
         item.S("OrderResponse")=="PlayerPathUnavailable" && item.P("OrderType").ValueKind==JsonValueKind.String &&
         item.S("OrderType")=="" && FieldFalse(item,"Succeeded") && FieldFalse(item,"IsTimeout") &&
         new[]{"PathResultStatus","PostOrderResponse","PostOrderResponseValue","ValidationFrame",
@@ -48,7 +48,7 @@ internal sealed partial class Trial
             (received-completed).Ticks/10000m-0.005m>=ms;
     }
 
-    static bool BusyReadBody(J row,J tool,J before,J after,string body)
+    static bool BoundReadBody(J row,J tool,J before,J after,string body,bool detected)
     {
         var d=tool.P("Delivery");var obs=tool.P("Observation");var p=row.P("Parameters");
         var a=before.P("Meta");var b=after.P("Meta");
@@ -77,8 +77,8 @@ internal sealed partial class Trial
            turns<=0 || p.S("maxTurns")!=turns.ToString(CultureInfo.InvariantCulture) ||
            p.S("tileIndex")!=(y*width+x).ToString(CultureInfo.InvariantCulture))return false;
 
-        // Neither the input map nor a later map supplies a path, visibility claim or reason.
-        // The selected army, both observation records and the signed clocks must agree.
+        // Both observation records and the signed clocks must agree. A later map
+        // cannot establish which visibility label appeared on the original input.
         bool Endpoint(J v,string side,out J army)
         {
             army=default;
@@ -107,6 +107,7 @@ internal sealed partial class Trial
         }
         if(!Endpoint(before,"Input",out var first) || !Endpoint(after,"Returned",out var last) ||
            first.GetRawText()!=last.GetRawText())return false;
+        if(detected)return DetectedMoveText(before,first,x,y,turns,body);
         return body=="ERROR [PlayerPathUnavailable] "+BusyPathMessage+
             FormattableString.Invariant($" You selected maxTurns={turns}. No path verdict confirmed. Refresh view_panel(tab=\"military\"). If still listed, check range:{id}:{turns} for visible candidates only. No automatic retry.");
     }
@@ -119,17 +120,24 @@ internal sealed partial class Trial
     {
         if(row.S("OrderResponse")!="PlayerPathUnavailable" ||
            row.S("Message")!=BusyPathMessage && primary.S("Message")!=BusyPathMessage)return false;
-        bool Stage()
-        {
+        J View(J z)=>decode(z.S("RelativePath"),row.I("Turn"),row.I("EmpireIndex"),z.I("SandboxFrame"),z.S("Sha256"),false);
+        if(!StageUnpostedRead(tool,row,primary,body,delivery,View,detected:false))FinishBusyPath(tool,row,false);
+        return true;
+    }
+
+    // Share the anti-splice checks, never the message, visibility result or scoring lane.
+    bool StageUnpostedRead(J tool,J row,J primary,string body,string? delivery,Func<J,J> view,bool detected)
+    {
+            string message=detected?MissingRoute:BusyPathMessage;
             string key=row.S("ReceiptId"),action=row.S("ActionId");
             int t=row.I("Turn"),seat=row.I("EmpireIndex");
             if(delivery!=null || !AttemptIds(row,tool,1,0,1) || !QueueReceiptKey(key) ||
                row.S("PhaseKind")!="Interactive" || row.I("SubPhase")!=row.I("Round") ||
-               row.S("Outcome")!="Rejected" || Dispatched(row) || !BusyReadTicket(row) ||
+               row.S("Outcome")!="Rejected" || Dispatched(row) || !UnpostedReadTicket(row,message) ||
                tool.S("ToolName")!="move_army" || tool.S("ToolCallId")!=action ||
                tool.S("ErrorCode")!="PlayerPathUnavailable" || !FieldFalse(tool,"Succeeded") ||
                tool.I("VerifiedActions")!=0 || !FieldFalse(tool,"PendingVerification") || !FieldFalse(tool,"IsEndTurnGate") ||
-               !BusyReadTicket(primary) || primary.I("OutcomeKind")!=0 ||
+               !UnpostedReadTicket(primary,message) || primary.I("OutcomeKind")!=0 ||
                !attemptLinks.TryGetValue(row,out var links) || links is not [{Slot:0,Count:1,State:"ExactToolBody"} link] ||
                link.Call!=tool.I("ProviderCallSequence") || link.Digest!=Digest(key) ||
                !evidenceBySeat.TryGetValue((t,seat),out var reports) || reports[key].Take(2).ToArray() is not [var hit] ||
@@ -153,12 +161,8 @@ internal sealed partial class Trial
                pair.Any(z=>z.S("RelativePath")=="" || z.P("BatchId").Known() || z.P("BatchTotal").Known() ||
                    z.P("ItemIndex").Known() || z.P("Disposition").Known() || z.P("NativeOrder").Known() ||
                    z.P("AutoQueuedPrerequisites").Known()))return false;
-            J View(J z)=>decode(z.S("RelativePath"),t,seat,z.I("SandboxFrame"),z.S("Sha256"),false);
-            return BusyReadBody(row,tool,View(first),View(last),body) &&
-                deniedMapPairs.TryAdd(tool,new(echo,false,true,row));
-        }
-        // A staged candidate still owes the exact tool slot and both provider checks.
-        if(!Stage())FinishBusyPath(tool,row,false);
-        return true;
+            // A staged candidate still owes the exact tool slot and both provider checks.
+            return BoundReadBody(row,tool,view(first),view(last),body,detected) &&
+                deniedMapPairs.TryAdd(tool,new(echo,false,true,detected?null:row,detected));
     }
 }

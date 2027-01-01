@@ -232,6 +232,7 @@ internal sealed partial class Trial
         var from=Index(full.Before,11,"pre_action");var to=Index(full.After,12,"post_settle");
         bool Bound(J a,J t,J post)=>WinActionBound(full,a,t,from,post,0,1);
         ForcedClockControls(Verify,full,send,action,tool);
+        LandPublicationControls(Verify,send,Witness(WinStep.Accept));
         WinContextControls(Verify,full,send,Witness(WinStep.Add,7),Witness(WinStep.Send,7),Sample);
         Verify(Bound(action,tool,to),"action-bound");
         Verify(!Bound(PE(action,n=>n["IsTimeout"]=true),tool,to),"late-ticket");

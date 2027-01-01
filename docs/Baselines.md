@@ -37,6 +37,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r311` | City order checks, deployment choices, attack previews and held turns. | 3,932 |
 | `sr37-r312` | Shared visibility, action feedback, diplomatic evidence and optional pauses. | 3,948 |
 | `sr37-r313` | Gift openings, tactical transitions, settlement paths and observer consistency. | 3,968 |
+| `sr37-r314` | Saved match reentry, map visibility after diplomacy and combat preview feedback. | 3,999 |
 
 ### SHA-256 of the original packages
 
@@ -75,6 +76,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R311 | `4ACD52F97EC30CE8C7455E50CA129AA9885CF1CC930A5B29F3DFD52D6ABC8BE8` |
 | R312 | `1B843A08B69C9EEE48D2B33C33167D576D9D6D7BC86E9655349E5A2159A64B9B` |
 | R313 | `17230995DFBBE46F680A3A6C4600D80AC4E843017E5587EAD91BDA2208AF3D88` |
+| R314 | `0A7A891ECF862142ED0271D7193D53D644A9E7E39BB2A4C899E465E3BC561839` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -616,6 +618,22 @@ The private candidate passed 8,198 controller tests, 404 native checks and 24,46
 Eight archived segments produced the same 114 earlier reports per segment after excluding the generation time in each summary. Existing conflicts and unresolved observations remain visible. The three additional diagnostics are outside those counts.
 
 Four offline cases used recorded settler and city observations. A separate gift replay supplied a missing earlier observation for a controlled reconstruction. It cannot establish historical delivery or a later decision. These results do not certify the outcome of a live match or a global accuracy rate.
+
+## R314 changes
+
+The turn controller checks every registered empire against the saved roster and the held game. It requests decisions only from surviving players. If a request may have reached the provider, a separate single-use operator permit can authorize a fresh decision after a new observation. The interrupted request remains in the history with its original status and may still incur charges.
+
+A diplomatic order can change how much of the map an empire can see. The next decision can show the visible tile count at turn start and after the order, with another reading if the view changed again. Equal counts alone do not establish identical tiles or a sharing agreement. The observer distinguishes older map readings from the current overview.
+
+Combat preview feedback identifies targets outside confirmed live sight and states which checks were skipped. Movement guidance separates route previews from the remaining movement points observed after an order. A rejected change to surrender terms can now report which option is still selected and whether submission is separately blocked.
+
+## R314 verification
+
+The private candidate passed 8,664 controller tests, 404 native checks and 24,662 transfer checks. The 2,533 focused checks overlap the controller suite. The observer passed 99 tests. Fog of war checks covered six pairs and 24 seat trials. Historical replay covered 36 frames from eight runs.
+
+Each of eight archived segments reproduced 117 prior reports after normalizing the generation time in the summary. Existing conflicts remain in those reports. The new land publication diagnostic carries no score or delivery credit.
+
+Offline checks replayed two diplomacy batches, three denied combat previews and a rejected edit to a surrender draft. They used recorded inputs and compared the original evidence with the revised feedback. These checks establish what the candidate would show on those inputs. They cannot establish delivery of that feedback during an earlier match, a winner or an overall accuracy rate.
 
 ## Import policy
 

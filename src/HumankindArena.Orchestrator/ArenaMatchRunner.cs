@@ -48,14 +48,22 @@ public sealed partial class ArenaMatchRunner
         if (Prepared != null && !string.IsNullOrWhiteSpace(resumeRunDirectory))
             RecordingSpace.Require(resumeRunDirectory);
         var overview=await ConnectMatchAsync(waitForGameSeconds,attachExisting,ct,resumeRunDirectory,startFresh);
+        var registered=Reentry?.Controllers(_config,Prepared,overview,Replies?.Controllers);
         if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
             MatchTelemetryRecorder.ValidateResume(resumeRunDirectory, overview, _config);
-        await PrepareRunAsync(ct);
-        var recorder = Replies is { Boundary: {} pauseReceipt } continuation
+        await PrepareRunAsync(ct, overview);
+        HeldFirstSend? held = null;
+        var recorder = HeldAdvance is { } permit
+            ? await MatchTelemetryRecorder.ContinueHeldAsync(_config, permit, async token =>
+              {
+                  (overview, held) = await VerifyRestoredHeldAsync(permit, token);
+              }, token => RecheckHeldControlAsync(permit, token), ct)
+            : Replies is { Boundary: {} pauseReceipt } continuation
             ? await MatchTelemetryRecorder.ContinueBoundaryAsync(_config, resumeRunDirectory!, pauseReceipt,
                 async token =>
                 {
                     overview = await VerifyBoundaryAsync(continuation,overview,resumeRunDirectory!,token);
+                    Reentry?.RequireEligible(overview,false);
                 },ct)
             : Replies is { OfficialContinuation: true } change
                 ? MatchTelemetryRecorder.ContinueOfficial(_config, resumeRunDirectory!, change, overview, ct)
@@ -65,9 +73,7 @@ public sealed partial class ArenaMatchRunner
             recorder.EnablePackedActionViews();
         recorder.UpdateGameMetadata(overview);
         Console.WriteLine($"[Arena] Telemetry Archive Directory: {recorder.RunDirectory}{(!string.IsNullOrWhiteSpace(resumeRunDirectory) ? " (RESUMED IN-PLACE)" : "")}");
-
-        // 4. Register all alive Major Empires (up to configured EmpireCount) under the LLM Turn Barrier
-        var llmEmpireIndices = Replies?.Controllers.ToList() ?? _config.SelectPlayerSeats(overview);
+        var llmEmpireIndices = registered ?? Replies?.Controllers.ToList() ?? _config.SelectPlayerSeats(overview);
         if (llmEmpireIndices.Count == 0) throw new InvalidOperationException("No live player seats selected.");
         _previousTurnRejections.Clear();
         var priorNotes=new System.Collections.Concurrent.ConcurrentDictionary<int,(PriorDistrictHistory Sites,EarlierMoveGoal Goals)>();
@@ -123,6 +129,7 @@ public sealed partial class ArenaMatchRunner
                 }
 
                 int currentTurn = overview.ReadTurn();
+                if (turnsExecuted == 0 && held != null && currentTurn != held.Turn) throw HeldFirstSend.Refused();
                 _bridge.BindPlayerTurn(currentTurn);
                 if (!IsMatchOngoing(overview.EndGameStatus, overview.CurrentSandboxState))
                 {
@@ -140,12 +147,12 @@ public sealed partial class ArenaMatchRunner
                     completionReason = $"Reached configured MaxTurns={_config.MaxTurns} (current Turn={currentTurn}).";
                     break;
                 }
-
                 var turnSw = Stopwatch.StartNew();
                 Console.WriteLine();
                 Console.WriteLine($"==================== TURN {currentTurn} / {_config.MaxTurns} ====================");
 
                 var resumed=Replies?.Turn==currentTurn && Replies.Boundary==null ? Replies : null;
+                Reentry?.RequireEligible(overview,handoff);
                 var start=await CaptureTurnOpeningAsync(recorder,overview,llmEmpireIndices,initialSeats,handoff,
                     resumed!=null,turnsExecuted==0 && resumeRunDirectory!=null,turnsExecuted,ct,preceding);
                 overview=start.Game;
@@ -182,11 +189,9 @@ public sealed partial class ArenaMatchRunner
                         turnReasoningTokens += reasoning;
                     }
                 }
-
                 // Capture individually filtered player views at a common frame.
                 var modelSeats=aliveLlmEmpires.Select(e=>e.EmpireIndex).ToArray();
-                var playerStart=start.Game;
-                var turnStartViews=start.Views;
+                var (playerStart,turnStartViews)=(start.Game,start.Views);
                 if (handoff)
                 {
                     ScenarioRunner.RequireBarrier(await _bridge.GetTurnBarrierStatusAsync(ct),playerStart,initialSeats);
@@ -194,7 +199,7 @@ public sealed partial class ArenaMatchRunner
                     bool prepStateHeld = playerStart.Session?.PreparationState == "Held";
                     bool turnMatch = Prepared.Turn == currentTurn;
                     bool fingerprintMatch = Prepared.Fingerprint == ScenarioPlan.Fingerprint(turnStartViews);
-                    bool seatCountMatch = modelSeats.Length == llmEmpireIndices.Count;
+                    bool seatCountMatch = HandoffSeatsMatch(llmEmpireIndices,modelSeats,playerStart,turnStartViews);
                     if (!prepIdMatch || !prepStateHeld || !turnMatch || !fingerprintMatch || !seatCountMatch)
                     {
                         WriteHandoffDiagnostics(recorder.RunDirectory, prepIdMatch, prepStateHeld, turnMatch,
@@ -208,9 +213,9 @@ public sealed partial class ArenaMatchRunner
                         PlayerViewBoundary.Check(view,seat,playerStart.GameId,currentTurn);
                     File.WriteAllText(Path.Combine(recorder.RunDirectory,"scenario_reference.json"),
                         recorder.ScenarioReferenceJson(new { Prepared.Id,Prepared.Turn,Prepared.Fingerprint,FingerprintVersion=OpeningDecisions.Version,
-                            StopTurn=_config.MaxTurns+1,playerStart.GameId,playerStart.LoadId,playerStart.SandboxFrame,Players=modelSeats,
+                            StopTurn=_config.MaxTurns+1,playerStart.GameId,playerStart.LoadId,playerStart.SandboxFrame,Players=Reentry==null?modelSeats:llmEmpireIndices.ToArray(),
                             _config.RequireManualBattles,Build=TrialBuild.Current(playerStart.Modules,_manuals),Verified=true }));
-                    if (modelSeats.Length!=initialSeats.Length)
+                    if (llmEmpireIndices.Count!=initialSeats.Length)
                     {
                         var handover=await ReserveAsync(llmEmpireIndices,ct);
                         if (handover.Turn!=currentTurn)throw new InvalidDataException("Scenario changed at handoff.");
@@ -239,9 +244,10 @@ public sealed partial class ArenaMatchRunner
                     AddUsage(resumed.Input,resumed.Output,resumed.Reasoning);
                     Console.WriteLine($"[Arena] Continuing T{currentTurn} with {resumed.Interrupted.Count} provider interruption(s) and {resumed.Pending.Length} pending player response(s). No input budget renewed.");
                 }
-
                 // Step A+B: Interactive Multi-Round Native Tool-Calling Turn Sessions across all alive LLM empires
                 var authority=start.Authority ?? await _bridge.GetTurnBarrierStatusAsync(ct);
+                if (turnsExecuted == 0 && HeldAdvance is { } approval)
+                    approval.RequireCurrent(playerStart, authority, _config, resumed ?? throw HeldFirstSend.Refused());
                 var closedAtStart = ObserveClosedSeats(authority,currentTurn,modelSeats,_config);
                 if (Prepared!=null && playerStart.PluginVersion==ArenaRelease.Current)
                 {
@@ -268,6 +274,7 @@ public sealed partial class ArenaMatchRunner
                         inputs.Reconfirm.Add(seat);
                     }
                 }
+                if (turnsExecuted == 0 && held != null && !openSessions.SetEquals([held.Seat])) throw HeldFirstSend.Refused();
                 if (resumed==null || openSessions.Count>0)
                 using (var sem = new SemaphoreSlim(Math.Max(1, _config.MaxParallelLlmCalls)))
                 {
@@ -279,7 +286,6 @@ public sealed partial class ArenaMatchRunner
                             if (!openSessions.Contains(emp.EmpireIndex)) return;
                             if (!turnStartViews.TryGetValue(emp.EmpireIndex, out var view) || view == null)
                                 throw new InvalidDataException("Current player view is missing. Turn held.");
-
                             var pause=resumed?.Interrupted.GetValueOrDefault(emp.EmpireIndex);
                             if (pause==null) recorder.RecordEmpireHumanView(currentTurn, emp.EmpireIndex, view);
                             _previousTurnRejections.TryGetValue(emp.EmpireIndex, out var prevRej);
@@ -288,6 +294,7 @@ public sealed partial class ArenaMatchRunner
                                 currentTurn, emp.EmpireIndex, _config, _bridge, _llm, _manuals, recorder, null, _proposalHistory[emp.EmpireIndex]);
                             toolSession.InspectInput=CheckSeatBeforeCallAsync;
                             if (pause!=null)toolSession.ContinueWithReadNotice(resumed!,pause,view);
+                            if (turnsExecuted == 0 && held != null) toolSession.BindHeldInput(held, view);
                             var opening=pause==null?recorder.PreviewIssues.Opening(prevRej,view,emp.EmpireIndex,currentTurn):prevRej;
                             if (priorNotes.TryRemove(emp.EmpireIndex,out var notes) && pause==null)
                             {
@@ -338,7 +345,6 @@ public sealed partial class ArenaMatchRunner
 
                     await Task.WhenAll(tasks);
                 }
-
                 if (turnZeroTokenFailures > 0)
                 {
                     finalStatus = "PausedProviderOutage";
@@ -346,6 +352,7 @@ public sealed partial class ArenaMatchRunner
                         "Check all failed calls before considering continuation. Ambiguous sends and HTTP 409 block trial resume.";
                     break;
                 }
+                if (turnsExecuted == 0 && held is {Committed:false}) throw HeldFirstSend.Refused();
                 if (incomplete.Count!=0)
                 {
                     var withdrawn=await ResolveMissingEndsAsync(playerStart,incomplete,llmEmpireIndices,ct);

@@ -4,6 +4,16 @@ namespace HumankindArena.CliHost;
 
 public static partial class ActionAvailabilityEvaluator
 {
+    // Guidance only. Never rewrite a selected batch as a single order.
+    public static GrievanceBatch? GrievanceChoices(EmpireCompleteHumanView view, int peer, string action)
+    {
+        if (!LiveSocietyReadout.Current(view) ||
+            GrievanceBatch.Read(view, peer, action) is not { } list ||
+            view.Diplomacy.MajorRelations.Any(r => r?.OtherEmpireIndex == peer && DiplomaticViewerRules.PartialContact(r)))
+            return null;
+        return list.Rows.All(g => IsGrievanceActionableNow(view, g, out _, out _, action)) ? list : null;
+    }
+
     private static bool CheckGrievanceRows(EmpireCompleteHumanView view, MajorDiplomaticRelationDto rel,
         GrievanceDto grievance, string? action, out string code, out string detail)
     {

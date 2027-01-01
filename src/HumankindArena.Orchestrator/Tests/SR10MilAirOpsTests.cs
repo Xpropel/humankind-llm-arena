@@ -128,6 +128,19 @@ public static class SR10MilAirOpsTests
             };
             foreach (string pin in tgPins)
                 Assert(tg.Contains(pin, StringComparison.Ordinal), "VerifyTelegramContactPort.cs missing: " + pin);
+
+            foreach (var (file, source) in new[] { ("VerifyPreviewTargetPort.cs", preview), ("VerifyTelegramContactPort.cs", tg) })
+            {
+                int start = source.IndexOf("psi.ArgumentList.Add(\"run\");", StringComparison.Ordinal);
+                int launch = source.IndexOf("Process.Start(psi)", StringComparison.Ordinal);
+                Assert(start >= 0 && launch > start, file + " must build and run its isolated probe.");
+                string options = source[start..launch];
+                Assert(!options.Contains("psi.ArgumentList.Add(\"--\");", StringComparison.Ordinal),
+                    file + " must pass the build options to the SDK.");
+                foreach (string option in new[] { "--disable-build-servers", "-p:UseSharedCompilation=false", "-p:BuildInParallel=false" })
+                    Assert(options.Contains("psi.ArgumentList.Add(\"" + option + "\");", StringComparison.Ordinal),
+                        file + " is missing the isolated build option " + option);
+            }
         });
 
         run("SR10-MAO-3: VerifyRecordingPort and VerifyPlayerCampaignPort preserve all mutation, receipt, duplicate-key, and sentinel checks", () =>

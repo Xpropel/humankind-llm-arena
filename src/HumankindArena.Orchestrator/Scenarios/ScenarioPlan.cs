@@ -150,11 +150,12 @@ internal sealed class ScenarioPlan
                 CheckpointTitle.Equals(SourceTitle,StringComparison.OrdinalIgnoreCase)) ||
             ExpectedFingerprint != null && (ExpectedFingerprint.Length != 64 || !ExpectedFingerprint.All(Uri.IsHexDigit)))
             throw new InvalidDataException("Check source type, exact turn, seat count, stocks, fingerprint and unused checkpoint title.");
+        bool reentry = TrialReentry.Declared(this);
         var seats = new HashSet<int>();
         foreach (var r in Require)
         {
             if (r == null || !OpeningDecisions.Valid(r,SeatCount) || !seats.Add(r.Seat) || r.Seat < 0 || r.Seat >= SeatCount || r.Era < 0 || r.MinEra < 0 ||
-                r.Alive == false && Players != null && Players.Seats.Contains(r.Seat) ||
+                r.Alive == false && Players != null && Players.Seats.Contains(r.Seat) && !reentry ||
                 r.MinEra > r.Era || r.MinCities < 0 || r.MinAircraft < 0 || r.MinOwnSquadrons < 0 || r.MinArmies < 0 ||
                 r.Culture != null && string.IsNullOrWhiteSpace(r.Culture) ||
                 r.ConstructionChecks?.Any(c=>c==null || !c.Valid())==true ||

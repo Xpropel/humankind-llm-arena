@@ -28,6 +28,12 @@ internal sealed partial class Trial
         // A failed player read has no route verdict. Keep its evidence separate from
         // both the undisclosed-route contract and a native pathfinding failure.
         if(ReviewBusyPath(tool,a,primary,body,delivery,DecodeVerifiedView))return;
+        CheckUndisclosedMove(tool,a,primary,body,delivery,ReadView);
+    }
+
+    void CheckUndisclosedMove(J tool,J a,J primary,string body,string? delivery,
+        Func<string,int,int,int,string,bool,J> read)
+    {
         if(a.S("OrderResponse")!="PlayerPathUnavailable" || a.P("PathResultStatus").Known())return;
         int t=a.I("Turn"),e=a.I("EmpireIndex"),r=a.I("Round");
         var p=a.P("Parameters");var arg=Parse(tool.S("ArgumentsJson"));var proof=tool.P("Delivery");
@@ -48,7 +54,7 @@ internal sealed partial class Trial
         if(pair is not [var first,var last] || first.S("Stage")!="pre_action" || last.S("Stage")!="post_reject" ||
             first.I("Seq")>=last.I("Seq") || first.I("SandboxFrame")!=start || last.I("SandboxFrame")!=end ||
             start<0 || end<start){Fact("Frames",false,false,"Unbound");return;}
-        J Read(J x)=>ReadView(x.S("RelativePath"),t,e,x.I("SandboxFrame"),x.S("Sha256"),false);
+        J Read(J x)=>read(x.S("RelativePath"),t,e,x.I("SandboxFrame"),x.S("Sha256"),false);
         var b=Read(first);var f=Read(last);
         int w=b.P("Meta").I("WorldWidth"),h=b.P("Meta").I("WorldHeight");
         int x=arg.I("x"),y=arg.I("y"),horizon=arg.I("maxTurns");
@@ -61,6 +67,14 @@ internal sealed partial class Trial
             !KnownPosition(ArmyMark(now),w,h,e)){Fact("Actor",false,false,"Unbound");return;}
         bool stable=ArmyMark(actor)==ArmyMark(now);
         Fact("PositionAndRoute",stable,false,stable?null:"ConcurrentChange");
+        // Do not pass the detection label through the historical live-map prefix
+        // matcher. Only the signed input can support it. No map is decoded twice.
+        if(body.Contains(" Your input map marked ",StringComparison.Ordinal)){
+            J Page(J entry)=>entry.Equals(first)?b:entry.Equals(last)?f:default;
+            if(!stable || !StageUnpostedRead(tool,a,primary,body,delivery,Page,detected:true))
+                Fact("Detected",false,true);
+            return;
+        }
         string header=$"ERROR [PlayerPathUnavailable] {MissingRoute} You selected maxTurns={horizon}.";
         string guide=$" Check range:{id}:{horizon} for visible waypoints. The missing path status does not establish a blocker or travel time. "+
             "Only you can choose a new destination or search horizon. No automatic retry.";
@@ -111,5 +125,38 @@ internal sealed partial class Trial
                 HasRows(fight.P("ViewerTurn"),"VisibleReinforcementEdges") &&
                 !fight.P("ViewerTurn").List("VisibleReinforcementEdges").Any(k=>k.D()==x+w*y),true);
         }
+    }
+
+    static bool DetectedMoveText(J input,J army,int x,int y,int horizon,string body)
+    {
+        var m=input.P("Meta");var map=input.P("Map");
+        int width=m.I("WorldWidth"),height=m.I("WorldHeight"),from=army.I("TileIndex");
+        int total=map.I("TotalWorldTiles"),target=y*width+x;
+        // ReadView already verified the page hash and unique keys for every nested object.
+        if(!map.B("HexTilesIncluded") || total!=width*height || !HasRows(map,"ExploredHexTiles") ||
+           map.I("DetectedTileCount")<=0)return false;
+        var seen=new HashSet<int>();int visible=0,detected=0;
+        bool goal=false,origin=false;
+        string id=army.P("ArmyGuid").Value();
+        foreach(var cell in map.List("ExploredHexTiles")){
+            int tile=cell.I("TileIndex");
+            if(tile<0 || tile>=total || !seen.Add(tile) || cell.I("Column")!=tile%width || cell.I("Row")!=tile/width)return false;
+            switch(cell.S("VisibilityState")){
+                case "LiveVisible": visible++;break;
+                case "Detected": detected++;break;
+                case "ExploredFogged": break;
+                default:return false;
+            }
+            if(tile==target)goal=UniqueKeys(cell) && cell.S("VisibilityState")=="Detected";
+            if(tile==from)origin=UniqueKeys(cell) && cell.S("VisibilityState")=="LiveVisible" &&
+                cell.P("VisibleArmyGuid").ValueKind==JsonValueKind.Number && cell.P("VisibleArmyGuid").Value()==id;
+        }
+        if(!origin || !goal || seen.Count!=map.I("ExploredTileCount") || visible!=map.I("VisibleTileCount") ||
+           detected>map.I("DetectedTileCount") || map.I("DetectedTileCount")>visible+detected)return false;
+        return body=="ERROR [PlayerPathUnavailable] "+MissingRoute+
+            $" You selected maxTurns={horizon}. Own army {id} at ({from%width},{from/width}) on input F{m.I("SandboxFrame")}."+
+            $" Your input map marked ({x},{y}) Detected, outside live sight."+
+            $" Check range:{id}:{horizon} for visible waypoints. The missing path status does not establish a blocker or travel time. "+
+            "Only you can choose a new destination or search horizon. No automatic retry.";
     }
 }

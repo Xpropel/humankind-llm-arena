@@ -87,8 +87,8 @@ internal static class LiveBattleApproaches
             .Select(origin=>TacticalRules.Select(view,battle,unit,target,"inspect",0,origin))
             .OfType<BattleCellRequest>().Where(q=>q.PenultimateTileIndex.HasValue &&
                 TacticalRules.VisibleAttackTarget(view,q)).ToArray();
-        var answers=await LiveBattleChoices.InspectPageAsync(selected,inspect,ct,inspectBatch);
-        foreach(var (q,answer) in selected.Zip(answers))
+        var answers=await LiveBattleChoices.TryInspectPageAsync(selected,inspect,ct,inspectBatch);
+        foreach(var (q,answer) in selected.Zip(answers ?? Array.Empty<BattleCellResult?>()))
         {
             int origin=q.PenultimateTileIndex!.Value;
             text.Append($"via {Cell(origin)} ");
@@ -116,6 +116,9 @@ internal static class LiveBattleApproaches
         {
             text.Append("Read only. This page checks melee approaches only. Direct and ranged previews are separate. ");
             text.Append($"If needed, check battle:{battle}:unit:{unit}:{target%width}:{target/width} once without a suffix. No order sent.");
+            if(answers==null)
+                return new(false,"ERROR [BattleCellUnavailable] No complete batch reply for this page. "+
+                    "(reason=approach_batch_unconfirmed) Ordinary moves were not checked.\n"+text,new(),view,"BattleCellUnavailable","military");
             if(confirmed==0 && origins.Count>0)
                 return new(false,"ERROR [BattleCellUnavailable] No exact approach confirmed.\n"+text,new(),view,"BattleCellUnavailable","military");
             return new(true,text.ToString(),new(),view,TargetKey:"military");

@@ -915,8 +915,7 @@ namespace HumankindLLMBridge
             return false;
         }
 
-        /// <summary>
-        /// Fills each observed edge with the native directional ridge flag.
+        /// <summary>Fills each observed edge with the native directional ridge flag.
         /// v0.6.9 (#3 / FB#3): TileInfo.HasRidge bit 0 is whole-hex impassable mountain (bits 1..6 are
         /// RidgeAdjacencies &lt;&lt; 1). Unknown edges carry only their coordinates and direction.
         /// </summary>
@@ -930,6 +929,7 @@ namespace HumankindLLMBridge
             {
                 var adj = tile.AdjacentTiles[d];
                 if (adj.TileIndex < 0 || adj.TileIndex >= allTiles.Length) continue;
+                if (d == 0 && tile.AdjacentTiles.Length == 6 && dto.Neighbors.Capacity == 0) dto.Neighbors.Capacity = 6;
                 var adjTile = allTiles[adj.TileIndex];
                 var wp = adjTile.WorldPosition;
                 bool neighbourExplored = godView || (gameSnap != null && gameSnap.IsPositionExploredFor(adj.TileIndex, viewerEmpireIndex));

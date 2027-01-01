@@ -351,25 +351,25 @@ public static class MR05DynamicEconomyDiplomacySchemaTests
         run("MR05-7: grievance.action exposes *_all only when >=2 actionable grievances share one offender", () =>
         {
             var view = BuildBaseView();
-            view.Diplomacy.MajorRelations.Add(new MajorDiplomaticRelationDto { OtherEmpireIndex = 1, OtherIsAlive = true, IsFullyKnown = true, DiplomaticState = "Peace", IsAtWar = false });
-            view.Diplomacy.MajorRelations.Add(new MajorDiplomaticRelationDto { OtherEmpireIndex = 2, OtherIsAlive = true, IsFullyKnown = true, DiplomaticState = "Peace", IsAtWar = false });
-            view.Diplomacy.MajorRelations[0].GrievanceOpportunities.Add(new GrievanceOpportunityDto { GrievanceIndex = 1, Action = GrievanceBatch.Demand, IsAvailable = true, NumberOfUsableGrievances = 1, TurnObserved = 40 });
-            view.Diplomacy.MajorRelations[0].GrievanceOpportunities.Add(new GrievanceOpportunityDto { GrievanceIndex = 1, Action = GrievanceBatch.Renounce, IsAvailable = true, NumberOfUsableGrievances = 1, TurnObserved = 40 });
-            view.Diplomacy.MajorRelations[1].GrievanceOpportunities.Add(new GrievanceOpportunityDto { GrievanceIndex = 2, Action = GrievanceBatch.Demand, IsAvailable = true, NumberOfUsableGrievances = 1, TurnObserved = 40 });
-            view.Diplomacy.Grievances.Add(new GrievanceDto { Index = 1, AggrievedEmpireIndex = 0, OffenderEmpireIndex = 1, Status = "Active", LinkedDemandIndex = -1, TurnCreated = 40 });
-            view.Diplomacy.Grievances.Add(new GrievanceDto { Index = 2, AggrievedEmpireIndex = 0, OffenderEmpireIndex = 2, Status = "Active", LinkedDemandIndex = -1, TurnCreated = 40 });
-
+            view.Meta.IsReady = false;
+            var peers = view.Diplomacy.MajorRelations;
+            foreach (int peer in new[] { 1, 2 })
+                peers.Add(new() { OtherEmpireIndex = peer, OtherIsAlive = true, IsFullyKnown = true, DiplomaticState = "Peace", IsAtWar = false });
+            void Add(int id, int peer, string action, int count = 1)
+            {
+                peers[peer - 1].GrievanceOpportunities.Add(new() { GrievanceIndex = id, Action = action, IsAvailable = true, FailureFlags = "None",
+                    NumberOfUsableGrievances = count, BatchAvailable = true, TurnObserved = 40, GrievanceType = "BorderFriction" });
+                if (action == GrievanceBatch.Demand) view.Diplomacy.Grievances.Add(new() { Index = id, AggrievedEmpireIndex = 0, OffenderEmpireIndex = peer,
+                    Status = "Active", LinkedDemandIndex = -1, TurnCreated = 40, GrievanceType = "BorderFriction", Renounced = false, OverridedByDemand = false });
+            }
+            Add(1, 1, GrievanceBatch.Demand); Add(1, 1, GrievanceBatch.Renounce); Add(2, 2, GrievanceBatch.Demand);
             var split = CloneSpec("grievance");
             DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(new List<JsonObject> { split }, view);
-            var splitActs = ReadEnum(split, "action");
-            Assert(splitActs.SequenceEqual(new[] { "demand", "renounce" }), "1+1 grievances split across two offenders must NOT expose *_all.");
-
-            view.Diplomacy.MajorRelations[0].GrievanceOpportunities.Add(new GrievanceOpportunityDto { GrievanceIndex = 3, Action = GrievanceBatch.Demand, IsAvailable = true, NumberOfUsableGrievances = 1, TurnObserved = 40 });
-            view.Diplomacy.Grievances.Add(new GrievanceDto { Index = 3, AggrievedEmpireIndex = 0, OffenderEmpireIndex = 1, Status = "Active", LinkedDemandIndex = -1, TurnCreated = 40 });
+            Assert(ReadEnum(split, "action").SequenceEqual(new[] { "demand", "renounce" }), "1+1 grievances split across two offenders must NOT expose *_all.");
+            peers[0].GrievanceOpportunities[0].NumberOfUsableGrievances = 2; Add(3, 1, GrievanceBatch.Demand, 2);
             var sameOffender = CloneSpec("grievance");
             DynamicActionSchemaPersonalizer.ApplyDynamicSchemas(new List<JsonObject> { sameOffender }, view);
-            var sameActs = ReadEnum(sameOffender, "action");
-            Assert(sameActs.SequenceEqual(new[] { "demand", "renounce", "demand_all" }), "2 demandable grievances against one offender must expose demand_all only.");
+            Assert(ReadEnum(sameOffender, "action").SequenceEqual(new[] { "demand", "renounce", "demand_all" }), "2 demandable grievances against one offender must expose demand_all only.");
         });
 
         run("MR05-8: trade_buy narrows op/category strictly from visible met offers vs owned licenses", () =>

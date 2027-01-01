@@ -73,12 +73,41 @@ public sealed partial class SimulationOrderToolHandler
                roster.Any(u=>u?.UnitGuid is not >0) ||
                !members.SetEquals(roster.Select(u=>u.UnitGuid!.Value)) ||
                PreviewReadAdvice.OwnReadKey(input,id,army.TileIndex)==null ||
-               !ClearTransitCell(input,army,false) || !RouteDisclosure.CurrentCell(input,tile) ||
-               FieldIdentity.Visible(input,tile) is not {} goal ||
-               cells.Count(h=>h.Column==goal.Column && h.Row==goal.Row)!=1 ||
+               !ClearTransitCell(input,army,false) ||
                cells.Count(h=>h.Column==army.Column && h.Row==army.Row)!=1 ||
                BriefBody(outcome) is not {} body)return history;
 
+            static bool Ambiguous(string text) =>
+                new[]{"PlayerPathUnavailable","No order sent","map_route","range:","move_army","GoTo",
+                    "armyId=","Own army ","maxTurns","target (","goal ("}
+                    .Any(key=>text.Contains(key,StringComparison.OrdinalIgnoreCase));
+            if(outcome.ReadAlert is {} head && Ambiguous(delivered[..head.Chars]) ||
+               outcome.TurnAlert is {} tail && Ambiguous(delivered[^tail.Chars..]))return history;
+
+            string stamp=FormattableString.Invariant($"T{a.Turn} F{a.SandboxFrame}. ");
+            int limit=180-$"[{code} @ move_army({tool.TargetKey})] ".Length;
+            if(!RouteDisclosure.CurrentCell(input,tile))
+            {
+                // A signed counter update would otherwise occupy the entire first-line rejection slot.
+                // Report the original sight label only. Do not seed a new goal in the fog ledger.
+                if(outcome.ReadAlert is not {} before || proof is not {MovePairVersion:1,RouteAlert:null,PanelAlert:null} ||
+                   a.ObservationSequence is not >0 || last.TileIndex!=army.TileIndex ||
+                   last is not {IsAutoExplore:false,IsLocked:false,IsRetreating:false,GoToDestinationTileIndex:null,
+                       GoToDestinationTurn:null,OwnCondition.HasGoToAction:false})return history;
+                string lead=delivered[..(before.Chars-2)];
+                if(!lead.StartsWith("- **Updated this turn** ",StringComparison.Ordinal) ||
+                   lead.Contains('\n') || lead.Contains("EndGame=",StringComparison.OrdinalIgnoreCase))return history;
+                int x=tile%a.WorldWidth,y=tile/a.WorldWidth;
+                if(cells.Where(h=>h.TileIndex==tile || h.Column==x && h.Row==y).Take(2).ToArray()
+                       is not [{VisibilityState:"ExploredFogged"} fog] || fog.TileIndex!=tile || fog.Column!=x || fog.Row!=y ||
+                   body!=$"ERROR [{code}] "+denial+PathFailureDetail(cmd,ticket,input))return history;
+                string prior=FormattableString.Invariant($"Goal ({x},{y}), maxTurns={p["maxTurns"]}. Fogged then. No order sent. Recheck sight or a visible waypoint. Prior alert.");
+                if(stamp.Length+prior.Length<=limit)return stamp+prior;
+                string shortPrior=FormattableString.Invariant($"T{a.Turn} ({x},{y}) maxTurns={p["maxTurns"]}. Fogged then. No order sent. Recheck sight. Prior alert.");
+                return shortPrior.Length<=limit ? shortPrior : history;
+            }
+            if(FieldIdentity.Visible(input,tile) is not {} goal ||
+               cells.Count(h=>h.Column==goal.Column && h.Row==goal.Row)!=1)return history;
             // Rebuild the exact original wording, including any optional read-only hint.
             // A marked destination can legitimately lack that hint. Never infer clearance.
             var read=PlainMoveRead.Capture(ctx,input,call.Id,cmd);
@@ -87,17 +116,9 @@ public sealed partial class SimulationOrderToolHandler
             string? hint=read?.Hint(ctx,input,call.Id,cmd,ticket);
             if(read!=null && string.IsNullOrEmpty(hint) ||
                body!=$"ERROR [{code}] "+denial+PathFailureDetail(cmd,ticket,input)+hint)return history;
-            static bool Ambiguous(string text) =>
-                new[]{"PlayerPathUnavailable","No order sent","map_route","range:","move_army","GoTo",
-                    "armyId=","Own army ","maxTurns","target (","goal ("}
-                    .Any(key=>text.Contains(key,StringComparison.OrdinalIgnoreCase));
-            if(outcome.ReadAlert is {} head && Ambiguous(delivered[..head.Chars]) ||
-               outcome.TurnAlert is {} tail && Ambiguous(delivered[^tail.Chars..]))return history;
 
             string at=FormattableString.Invariant($"({goal.Column},{goal.Row})");
-            string stamp=FormattableString.Invariant($"T{a.Turn} F{a.SandboxFrame}. ");
             string alert=outcome.ReadAlert==null ? "" : " Prior alert.";
-            int limit=180-$"[{code} @ move_army({tool.TargetKey})] ".Length;
             string reminder=$"Goal {at} was LiveVisible. No order sent. Cause unknown. "+
                 $"Read range:{tool.TargetKey}:1 for candidates, then check with map_route."+alert;
             if(stamp.Length+reminder.Length<=limit)return stamp+reminder;

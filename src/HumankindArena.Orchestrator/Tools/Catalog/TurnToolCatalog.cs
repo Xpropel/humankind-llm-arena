@@ -263,7 +263,8 @@ public static partial class TurnToolCatalog
         string secondaryKey,
         string description,
         Dictionary<string, object> properties,
-        string[] required)
+        string[] required,
+        string? menuDescription = null)
     {
         var openAiObj = new Dictionary<string, object>
         {
@@ -271,7 +272,7 @@ public static partial class TurnToolCatalog
             ["function"] = new Dictionary<string, object>
             {
                 ["name"] = name,
-                ["description"] = description,
+                ["description"] = menuDescription ?? description,
                 ["parameters"] = new Dictionary<string, object>
                 {
                     ["type"] = "object",

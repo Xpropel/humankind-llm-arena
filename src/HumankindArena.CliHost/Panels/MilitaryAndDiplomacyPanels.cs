@@ -318,12 +318,12 @@ public static partial class EnginePanelInspector
         if (LiveSocietyReadout.Current(view))
             foreach(int offender in grievances.Select(row=>row.OffenderEmpireIndex).Distinct())
                 foreach(string action in new[]{GrievanceBatch.Demand,GrievanceBatch.Renounce})
-                {
-                    var batch=GrievanceBatch.Read(view,offender,action);
-                    if(batch==null)continue;
-                    string choice=action==GrievanceBatch.Demand?"demand_all":"renounce_all";
-                    sb.AppendLine($"- One order for all {batch.Rows.Count} eligible grievances. `grievance(empireId={offender}, action={choice}, grievanceIds=\"{batch.Indices}\")`");
-                }
+                    if(ActionAvailabilityEvaluator.GrievanceChoices(view,offender,action) is {} batch)
+                    {
+                        string choice=action==GrievanceBatch.Demand?"demand":"renounce";
+                        sb.AppendLine(batch.Rows.Count==1 ? $"- `grievance(empireId={offender}, action={choice}, grievanceId={batch.Indices})`"
+                            : $"- One order for all {batch.Rows.Count} eligible grievances. `grievance(empireId={offender}, action={choice}_all, grievanceIds=\"{batch.Indices}\")`");
+                    }
 
         var viewerDemands = ViewerDemandRows(view, int.TryParse(targetId, out int counterparty) ? counterparty : null).ToList();
         if (viewerDemands.Count > 0)

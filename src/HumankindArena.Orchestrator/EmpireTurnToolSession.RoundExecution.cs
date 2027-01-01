@@ -133,6 +133,7 @@ public sealed partial class EmpireTurnToolSession
             DurationMs = Math.Round(elapsedMs, 2),
             StateDiffSummary = FirstLineSummary(brief, 220)
         };
+        _recorder.CapturePreviewVisibility(_ctx,inputError,toolLine,tc,outcome,toolInput,toolFeedbackById,panelErrors);
         if (remember)
         {
             string history=EarlierGoals.Reminder(tc,toolInput,outcome,_ctx,toolLine,toolFeedbackById[tc.Id],

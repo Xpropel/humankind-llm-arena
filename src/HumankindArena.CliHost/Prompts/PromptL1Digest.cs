@@ -20,7 +20,7 @@ Neolithic targets scale with GameSpeed. Read `cultures` for the current star req
 
 ## [L1.3] Movement and battles
 Use absolute (x,y). East-west wrap depends on WorldWrap. Use `map_atlas` for known territories, `map_hex` for visible details, `map_pins` for features, `map_city` for city placement, and `map_route` to inspect movement. Unexplored cells are omitted. Fog can hide current units and affect path costs. Check remaining MP and per-hull sea restrictions after movement.
-Use a single `battle:<id>` prefix per military targetId. Check :roster, :targets, :terrain and :support. Complete selectors are `battle:<id>:unit:<actor>` for movement, `battle:<id>:unit:<actor>:around` for highlights and `battle:<id>:unit:<actor>:<x>:<y>` for one cell. Wait during the other side's input phase. Recheck after each action. A missing contact alone does not confirm destruction.
+Use one `battle:<id>` prefix per targetId. See :roster, :targets, :terrain and :support. Use `battle:<id>:unit:<actor>` for moves or placement, `battle:<id>:unit:<actor>:<x>:<y>` for a cell and `battle:<id>:unit:<actor>:around` for highlights only during your ContenderRound. Wait during the other side's phase. Recheck after each action. A missing contact alone does not confirm destruction.
 
 ## [L1.4] Outposts and cities
 Camp cost scales live with owned territories/Cities and distance. Before direct `found_outpost`, check `actions:army:<armyId>` for a camp quote here. A separate `move_army` may stop short. Verify the camp in `cities` > `outposts`. Check upgrade or attachment fees, city stability, the city cap and over-cap Influence upkeep.

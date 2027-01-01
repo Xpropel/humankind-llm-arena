@@ -135,5 +135,58 @@ internal sealed partial class Trial
             {Marker:"ExplicitZero",NativeStatus:"SameSimulationRosterAndPosition"},"later-no-flag");
         Good(AtSplitGoal(View(4,true),leg!,t,seat,4,"later",null) is {NativeStatus:"NotAvailable"},"no-native");
         Good(AtSplitGoal(View(4,true),leg! with{Unit="71"},t,seat,4,"later",Sim(4))==null,"later-other-unit");
+
+        // The source decision and its full result can be disposed before the
+        // later, independently checked player pages and simulation are available.
+        const string receipt="synthetic-receipt";
+        var source=PJ(new{Turn=t,EmpireIndex=seat,ReceiptId=receipt,ActionId="cursor"});
+        var unrelated=PJ(new{Turn=t,EmpireIndex=seat,ActionId="other",ActionType="city_queue",Parameters=new{city="99"}});
+        var issued=PE(Token(w.Body),n=>{n["ReceiptId"]=receipt;n["ProviderCallSequence"]=7;});
+        var origin=PJ(new{Seq=2,Stage="post_settle",Sha256=Digest(w.After.GetRawText())});
+        var result=SplitTarget(w,pre,post,facts) with{Post=origin.S("Sha256")};
+        J Later(int seq,int f)=>PJ(new{Turn=t,Seat=seat,ActionId="other",Seq=seq,SandboxFrame=f,Stage="pre_action",
+            Sha256=Digest(View(f,true).GetRawText()),RelativePath="synthetic"});
+        Trial Archive(params J[] entries)=>new(new TransitControl([source,unrelated],[issued]),[],entries,PJ(new{}));
+        var snapshot=Archive();
+        using(var oldPage=JsonDocument.Parse(w.Before.GetRawText()))
+        using(var newPage=JsonDocument.Parse(w.After.GetRawText())){
+            snapshot.QueueSplitObservations(w with{Before=oldPage.RootElement,After=newPage.RootElement},source,issued,origin,result);
+        }
+        var retained=snapshot.splitFollowups.Single();
+        var expectedArmy=w.After.P("Military").List("OwnArmies").Single(x=>ArmyNumber(x)=="200");
+        Good(retained.Meta.GetRawText()==w.After.P("Meta").GetRawText() &&
+            retained.Army.GetRawText()==expectedArmy.GetRawText() && retained.Receipt=="RouteOnly" && retained.Leg==leg &&
+            snapshot.checks.Count==0 && snapshot.splitReports.Count==0,"retained-subtrees");
+        var detached=Archive();
+        detached.QueueSplitObservations(w,source,issued,origin,result);
+        var independent=detached.splitFollowups.Single();
+        Good(!independent.Meta.Equals(w.After.P("Meta")) && !independent.Army.Equals(expectedArmy) &&
+            SameData(independent.Meta,retained.Meta) && SameData(independent.Army,retained.Army),"no-owner-alias");
+        var noPages=PJ(snapshot.SplitReport());
+        var stop=noPages.List("Rows").Single();
+        Good(stop.S("Stop")=="NoLaterGoalInWindow" && stop.S("Feedback")=="RouteOnly" &&
+            stop.S("ActionSha")==Digest("cursor") && stop.S("State")=="InTransit" && stop.I("Sequence")==7 &&
+            !stop.B("ArrivalCreditedAtReceipt") && !stop.P("GoalRead").Known() &&
+            snapshot.splitFollowups.Count==0 && PJ(snapshot.SplitReport()).I("Count")==1,"one-empty-window");
+        var rejected=Archive();
+        rejected.QueueSplitObservations(w,source,issued,origin,result with{Post=Digest("different")});
+        rejected.QueueSplitObservations(w,source,issued,origin,result with{State="Mismatch"});
+        rejected.QueueSplitObservations(w with{Parameters=PE(p,n=>n["tileIndex"]="17")},source,issued,origin,result);
+        Good(rejected.splitFollowups.Count==0,"no-unverified-origin");
+        J Inspect(J repeated,J next,bool paired){
+            var trial=Archive(Later(3,3),Later(4,4));
+            if(paired)trial.directByView[Digest(View(4,true).GetRawText())]=Sim(4);
+            trial.RecordSplitObservations(retained,(_,_,_,frame,_,_)=>frame==3?repeated:next);
+            return PJ(trial.splitReports.Single());
+        }
+        var observed=Inspect(w.After,View(4,true),true);
+        Good(observed.S("Stop")=="LaterMarkerAtGoal" && observed.I("Examined")==1 &&
+            observed.At("GoalRead.NativeStatus").Value()=="SameSimulationRosterAndPosition" &&
+            observed.At("FlagRead.Frame").D()==4 && !observed.B("ArrivalCreditedAtReceipt"),"later-proof-only");
+        Good(Inspect(w.After,View(4,true),false).At("GoalRead.NativeStatus").Value()=="NotAvailable","no-inferred-native");
+        var changedArmy=PE(w.After,n=>n["Military"]!["OwnArmies"]![1]!["ExtraField"]=true);
+        Good(Inspect(changedArmy,View(4,true),false).S("Stop")=="OtherViewAtFrame","full-repeated-army");
+        var wrongLoad=PE(View(4,true),n=>n["Meta"]!["LoadId"]="other");
+        Good(Inspect(w.After,wrongLoad,false).S("Stop")=="ClockOrScopeChanged","later-other-load");
     }
 }

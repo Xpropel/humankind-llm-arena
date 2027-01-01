@@ -9,7 +9,7 @@ namespace HumankindArena.Orchestrator;
 
 // One session-local candidate, consumed before the next provider call. The existing
 // paid-city cue keeps its own checks. Its eligible batches cannot contain attacks.
-internal sealed class NextReceiptMenu
+internal sealed partial class NextReceiptMenu
 {
     private OtherCityFaithMenu? faith;
     private sealed record Stamp(string Scope,int Frame,long Observation,DateTimeOffset At);
@@ -77,6 +77,11 @@ internal sealed class NextReceiptMenu
         ToolProcessOutcome result,string body,int slot)
     {
         if(closed)return;
+        if(tool.ToolName is "diplomacy" or "city_queue")
+        {
+            ObserveSight(call,tool,input,result,body,slot);
+            return;
+        }
         if(tool.ToolName=="city_buyout")
         {
             (faith??=new()).Observe(call,tool,input,result,body,slot);
@@ -170,6 +175,7 @@ internal sealed class NextReceiptMenu
 
     internal void Placed(List<LlmChatMessage> messages,string? menu)
     {
+        if(!closed && sight!=null)BindSightTail(messages,menu);
         if(closed || observed is not {} y || placed!=null || messages.Count<3 ||
             menu is {Length:>2048} || messages[^1] is not {Role:"tool",HostClock:null,Content:string body} ||
             y.Second.Length>body.Length || Digest(body[..y.Second.Length])!=y.Second.Reply ||
@@ -197,13 +203,14 @@ internal sealed class NextReceiptMenu
     }
 
     internal DynamicToolPaletteSnapshot? Take(DynamicToolPaletteSnapshot menu,EmpireCompleteHumanView view,
-        List<LlmChatMessage> messages,int seat,int turn,int round)
+        List<LlmChatMessage> messages,int seat,int turn,int round,EmpireCompleteHumanView? opening=null,int limit=0)
     {
         if(closed)return null;
         closed=true;
         if(faith!=null)return faith.Take(menu,view,messages,seat,turn,round);
         try
         {
+            if(sight!=null)return SightMenu(menu,opening,view,messages,seat,turn,round,limit);
             if(count!=2 || march is not {} x || observed is not {} y || round-1!=x.Round ||
                 Read(view,seat,turn)!=y.Second.End || Current(view,x)?.BattleGuid!=y.Battle ||
                 !Kept(messages,x,y,turn,seat,round))return null;

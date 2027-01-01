@@ -69,11 +69,24 @@ internal sealed partial class Trial
             ReceiptId="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",OrderType="OrderGoTo",Outcome="Applied",
             OrderResponse="Valid",PostOrderResponse="Valid",PostOrderResponseValue=1});
 
+        const string selected="ERROR [PlayerPathUnavailable] "+MissingRoute+" You selected maxTurns=2.";
+        const string guidance=" Check range:3076:2 for visible waypoints. The missing path status does not establish a blocker or travel time. "+
+            "Only you can choose a new destination or search horizon. No automatic retry.";
+        const string marked=selected+" Own army 3076 at (3,2) on input F75."+
+            " Your input map marked (8,3) Detected, outside live sight."+guidance;
+        var sensor=edit(before,n=>{
+            var map=n["Map"]!;
+            map["TotalWorldTiles"]=70;map["VisibleTileCount"]=1;map["DetectedTileCount"]=1;map["ExploredTileCount"]=2;
+            map["ExploredHexTiles"]![1]!["VisibilityState"]="Detected";
+        });
+        var undelivered=edit(order,n=>n["Message"]=MissingRoute);
+        var refusal=edit(report,n=>n["Response"]!["Results"]![0]!["Message"]=MissingRoute);
+
         bool Replay(string mode="normal",J? rowValue=null,J? rawValue=null,J? item=null,
-            J? input=null,J? output=null,string text=canonical)
+            J? input=null,J? output=null,string text=canonical,bool detected=false)
         {
-            J row=rowValue??order,execution=rawValue??report,tool=item??Issue(text);
-            J first=input??before,last=output??after;
+            J row=rowValue??(detected?undelivered:order),execution=rawValue??(detected?refusal:report),tool=item??Issue(text);
+            J first=input??(detected?sensor:before),last=output??after;
             J Index(int n,string stage,J view)=>D(new{Turn=14,Seat=1,Seq=n,Stage=stage,RelativePath=stage,
                 ToolName=move,ActionType=move,ActionId=key,SandboxFrame=view.P("Meta").I("SandboxFrame"),TimestampUtc=At(n==3?77:80),
                 Sha256=Digest(view.GetRawText()).ToLowerInvariant()});
@@ -115,7 +128,12 @@ internal sealed partial class Trial
                 if(gzip || t!=14 || e!=1 || frame!=v.P("Meta").I("SandboxFrame"))return default;
                 return VerifiedViewBody(Encoding.UTF8.GetBytes(v.GetRawText()),hash);
             }
-            if(!trial.ReviewBusyPath(tool,row,ticket,text,state,Read) || trial.BusyPathNotSent(row))return false;
+            bool busy=trial.ReviewBusyPath(tool,row,ticket,text,state,Read);
+            if(busy==detected || trial.BusyPathNotSent(row))return false;
+            if(detected){
+                trial.CheckUndisclosedMove(tool,row,ticket,text,state,Read);
+                if(trial.checks.Any(c=>c.Stage=="MoveDeniedFeedback" && c.Key=="Detected" && c.Status=="Match"))return false;
+            }
             object Echo(J x)=>new{id=x.S("ToolCallId"),type="function",function=new{name=x.S("ToolName"),arguments=x.S("ArgumentsJson")}};
             var chain=new List<object>{new{role="assistant",tool_calls=batch.Select(Echo).ToArray()}};
             foreach(var x in batch){
@@ -140,6 +158,18 @@ internal sealed partial class Trial
             trial.CompleteDeniedGuides();
             var trace=D(trial.AttemptEvidence());
             var entry=trace.List("Rows").First();
+            if(detected){
+                var notes=trial.checks.Where(c=>c.Stage=="MoveDeniedFeedback").ToArray();
+                bool label=mode=="legacy"
+                    ? notes is [{Key:"NoPost",Status:"Match"},{Key:"Visibility",Status:"NotReported"}]
+                    : notes is [{Key:"Detected",Status:"Match"}];
+                return label && !trial.BusyPathNotSent(row) && trial.NoRouteStatus(row) && !IsPathStop(row) &&
+                    !Dispatched(row) && trial.directTargets.Count==0 && trial.outcomes.Count==0 &&
+                    !trial.routeReleases.ContainsKey(tool) && trace.I("Attempts")==rows.Length &&
+                    trace.I("Posted")==rows.Length-1 && trace.I("Applied")==rows.Length-1 &&
+                    entry.S("Lane")=="PathUndisclosed" && entry.S("Binding")=="Matched" &&
+                    entry.S("Response")=="NoPostFields" && entry.S("Disposition")=="Rejected";
+            }
             return trial.BusyPathNotSent(row) && trial.checks.Where(c=>c.Stage=="MoveDenied").ToArray() is
                    [{Key:"NoPost",Status:"Match"}] && !trial.checks.Any(c=>c.Stage=="MoveDeniedFeedback") &&
                    !trial.NoRouteStatus(row) && !IsPathStop(row) && !Dispatched(row) &&
@@ -212,5 +242,58 @@ internal sealed partial class Trial
         C(AttemptLane(false,true,false,false,false,false,false,true)=="ConflictingMarkers" &&
             AttemptLane(false,false,true,false,false,false,false,true)=="ConflictingMarkers" &&
             AttemptLane(false,false,false,true,false,false,false,true)=="ConflictingMarkers","exclusive");
+
+        // The input has the label. The returned page is fogged and cannot supply it.
+        void Label(bool ok,string name)=>check(ok,"path.detected."+name);
+        bool Detect(string mode="normal",string text=marked,J? input=null,J? output=null,J? item=null,
+            J? action=null,J? raw=null)=>Replay(mode,action,raw,item,input,output,text,detected:true);
+        foreach(string mode in new[]{"normal","single","middle","final"})Label(Detect(mode),"positive-"+mode);
+        Label(Detect("legacy",selected+guidance),"legacy-not-reported");
+        Label(Detect(input:edit(sensor,n=>n["Map"]!["DetectedTileCount"]=2)),"overlap");
+        Label(Detect(input:edit(sensor,n=>{
+            var cell=n["Map"]!["ExploredHexTiles"]![1]!;
+            cell["TerrainType"]="Synthetic";cell["NodeFlags"]="Hidden";cell["VisibleArmyGuid"]=999;
+        })),"no-hidden-fields");
+        Label(!Detect(input:before,output:edit(after,n=>n["Map"]=JsonNode.Parse(sensor.P("Map").GetRawText()))),
+            "no-later-map");
+        foreach(string mode in new[]{"duplicate-view","interleaved","reordered","wrong-round","wrong-turn",
+            "other-seat","skipped","duplicate-order","duplicate-execution","missing-receipt","multiple-links",
+            "no-echo","swap","early-clock","strip-clock","wrong-clock","fake-advisory","injected","buried",
+            "bad-echo","duplicate-window","unverified-sender","unverified-receiver","sender","receiver",
+            "late-index","early-receiver","late-provider"})
+            Label(!Detect(mode),"blocked-"+mode);
+        serial=0;
+        foreach(string changed in new[]{marked+" ",marked[..^1],marked+marked,marked.Replace("F75","F79"),
+            marked.Replace("(8,3)","(3,8)"),marked.Replace("3076","3077"),marked.Replace("maxTurns=2","maxTurns=3"),
+            marked.Replace("outside live sight.","outside live sight. Terrain: Synthetic."),
+            marked.Replace("Detected","LiveVisible"),marked.Replace("No order sent.","Order sent."),
+            marked.Replace("Own army 3076 at (3,2) on input F75. ",""),marked.Replace("Detected","Blocked")})
+            Label(!Detect(text:changed),"resigned-"+ ++serial);
+        foreach(var change in new Action<JsonNode>[]{
+            n=>n["Meta"]!["EmpireIndex"]=0,n=>n["Meta"]!["LoadId"]="other",n=>n["Meta"]!["BridgeVersion"]="0.6.19",
+            n=>n["Meta"]!["ObservationSequence"]=140,n=>n["Meta"]!["CapturedAtUtc"]=At(72),
+            n=>n["Map"]!["HexTilesIncluded"]=false,n=>n["Map"]!["TotalWorldTiles"]=71,
+            n=>n["Map"]!["VisibleTileCount"]=2,n=>n["Map"]!["ExploredTileCount"]=1,
+            n=>n["Map"]!["DetectedTileCount"]=0,n=>n["Map"]!["DetectedTileCount"]=3,
+            n=>n["Map"]!["ExploredHexTiles"]![0]!["VisibleArmyGuid"]=0,
+            n=>n["Map"]!["ExploredHexTiles"]![1]!["VisibilityState"]="ExploredFogged",
+            n=>n["Map"]!["ExploredHexTiles"]![1]!["VisibilityState"]="LiveVisible",
+            n=>n["Map"]!["ExploredHexTiles"]![1]!["Column"]=6,
+            n=>n["Map"]!["ExploredHexTiles"]!.AsArray().Add(n["Map"]!["ExploredHexTiles"]![1]!.DeepClone()),
+            n=>n["Military"]!["OwnArmies"]![0]!["OwnCondition"]!["OwnRosterVerified"]=false})
+            Label(!Detect(input:edit(sensor,change)),"input-"+ ++serial);
+        foreach(var change in new Action<JsonNode>[]{
+            n=>n["Delivery"]!["BodySha256"]=Digest("changed"),n=>n["Delivery"]!["ReturnedObservation"]=33,
+            n=>n["VerifiedActions"]=1,n=>n["PendingVerification"]=true,n=>n["ArgumentsJson"]=args.Replace("2}","3}"),
+            n=>n["ArgumentsJson"]=args.Replace("}",",\"acceptDirectTransition\":false}"),
+            n=>n["Observation"]!["Input"]!["Selections"]![0]!["ActionId"]="other",
+            n=>n["Observation"]!["Returned"]!["Selections"]![0]!["Armies"]![0]!["Members"]![0]=7})
+            Label(!Detect(item:edit(Issue(marked),change)),"tool-"+ ++serial);
+        foreach(var change in new Action<JsonNode>[]{
+            n=>n["PostOrderResponse"]="Invalid",n=>n["OrderType"]="OrderGoTo",n=>n["PathResultStatus"]="Fail",
+            n=>n["EngineFailureFlags"]=new JsonArray(),n=>n["ValidationStatus"]="Rechecked",n=>n["SubmittedTargetTile"]=38}){
+            Label(!Detect(action:edit(undelivered,change)),"order-"+ ++serial);
+            Label(!Detect(raw:edit(refusal,n=>change(n["Response"]!["Results"]![0]!))),"execution-"+ ++serial);
+        }
     }
 }

@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
     {
         RunR289AdjacentStepTests(run);
         RunR313SettlerPathTests(run);
+        RunDetectedPath314Tests(run,()=>Scout());
         static EmpireCompleteHumanView Current()
         {
             var v=TacticalView(1);v.Meta.BridgeVersion=ArenaRelease.Current;v.Meta.IsAlive=true;

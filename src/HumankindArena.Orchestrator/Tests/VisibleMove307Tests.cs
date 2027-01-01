@@ -9,6 +9,121 @@ namespace HumankindArena.Orchestrator;
 
 public static partial class ArchitectureUnitTests
 {
+    private static void RunCounterFog314(Action<string,Action> run,Func<ulong,VisibleDenial307> sample)
+    {
+        const string lead="- **Updated this turn** Fame=18";
+        const string note="T127 F332. Goal (3,0), maxTurns=3. Fogged then. No order sent. Recheck sight or a visible waypoint. Prior alert.";
+        static string History(VisibleDenial307 s,bool main=true)=>new EarlierMoveGoal().Reminder(
+            s.Call,s.Input,s.Outcome,s.Ctx,s.Tool,s.Outcome.Feedback,s.Outcome.Feedback,null,main);
+        VisibleDenial307 Make(ulong army=33,bool after=false,int turns=3)
+        {
+            var s=sample(army);
+            s.Input.Meta.OwnFame=17;s.Input.Meta.OwnFameExact=17;
+            s.Ctx.SeedMidTurnAlertBaseline(s.Input);
+            s.Input.Meta.OwnFame=18;s.Input.Meta.OwnFameExact=18;
+            string update=s.Ctx.BuildSimultaneousMidTurnAlertIfChanged(s.Input);
+            Assert(update==lead,"The fixture must produce exactly one independent counter update.");
+            var o=s.Outcome;
+            if(turns!=3)
+            {
+                s.Input.Meta.SandboxFrame=1_000_000;
+                o.UpdatedView.Meta.SandboxFrame=1_000_001;
+                var (cmd,ticket)=o.AuditedActions.Single();
+                cmd.Parameters["maxTurns"]=turns.ToString(CultureInfo.InvariantCulture);
+                s.Tool.ArgumentsJson=s.Call.ArgumentsJson=JsonSerializer.Serialize(
+                    new{armyId=s.Tool.TargetKey,x=3,y=0,maxTurns=turns});
+                o=o with {Feedback=$"ERROR [{o.ErrorCode}] "+ticket.Message+Sim.PathFailureDetail(cmd,ticket,s.Input)};
+            }
+            o=o.PrependReadAlert(update);
+            o.UpdatedView.Meta.OwnFame=after?19:18;
+            o.UpdatedView.Meta.OwnFameExact=after?19:18;
+            if(after)o=o.AppendTurnAlert(s.Ctx.BuildSimultaneousMidTurnAlertIfChanged(o.UpdatedView));
+            return s.Sign(o);
+        }
+
+        run("R314 counter fog preserves the original signed rejection and the next opening",()=>{
+            var s=Make();var o=s.Outcome;var proof=s.Tool.Delivery;string raw=o.Feedback;
+            void Save(string text)=>s.Ctx.RecordToolOutcomeForRejectionFeedback(
+                s.Call.Name,s.Tool.TargetKey,false,s.Tool.ErrorCode,text);
+            string Slot()=>s.Ctx.CollectTopUnrecoverableRejections().Single();
+            string header=$"[{s.Tool.ErrorCode} @ move_army({s.Tool.TargetKey})] ";
+            Save(raw);
+            Assert(Slot()==header+lead && Sim.FogMoveMemory(s.Call,s.Input,o,s.Ctx)==raw,
+                "Expected the old first-line slot to contain the counter only.");
+            string summary=History(s);
+            Save(summary);Save(summary);
+            var next=Batch2BaseView(1);next.Meta.Turn=128;next.Meta.BridgeVersion="0.6.20";
+            string prompt=TurnPromptAssembler.Assemble(next,new ManualRepository(),
+                previousTurnRejections:s.Ctx.CollectTopUnrecoverableRejections()).PromptMarkdown;
+            Assert(summary==note && Slot()==header+note && Slot().Length<=180 &&
+                prompt.Split(header+note,StringSplitOptions.None).Length==2 &&
+                proof!=null && proof==s.Tool.Delivery && proof.HasFullBody(raw) && !proof.HasFullBody(summary) &&
+                raw==o.Feedback && OrderAudit.Kind(o.AuditedActions.Single().Res)==OrderAudit.Rejected &&
+                OrderAudit.VerifiedActions(o.AuditedActions.Select(x=>x.Res))==0,
+                "A counter hid the target, changed delivery, or credited an order.");
+            s.Ctx.RecordToolOutcomeForRejectionFeedback("move_army","34",true,"","");
+            Assert(Slot()==header+note,"An unrelated army cleared this slot.");
+            s.Ctx.RecordToolOutcomeForRejectionFeedback("move_army",s.Tool.TargetKey,true,"","");
+            Assert(s.Ctx.CollectTopUnrecoverableRejections().Count==0,"A later success did not clear the slot.");
+        });
+
+        run("R314 counter fog keeps the input time without consulting hidden details or changing old reminders",()=>{
+            var s=Make(after:true);var goal=s.Input.Map.ExploredHexTiles[3];
+            Assert(s.Outcome.UpdatedView.Map.ExploredHexTiles[3].VisibilityState=="LiveVisible" && History(s)==note,
+                "A later sighting overwrote the historical reading.");
+            goal.TerrainType="PrivateTerrain";goal.NodeFlags="PrivateFlag";goal.DistrictName="PrivateDistrict";
+            goal.VisibleArmyGuid=912;goal.IsWater=true;
+            Assert(History(s)==note && History(s,false)==s.Outcome.Feedback,"Hidden details or a wake changed the reminder.");
+            var clean=sample(33);
+            Assert(History(clean)==note.Replace(" Prior alert.","") && clean.Read()==clean.Outcome.Feedback,
+                "An ordinary unprefixed fog history changed.");
+            var longest=Make(ulong.MaxValue,turns:int.MaxValue);
+            string shortText=History(longest);
+            Assert(shortText=="T127 (3,0) maxTurns=2147483647. Fogged then. No order sent. Recheck sight. Prior alert." &&
+                ($"[{longest.Tool.ErrorCode} @ move_army({longest.Tool.TargetKey})] "+shortText).Length<=180,
+                "The scoped reminder was clipped.");
+        });
+
+        run("R314 counter fog rejects ambiguous or unbound alert envelopes",()=>{
+            var s=sample(33);var o=s.Outcome;var signed=o.PrependReadAlert(lead);
+            foreach(var changed in new[]{
+                o with {Feedback=lead+"\n\n"+o.Feedback},
+                signed with {Feedback=signed.Feedback.Replace("Fame=18","Fame=19")},
+                signed with {Feedback=signed.Feedback.Replace("maxTurns=3","maxTurns=4")},
+                signed with {Feedback=signed.Feedback+" extra"},
+                o.PrependReadAlert("- **Battle alert** Review deployment."),
+                o.PrependReadAlert(lead+"\n- Another notice."),
+                o.PrependReadAlert(lead+", EndGame=unknown"),
+                o.PrependReadAlert(lead+" range:44:2"),
+                signed.AppendTurnAlert("- Own army 44 at (1,0) on input F555."),
+                signed.AppendTurnAlert("- No order sent.")})
+                Assert(History(s.Sign(changed))==changed.Feedback,"A changed or mixed receipt displaced the original.");
+        });
+
+        run("R314 counter fog requires exact order, actor, clock, map and body bindings",()=>{
+            foreach(var edit in new Action<VisibleDenial307>[]{
+                s=>s.Ctx.ReplyOnlyGuidance=true,s=>s.Ctx.MarkRefreshFailed(),s=>s.Tool.Round++,s=>s.Tool.EmpireIndex++,
+                s=>s.Input.Meta.BridgeVersion="0.6.19",s=>s.Input.Meta.ObservationSequence=null,
+                s=>s.Outcome.UpdatedView.Meta.SeatObservationSequence=s.Input.Meta.SeatObservationSequence,
+                s=>s.Outcome.UpdatedView.Meta.CapturedAtUtc=s.Input.Meta.CapturedAtUtc,
+                s=>s.Outcome.UpdatedView.Meta.LoadId="changed",s=>s.Input.Map.ExploredHexTiles[3].VisibilityState="Detected",
+                s=>s.Input.Map.ExploredHexTiles[1].Column=3,s=>s.Input.Map.ExploredHexTiles[0].VisibleArmyGuid=0,
+                s=>s.Outcome.UpdatedView.Military.OwnArmies[0].Units[0].UnitGuid=991,
+                s=>s.Outcome.AuditedActions.Single().Res.PostOrderResponse="Invalid",
+                s=>s.Outcome.AuditedActions.Single().Res.ActionId="other",
+                s=>s.Outcome.AuditedActions.Single().Res.PathResultStatus="Fail",
+                s=>s.Outcome.AuditedActions.Single().Cmd.Parameters["maxTurns"]="1",
+                s=>s.Tool.Delivery=s.Tool.Delivery! with {BodySha256="wrong"},
+                s=>s.Tool.Delivery=s.Tool.Delivery! with {PanelAlert=new(1,"other",0,null,new(1,"other"))},
+                s=>s.Tool.Delivery=s.Tool.Delivery! with {RouteAlert=new(1,"other",new(1,"other"),new(1,"other"))},
+                s=>s.Tool.Delivery=s.Tool.Delivery! with {MovePairVersion=null}})
+            {
+                var s=Make();edit(s);
+                Assert(History(s)==s.Outcome.Feedback,"A conflicting observation became a goal reminder.");
+            }
+        });
+    }
+
     private sealed record VisibleDenial307(ToolSessionContext Ctx,LlmToolCall Call,
         EmpireCompleteHumanView Input,ToolProcessOutcome Outcome,ToolCallAuditLine Tool)
     {
@@ -84,6 +199,7 @@ public static partial class ArchitectureUnitTests
             return new VisibleDenial307(ctx,call,v,o,tool).Sign(o);
         }
 
+        RunCounterFog314(run,id=>Sample(army:id,sight:"ExploredFogged"));
         run("R307 visible goal remembers only the scoped read in the next prompt",()=>{
             var s=Sample();var original=s.Outcome.Feedback;
             var proof=s.Tool.Delivery;string excerpt=s.Tool.StateDiffSummary;

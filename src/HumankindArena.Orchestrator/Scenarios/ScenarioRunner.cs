@@ -115,14 +115,14 @@ internal static class ScenarioRunner
                 using var llm=new OpenAiStreamingClient();
                 var runner=new ArenaMatchRunner(cfg!,bridge,llm,new ManualRepository())
                 {
-                    Prepared=new ArenaMatchRunner.Handoff(branch.Id,branch.Turn,branch.Digest),Replies=replies
+                    Prepared=new ArenaMatchRunner.Handoff(branch.Id,branch.Turn,branch.Digest),Replies=replies,Reentry=branch.Reentry
                 };
                 string run=await runner.RunMatchAsync(30,true,ct,resumeRunDirectory:resume);
                 var manifest=JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(Path.Combine(run,"match_manifest.json")));
                 return manifest?.Status=="Completed"?0:2;
             }
             var held=await branch.VerifyAsync(bridge,ct);
-            return await StartPlayersAsync(cfg!,bridge,held,branch.Id,branch.Digest,ct);
+            return await StartPlayersAsync(plan,cfg!,bridge,held,branch.Id,branch.Digest,ct);
         }
         if (health?.CanQuitFromMenu != true || health.IsInGame || !PlayerViewBoundary.SupportsLiveOrders(health.PluginVersion))
             throw new InvalidOperationException("Start the matching bridge at its idle menu. No active match was closed.");
@@ -161,7 +161,7 @@ internal static class ScenarioRunner
             Console.WriteLine("Prepared. Barrier retained. No model was called.");
             return 0;
         }
-        return await StartPlayersAsync(cfg,bridge,current,id,digest,ct);
+        return await StartPlayersAsync(plan,cfg,bridge,current,id,digest,ct);
     }
 
     internal sealed class AbortedStart : Exception
@@ -335,19 +335,17 @@ internal static class ScenarioRunner
         return (current,digest);
     }
 
-    private static async Task<int> StartPlayersAsync(ArenaMatchConfig cfg,BridgeApiClient bridge,GameOverviewDto current,
+    private static async Task<int> StartPlayersAsync(ScenarioPlan plan,ArenaMatchConfig cfg,BridgeApiClient bridge,GameOverviewDto current,
         string id,string digest,CancellationToken ct)
     {
-        var living = cfg.SelectPlayerSeats(current);
-        if (living.Count==0 || cfg.PlayerSeats!=null && living.Count!=cfg.PlayerSeats.Length)
-            throw new InvalidDataException("A requested player seat is no longer alive.");
+        var reentry=await TrialReentry.BeforeClaimAsync(plan,cfg,current,id,bridge,ct);
         // Scenario preparation can take time. Protect the one-use handoff.
         RecordingSpace.Require(cfg.RunsOutputDirectory);
         PreparedBranch.Claim(id,current,cfg.MaxTurns);
         using var llm = new OpenAiStreamingClient();
         var runner=new ArenaMatchRunner(cfg,bridge,llm,new ManualRepository())
         {
-            Prepared=new ArenaMatchRunner.Handoff(id,current.ReadTurn(),digest)
+            Prepared=new ArenaMatchRunner.Handoff(id,current.ReadTurn(),digest),Reentry=reentry
         };
         string run=await runner.RunMatchAsync(30,true,ct);
         var manifest=JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(Path.Combine(run,"match_manifest.json")));

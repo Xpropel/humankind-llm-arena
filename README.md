@@ -48,10 +48,12 @@ R312 separates battlefield observations from confirmed damage. It clarifies path
 
 R313 verifies direct city purchases and distinguishes movement, tactical changes and gift receipts from their later effects.
 
-[R313 verification](docs/Baselines.md#r313-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R314 resumes a saved match with eliminated empires still on the roster. It also reports changes in map visibility after diplomacy and explains why a combat preview was refused.
+
+[R314 verification](docs/Baselines.md#r314-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r312 sr37-r313
+git diff --stat sr37-r313 sr37-r314
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

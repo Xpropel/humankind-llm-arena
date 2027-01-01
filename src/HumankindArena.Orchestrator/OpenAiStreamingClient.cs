@@ -123,12 +123,13 @@ public sealed partial class OpenAiStreamingClient : IDisposable
     internal async Task<LlmStreamCallResult> CompleteBudgetedAsync(
         LlmEndpointProfile profile, List<LlmChatMessage> messages, CancellationToken ct,
         IReadOnlyList<object>? tools, string? toolChoice,
-        EmpireTurnToolSession.SessionBudgetResolution? policy, int? contextWindow, SeatTurnProgress? progress=null)
+        EmpireTurnToolSession.SessionBudgetResolution? policy, int? contextWindow, SeatTurnProgress? progress=null, HeldFirstSend? held=null)
     {
         profile.ValidateCodexRoute();
         string endpoint=profile.BaseUrl.TrimEnd('/') + "/chat/completions";
         string modelRoute=endpoint+"\n"+profile.Model;
         bool fixedParallel = RequiresXsParallelField(profile);
+        held?.CheckRequest(fixedParallel,messages,tools,toolChoice);
         bool emitParallelToolCallsField = tools is { Count: > 0 } &&
             (fixedParallel || !ParallelToolCallsDisabledEndpoints.ContainsKey(modelRoute));
         (string Json, int ToolSchemaChars) Payload(List<LlmChatMessage> inputs) =>
@@ -163,6 +164,7 @@ public sealed partial class OpenAiStreamingClient : IDisposable
             int timeout=Math.Max(60,profile.RequestTimeoutSeconds);
             progress?.Attempting(attempt,maxAttempts,timeout);
             using var deadline=_deadline(TimeSpan.FromSeconds(timeout));
+            bool checking=attempt==1 && held!=null;
             try
             {
                 using var request=new HttpRequestMessage(HttpMethod.Post,endpoint);
@@ -173,6 +175,7 @@ public sealed partial class OpenAiStreamingClient : IDisposable
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 request.Content=new StringContent(payload,Encoding.UTF8,"application/json");
                 using var cts=CancellationTokenSource.CreateLinkedTokenSource(ct,deadline.Token);
+                if(checking){held!.Commit(payload,cts.Token);checking=false;}
                 using var response=await _http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,cts.Token);
                 int code=result.HttpStatusCode=(int)response.StatusCode;
                 progress?.Headers(attempt,code);
@@ -237,6 +240,7 @@ public sealed partial class OpenAiStreamingClient : IDisposable
                     result.Succeeded=true;
                 }
             }
+            catch(Exception) when(checking){throw;} // A local guard failure is never a transport retry.
             catch(HttpRequestException ex) when (!ct.IsCancellationRequested && attempt<maxAttempts &&
                 result.HttpStatusCode==0 && result.SseChunkCount==0 && BeforeConnectFailure(ex) is string reason &&
                 RetryDelay(attempt,null,DateTimeOffset.UtcNow,timeout) is TimeSpan delay)
@@ -246,10 +250,7 @@ public sealed partial class OpenAiStreamingClient : IDisposable
                 await _wait(delay,ct);
                 continue;
             }
-            catch(OperationCanceledException) when(ct.IsCancellationRequested)
-            {
-                throw;
-            }
+            catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
             catch(HttpRequestException ex) when (!ct.IsCancellationRequested && result.HttpStatusCode==0 && result.SseChunkCount==0 &&
                 BeforeConnectFailure(ex) is string finalReason)
             {
@@ -290,10 +291,7 @@ public sealed partial class OpenAiStreamingClient : IDisposable
                 result.FinalTransportStage="ResponseValidation";
                 result.ErrorMessage=$"Provider {ex.ReasonCode} (attempt {attempt}/{maxAttempts}).";
             }
-            catch(Exception) when(ct.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(ct);
-            }
+            catch(Exception) when(ct.IsCancellationRequested){throw new OperationCanceledException(ct);}
             catch(Exception ex) when (!ct.IsCancellationRequested &&
                 ex is HttpRequestException or IOException &&
                 attempt < maxAttempts &&

@@ -325,6 +325,7 @@ internal sealed partial class Trial
         Store("retired-panel-batches.json",HistoryFollowupReport());
         Store("superseded-text.json",SupersededReport());
         Store("retired-panel-wording.json",RetiredPanelWordingReport());
+        if(!preparation)Store("published-land-windows.json",LandPairReport());
         Store("retired-text-only.json",RetiredTextReport());
         Store("retired-wake-panels.json",WakeHistoryReport());
         if(!live && !preparation)Store("retired-wake-moves.json",WakeMoveHistoryReport());

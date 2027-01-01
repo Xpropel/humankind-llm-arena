@@ -15,7 +15,7 @@ public sealed partial class SimulationOrderToolHandler
 
     // Additional veto only. The existing exact formation, unit and tile count
     // must already have increased by one. The report says nothing about damage.
-    private static bool FreshArtilleryReport(GameActionCommandDto command, GameActionResultDto ticket,
+    private static bool FreshStrikeReport(GameActionCommandDto command, GameActionResultDto ticket,
         EmpireCompleteHumanView before, EmpireCompleteHumanView after,
         Func<OwnStrikeReport, bool> matches, ulong[] units, int tile)
     {
@@ -23,7 +23,13 @@ public sealed partial class SimulationOrderToolHandler
         // version pair cannot establish a new report on the current protocol.
         if (before.Meta.BridgeVersion != after.Meta.BridgeVersion) return false;
         if (!ActionAvailabilityEvaluator.SupportsBridgeVersion(before, 0, 6, 20)) return true;
-        if (!BoundNativeChange(command, ticket, "OrderArtilleryStrike", before, after) ||
+        bool bound = command.ActionType switch
+        {
+            "artillery_strike" => BoundNativeChange(command, ticket, "OrderArtilleryStrike", before, after),
+            "nuclear_strike" => BoundNuclearLaunch(command, ticket, before, after) && ticket.PostOrderResponseValue == 1,
+            _ => false
+        };
+        if (!bound ||
             !IdentifiedObservation(before) || ticket.PostOrderResponseValue is not (null or 1) ||
             HasEngineFailureFlags(ticket) || !string.IsNullOrEmpty(ticket.FailureCode) ||
             command.Parameters.Count != 3 || units.Length != 1 || !Visible(before) || !Visible(after) ||

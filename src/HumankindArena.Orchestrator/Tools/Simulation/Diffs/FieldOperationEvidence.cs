@@ -53,12 +53,12 @@ public sealed partial class SimulationOrderToolHandler
             int beforeReportMatches = reportsReadable ? before.Military!.OwnStrikeReports.Count(Match) : 0;
             int afterReportMatches = reportsReadable ? after.Military!.OwnStrikeReports.Count(Match) : 0;
             verified = reportsReadable && afterReportMatches == beforeReportMatches + 1 &&
-                (op!="artillery_strike" || FreshArtilleryReport(cmd,ticket,before,after,Match,units,cell));
-            evidence="new matching own mission report";
+                (op is not ("artillery_strike" or "nuclear_strike") || FreshStrikeReport(cmd,ticket,before,after,Match,units,cell));
+            evidence=MissionReportEvidence(op,after);
             string obsNote = reportsReadable && afterReportMatches > beforeReportMatches + 1
                 ? "; multiple new matching own strike reports observed" : string.Empty;
             if (!verified && op=="nuclear_strike" && units.Length==1 &&
-                BoundNativeChange(cmd,ticket,"OrderNuclearStrike",before,after) &&
+                BoundNuclearLaunch(cmd,ticket,before,after) &&
                 ValidOwnSquadronRosters(after,me) &&
                 before.Military?.ActiveNuclearStrikes!=null && after.Military?.ActiveNuclearStrikes!=null)
             {
@@ -88,17 +88,17 @@ public sealed partial class SimulationOrderToolHandler
                     if (afterBound==beforeBound+1 && missileConsumed)
                     {
                         verified=true;
-                        evidence="new matching nuclear launch in progress (missile consumed)";
+                        evidence=NuclearLaunchEvidence(after,BaseLaunch,launcherId,"missile consumed");
                     }
                     else if (afterBound==beforeBound+1 && missionState)
                     {
                         verified=true;
-                        evidence="new matching nuclear launch in progress (launcher committed to mission)";
+                        evidence=NuclearLaunchEvidence(after,BaseLaunch,launcherId,"launcher committed to mission");
                     }
                     else if (!anyOwnLauncherGuid && afterNull==beforeNull+1 && missileConsumed)
                     {
                         verified=true;
-                        evidence="new matching nuclear launch in progress (missile consumed; OwnLauncherUnitGuid omitted)";
+                        evidence=NuclearLaunchEvidence(after,BaseLaunch,null,"missile consumed; OwnLauncherUnitGuid omitted");
                     }
                     else if (afterBound==beforeBound+1 && UnitMovementDropped(bUnit,aUnit))
                     {

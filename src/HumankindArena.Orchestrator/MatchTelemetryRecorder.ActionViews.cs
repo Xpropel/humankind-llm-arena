@@ -93,6 +93,8 @@ public sealed partial class MatchTelemetryRecorder
         }
         string rootFull = Path.GetFullPath(RunDirectory);
         string rootPrefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
+        // Only this restore pass can supply an owner. Never retain page bytes, a DOM or a player view.
+        var packedOwners = new Dictionary<(string Path, ViewPage Identity), long?>();
         long rowCount = 0;
         foreach (string line in packed ? ActionPageCodec.IndexRows(indexPath) : File.ReadLines(indexPath))
         {
@@ -142,6 +144,12 @@ public sealed partial class MatchTelemetryRecorder
             if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                 throw new InvalidDataException($"Invalid or missing action view path at index row {rowCount}: '{row.RelativePath}'.");
             RememberPage(fullPath, storage?.StoredBytes ?? row.Bytes);
+            if (packed && row.Deduplicated)
+            {
+                long? observed = RecheckPackedAlias(packedOwners, fullPath, identity);
+                RestoreActionReference(row, normRel, identity, observed);
+                continue;
+            }
             byte[] raw = storage is { } encoded
                 ? ActionPageCodec.Read(fullPath, encoded, row.Bytes, expectedSha) : File.ReadAllBytes(fullPath);
             if (!packed && (raw.Length != row.Bytes || Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant() != expectedSha))
@@ -172,12 +180,30 @@ public sealed partial class MatchTelemetryRecorder
                 _occupiedActionViewPaths.Add(normRel, identity);
                 _actionViewPathsByHash.TryAdd((row.Seat, expectedSha), normRel);
             }
-            if (!string.IsNullOrEmpty(row.ActionId))
-                _actionViewRefsByActionStage[(row.ActionId, row.Stage)] = new ActionViewRef(
-                    row.Turn, row.Seat, row.SandboxFrame, av.Meta.ObservationSequence ?? av.Meta.SeatObservationSequence, expectedSha, row.Bytes, normRel);
+            long? observation = av.Meta.ObservationSequence ?? av.Meta.SeatObservationSequence;
+            if (packed) packedOwners.Add((fullPath, identity), observation);
+            RestoreActionReference(row, normRel, identity, observation);
         }
         RequireCurrentActionViewIndex();
         _actionViewSeq = rowCount;
+    }
+
+    private static long? RecheckPackedAlias(
+        IReadOnlyDictionary<(string Path, ViewPage Identity), long?> owners, string path, ViewPage identity)
+    {
+        if (identity.Storage is not { } stored || !owners.TryGetValue((path, identity), out long? observation))
+            throw new InvalidDataException("No matching verified owner for the packed action view.");
+        // Reopen and hash every stored byte, even for aliases without an action ID.
+        // Only identical gzip input and scope inherit the owner's complete decode and validation.
+        CheckStoredBytes(path, stored);
+        return observation;
+    }
+
+    private void RestoreActionReference(ActionViewIndexLine row, string relative, ViewPage identity, long? observation)
+    {
+        if (!string.IsNullOrEmpty(row.ActionId))
+            _actionViewRefsByActionStage[(row.ActionId, row.Stage)] = new ActionViewRef(
+                row.Turn, row.Seat, row.SandboxFrame, observation, identity.Sha256, row.Bytes, relative);
     }
 
     /// <summary>

@@ -5,10 +5,9 @@ namespace HumankindArena.Orchestrator.Tools;
 
 public sealed partial class SimulationOrderToolHandler
 {
-    // A requested point can fall just beyond the player's explored map.
     // Speak only about the coverage of this specific input. A later view
-    // may reveal it after a different order.
-    private static string AbsentRouteCell(EmpireCompleteHumanView? v,GameActionCommandDto cmd,
+    // may reveal the requested point after a different order.
+    private static string NonLiveRouteCell(EmpireCompleteHumanView? v,GameActionCommandDto cmd,
         GameActionResultDto reply,ulong army)
     {
         if(reply.OrderResponse!="PlayerPathUnavailable" ||
@@ -35,9 +34,26 @@ public sealed partial class SimulationOrderToolHandler
         }
         // The detector mask can overlap live vision. The native exporter
         // labels overlapping rows LiveVisible, while both counters include them.
-        if(seen.Contains(target) || visible!=map.VisibleTileCount ||
+        if(visible!=map.VisibleTileCount ||
             (map.DetectedTileCount is int total && (total<detected || total>visible+detected)) ||
-            FieldIdentity.Visible(v,own.TileIndex)==null)return "";
+            FieldIdentity.Visible(v,own.TileIndex) is not {} origin)return "";
+        if(seen.Contains(target))
+        {
+            // Detection is an input label. Never inspect the tile's terrain, occupants or movement flags here.
+            if(m is not {BridgeVersion:"0.6.20",EmpireGuid:>0,IsReady:false,ObservationSequence:>0} ||
+               m.EmpireIndex>=m.NumberOfMajorEmpires || m.CapturedAtUtc==default || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+               map.DetectedTileCount is not >0 || target==own.TileIndex || origin.VisibleArmyGuid!=army ||
+               own.OwnCondition?.OwnRosterVerified!=true ||
+               !cells.Any(c=>c.TileIndex==target && c.VisibilityState=="Detected") ||
+               cmd.Parameters is not {Count:3} p || p.GetValueOrDefault("armyGuid")!=army.ToString(CultureInfo.InvariantCulture) ||
+               p.GetValueOrDefault("tileIndex")!=target.ToString(CultureInfo.InvariantCulture) ||
+               !int.TryParse(p.GetValueOrDefault("maxTurns"),NumberStyles.None,CultureInfo.InvariantCulture,out int horizon) ||
+               horizon<=0 || p["maxTurns"]!=horizon.ToString(CultureInfo.InvariantCulture) ||
+               reply is not {OrderType:"",FailureCode:null,ValidationFrame:null,ValidationStatus:null,
+                   ValidationReadings:null,EngineFailureFlags:null,SubmittedTargetTile:null,SubmittedTargetKind:null,
+                   SubmittedVisibleSettlement:null,EngagementReceipt:null,VerificationMessage:null})return "";
+            return FormattableString.Invariant($" Own army {army} at ({own.Column},{own.Row}) on input F{m.SandboxFrame}. Your input map marked ({target%m.WorldWidth},{target/m.WorldWidth}) Detected, outside live sight.");
+        }
         return $" Own army {army} at ({own.Column},{own.Row}) on input F{m.SandboxFrame}."+
             $" Requested ({target%m.WorldWidth},{target/m.WorldWidth}) is absent from this input's explored cells."+
             " No terrain or occupancy is confirmed there.";
@@ -114,7 +130,7 @@ public sealed partial class SimulationOrderToolHandler
                     actor.Row>=0 && actor.Row<m.WorldHeight && actor.TileIndex==(long)actor.Row*m.WorldWidth+actor.Column)
                     scope=$" Own army {army} at ({actor.Column},{actor.Row}) on input F{m.SandboxFrame}."+scope;
             }
-            if(scope.Length==0)scope=AbsentRouteCell(view,cmd,result,army);
+            if(scope.Length==0)scope=NonLiveRouteCell(view,cmd,result,army);
             if(!HasEngineFailureFlags(result))scope+=SelectedApproachAdvice.Declined(view,cmd,result);
             return $" You selected maxTurns={horizon}."+scope+
                 $" Check range:{army}:{horizon} for visible waypoints. The missing path status does not establish a blocker or travel time. " +

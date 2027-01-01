@@ -566,17 +566,15 @@ internal static partial class DynamicActionSchemaPersonalizer
             }
         }
 
-        if (totalDemand == 0 && totalRenounce == 0)
-            return;
-
+        bool Listed(KeyValuePair<int, int> entry, string action) => entry.Value >= 2 &&
+            (!LiveSocietyReadout.Current(view) || ActionAvailabilityEvaluator.GrievanceChoices(view, entry.Key, action) is { Rows.Count: >= 2 });
         var actions = new List<string>(4);
         if (totalDemand >= 1) actions.Add("demand");
         if (totalRenounce >= 1) actions.Add("renounce");
-        if (demandByOffender.Values.Any(c => c >= 2)) actions.Add("demand_all");
-        if (renounceByOffender.Values.Any(c => c >= 2)) actions.Add("renounce_all");
-
+        if (demandByOffender.Any(x => Listed(x, GrievanceBatch.Demand))) actions.Add("demand_all");
+        if (renounceByOffender.Any(x => Listed(x, GrievanceBatch.Renounce))) actions.Add("renounce_all");
         if (actions.Count > 0)
-            SetNarrowedEnum(actionProp, actions, $"Live grievance actions: {string.Join("|", actions)}.");
+            SetNarrowedEnum(actionProp, actions, "Check by empire and action.");
     }
 
     private static void EnrichTradeBuy(JsonObject props, EmpireCompleteHumanView view)

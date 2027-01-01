@@ -52,6 +52,7 @@ internal sealed partial class Trial
     static void CaptureReadControls(Action<bool,string> check)
     {
         VerifiedPageControls(check);
+        PanelProjectionBoundsControls(check);
         ReferenceStreamControls(check);
         string[] lines=["{\"key\":\"\u79d1\u6280\"}\r\n","{\"n\":9}\n","{\"key\":\"\u7cae\u98df\"}\r\n"];
         var bytes=Encoding.UTF8.GetBytes(string.Concat(lines));

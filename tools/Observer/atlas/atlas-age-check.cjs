@@ -3,7 +3,7 @@
 // Use the existing in-memory bridge and independent server and browser clocks.
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {firstMapPeek,pageAt,sharingText,tileNoteChanged}=require('./arena.js');
+const {firstMapPeek,pageAt,sharingText,focusReadings,sightCaption,tileNoteChanged}=require('./arena.js');
 const {admit,atlas}=require('./survey.cjs');
 const {project}=require('./observer.cjs');
 
@@ -42,6 +42,75 @@ module.exports=viewer=>{
   s.view.MajorEmpires.reverse();
   return s;
  }
+ // Move only the injected server clock as the in-memory response is read.
+ function delay(s,key,ms){
+  const value=s[key];
+  Object.defineProperty(s,key,{get(){s.now+=ms;return value}});
+ }
+ function retime(g,frame,tick){
+  for(const row of [g.Overview,...g.MajorEmpireViews.map(p=>p.Meta)]){
+   row.SandboxFrame=frame;
+   row.CapturedAtUtc='2024-02-28T15:30:40.000000'+tick+'Z';
+  }
+ }
+ test('The overview and the live map each spend their own request time',async()=>{
+  for(const newer of [false,true]){
+   const s=pair(),start=s.now;
+   if(newer)retime(s.map,10,4);
+   delay(s,'view',5500);delay(s,'map',17000);
+   await s.warm();
+   const d=s.getState(true);
+   assert.deepEqual([d.now,d.beat,d.received],[start+22500,newer?start+5500:start,start+5500]);
+   assert.equal(d.details.frame,newer?10:9);
+   s.now=d.beat+25000;
+   assert.ok(s.getState(true).details);
+   s.now++;
+   withdrawn(s.getState(true),'last');
+   assert.deepEqual(s.requests,['view','map']);
+  }
+ });
+ test('Late completion and a backwards clock cannot publish an expired response',async()=>{
+  for(const [key,ms] of [['view',6500],['map',18000],['view',-1],['map',-1]]){
+   const s=pair();
+   delay(s,key,ms);
+   await s.warm();
+   const d=s.getState(true);
+   if(key==='view'){
+    assert.equal(d.source,'offline');
+    assert.deepEqual(s.requests,['view']);
+   }else{
+    withdrawn(d,ms<0?'last':'live');
+    assert.equal(d.mapIssue,true);
+    assert.equal(d.received,0);
+    assert.deepEqual(s.requests,['view','map']);
+   }
+  }
+ });
+ test('A lagging frame can carry a genuinely new tick, but never renew the same tick',async()=>{
+  const s=pair();
+  Object.assign(s.view,{SandboxFrame:11,CapturedAtUtc:'2024-02-28T15:30:40.0000006Z'});
+  await s.warm();
+  const first=s.getState(true);
+  s.now+=26000;retime(s.map,9,4);
+  await s.warm();
+  const newer=s.getState(true);
+  assert.equal(newer.details.frame,first.details.frame);
+  assert.equal(newer.details.at,first.details.at);
+  assert.equal(newer.received,s.now);
+  s.now+=26000;await s.warm();
+  const repeated=s.getState(true);
+  withdrawn(repeated,'live');
+  assert.equal(repeated.received,newer.received);
+ });
+ test('An invalid calendar timestamp cannot acquire a normalized display time',async()=>{
+  const s=pair();
+  s.view.CapturedAtUtc='2024-02-31T12:00:00Z';
+  await s.warm();
+  const d=s.getState(true);
+  assert.equal(d.board.at,null);
+  assert.equal(d.board.roster[0].sight,2);
+  assert.equal(d.sharing,null);
+ });
  test('A contradictory tile count at the exact tick keeps the overview and withholds the map',async()=>{
   for(const bad of [{ExploredTileCount:5},{VisibleTileCount:0}]){
    const s=pair();
@@ -104,6 +173,31 @@ module.exports=viewer=>{
    assert.equal(d.board.roster[0].sight,key==='later-map'?3:2);
   }
  });
+ test('An older or unclocked map cannot clear a previously observed count conflict',async()=>{
+  for(const bad of ['earlier-frame','earlier-tick','unclocked','missing-count']){
+   const s=pair();
+   counts(s.map.Overview,3);
+   await s.warm();
+   withdrawn(s.getState(true),'live');
+   counts(s.map.Overview);
+   if(bad==='earlier-frame')retime(s.map,8,2);
+   if(bad==='earlier-tick')retime(s.map,9,2);
+   if(bad==='unclocked')delete s.map.Overview.CapturedAtUtc;
+   if(bad==='missing-count')delete s.map.Overview.MajorEmpires[0].VisibleTileCount;
+   s.now+=12001;s.getState();await new Promise(setImmediate);
+   const again=s.getState(true);
+   withdrawn(again,'live');
+   assert.equal(again.mapIssue,true);
+   assert.equal(again.board.roster[0].sight,2);
+   counts(s.map.Overview);retime(s.map,9,4);
+   s.now+=12001;s.getState();await new Promise(setImmediate);
+   const good=s.getState(true);
+   assert.equal(good.mapIssue,false);
+   assert.equal(good.details.frame,9);
+   assert.equal(good.received,s.now);
+   assert.deepEqual(s.requests,['view','map','view','map','view','map']);
+  }
+ });
  test('A new load owns its sight counts even on the same turn and frame as the previous hold',()=>{
   const old=pair().map,v=old.Overview;
   const prior={game:v.GameId,load:v.LoadId,w:v.WorldWidth,h:v.WorldHeight,wrap:v.WorldWrap,seed:v.WorldSeed,
@@ -158,6 +252,53 @@ module.exports=viewer=>{
   const earlier={...d,details:{turn:3,frame:26},sharing:{...d.sharing,kind:'opening',frame:21,all:false}};
   assert.match(sharingText(earlier,0),/^开局 T3 F21 · 地图与视野共享范围/);
   assert.equal(sharingText({...earlier,details:{turn:3,frame:20}},0),'共享情况待核');
+ });
+ test('A stale membership cannot name an eliminated seat or silently shrink to self',()=>{
+  for(const alive of [false,null]){
+   const d=page();
+   d.board.roster[2].alive=alive;
+   d.sharing.all=false;
+   const first=d.sharing.rows[0];
+   assert.equal(sharingText(d,0),'共享情况待核');
+   assert.equal(sharingText(d,2),'共享情况待核');
+   first.maps=[0,1];
+   assert.equal(sharingText(d,0),'地图共享范围 E0、E1 · 视野共享范围 待核');
+   first.vision=[1];
+   assert.equal(sharingText(d,0),'地图共享范围 E0、E1 · 视野共享范围 待核');
+   first.vision=[];
+   assert.equal(sharingText(d,0),'地图共享范围 E0、E1 · 视野共享范围 未列席位');
+   assert.equal(d.board.roster[2].sight,0);
+   assert.equal(sightCaption(d,d.board.roster[2]),'当时可见');
+  }
+ });
+ test('An opening scope cannot date the selected overview or its older map counts',()=>{
+  const d=page(),e=d.board.roster[2];
+  Object.assign(e,{area:5,money:8,influence:7,science:3});
+  d.details.empires=[{wars:2,allies:0},null,{wars:0,allies:1}];
+  assert.equal(focusReadings(d,2),'领土 5 · 金钱 8 · 影响力 7 · 科研 3 · 战争 0 · 同盟 1');
+  d.details.frame=26;
+  d.sharing={...d.sharing,kind:'opening',frame:21,all:false};
+  assert.match(sharingText(d,2),/^开局 T3 F21 · /);
+  assert.equal(focusReadings(d,2),'概览 F27 · 领土 5 · 金钱 8 · 影响力 7 · 科研 3 · 地图 F26 · 战争 0 · 同盟 1');
+  assert.equal(sightCaption(d,e),'当前可见');
+  d.details.frame=27;
+  assert.match(focusReadings(d,2),/^概览 F27 · 领土 .* · 科研 3 · 战争 0/);
+  for(const source of ['last','archive','waiting','offline'])
+   assert.equal(sightCaption({...d,source},e),'当时可见');
+  for(const alive of [false,null])assert.equal(sightCaption(d,{...e,alive}),'当时可见');
+ });
+ test('Missing, future or unrelated frames cannot supply diplomatic counts',()=>{
+  const d=page(),e=d.board.roster[0];
+  d.details.empires=[{wars:0,allies:1}];
+  for(const change of [null,{turn:2},{frame:28},{frame:null},{frame:-1},{frame:'27'}]){
+   const details=change&&{...d.details,...change};
+   assert.match(focusReadings({...d,details},0),/科研 – · 地图待核$/);
+  }
+  assert.match(focusReadings(d,3),/战争 待核 · 同盟 待核$/);
+  d.sharing.kind='opening';delete d.board.frame;
+  assert.equal(focusReadings(d,0),'概览帧待核 · 地图待核');
+  assert.equal(sharingText(d,0),'共享情况待核');
+  assert.equal(sightCaption(d,e),'当时可见');
  });
  test('Waiting for a first live overview does not spend or loop the cache-only peek',async()=>{
   const s=viewer(),waiting=s.getState(true);

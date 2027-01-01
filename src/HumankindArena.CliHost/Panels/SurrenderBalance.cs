@@ -116,6 +116,64 @@ public static class SurrenderBalance
             : "Eligible additions (use submit=false, one per call; Money Reparations is read-only): " + string.Join(", ", additions) + ". ";
     }
 
+    // An available proposal button and flags on an already selected term are
+    // separate readings. Neither predicts whether a removal order will succeed.
+    public static SurrenderPropositionDto? FlaggedVoluntaryDraft(EmpireCompleteHumanView v,int peer) =>
+        ReadFlaggedDraft(v,peer,false);
+
+    // For a rejected removal only. A disabled send control must stay disabled
+    // in the panel, menu and preflight even when the draft accepts edits.
+    public static SurrenderPropositionDto? FlaggedRemovalWithBlockedSubmit(EmpireCompleteHumanView v,int peer) =>
+        ReadFlaggedDraft(v,peer,true);
+
+    private static SurrenderPropositionDto? ReadFlaggedDraft(EmpireCompleteHumanView v,int peer,bool blockedSubmit)
+    {
+        if(v?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,WorldSeed:null,EmpireGuid:>0,Turn:>0,
+                EmpireIndex:>=0,SandboxFrame:>0,SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m ||
+            m.EmpireIndex>=m.NumberOfMajorEmpires || peer<0 || peer>=m.NumberOfMajorEmpires || peer==m.EmpireIndex ||
+            m.CapturedAtUtc==default || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+            string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+            v.UnavailableSections is not {Count:0} || m.KnownFameStandings is not {} known || known.Any(x=>x==null) ||
+            known.Where(x=>x.EmpireIndex==peer).Take(2).ToArray() is not [{IsAlive:true,IsSelf:false}] ||
+            known.Where(x=>x.EmpireIndex==m.EmpireIndex).Take(2).ToArray() is not [{IsAlive:true,IsSelf:true}] ||
+            v.Diplomacy is not {MajorRelations:{} relations,SurrenderPropositions:{} offers} dip ||
+            dip.GrievanceViewerEmpireIndex!=m.EmpireIndex || relations.Any(r=>r==null) || offers.Any(d=>d==null) ||
+            relations.Where(r=>r.OtherEmpireIndex==peer).Take(2).ToArray() is not
+                [{IsAtWar:true,OtherIsAlive:true,IsFullyKnown:true,DiplomaticState:"War",WarScoreStatus:"Direct",
+                  AvailableActions:{} buttons,Conflict:{RelationState:"War",EffectiveState:"War",SurrenderSlotsRead:true}} rel] ||
+            !DiplomaticViewerRules.ConflictVisible(m,rel) || rel.WarStartingTurn<0 || rel.WarStartingTurn>m.Turn ||
+            rel.WarInitiatorEmpireIndex!=peer && rel.WarInitiatorEmpireIndex!=m.EmpireIndex ||
+            buttons.Any(x=>x==null) || offers.Where(d=>d.WinnerEmpireIndex==peer || d.LoserEmpireIndex==peer)
+                .Take(2).ToArray() is not [{Status:"None",EditorSlot:"CurrentSurrenderToOtherProposition",
+                ProposedAtTurn:null,IsForced:null,ReceivesEdits:true,MustIncludeDemands:true,IncludedTermsComplete:true,
+                SubmissionIncluded:true,WinnerWarScoreExact:0,IncludedDemandCostExact:0,OverallDemandCostExact:0,
+                IncludedTerritoriesCostExact:0,MoneyRetributionIncluded:true,MoneyRetributionCount:0,
+                SubmissionWarCostExact:decimal cost,IncludedTerritoryIndices.Count:0,
+                TerritoryTerms:{} lands,DemandTerms:{} claims} draft] ||
+            draft.WinnerEmpireIndex!=peer || draft.LoserEmpireIndex!=m.EmpireIndex || draft.EmpireToFill!=m.EmpireIndex ||
+            !SurrenderBinding.IsPrivateOffer(draft) || offers.Count(x=>x.OfferReference==draft.OfferReference)!=1 ||
+            lands.Any(x=>x==null || x.Included) || claims.Any(x=>x==null || x.Included) ||
+            draft.SubmissionFailureFlags?.Split(',',StringSplitOptions.TrimEntries) is not
+                (["NotAvailable","NotEnoughToFulfillDemands"] or ["NotEnoughToFulfillDemands","NotAvailable"]) ||
+            cost<0 || cost>int.MaxValue || !BalanceReading.Consistent(draft.SubmissionWarCost,cost) ||
+            !BalanceReading.Consistent(draft.WinnerWarScore,0m) ||
+            !SurrenderWarScoreMath.TryComputeClientEstimateTotals(draft,out decimal total,out _) || total!=cost)return null;
+        DiplomaticActionOptionDto? Unique(string name)=>buttons.Where(x=>string.Equals(x.Action?.Trim(),name,StringComparison.OrdinalIgnoreCase))
+            .Take(2).ToArray() is [var button] && button.Action==name ? button:null;
+        var send=new SurrenderSelection{Other=peer,Op="propose",Submit=true};
+        if(Unique("CancelSurrenderProposition") is not {IsAvailable:true,CanAfford:true,FailureFlags:"None"} ||
+            send.Current(v)!=draft)return null;
+        var proposal=Unique("ProposeToSurrender");
+        if(blockedSubmit)
+        {
+            // The send control is independent of the native verdict on the removal request.
+            bool blocked=(cost==0 && proposal is {IsAvailable:false,CanAfford:false,FailureFlags:"NotEnoughInfluence"}) ||
+                (cost>0 && proposal is {IsAvailable:false,CanAfford:true,FailureFlags:"NotEnoughWarScore"});
+            return blocked && send.Check(v)!=null ? draft:null;
+        }
+        return proposal is {IsAvailable:true,CanAfford:true,FailureFlags:"None"} && send.Check(v)==null ? draft:null;
+    }
+
     public static string DraftStatus(EmpireCompleteHumanView v,SurrenderPropositionDto p)
     {
         int me=v.Meta.EmpireIndex;
@@ -140,7 +198,9 @@ public static class SurrenderBalance
                  (x.LoserEmpireIndex == me && x.WinnerEmpireIndex == peer)));
         }
         string peerSlotsTag = peerSlotCount >= 2 ? $"PeerActiveSlots={peerSlotCount}. " : string.Empty;
-        string state=$"{peerSlotsTag}Submit available={send}, cancel available={cancel}. ";
+        bool flagged=send && cancel && p.SubmissionIncluded && FlaggedVoluntaryDraft(v,peer)==p;
+        string state=flagged?"Submit button enabled. Cancel available=True. ":
+            $"{peerSlotsTag}Submit available={send}, cancel available={cancel}. ";
         decimal? infCost = action == null ? null : DiplomacyNumbers.Read(action.InfluenceCostExact, action.InfluenceCost);
         if (infCost.HasValue)
             state += FormattableString.Invariant($"Submit Influence cost={infCost.Value:G29} (`{name}`). ");
@@ -152,6 +212,8 @@ public static class SurrenderBalance
             string okBal=hasBal && p.WinnerWarScoreExact is decimal scoreExact
                 ? FormattableString.Invariant($"WarScore balance {totalCost:G29}/{scoreExact:G29} (unused {remaining:G29}) [ClientEstimate]. ")
                 : string.Empty;
+            if(flagged)return state+okBal+"Selected vassalization is flagged. "+
+                "vassalize=false requests removal of this term. op=cancel requests closing the draft.";
             return state+okBal+$"To send the reviewed draft use op={q.Op}, submit=true with no edits.";
         }
         state+=string.IsNullOrWhiteSpace(reason) || reason=="None" ?
@@ -179,7 +241,7 @@ public static class SurrenderBalance
             if (hasBal)
                 state+=FormattableString.Invariant($"Included cost {totalCost:G29}, unused margin {remaining:G29} [ClientEstimate]. ");
             if (p.SubmissionIncluded)
-                state+=$"Vassalization costs {DiplomacyNumbers.Amount(p.SubmissionWarCostExact,p.SubmissionWarCost)}. Use vassalize=false with submit=false to remove it. ";
+                state+=$"Vassalization costs {DiplomacyNumbers.Amount(p.SubmissionWarCostExact,p.SubmissionWarCost)}. With submit=false, vassalize=false requests removal. Check the result. ";
             if (p.TerritoryTerms!=null && p.TerritoryTerms.Any(t=>t!=null && t.Included))
                 state+="Use excludeTerritories with submit=false to remove listed territory IDs. ";
         }

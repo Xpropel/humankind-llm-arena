@@ -260,6 +260,10 @@ namespace HumankindLLMBridge {
             psi.ArgumentList.Add(Path.Combine(tempDir, "Probe.csproj"));
             psi.ArgumentList.Add("-c");
             psi.ArgumentList.Add("Release");
+            // This temporary project builds independently of the outer test host.
+            psi.ArgumentList.Add("--disable-build-servers");
+            psi.ArgumentList.Add("-p:UseSharedCompilation=false");
+            psi.ArgumentList.Add("-p:BuildInParallel=false");
             psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
             psi.Environment["DOTNET_NOLOGO"] = "1";
 

@@ -38,6 +38,7 @@ internal static class Program
                 "audit-views" => PlayerViewReplay.Run(rest, cts.Token),
                 "player-trial" => await PlayerTrial.RunAsync(rest,cts.Token),
                 "scenario" => await ScenarioRunner.RunAsync(rest, cts.Token),
+                "held-decision" => await HeldDecisionCommand.Run(rest, cts.Token),
                 "audit-live" => await LivePlayerAudit.RunAsync(rest, cts.Token),
                 "audit-battle-reads" => await BattleReadAudit.RunAsync(rest, cts.Token),
                 "audit-military-reads" => await MilitaryReadAudit.RunAsync(rest, cts.Token),

@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
     private static void RunGrievanceLiveTests(Action<string, Action> Run)
     {
         RunVisibleMoneyReceipts(Run);
+        RunGrievanceChoices314Tests(Run);
         Run("SR37 filed territory and participation requests report only the requested term",()=>{
             for(int i=0;i<30;i++){
                 var a=FieldView(2);var b=FieldView(2);

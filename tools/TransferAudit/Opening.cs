@@ -140,7 +140,7 @@ internal sealed partial class Trial
                 NoteArmyOpening(view,turn,seat,frame,row.S("Sha256"));
                 NoteOutpostStart(view,turn,seat,frame,row.S("Sha256"));
                 if(ObservedResearch(view) is {} research)firstResearch.Add((turn,seat),research);
-                archivedMaps[(turn,seat,frame)]=ReadMap(view);
+                StoreOpeningMap(view,turn,seat,frame);
                 CompareOverview(overview,view,turn,seat,frame);
                 CompareCityScope(overview,view,turn,seat,frame);
                 CompareWire(view,turn,seat,frame,row.S("Sha256"));

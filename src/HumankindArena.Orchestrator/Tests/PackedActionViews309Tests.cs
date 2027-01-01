@@ -79,6 +79,7 @@ public sealed partial class MatchTelemetryRecorder
         internal static void Register(Action<string, Action> run)
         {
             RegisterEmptyPackedJournal(run);
+            RegisterRestoreAliases314(run);
             run("R309 action pages preserve plain bytes and legacy null mode", Legacy);
             run("R309 action pages select storage once before opening and inherit empty journals", Mode);
             run("R309 action pages ignore the option on ordinary recordings and never convert a resume", Ordinary);

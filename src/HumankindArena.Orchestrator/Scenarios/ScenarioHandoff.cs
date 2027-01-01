@@ -18,6 +18,7 @@ internal sealed class ScenarioPlayers
 internal sealed record PreparedBranch(ScenarioPlan Plan,string Id,string Game,string Load,int Turn,string Digest)
 {
     internal TrialBuild? Build { get; init; }
+    internal TrialReentry? Reentry { get; init; }
 
     internal void RequireBuild(BridgeModulesDto? actual)
     {
@@ -46,7 +47,10 @@ internal sealed record PreparedBranch(ScenarioPlan Plan,string Id,string Game,st
         if (build!=null && (!doc.TryGetProperty("Modules",out var m) ||
             !TrialBuild.SameGame(m.Deserialize<BridgeModulesDto>(),build.Game) || build.Game?.Contracts!=build.Contracts))
             throw new InvalidDataException("Inconsistent recording modules.");
-        return new(plan,id!,game,load,turn,hash){Build=build};
+        return new(plan,id!,game,load,turn,hash)
+        {
+            Build=build,Reentry=TrialReentry.FromReport(plan,id!,game,load,doc)
+        };
     }
 
     internal bool Matches(GameOverviewDto g)=>g.IsInGame && g.GameId==Game && g.LoadId==Load && g.Turn==Turn &&

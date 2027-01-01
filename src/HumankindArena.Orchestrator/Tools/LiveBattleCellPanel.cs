@@ -124,7 +124,7 @@ internal static class LiveBattleCellPanel
             return new(false,
                 "ERROR [InvalidBattleSelector] The battle prefix occurs more than once in targetId. " +
                 "Send one complete targetId with exactly one battle:<battleId> prefix. " +
-                "For highlights use battle:<battleId>:unit:<battleUnitId>:around. " +
+                "For highlights use battle:<battleId>:unit:<battleUnitId>:around only during your ContenderRound. " +
                 "For a single cell use battle:<battleId>:unit:<battleUnitId>:<x>:<y>. " +
                 "Use IDs from your current military roster. No preview requested. No order sent.",
                 new(),view,"InvalidBattleSelector",key);

@@ -47,11 +47,11 @@ function sectionClear(row,key,section){
  }
  return true;
 }
-const stamp=v=>typeof v.CapturedAtUtc==='string'&&Number.isFinite(Date.parse(v.CapturedAtUtc))?Date.parse(v.CapturedAtUtc):null;
 // Keep exact clocks and protocol identity on the server, outside the JSON response.
 const captured=Symbol('capture'),protocol=Symbol('protocol');
 function board(m,v){
  overview(m,v);
+ const utc=utcKey(v.CapturedAtUtc);
  const end=v.EndGameStatus==='EndGame'||v.CurrentSandboxState==='SandboxState_GameOver';
  const roster=Array(4),{tileTotal,sameTileCounts,rows}=seatCounts(v);
  for(const e of v.MajorEmpires){
@@ -62,8 +62,8 @@ function board(m,v){
    money:num(e.MoneyStockExact)??num(e.MoneyStock),science:num(e.ResearchNetExact)??num(e.ResearchNet),
    influence:num(e.InfluenceStockExact)??num(e.InfluenceStock),...rows[s]};
  }
- return {turn:v.Turn,frame:v.SandboxFrame,end,roster,tileTotal,sameTileCounts,at:stamp(v),
-  [captured]:utcKey(v.CapturedAtUtc),[protocol]:typeof v.PluginVersion==='string'&&v.PluginVersion.trim()?v.PluginVersion:null};
+ return {turn:v.Turn,frame:v.SandboxFrame,end,roster,tileTotal,sameTileCounts,at:utc?Date.parse(v.CapturedAtUtc):null,
+  [captured]:utc,[protocol]:typeof v.PluginVersion==='string'&&v.PluginVersion.trim()?v.PluginVersion:null};
 }
 
 // Project only numbers, flags and approved battle phases. Never forward free text.
@@ -218,10 +218,11 @@ function project(m,world,g){
  return {board:b,details:battleView(b,details)};
 }
 
+const budget=route=>route===MAP?18000:6500;
+const timely=(start,now,route)=>Number.isSafeInteger(start)&&start>0&&Number.isSafeInteger(now)&&now>=start&&now-start<budget(route);
 function readBridge(port,route){
  if(!port||(route!==OVERVIEW&&route!==MAP))throw Error('route');
  const limit=route===MAP?128*1024*1024:8*1024*1024;
- const timeout=route===MAP?18000:6500;
  return new Promise((resolve,reject)=>{
   const req=http.get({hostname:HOST,port,path:route,agent:false,headers:{Connection:'close',Accept:'application/json'}},res=>{
    const chunks=[];
@@ -235,7 +236,7 @@ function readBridge(port,route){
     }catch(err){reject(err)}
    });
   });
-  const timer=setTimeout(()=>req.destroy(Error('timeout')),timeout);
+  const timer=setTimeout(()=>req.destroy(Error('timeout')),budget(route));
   req.on('close',()=>clearTimeout(timer));
   req.on('error',reject);
  });
@@ -271,6 +272,14 @@ function coverageConflict(current,map){
  return current.roster.some((e,i)=>['explored','sight'].some(key=>
   e[key]!=null&&map.roster[i][key]!=null&&e[key]!==map.roster[i][key]));
 }
+// An older map cannot repair a conflicting pair. At the original tick require positive agreement.
+function coverageRestored(blocked,fresh,map){
+ if(!blocked||map.turn!==blocked.turn)return true;
+ if(map.frame<blocked.frame||map[captured]<blocked[captured])return false;
+ if(map[captured]>blocked[captured])return true;
+ return map.frame===blocked.frame&&fresh.frame===map.frame&&fresh[captured]===map[captured]&&
+  map.roster.every((e,i)=>['explored','sight'].every(k=>e[k]!=null&&e[k]===fresh.roster[i][k]&&e[k]===blocked.roster[i][k]));
+}
 function countConflict(current,map){
  return coverageConflict(current,map)||current.frame===map.frame&&current.roster.some((e,i)=>{
   const other=map.roster[i];
@@ -287,7 +296,7 @@ function mapReceipt(current,prior,next,received,now){
  if(!sameTurnRoster(current,next)||(current.end&&next.frame<current.frame)||
     (prior&&prior.frame>next.frame)||earlierInFrame(next,prior)||clockConflict(prior,next)||
     countConflict(mapOverview(current,next),next))return null;
- const repeated=prior?.turn===next.turn&&prior.frame===next.frame;
+ const repeated=prior?.turn===next.turn&&prior.frame===next.frame&&!earlierInFrame(prior,next);
  const unchangedBehind=earlierInFrame(next,current)&&next[captured]===prior?.[captured];
  return repeated&&(next.frame<current.frame||unchangedBehind)?received:now;
 }
@@ -323,33 +332,35 @@ function warmHome(url,headers,warm,schedule=setImmediate){
 }
 function source(input,bridge,request=readBridge,clock=Date.now){
  let current=null,layer=null,beat=0,received=0,checking=null,nextPoll=0,nextMap=0;
- let liveSharing=null,blocked=false;
+ let liveSharing=null,blocked=null;
  let summary=input.counters(),nextStats=0,offline=false,mapIssue=false;
  const recorded=input.recorded;
  const opening=groundView({layer:input.openingLayer,status:'sync'},recorded.board,recorded.board);
  const read=async()=>{
-  const data=await request(bridge,OVERVIEW);
-  const fresh=board(input.current,data);
-  if((data.IsInGame!==true&&!fresh.end)||(current?.end&&!fresh.end)||
+  // Charge transport and parsing time to each reading, even if a timer callback was delayed.
+  const start=clock(),data=await request(bridge,OVERVIEW);
+  const fresh=board(input.current,data),mapStart=clock();
+  if(!timely(start,mapStart,OVERVIEW)||(data.IsInGame!==true&&!fresh.end)||(current?.end&&!fresh.end)||
     (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current)||
      clockConflict(current,fresh))))throw Error('clock');
-  current=fresh;beat=clock();offline=false;
+  current=fresh;beat=start;offline=false;
   // Keep the last accepted clock for anti-regression checks, but do not fall
   // back to a cached map after a conflict until a map passes validation again.
-  if(layer&&coverageConflict(fresh,layer.board))blocked=mapIssue=true;
-  if(beat<nextMap)return;
-  nextMap=beat+12000;
+  if(layer&&coverageConflict(fresh,layer.board)){blocked=fresh;mapIssue=true}
+  if(mapStart<nextMap)return;
+  nextMap=mapStart+12000;
   try{
    const g=await request(bridge,MAP);
    const page=project(input.current,input.world,g);
-   const frame=page.board;
-   const time=clock(),accepted=mapReceipt(fresh,layer?.board,frame,received,time);
-   if(accepted===null&&coverageConflict(fresh,frame))blocked=true;
+   const frame=page.board,accepted=mapReceipt(fresh,layer?.board,frame,received,mapStart);
+   if(!timely(mapStart,clock(),MAP))throw Error('map deadline');
+   if(accepted===null&&coverageConflict(fresh,frame))blocked=fresh;
    if((g.Overview.IsInGame!==true&&!frame.end)||accepted===null)throw Error('map clock');
+   if(!coverageRestored(blocked,fresh,frame))throw Error('map coverage');
    current=mapOverview(fresh,frame);
-   if(current===frame)beat=time;
+   if(current===frame)beat=mapStart;
    liveSharing=sharingSnapshot(input.current,g,'live',playerBound,utcKey);
-   layer=page;received=accepted;blocked=mapIssue=false;
+   layer=page;received=accepted;blocked=null;mapIssue=false;
   }catch{mapIssue=true}
  };
  // Every tab and the regular state endpoint share this in-flight read and cooldown.
@@ -383,7 +394,7 @@ function source(input,bridge,request=readBridge,clock=Date.now){
     sharingFor(input.current,recorded.board,recorded.board[captured],null,input.openingLayer.sharing,recorded.board[protocol]):null;
    return {now,source:!bridge?'archive':offline?'offline':'waiting',summary:shownSummary(false),...recorded,ground:opening,sharing};
   }
-  const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
+  const stale=!current.end&&(offline||now<beat||now-beat>25000||summary?.ended===true);
   const show=layer&&!blocked&&!stale&&mapCurrent(current,layer.board,now-received);
   const details=show?battleView(current,layer.details):null;
   const available=details&&summary&&!mapIssue&&!offline;

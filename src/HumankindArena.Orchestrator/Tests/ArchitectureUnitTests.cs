@@ -97,6 +97,7 @@ public static partial class ArchitectureUnitTests
         RunPlayerFreshnessTests(Run);
         PlayerReader310Tests.Register(Run);
         OpeningPayload313Tests.Register(Run);
+        RunObserverMemory314Tests(Run);
         RunSocietyLiveStateTests(Run);
         RunSettlementLiveMeasureTests(Run);
         RunDynamicArmyInputsTests(Run);
@@ -164,6 +165,11 @@ public static partial class ArchitectureUnitTests
         RunMinorArmyOrderTests(Run);
         RunTerritoryOrderTests(Run);
         RunBilateralOrderTests(Run);
+        HeldDecisionRouteTests(Run);
+        RunHeldFreshInputTests(Run);
+        HeldPermitTests(Run);
+        HeldDecisionHistoryTests(Run);
+        RunHeldRosterTests(Run);
         RunCongressTests(Run);
         RunInvestmentTests(Run);
         RunOccupationAndDemandTests(Run);
@@ -538,6 +544,7 @@ public static partial class ArchitectureUnitTests
         SR07CityEconTests.Register(Run);
         SR07WondersCultureTests.Register(Run);
         SR07MilAirOpsTests.Register(Run);
+        RunPreviewVisibility314Tests(Run);
         SR07DiploMinorsTests.Register(Run);
         SR07EarlyProgressTests.Register(Run);
         SR07MilTacticalTests.Register(Run);

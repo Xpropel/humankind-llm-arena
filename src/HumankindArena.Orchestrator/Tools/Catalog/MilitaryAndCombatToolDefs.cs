@@ -35,7 +35,7 @@ public static partial class TurnToolCatalog
                 ArmyCursorArgs(true),required:new[]{"armyId","units","cursor","x","y","acceptConditions"}),
 
             Make("move_army", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 18, "", "",
-                "Move whole army. Check position, active GoTo and remaining MP after movement.",
+                "Move whole army. Check tile, active GoTo and remaining MP after movement.",
                 new()
                 {
                     ["maxTurns"] = Prop("integer", "Positive search limit. Arrival can be later."),
@@ -48,8 +48,8 @@ public static partial class TurnToolCatalog
                     ["armyId"] = Prop("string", "Own army ID. MP and menu access do not prove a route."),
                     ["x"] = Prop("integer", "Dest x."),
                     ["y"] = Prop("integer", "Dest y.")
-                },
-                required: new[] { "armyId", "x", "y", "maxTurns" }),
+                }, required: new[] { "armyId", "x", "y", "maxTurns" },
+                menuDescription: "Move whole army. Split dependent moves across replies. Check tile, GoTo, MP."),
 
             Make("auto_explore", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 8, "armyId", "enabled",
                 "Set auto-scouting on an owned army. Check AutoExplore after a manual move. An unchanged setting is read only, except enabling can wake a sleeping army.",

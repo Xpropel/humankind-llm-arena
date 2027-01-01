@@ -254,15 +254,90 @@ internal static class DiplomacyAgreementOptions
         string text=stamp+pairs+". Only these pairs apply. Availability can change during the batch."+note;
         if (!timed || !editor || options==null || m.BridgeVersion!="0.6.20") return text;
         // Use only pairs already admitted by the current palette, including on a wake.
-        string limits="";
+        string limits="",caution="";
         foreach (var (peer,choices) in options.OrderBy(x=>x.Key))
         {
-            if (choices.Where(x=>x is "force" or "propose").Take(2).ToArray() is not [var op] ||
-                BlockedSubmission(v,peer,op)==null) continue;
+            if (choices.Where(x=>x is "force" or "propose").Take(2).ToArray() is not [var op])continue;
+            if(BlockedSubmission(v,peer,op)==null)
+            {
+                if(op=="propose" && choices.Contains("cancel") && SurrenderBalance.FlaggedVoluntaryDraft(v,peer)!=null)
+                    caution+=$" E{peer} propose: selected vassalization flagged. An enabled submit button does not validate the terms.";
+                continue;
+            }
             limits+=$" E{peer} {op}: draft only (submit=true blocked).";
             if (limits.Length>160) return text;
         }
-        return text+limits;
+        return text+limits+(limits.Length+caution.Length<=160?caution:"");
+    }
+
+    // Describe the same visible draft after a definite rejection. The term mask
+    // does not diagnose the rejected order, even if a later check repeats it.
+    internal static string RejectedSurrender(ToolSessionContext ctx,LlmToolCall call,GameActionCommandDto cmd,
+        GameActionResultDto result,EmpireCompleteHumanView before,EmpireCompleteHumanView? after)
+    {
+        bool unknown=result is {ValidationStatus:"Unavailable",ValidationFrame:null,
+            EngineFailureFlags:null or {Count:0},ValidationReadings:null or {Count:0}};
+        if(ctx.InputClosed || ctx.LastRefreshFailed || call.Name!="surrender_terms" ||
+           string.IsNullOrWhiteSpace(call.Id) || cmd.ActionId!=call.Id || result.ActionId!=call.Id ||
+           cmd.ActionType!="configure_surrender_terms" || result.ActionType!=cmd.ActionType ||
+           result is not {Succeeded:false,IsTimeout:false,OrderResponse:"Invalid",PostOrderResponse:"Invalid",
+               PostOrderResponseValue:2,OutcomeKind:OrderOutcomeKind.Failed} ||
+           before?.Meta is not {} a || after?.Meta is not {} b || a.EmpireIndex!=ctx.EmpireIndex || a.Turn!=ctx.Turn ||
+           !PlayerViewBoundary.SameFrameScope(before,after) || a.EmpireGuid!=b.EmpireGuid ||
+           a.NumberOfMajorEmpires!=b.NumberOfMajorEmpires || b.SandboxFrame<a.SandboxFrame ||
+           !unknown && (result is not {ValidationStatus:"Rechecked",ValidationFrame:int frame,ValidationReadings.Count:>0}
+               || frame<a.SandboxFrame || frame>b.SandboxFrame) ||
+           a.ObservationSequence is not >0 || b.ObservationSequence is not >0 ||
+           b.ObservationSequence<=a.ObservationSequence || b.SeatObservationSequence<=a.SeatObservationSequence ||
+           b.CapturedAtUtc<=a.CapturedAtUtc ||
+           SurrenderBinding.ParsePlayerInput<SurrenderSelection>(cmd.Parameters) is not {Op:"propose"} q ||
+           !TurnToolCatalog.TryParseArguments(call.Name,call.ArgumentsJson,out var args) ||
+           args.GetValueOrDefault("op")!="propose" || args.Count!=(q.Submit?3:4) || cmd.Parameters.Count!=args.Count+1 ||
+           args.GetValueOrDefault("empireId")!=q.Other.ToString(System.Globalization.CultureInfo.InvariantCulture) ||
+           !bool.TryParse(args.GetValueOrDefault("submit"),out bool submit) || submit!=q.Submit ||
+           (submit ? result.OrderType!="OrderDiplomaticAction" :
+               result.OrderType!="OrderChangeSurrenderSubmissionState" || q.Submission!=false ||
+               !bool.TryParse(args.GetValueOrDefault("vassalize"),out bool include) || include))return "";
+        var old=SurrenderBalance.FlaggedVoluntaryDraft(before,q.Other);
+        var now=SurrenderBalance.FlaggedVoluntaryDraft(after,q.Other);
+        bool blocked=old==null && now==null && !submit && RemovalRechecked(result);
+        if(blocked)
+        {
+            old=SurrenderBalance.FlaggedRemovalWithBlockedSubmit(before,q.Other);
+            now=SurrenderBalance.FlaggedRemovalWithBlockedSubmit(after,q.Other);
+        }
+        if(old==null || now==null ||
+           SurrenderWar(before,q.Other) is not {} first || SurrenderWar(after,q.Other) is not {} last ||
+           first.WarStartingTurn!=last.WarStartingTurn || first.WarInitiatorEmpireIndex!=last.WarInitiatorEmpireIndex ||
+           first.TurnWhenStateBegun!=last.TurnWhenStateBegun ||
+           !SurrenderDecision.HasUnambiguousTerms(old) || !SurrenderDecision.HasUnambiguousTerms(now) ||
+           !SurrenderBinding.SameOffer(old,now) || q.Check(before)!=null || q.Check(after)!=null ||
+           cmd.Parameters.GetValueOrDefault("review")!=SurrenderBinding.Review(old) ||
+           cmd.Parameters.GetValueOrDefault("review")!=SurrenderBinding.Review(now))return "";
+        if(blocked)return $" Removal rejected. No proposal sent. E{q.Other} draft F{b.SandboxFrame}: "+
+            "vassalization still selected and flagged. Submit blocked separately. Recheck the draft. Cancel is separate.";
+        string step=submit?"Proposal rejected.":"Removal rejected. No proposal sent.";
+        if(unknown)step+=" Reason unconfirmed.";
+        return $" {step} Draft with E{q.Other} at F{b.SandboxFrame}: vassalization still selected and flagged. "+
+            "Recheck before retrying. Cancel is separate.";
+    }
+
+    // Match the term mask and the independent negative edit verdict. Neither
+    // explains why the edit failed. The proposal control checks a separate order.
+    private static bool RemovalRechecked(GameActionResultDto result)
+    {
+        if(result.ValidationStatus!="Rechecked" || result.ValidationReadings is not
+            [{Source:"SurrenderSubmissionDemand.FailureFlags",Accepted:null,Masks:[var mask],
+                OwnUnitId:null,ProviderEmpireIndex:null,Conditions:null,CampPrice:null},
+             {Source:"DepartmentOfForeignAffairs.ValidateOrderChangeSurrenderSubmissionState",Accepted:false,
+                Masks:null or {Count:0},OwnUnitId:null,ProviderEmpireIndex:null,Conditions:null,CampPrice:null}] ||
+            mask?.Names is not (["NotAvailable","NotEnoughToFulfillDemands"] or ["NotEnoughToFulfillDemands","NotAvailable"]) ||
+            string.IsNullOrWhiteSpace(mask.EnumType) || mask.MaskHex is not {Length:>=3 and <=18} hex ||
+            !hex.StartsWith("0x",StringComparison.Ordinal) ||
+            !ulong.TryParse(hex.AsSpan(2),System.Globalization.NumberStyles.AllowHexSpecifier,
+                System.Globalization.CultureInfo.InvariantCulture,out ulong bits) || System.Numerics.BitOperations.PopCount(bits)!=2 ||
+            hex!="0x"+bits.ToString("X",System.Globalization.CultureInfo.InvariantCulture))return false;
+        return result.EngineFailureFlags?.SequenceEqual(mask.Names)==true;
     }
 
     private static MajorDiplomaticRelationDto? SurrenderWar(EmpireCompleteHumanView v,int peer)

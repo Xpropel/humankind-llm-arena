@@ -215,7 +215,7 @@ public sealed partial class EmpireTurnToolSession
             if(!_ctx.LastRefreshFailed && !_ctx.InputClosed && !_ctx.NeedsFreshViewBeforeNextMutation && cb?.EqualBudgetResearchMode==true && profile.IsXsRelay() &&
                (retired is {} cue ? cue.For(palette,initialView,currentView) :
                    PreviewHistoryMenu(palette,currentView,messages,round,maxRounds,subPhaseIndex) ??
-                   (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round):null) ??
+                   (cueEligible?previousMenu?.Take(palette,currentView,messages,_empireIndex,_turn,round,initialView,maxRounds):null) ??
                    (pinReply?WakeRosterMenu.For(palette,initialView,currentView,_empireIndex,_turn,subPhaseIndex,round,maxRounds):null) ??
                    (ordinaryOpening && cueEligible?OpeningAdvice(palette,initialView,currentView,messages,round,maxRounds,previousInput,out arrival):null)) is {} marked)
                 FitProposedMenu(sysPrompt,cb,profile,roundBudget,messages,marked,arrival,ref palette,ref roundToolSchemaChars,ref roundSchemaTokens);
@@ -231,7 +231,7 @@ public sealed partial class EmpireTurnToolSession
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);
             Console.WriteLine($"  [LLM T{_turn} E{_empireIndex} ({currentView.EraAndCulture.CurrentFactionName}){phaseTag} Round#{round}/{maxRounds}] Calling {profile.Model} (dynamicTools={palette.ActiveToolNames.Count}, excluded={palette.ExcludedToolsWithReason.Count}, reasoning={profile.ReasoningEffort}, {budgetTag})...");
             progress.Mark(SeatTurnProgress.State.Request, round, sessionResult.VerifiedSucceededActions);
-            var callRes = await _llm.CompleteBudgetedAsync(profile, messages, ct, palette.OpenAiTools, "auto", roundBudget, cb?.ContextWindowTokens, progress);
+            var callRes = await _llm.CompleteBudgetedAsync(profile, messages, ct, palette.OpenAiTools, "auto", roundBudget, cb?.ContextWindowTokens, progress, HeldPost(point, initialView, currentView, round, subPhaseIndex));
             moveTrail?.Forward(callRes,messages,currentView,previousInput,maxRounds,!_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation);
             string? queueClaim=queueNote?.CloseAfterResponse(callRes);
             previousInput=callRes.BudgetCheck;
@@ -322,7 +322,7 @@ public sealed partial class EmpireTurnToolSession
                 ObserveArmyCancellation(tc,committed,toolInput,outcome,audit,callRes);
                 moveTrail?.Observe(audit,committed);
                 if (!isWakeUpSubPhase && tc.Name=="city_buyout") ObserveDistrict(audit,committed,toolInput,outcome,toolFeedbackById);
-                if(cueEligible && round+1<maxRounds && tc.Name is ("city_buyout" or "attack" or "auto_explore") && inputError==null &&
+                if(cueEligible && round+1<maxRounds && NextReceiptMenu.Tracks(tc.Name,pendingMenu) && inputError==null &&
                    pendingEndTurnCall==null && !_ctx.InputClosed && !_ctx.LastRefreshFailed && !anyActionFailedInThisRound)
                     (pendingMenu??=new()).Observe(audit,committed,toolInput,outcome,toolFeedbackById[tc.Id],toolFeedbackById.Count-1);
                 pendingOrderInRound |= committed.PendingVerification;

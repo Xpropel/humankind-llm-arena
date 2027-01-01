@@ -160,14 +160,14 @@ public static partial class TurnToolCatalog
                     ["y"]=Prop("integer","Explored y (create)."),
                     ["reference"]=Prop("string","Current reference (withdraw/acknowledge).")
                 }, new[]{"op"}),
-            // Native source: DepartmentOfForeignAffairs grievances (*_all requires >=2 actionable grievances for one offender); narrowed per call.
+            // Suggest a batch only for a complete multi-entry list for one offender and action.
             Make("grievance", isFixed: false, ToolCardinalityKind.OncePerTargetPerTurn, maxCalls: 6, "grievanceId", "",
-                "demand/renounce one grievanceId, or demand_all/renounce_all with full listed grievanceIds csv.",
+                "demand/renounce: one grievanceId. *_all: full listed grievanceIds CSV per empire/action.",
                 new()
                 {
                     ["empireId"] = Prop("integer", "Offender empire index."),
                     ["grievanceId"] = Prop("integer", "One ID (demand/renounce)."),
-                    ["grievanceIds"] = Prop("string", "Full listed IDs csv (*_all)."),
+                    ["grievanceIds"] = Prop("string", "Copy two or more IDs in order."),
                     ["action"] = PropEnum("string", "Live-filtered action (narrowed per snapshot from native grievances).", new[] { "demand", "renounce", "demand_all", "renounce_all" })
                 },
                 required: new[] { "empireId", "action" }),

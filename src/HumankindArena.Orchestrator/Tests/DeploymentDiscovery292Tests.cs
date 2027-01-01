@@ -194,6 +194,101 @@ public static partial class ArchitectureUnitTests
                 NoReads(v,"battle:99:unit:88:1:0:via:2:0").Feedback.Contains("battle:99:targets.") &&
                 !EnginePanelInspector.FormatBattleTelemetryLine(b,v).Contains(note),"Combat advice changed.");
         });
+        run("R314 deployment keeps highlights in the acting seat's combat round",()=>{
+            var page=Batch2BaseView(1);
+            page.Meta.BridgeVersion="0.6.20";
+            Assert(Batch2Prompt(page).Contains(":around` for highlights only during your ContenderRound"),
+                "The compact reference omitted the highlight phase.");
+            foreach(bool defender in new[]{true,false})
+            {
+                var v=Placement(defender:defender);
+                var result=LiveBattleCellPanel.ReadAsync(v,1,127,"battle:99:unit:88:around",null,
+                    (_,_)=>throw new InvalidOperationException("Unexpected deployment cursor."),default,
+                    highlights:(_,_)=>throw new InvalidOperationException("Unexpected deployment highlights."))
+                    .GetAwaiter().GetResult();
+                Assert(!result.Succeeded && result.ErrorCode=="BattleCellUnavailable" && result.AuditedActions.Count==0 &&
+                    result.Feedback.Contains("(reason=deployment_only)") &&
+                    result.Feedback.Contains("battle:99:unit:88 for this unit's placement options") &&
+                    result.Feedback.EndsWith("No preview requested. No order sent.",StringComparison.Ordinal),
+                    "A highlight request suggested a combat preview in deployment.");
+                var duplicate=NoReads(v,"battle:99:battle:99:unit:88:around");
+                Assert(duplicate.ErrorCode=="InvalidBattleSelector" &&
+                    duplicate.Feedback.Contains(":around only during your ContenderRound."),
+                    "The syntax example lost the highlight phase.");
+            }
+        });
+
+        const string incomplete="(reason=approach_batch_unconfirmed)";
+        const string unconfirmed="exact approach unconfirmed";
+        static ToolProcessOutcome Approaches(Func<IReadOnlyList<BattleCellRequest>,BattleCellResult?[]?> reply)
+        {
+            var v=Current();
+            var b=v.Military.ActiveBattles.Single();
+            int[] edges=[2,3,13,15,26,27];
+            b.ArenaSize=8;
+            b.Report.Units[1].TileIndex=b.BattleUnits[1].TileIndex=14;
+            b.Report.Units[1].Row=b.BattleUnits[1].Row=1;
+            b.ViewerTurn.VisibleArenaTiles=[0,14,..edges];
+            v.Map.ExploredHexTiles.Clear();
+            foreach(int tile in b.ViewerTurn.VisibleArenaTiles)
+                v.Map.ExploredHexTiles.Add(new(){TileIndex=tile,Column=tile%12,Row=tile/12,VisibilityState="LiveVisible"});
+            v.Map.ExploredTileCount=v.Map.VisibleTileCount=v.Map.ExploredHexTiles.Count;
+            var target=v.Map.ExploredHexTiles.Single(h=>h.TileIndex==14);
+            foreach(int tile in edges)target.Neighbors.Add(new(){TileIndex=tile,Column=tile%12,Row=tile/12});
+            int calls=0;
+            var result=LiveBattleCellPanel.ReadAsync(v,1,127,"battle:99:unit:88:2:1:approaches",null,
+                (_,_)=>throw new InvalidOperationException("Unexpected single-cell retry."),default,inspectBatch:(rows,_)=>{
+                    calls++;
+                    Assert(rows.Select(q=>q.PenultimateTileIndex).SequenceEqual(edges.Select(i=>(int?)i)),
+                        "Unexpected approach selection.");
+                    return Task.FromResult(reply(rows));
+                }).GetAwaiter().GetResult();
+            Assert(calls==1 && result.AuditedActions.Count==0 && result.Feedback.Contains("visible melee approaches 1/1") &&
+                result.Feedback.EndsWith("No order sent.",StringComparison.Ordinal),"Unexpected cursor or order count.");
+            return result;
+        }
+        run("R314 approach lists distinguish a missing or short batch from individual unknowns",()=>{
+            foreach(int? count in new int?[]{null,0,5,7})
+            {
+                var result=Approaches(rows=>count is int n ? Enumerable.Repeat<BattleCellResult?>(
+                    new(){Selection=rows[0],SandboxFrame=332,ActorRestriction="TooFar"},n).ToArray() : null);
+                Assert(!result.Succeeded && result.ErrorCode=="BattleCellUnavailable" &&
+                    result.Feedback.Contains(incomplete) && result.Feedback.Contains("Ordinary moves were not checked.") &&
+                    !result.Feedback.Contains("via (") && !result.Feedback.Contains("out of range") &&
+                    !result.Feedback.Contains(unconfirmed),"An incomplete batch supplied per-cell evidence.");
+            }
+            var empty=Approaches(rows=>new BattleCellResult?[rows.Count]);
+            Assert(!empty.Succeeded && empty.ErrorCode=="BattleCellUnavailable" &&
+                !empty.Feedback.Contains(incomplete) && empty.Feedback.Contains("No exact approach confirmed.") &&
+                empty.Feedback.Split(unconfirmed,StringSplitOptions.None).Length==7,
+                "A complete six-slot reply was treated as an incomplete batch.");
+        });
+        run("R314 approaches isolate wrong selections and preserve verified restrictions",()=>{
+            var result=Approaches(rows=>{
+                var replies=new BattleCellResult?[rows.Count];
+                replies[0]=new(){Selection=rows[1],SandboxFrame=332,ActorRestriction="TooFar"};
+                replies[1]=new(){Selection=rows[1],SandboxFrame=332,ActorRestriction="TooFar"};
+                replies[2]=new(){Selection=rows[2],SandboxFrame=331,ActorRestriction="TooFar"};
+                return replies;
+            });
+            Assert(result.Succeeded && !result.Feedback.Contains(incomplete) &&
+                result.Feedback.Contains("via (3,0) The visible target is out of range for this action.") &&
+                result.Feedback.Split(unconfirmed,StringSplitOptions.None).Length==6 &&
+                !result.Feedback.Contains("penultimateTileIndex="),"A restriction was lost or offered as a move.");
+
+            var single=Current();
+            single.Map.ExploredHexTiles[2].Neighbors.Add(new(){TileIndex=1,Column=1,Row=0});
+            single.Map.ExploredHexTiles[2].Neighbors.Add(new(){TileIndex=3,Column=3,Row=0});
+            int reads=0;
+            var one=LiveBattleCellPanel.ReadAsync(single,1,127,"battle:99:unit:88:2:0:approaches",null,(q,_)=>{
+                reads++;
+                Assert(q.PenultimateTileIndex==1,"A fogged approach reached the cursor.");
+                return Task.FromResult<BattleCellResult?>(null);
+            },default,inspectBatch:(_,_)=>throw new InvalidOperationException("Unexpected batch for one approach."))
+                .GetAwaiter().GetResult();
+            Assert(reads==1 && !one.Succeeded && one.AuditedActions.Count==0 && !one.Feedback.Contains(incomplete) &&
+                one.Feedback.Contains(unconfirmed) && !one.Feedback.Contains("(3,0)"),"Single-cell failure changed scope.");
+        });
         BattleTurnPause293Tests(run);
     }
 }

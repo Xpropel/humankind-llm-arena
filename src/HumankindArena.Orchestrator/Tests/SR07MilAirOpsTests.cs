@@ -18,7 +18,7 @@ namespace HumankindArena.Orchestrator;
 /// - BF#5: LiveMovementPanel annotates viewer-visible candidate water hexes with ShallowWater (Safe) vs
 ///   DeepWater (AtHighSea / LostAtSea risk) matching SR09 IL and post-move army flags, without leaking fogged tiles.
 /// - T420 air/missile/nuclear readiness: FieldOperationsPanel surfaces nuclear_strike orders, exact unit selector
-///   templates, nuclear blast preview selector, and footer docs across air overview and squadron detail panels.
+///   templates, distinct effects and readiness selectors, and footer docs across air overview and squadron detail panels.
 /// </summary>
 public static class SR07MilAirOpsTests
 {
@@ -121,7 +121,7 @@ public static class SR07MilAirOpsTests
                 $"Fogged tile 6 must be rejected by range: safety check:\n{fogOut}");
         });
 
-        run("SR07-MAO-2 (T420 readiness): military/air and squadron detail panels surface nuclear_strike templates & blast preview", () =>
+        run("SR07-MAO-2 (T420 readiness): military/air and squadron detail panels distinguish effects from readiness", () =>
         {
             var view = BuildNuclearAirView();
             string airOverview = EnginePanelInspector.InspectPanel(view, "military", "air");
@@ -133,9 +133,16 @@ public static class SR07MilAirOpsTests
             string sqDetail = EnginePanelInspector.InspectPanel(view, "military", "squadron:9001");
             Assert(sqDetail.Contains("nuclear_strike · exactly one ID per selection", StringComparison.Ordinal) &&
                    sqDetail.Contains("Matching unitId values [5001]", StringComparison.Ordinal) &&
-                   sqDetail.Contains("bombard:nuclear_strike:9001:<unitId>:<x>:<y>", StringComparison.Ordinal) &&
-                   sqDetail.Contains("Blast preview: nuclear:9001:<x>,<y>.", StringComparison.Ordinal),
-                $"squadron:9001 detail must expose nuclear_strike selector and blast preview:\n{sqDetail}");
+                   sqDetail.Contains("bombard:nuclear_strike:9001:<unitId>:<x>:<y> estimates effects.", StringComparison.Ordinal) &&
+                   sqDetail.Contains("nuclear:9001:<x>,<y> checks readiness. Both require LiveVisible.", StringComparison.Ordinal) &&
+                   !sqDetail.Contains("Blast preview: nuclear:", StringComparison.Ordinal),
+                $"squadron:9001 detail must distinguish effects from readiness:\n{sqDetail}");
+            var help = System.Text.Json.JsonSerializer.SerializeToElement(TurnToolCatalog.AllSpecs["view_panel"].OpenAiDefinition)
+                .GetProperty("function").GetProperty("parameters").GetProperty("properties")
+                .GetProperty("tab").GetProperty("description").GetString()!;
+            Assert(help.Contains("bombard:<op>:<sourceId>:<unitIds>:<x>,<y> (own strategic IDs, LiveVisible).") &&
+                   help.Contains("Battles use own tactical IDs and battle-visible cells."),
+                "A battle selector cannot supply strategic sight or formation IDs.");
 
             // Multi-squadron compact view also lists nuclear_strike on the compact summary line.
             view.Military.OwnSquadrons.Add(new SquadronCompleteState
@@ -152,6 +159,82 @@ public static class SR07MilAirOpsTests
             Assert(multiAir.Contains("Orders: disband, nuclear_strike", StringComparison.Ordinal) &&
                    multiAir.Contains("Orders: disband, air_strike", StringComparison.Ordinal),
                 $"Compact multi-squadron military/air must list nuclear_strike and air_strike:\n{multiAir}");
+            string other = EnginePanelInspector.InspectPanel(view, "military", "squadron:9002");
+            Assert(other.Contains("Preview selector bombard:air_strike:9002:<unitId>:<x>:<y>.") &&
+                !other.Contains("checks readiness."), "A different operation inherited the readiness hint.");
+        });
+
+        run("R314 military preview refuses unconfirmed sight before any query in ordinary and reply windows", () =>
+        {
+            const string expected = "ERROR [CombatPreviewOutOfScope]: Tile `2` is not confirmed LiveVisible on your map. " +
+                "No range or target check ran. Omit the tile for unit readiness only.";
+            foreach (var state in new[] { "Detected", "ExploredFogged", "missing", "partial", "misplaced" })
+            {
+                var v = BuildNuclearAirView();
+                var hex = v.Map.ExploredHexTiles.Single(h => h.TileIndex == 2);
+                hex.DistrictName = "SyntheticHiddenDistrict";
+                if (state == "missing") v.Map.ExploredHexTiles.Remove(hex);
+                else if (state == "partial") v.Map.HexTilesIncluded = false;
+                else if (state == "misplaced") hex.Column++;
+                else hex.VisibilityState = state;
+                foreach (bool reply in new[] { false, true })
+                foreach (string id in new[] { "nuclear:9001:2,0", "nuclear:9001:2" })
+                {
+                    var read = LiveCombatPreviewPanel.ReadAsync(v, Seat, Turn, "military", id, null,
+                        (_, _, _) => throw new InvalidOperationException("Unexpected preview query."),
+                        CancellationToken.None, replyOnly: reply).GetAwaiter().GetResult();
+                    Assert(!read.Succeeded && read.ErrorCode == "CombatPreviewOutOfScope" &&
+                        read.TargetKey == "military" && read.Feedback == expected && read.Feedback.Length <= 180 &&
+                        read.AuditedActions.Count == 0 && ReferenceEquals(v, read.UpdatedView),
+                        "The refusal must disclose no district, cause, target or range verdict.");
+                }
+            }
+        });
+
+        run("R314 military preview checks the squadron first and keeps successful reads separate", () =>
+        {
+            var v = BuildNuclearAirView();
+            int queries = 0;
+            ToolProcessOutcome Read(string selector) => LiveCombatPreviewPanel.ReadAsync(v, Seat, Turn,
+                "military", selector, null, (q, _, _) =>
+                {
+                    queries++;
+                    Assert(q.SquadronGuid == 9001UL && q.Viewer == Seat && q.Turn == Turn &&
+                        q.TileIndex is null or 2, "Unexpected request identity.");
+                    return Task.FromResult<NativeCombatQueryResponse?>(new()
+                    {
+                        Selection = q, SandboxFrame = Frame, Succeeded = true, RequestStatus = "Ok",
+                        NuclearReadiness = new()
+                        {
+                            SquadronGuid = 9001UL,
+                            Units = [new() { UnitGuid = 5001UL, CanLaunch = true, FailureFlags = "None" }],
+                            TargetTileIndex = q.TileIndex,
+                            TargetExists = q.TileIndex.HasValue ? false : null,
+                            CanStrikeTarget = q.TileIndex.HasValue ? false : null,
+                            TargetFailureFlags = q.TileIndex.HasValue ? "NoTargetOnTile" : null
+                        }
+                    });
+                }, CancellationToken.None, replyOnly: true).GetAwaiter().GetResult();
+            var live = Read("nuclear:9001:2,0");
+            Assert(queries == 1 && live.Succeeded && live.AuditedActions.Count == 0 &&
+                live.Feedback.Contains("NoTargetOnTile") && !live.Feedback.Contains("No range or target check ran."),
+                "A confirmed visible tile with no target must preserve the native reading.");
+            v.Map.HexTilesIncluded = false;
+            var roster = Read("nuclear:9001");
+            Assert(queries == 2 && roster.Succeeded && roster.AuditedActions.Count == 0 &&
+                roster.Feedback.Contains("CanLaunch=`true`") && !roster.Feedback.Contains("Target Tile Check"),
+                "A readiness-only read must not require a tile or supply a target result.");
+            Assert(Read("nuclear:5001:2,0").Feedback.Contains("Own squadron `5001`"),
+                "A unit ID was treated as a squadron.");
+            var squad = v.Military.OwnSquadrons.Single();
+            squad.OwnerEmpireIndex = 1;
+            var foreign = Read("nuclear:9001:2,0");
+            squad.OwnerEmpireIndex = Seat;
+            v.Military.OwnSquadrons.Add(squad);
+            var duplicate = Read("nuclear:9001:2,0");
+            Assert(queries == 2 && !foreign.Succeeded && !duplicate.Succeeded &&
+                foreign.Feedback == duplicate.Feedback && foreign.Feedback.Contains("Own squadron `9001`") &&
+                !foreign.Feedback.Contains("LiveVisible"), "A roster failure gave a tile verdict.");
         });
 
         run("SR07-MAO-3: Modified and created SR-07 files obey pure LF, zero BOM, <=1000L, balanced braces, and strict hygiene", () =>

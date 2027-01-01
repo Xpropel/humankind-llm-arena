@@ -8,6 +8,7 @@ public sealed partial class ArenaMatchRunner
     private async Task<GameOverviewDto> ConnectMatchAsync(int waitForGameSeconds,bool attachExisting,
         CancellationToken ct,string? resumeRunDirectory,bool startFresh)
     {
+        CheckHeldEntry(attachExisting, resumeRunDirectory, startFresh);
         Console.WriteLine($"[Arena] Starting match with {_config.EmpireCount} major seats (Cap={_config.MaxTurns}, ExposeLimitToLlm={_config.ExposeMatchMaxTurnsToLlm}, Mode={_config.RenderMode}, EndGame={_config.NewGameOptions?.EndGameConditions ?? "Default"}, NativeTools=True)");
         for (int i = 0; i < _config.EmpireCount; i++)
         {
@@ -90,14 +91,19 @@ public sealed partial class ArenaMatchRunner
         return overview;
     }
 
-    private async Task PrepareRunAsync(CancellationToken ct)
+    private async Task PrepareRunAsync(CancellationToken ct, GameOverviewDto live)
     {
         if (_config.ResumeOnOfficialDeepSeek != (Replies?.OfficialContinuation == true))
             throw new InvalidDataException("The recovery profile requires the original interrupted trial.");
         ct.ThrowIfCancellationRequested();
         // 3. Apply Approach 2 ZeroRender mode (or configured mode) once safely InGame
         var postStartHealth = await _bridge.TryGetHealthAsync(ct);
-        if (!string.IsNullOrWhiteSpace(_config.RenderMode) &&
+        if (HeldAdvance != null)
+        {
+            // The inspection and the actual start both require the existing render mode.
+            RequireHeldHealth(postStartHealth, live, _config.RenderMode);
+        }
+        else if (!string.IsNullOrWhiteSpace(_config.RenderMode) &&
             !string.Equals(postStartHealth?.Render?.Mode, _config.RenderMode, StringComparison.OrdinalIgnoreCase))
         {
             var renderResp = await _bridge.SetRenderConfigAsync(new RenderConfigUpdateRequest { Mode = _config.RenderMode }, ct);

@@ -501,9 +501,9 @@ namespace HumankindLLMBridge
             Dictionary<int, EmpireCompleteHumanView> views, bool includeHexes)
         {
             var built = CompleteHumanStateExtractor.BuildGodView(overview, views, includeHexes);
+            if (!includeHexes && !ObserverProjection.DetachSummary(built, CloneWithoutHexes)) return null;
             return ObserverProjection.Check(overview, built, includeHexes);
         }
-
         private static SpectatorGodViewDto PublishGodViewLocked(ObserverSource source, SpectatorGodViewDto built)
         {
             if (!ReferenceEquals(built?.Overview, source.Header)) return null;

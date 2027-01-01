@@ -94,6 +94,7 @@ public static partial class ArchitectureUnitTests
 
         RunBilateralReceipt294Tests(run,()=>View(),()=>Offer(2,false,true));
         RunSurrenderMenu307Tests(run,force=>View(force:force));
+        RunFlaggedDraft314Tests(run,force=>View(force:force));
         run("R286 surrender: both submission tools and aliases reject a changed reviewed payment",()=>{
             foreach(var call in new[]{Send(),Embassy("ProposeToSurrender"),Embassy("ProposeSurrender")})
             {

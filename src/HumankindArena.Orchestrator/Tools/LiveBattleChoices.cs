@@ -17,11 +17,17 @@ internal static class LiveBattleChoices
         "Unit forecasts require live battle sight on all adjacent arena hexes around the attack origin and target. " +
         "For walls, this check applies only around the origin.";
 
+    // The move and attack lists retain one slot per request even without a complete batch.
+    internal static async Task<BattleCellResult?[]> InspectPageAsync(BattleCellRequest[] page,
+        Func<BattleCellRequest,CancellationToken,Task<BattleCellResult?>> inspect,CancellationToken ct,
+        Func<IReadOnlyList<BattleCellRequest>,CancellationToken,Task<BattleCellResult?[]?>>? inspectBatch=null) =>
+        await TryInspectPageAsync(page,inspect,ct,inspectBatch) ?? new BattleCellResult?[page.Length];
+
     // Start this page's independent, read-only cursors together. SnapshotSyncHook
     // can publish one immutable capture to simultaneous fresh readers. Each cursor
     // still binds its own seat, target and path at dispatch and after the read.
     // No page, request or result is retained across calls.
-    internal static async Task<BattleCellResult?[]> InspectPageAsync(BattleCellRequest[] page,
+    internal static async Task<BattleCellResult?[]?> TryInspectPageAsync(BattleCellRequest[] page,
         Func<BattleCellRequest,CancellationToken,Task<BattleCellResult?>> inspect,CancellationToken ct,
         Func<IReadOnlyList<BattleCellRequest>,CancellationToken,Task<BattleCellResult?[]?>>? inspectBatch=null)
     {
@@ -32,8 +38,9 @@ internal static class LiveBattleChoices
         {
             var batch=await inspectBatch(page,ct);
             ct.ThrowIfCancellationRequested();
+            // A complete reply may still have no verifiable individual result.
+            if (batch==null || batch.Length!=page.Length)return null;
             var verified=new BattleCellResult?[page.Length];
-            if (batch==null || batch.Length!=page.Length)return verified;
             for (int i=0;i<page.Length;i++)
             {
                 var item=batch[i];

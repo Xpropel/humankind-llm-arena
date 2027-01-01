@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
     {
         RunAgreementEvidence283(Run);
         RunAgreementReplyMenu285(Run);
+        RunVisionFeedback314(Run);
         static EmpireCompleteHumanView View(bool later=false)
         {
             var v=FieldView(1);v.Meta.IsAlive=true;

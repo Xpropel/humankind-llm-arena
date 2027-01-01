@@ -357,9 +357,9 @@ public static partial class EnginePanelInspector
                             var ids=s.Units.Where(u=>u.UnitGuid!=0 && FieldOperationRules.TagMatches(u,op)).Select(u=>u.UnitGuid).ToList();
                             if (ids.Count==0)continue;
                             string format=op=="air_strike"?"one or more comma-separated IDs":"exactly one ID per selection";
-                            string extraPreview=op=="nuclear_strike"?$" Blast preview: nuclear:{s.SquadronGuid}:<x>,<y>.":string.Empty;
+                            string selector=$"bombard:{op}:{s.SquadronGuid}:<unitId>:<x>:<y>";
                             sb.AppendLine($"{op} · {format}, never a count. Matching unitId values [{string.Join(", ",ids)}]. "+
-                                $"Preview selector bombard:{op}:{s.SquadronGuid}:<unitId>:<x>:<y>.{extraPreview} Wait for the roster to refresh after each mission.");
+                                (op=="nuclear_strike"?$"{selector} estimates effects. nuclear:{s.SquadronGuid}:<x>,<y> checks readiness. Both require LiveVisible.":$"Preview selector {selector}.")+" Wait for the roster to refresh after each mission.");
                         }
                     }
                     else

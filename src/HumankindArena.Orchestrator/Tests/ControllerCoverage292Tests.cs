@@ -67,6 +67,7 @@ public static partial class ArchitectureUnitTests
     private static void ControllerCoverage292Tests(Action<string,Action> run)
     {
         SurvivorBoundary312Tests(run);
+        TrialReentry314Tests(run);
         static void Replay(string expected,Action<ControllerReplay292>? setup=null,
             int[]? requested=null,int limit=2,bool ended=false,int last=90)
         {
