@@ -76,6 +76,7 @@ internal sealed partial class Trial
         LiveTransfer303Controls(check,Change);
         LiveTransfer304Controls(check,Change);
         LiveTransfer305Controls(check,Change);
+        LiveTransfer306Controls(check,Change);
         ExtractorControls(check,Change);
         InvestorCampControls(check);
         LuxuryControls(check,Change);

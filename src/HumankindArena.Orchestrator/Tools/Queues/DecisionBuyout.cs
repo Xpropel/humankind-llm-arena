@@ -83,6 +83,14 @@ public sealed partial class EditableQueueToolHandler
 
             var old=Heads.GetValueOrDefault(city);
             var now=Head.Read(view,city);
+            if (old==null && now==null &&
+                view.Settlements?.Where(c=>c!=null && c.SettlementGuid==city).Take(2).ToArray() is [{Status:"BeingSettled"}])
+            {
+                if (SimulationOrderToolHandler.TranslateToBridgeCommand(callId,spec.Name,args,view).Cmd?.ActionType!="buyout_construction")
+                    return null;
+                return new(false,$"ERROR [CannotBuyoutOutpost] Settlement {city} has status BeingSettled (outpost creation in progress cannot be bought out in any currency; wait until Camp creation completes).",
+                    new(),view,"CannotBuyoutOutpost",ToolSessionContext.BuildTargetScopeKey(spec,args));
+            }
             bool influenceMode=string.Equals(args.GetValueOrDefault("mode")?.Trim(),"influence",StringComparison.OrdinalIgnoreCase);
             if (now?.Status=="Camp" && !influenceMode)
             {

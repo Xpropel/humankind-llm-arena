@@ -10,40 +10,53 @@ internal sealed partial class Trial
     // the same stable battle. Text in the alert cannot satisfy a reply check.
     const string Notice="- **[LIVE SIMULTANEOUS-TURN ACTIVE BATTLE ALERT]**: **[HARD LOCK | Active Battle]** ";
     const string Detail="  - Telemetry: ";
-    static string ActionBody(string body,J before,J after,int viewer)
+    const string SimNotice="  - Simultaneous-Turn Notice. Battle state may change before your command arrives. If you receive `BattleClosed`, check your current military panel and any available report.";
+    static string ActionBody(string body,J before,J after,int viewer,bool allowErrorPrefix=false)
     {
         var text=body.Replace("\r\n","\n");
         if(!text.StartsWith(Notice,StringComparison.Ordinal))return text;
         var lines=text.Split('\n');
-        if(lines.Length<4 || lines[2]!="" || !lines[1].StartsWith(Detail,StringComparison.Ordinal) ||
-            !lines[3].StartsWith("SUCCESS: ",StringComparison.Ordinal) ||
-            text.Split("SUCCESS: ",StringSplitOptions.None).Length!=2 ||
+        bool simLine=lines.Length>=5 && lines[2]==SimNotice && lines[3]=="";
+        int replyIdx=simLine?4:3;
+        if(!simLine && (lines.Length<4 || lines[2]!=""))return "";
+        if(!lines[1].StartsWith(Detail,StringComparison.Ordinal) ||
             text.Split(Notice,StringSplitOptions.None).Length!=2 || text.Split(Detail,StringSplitOptions.None).Length!=2)return "";
+        bool isSuccess=lines[replyIdx].StartsWith("SUCCESS: ",StringComparison.Ordinal) &&
+            text.Split("SUCCESS: ",StringSplitOptions.None).Length==2;
+        bool isErr=allowErrorPrefix && lines[replyIdx].StartsWith("ERROR [PlayerPathUnavailable] ",StringComparison.Ordinal) &&
+            text.Split("ERROR [PlayerPathUnavailable] ",StringSplitOptions.None).Length==2 &&
+            !text.Contains("SUCCESS: ",StringComparison.Ordinal);
+        if(!isSuccess && !isErr)return "";
         string id=Match(lines[0],"battleId=\\\"([1-9]\\d*)\\\"");
         if(!PositiveId(id) || viewer<0)return "";
-        foreach(var view in new[]{before,after}){
+        bool CheckBattleView(J view,bool requirePresent){
             var meta=view.P("Meta");
             if(meta.I("EmpireIndex")!=viewer || meta.S("LoadId")=="" || meta.S("GameId")=="" ||
                 meta.S("LoadId")!=before.P("Meta").S("LoadId") || meta.S("GameId")!=before.P("Meta").S("GameId") ||
-                meta.I("Turn")!=before.P("Meta").I("Turn") || meta.I("Turn")<=0)return "";
+                meta.I("Turn")!=before.P("Meta").I("Turn") || meta.I("Turn")<=0)return false;
             var match=view.P("Military").List("ActiveBattles").Where(q=>q.P("BattleGuid").Value()==id).ToArray();
+            if(match.Length==0)return !requirePresent;
             if(match is not [var battle] || battle.P("IsFinished").ValueKind!=JsonValueKind.False ||
                 !battle.At("ViewerTurn.OwnContenderVerified").Known() || !battle.P("ViewerTurn").B("OwnContenderVerified") ||
-                battle.P("ViewerTurn").I("EmpireIndex")!=viewer || battle.At("ViewerTurn.BattleState").Value()!=battle.S("BattleState"))return "";
+                battle.P("ViewerTurn").I("EmpireIndex")!=viewer || battle.At("ViewerTurn.BattleState").Value()!=battle.S("BattleState"))return false;
             int width=meta.I("WorldWidth"),tile=battle.I("BattleTileIndex");
             int left=battle.I("AttackerEmpireIndex"),right=battle.I("DefenderEmpireIndex"),round=battle.I("CurrentRound");
+            string bState=battle.S("BattleState");
+            bool allowedState=simLine ? bState is "ContenderRound" or "Confirmation" : bState=="ContenderRound";
             if(width<1 || tile<0 || tile>=(long)width*meta.I("WorldHeight") || left<0 || right<0 || left==right ||
-                left!=viewer && right!=viewer || battle.S("BattleState")!="ContenderRound" || round<0)return "";
+                left!=viewer && right!=viewer || !allowedState || (bState=="ContenderRound" && round<0))return false;
             string location=$"`battleId=\"{id}\"` @ ({tile%width},{tile/width})";
-            string state=$"State=`{battle.S("BattleState")}`, Attacker=E{left} ";
-            if(!lines[0].StartsWith(Notice+location+" ("+state,StringComparison.Ordinal) ||
-                !lines[1].StartsWith(Detail+location+" | "+state,StringComparison.Ordinal) ||
-                !lines[1].Contains($"Round=`{round}/",StringComparison.Ordinal) ||
-                !lines.Take(2).All(s=>s.Contains($" vs Defender=E{right} ",StringComparison.Ordinal) &&
-                    s.Contains(left==viewer?$"Attacker=E{viewer} (You) vs":$"Defender=E{viewer} (You)",StringComparison.Ordinal)))return "";
+            string state=$"State=`{bState}`, Attacker=E{left} ";
+            string roundToken=bState=="Confirmation" && round<=0 ? "Round=`unknown/" : $"Round=`{round}/";
+            return lines[0].StartsWith(Notice+location+" ("+state,StringComparison.Ordinal) &&
+                lines[1].StartsWith(Detail+location+" | "+state,StringComparison.Ordinal) &&
+                lines[1].Contains(roundToken,StringComparison.Ordinal) &&
+                lines.Take(2).All(s=>s.Contains($" vs Defender=E{right} ",StringComparison.Ordinal) &&
+                    s.Contains(left==viewer?$"Attacker=E{viewer} (You) vs":$"Defender=E{viewer} (You)",StringComparison.Ordinal));
         }
+        if(!CheckBattleView(after,requirePresent:true) || !CheckBattleView(before,requirePresent:!simLine))return "";
         if(before.P("Meta").I("SandboxFrame")<0 || after.P("Meta").I("SandboxFrame")<=before.P("Meta").I("SandboxFrame"))return "";
-        return string.Join('\n',lines.Skip(3));
+        return string.Join('\n',lines.Skip(replyIdx));
     }
 
     static void NoticeControls(Action<bool,string> check)

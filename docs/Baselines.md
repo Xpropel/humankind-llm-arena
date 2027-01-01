@@ -29,6 +29,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r303` | Compact SessionOverrides prompt surfacing, live SpaceRace presence disclosures, NationalProject active-lock and 0-site separation, found_outpost schema guidance and 5-city/Era6/mixed-settlement TransferAudit bindings. | 3,851 |
 | `sr37-r304` | NationalProject ExclusionRadius and LiveVisible full-ring sight diagnostics, unconditional LockOnCompletion and deed feasibility hints, plus Era 6 multi-city/Garrison/battle-alert/unconfirmed-stop TransferAudit bindings. | 3,855 |
 | `sr37-r305` | Era 6 nuclear launch-eligibility and Missile Silo queue diagnostics with fog-safe failure echoes, plus zero-conflict squadron roster, besieged extractor, trailing read-only companion panel, and 0-MP saved-route TransferAudit bindings. | 3,857 |
+| `sr37-r306` | BeingSettled buyout and broken-road trade diagnostics plus zero-conflict T100-T108 TransferAudit bindings across battle alerts, historical panels, denied moves, recruitment, and stopped movement. | 3,859 |
 
 ### SHA-256 of the original packages
 
@@ -59,6 +60,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R303 | `F32524B3DF7767108308ED589D24517B2CE30A972A9840FF7FD980BDD364B513` |
 | R304 | `1F1DAE474329C86556166FE1FF6AFAB91B6C07C03147991DF858429C4A5360A2` |
 | R305 | `30D691F8A35096A358F14E26CBC01A3EBBB1F5A746BF2705025AEA964C71CE9E` |
+| R306 | `8472F804FA97FE31C0056ADBD706DBAF8D902B85184EE3E8585532CA9454ED66` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -472,6 +474,21 @@ Extended `TransferAudit` to achieve zero conflicts on closed Era 6 warfare runs:
 - The transfer auditor passed 22879 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
 - All 829 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,857 file digests with Bridge and Contracts binaries unchanged.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R306 changes
+
+Improved player-facing settlement buyout and broken-road trade diagnostics: `DecisionBuyout` now returns explicit `CannotBuyoutOutpost` for queued buyout attempts on `BeingSettled` settlements (preserving `BuyoutRowChanged` on mid-turn `Camp -> City` status drift), `DevelopDepositTranslator.DirectPurchase` retains `PurchaseSelection` while disclosing `BeingSettled` status, `TradeNetworkPanel` adds a partner `Road caution` line and legend clarification for `Road=Destroyed`/`Suspended` frozen-delivery and `TradeLinkSuspended` cancellation locks while preserving `BuyerPage` layout, and `TradeEvidence` appends a frozen-road notice on broken-road purchases without altering active-road receipts.
+
+Extended `TransferAudit` to achieve zero conflicts across the closed T100-T108 Era 6 warfare run (`136,362+` checks): `PreviewCredibility` and `ArmyAdviceReceipt` authenticate `[Player view ...]` headers, separated `PanelAlert` proofs, and live multi-tool round clocks; `HistoricalPanel` verifies bare non-battle clocks, structured `DiplomaticProposal` decision lists, `WakeUp` concurrent frame advancement, superseded read-only `battle_preview` items, and trailing rejected order peers; `BattleNotice` authenticates 3-line simultaneous-turn `Confirmation` active-battle alerts across `Attachment`, `StationaryRaid`, and `MoveDenials`; `DeniedMapProof` and `DeniedMapReplay` cover mixed-MP/zero-MP actors, reinforcement perimeter edges, `[Actor]`+`[Origin context]` notes, tactical-expiry clocks, and authenticated simultaneous-turn army-lost alerts; `DirectFoodMultiOrderBatch` accepts cleanly rejected 0-row preflight peers; `CashRecruitment` tracks unchanged non-zero `InvestedPopulation` and disjoint `OwnSquadrons`; and `StoppedMovement` reconstructs player-scoped `LiveVisible` destination observations.
+
+## R306 verification
+
+- The primary test suite passed 7432 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22900 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
+- All 833 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,859 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

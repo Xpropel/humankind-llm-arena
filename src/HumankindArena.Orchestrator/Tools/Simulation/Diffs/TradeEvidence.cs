@@ -153,10 +153,17 @@ public sealed partial class SimulationOrderToolHandler
         string upkeep=DiplomacyNumbers.UpkeepChange(EnginePanelInspector.ExactTotalTradeUpkeep(before),
             EnginePanelInspector.ExactTotalTradeUpkeep(after));
         string refundNote=anyReduction ? " License reduction yields 0% refund (B12)." : "";
+        bool frozenRoad=!anyReduction &&
+            (old.RoadStatus is "Destroyed" or "Suspended" || fresh.RoadStatus is "Destroyed" or "Suspended") &&
+            latest.Any(x=>x.Received()==0m && (x.FrozenAccesses is {Count:>0} ||
+                x.DecreaseTradeFailures?.Contains("TradeLinkSuspended",StringComparison.Ordinal)==true));
+        string frozenRoadNote=frozenRoad
+            ? $" Note: Partner road is {fresh.RoadStatus} ({fresh.TradeFailureFlags}) — newly purchased licenses are frozen at 0 delivered access while incurring setup + recurring link upkeep, and cannot be reduced/cancelled while TradeLinkSuspended."
+            : string.Empty;
         string b1Warn=basket ? (FormatB1BuyAllWarning(before,old,group,seller) ?? string.Empty) : string.Empty;
         string b1Note=b1Warn.Length>0 ? " "+b1Warn : string.Empty;
         return (true,$"Trade licenses with Empire #{seller}: {string.Join("; ", rows)}. "+
-            $"Treasury={treasury} (all changes), MoneyNet={income}/t, PartnerLinkUpkeep(E{seller})={link}, EmpireTotalTradeUpkeep={upkeep}.{refundNote}{FormatMoneyBreakdownShifts(before,after)}{b1Note}");
+            $"Treasury={treasury} (all changes), MoneyNet={income}/t, PartnerLinkUpkeep(E{seller})={link}, EmpireTotalTradeUpkeep={upkeep}.{refundNote}{FormatMoneyBreakdownShifts(before,after)}{frozenRoadNote}{b1Note}");
     }
 
     private static string FormatMoneyBreakdownShifts(EmpireCompleteHumanView before, EmpireCompleteHumanView after)

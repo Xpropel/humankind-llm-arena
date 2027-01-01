@@ -74,8 +74,12 @@ internal sealed partial class Trial
         string prefix=$"\n\n[T{t} E{e} {(phase=="WakeUp"?"reply":"turn")} response ";
         int tick=extra.IndexOf(prefix,StringComparison.Ordinal);
         if(tick<0 || tick!=extra.LastIndexOf(prefix,StringComparison.Ordinal))return false;
-        if(afterWait && !Regex.IsMatch(extra[..tick],
-            @"\A\n\[PassiveBattleWaitEnded: skipped [1-9][0-9]{0,4} unchanged poll\(s\) without spending PlayerRoundsPerTurn; visible state changed or control returned\.\]\z",
+        if(afterWait){
+            if(!Regex.IsMatch(extra[..tick],
+                @"\A\n\[PassiveBattleWaitEnded: skipped [1-9][0-9]{0,4} unchanged poll\(s\) without spending PlayerRoundsPerTurn; visible state changed or control returned\.\]\z",
+                RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)))return false;
+        }else if(tick>0 && !Regex.IsMatch(extra[..tick],
+            @"\A(?:\n\[Dynamic Palette Update — [^\r\n]+\])+\z",
             RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)))return false;
         string text=extra[(tick+prefix.Length)..];
         int cut=text.IndexOf(']');
@@ -87,27 +91,43 @@ internal sealed partial class Trial
         string tail=text[head.Length..];
         string proof=$" Tactical instructions from frames before T{t} E{e} F{current} have expired. Check current controls before acting.";
         if(afterWait && !tail.StartsWith(proof,StringComparison.Ordinal))return false;
+        if(tail=="")return !afterWait && deployment==0;
         if(tail==proof)return deployment==0;
         if(tail.StartsWith(proof,StringComparison.Ordinal))tail=tail[proof.Length..];
-        // Only use the time, seat, frame and identified pending battle. This
+        // Only use the time, seat, frame and identified pending decisions. This
         // validation never treats host reminders as facts in the panel itself.
-        string position=$" Your observed decisions at frame {current}: ActiveBattle ";
+        string position=$" Your observed decisions at frame {current}: ";
         if(!tail.StartsWith(position,StringComparison.Ordinal))return false;
         string rest=tail[position.Length..];
-        int end=rest.IndexOf(".\n",StringComparison.Ordinal);
-        if(end<=0 || !ulong.TryParse(rest[..end],System.Globalization.NumberStyles.None,
-            System.Globalization.CultureInfo.InvariantCulture,out ulong id) || id==0)return false;
-        if(deployment!=0){
-            if(deployment!=id || phase!="Interactive" || afterWait || tick!=0 || !extra.Contains(proof,StringComparison.Ordinal))return false;
-            string deployed=$"{id}.\nManual input for E{e} at T{t} F{current}. Instant resolution and AI delegation are disabled.\n"+
-                $"battleId={id}, phase=Deployment. Inspect view_panel(tab=\"military\",targetId=\"battle:{id}\"). "+
-                "Use end_deployment to finish this phase.";
-            return rest==deployed;
+        int dot=rest.IndexOf('.');
+        if(dot<=0)return false;
+        string itemsText=rest[..dot],afterDot=rest[(dot+1)..];
+        var battleIds=new List<ulong>();
+        foreach(var item in itemsText.Split(", ",StringSplitOptions.None)){
+            if(item.StartsWith("ActiveBattle ",StringComparison.Ordinal)){
+                if(!ulong.TryParse(item["ActiveBattle ".Length..],System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out ulong bid) || bid==0 || battleIds.Contains(bid))return false;
+                battleIds.Add(bid);
+            }else if(!Regex.IsMatch(item,
+                @"\A(?:DiplomaticProposal \d+:[A-Za-z]+:[A-Za-z]+|NarrativeEvent [1-9]\d*|OsmosisEvent [^\r\n,]+|EraTransition [^\r\n,]+)\z",
+                RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)))return false;
         }
-        string control=$"{id}.\nManual input for E{e} at T{t} F{current}. Instant resolution and AI delegation are disabled.\n"+
-            $"battleId={id}, phase=ContenderRound. Inspect view_panel(tab=\"military\",targetId=\"battle:{id}\"). "+
-            "Use end_round to finish this phase.";
-        return rest==control;
+        if(afterDot=="")return deployment==0 && battleIds.Count==0;
+        if(battleIds.Count==0 || !afterDot.StartsWith("\n",StringComparison.Ordinal))return false;
+        string manual=afterDot[1..];
+        if(deployment!=0){
+            if(!battleIds.Contains(deployment) || phase!="Interactive" || afterWait || tick!=0 || !extra.Contains(proof,StringComparison.Ordinal))return false;
+            string deployed=$"Manual input for E{e} at T{t} F{current}. Instant resolution and AI delegation are disabled.\n"+
+                $"battleId={deployment}, phase=Deployment. Inspect view_panel(tab=\"military\",targetId=\"battle:{deployment}\"). "+
+                "Use end_deployment to finish this phase.";
+            return manual==deployed;
+        }
+        return battleIds.Any(id=>{
+            string control=$"Manual input for E{e} at T{t} F{current}. Instant resolution and AI delegation are disabled.\n"+
+                $"battleId={id}, phase=ContenderRound. Inspect view_panel(tab=\"military\",targetId=\"battle:{id}\"). "+
+                "Use end_round to finish this phase.";
+            return manual==control || manual==control+" Your private notes do not close decisions or submit end_turn.";
+        });
     }
     static DateTimeOffset? ExplicitOffsetStamp(J j,string name)=>j.P(name).ValueKind==JsonValueKind.String &&
         Regex.IsMatch(j.S(name),@"(?:Z|[+-]\d{2}:\d{2})\z",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)) &&
@@ -121,8 +141,15 @@ internal sealed partial class Trial
     }
     static bool ReadOnlyPeer(J k){
         var d=k.P("Delivery");
-        return k.I("OrderRows")==0 && k.I("VerifiedActions")==0 && ReadOnlyCompanionTool(k.S("ToolName")) &&
+        return k.I("OrderRows")==0 && k.I("VerifiedActions")==0 &&
+            (ReadOnlyCompanionTool(k.S("ToolName")) || k.S("ToolName")=="battle_preview") &&
             d.I("ReturnedFrame")==d.I("InputFrame") && d.P("ReturnedObservation").D()==d.P("InputObservation").D();
+    }
+    static bool RejectedOrderPeer(J k){
+        var d=k.P("Delivery");
+        return !k.B("Succeeded") && k.S("ErrorCode")!="" && k.I("VerifiedActions")==0 &&
+            k.I("OrderRows") is 0 or 1 && d.I("ReturnedFrame")>=d.I("InputFrame") &&
+            d.P("ReturnedObservation").D()>=d.P("InputObservation").D();
     }
     static bool CompanionPanelCore(J tool,string wire,J[] sent,J resumed,J first,J next,J request,int current,out string restored,out bool waited)
     {
@@ -138,13 +165,19 @@ internal sealed partial class Trial
         var start=tool.P("Delivery");var stamp=anchor.P("Delivery");
         int sentFrame=stamp.I("ReturnedFrame");
         var dv=next.P("DecisionView");
-        bool concurrentDecision=sentFrame>start.I("ReturnedFrame") && current>sentFrame &&
-            next.S("PhaseKind")=="Interactive" && dv.ValueKind==JsonValueKind.Object &&
-            dv.I("Schema")==1 && dv.I("Turn")==t && dv.I("Seat")==e && dv.I("Frame")==sentFrame &&
-            dv.P("SeatObservation").D() is >0 && dv.P("SeatObservation").D()==stamp.P("ReturnedObservation").D() &&
+        bool phaseOk=next.S("PhaseKind") is "Interactive" or "WakeUp";
+        bool hasDv=dv.ValueKind==JsonValueKind.Object && dv.I("Schema")==1 && dv.I("Turn")==t && dv.I("Seat")==e &&
+            dv.I("Frame")==sentFrame && dv.P("SeatObservation").D() is >0 &&
+            dv.P("SeatObservation").D()==stamp.P("ReturnedObservation").D() &&
             ExplicitOffsetStamp(dv,"CapturedAtUtc") is {} dvAt && Stamp(stamp,"ReturnedCapturedAtUtc")==dvAt &&
+            Stamp(resumed,"InputCapturedAtUtc") is {} resAt && resAt>dvAt;
+        bool nullDvAfterMutation=dv.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
+            sent.Skip(idx+1).Any(MutatingPeer) &&
+            Stamp(stamp,"ReturnedCapturedAtUtc") is {} stampAt &&
+            Stamp(resumed,"InputCapturedAtUtc") is {} resAt2 && resAt2>stampAt;
+        bool concurrentDecision=sentFrame>start.I("ReturnedFrame") && current>sentFrame && phaseOk &&
             resumed.I("InputFrame")==current && resumed.P("InputObservation").D()>stamp.P("ReturnedObservation").D() &&
-            Stamp(resumed,"InputCapturedAtUtc") is {} resAt && resAt>dvAt &&
+            (hasDv || nullDvAfterMutation) &&
             !batch[^1].S("content").Contains("\n[PassiveBattleWaitEnded:",StringComparison.Ordinal);
         waited=!concurrentDecision && sentFrame<current;
         int clockFrame=concurrentDecision?sentFrame:current;
@@ -163,15 +196,19 @@ internal sealed partial class Trial
             var peer=sent[k];var pd=peer.P("Delivery");
             decimal? inObs=pd.P("InputObservation").D(),prevOut=prev.P("ReturnedObservation").D();
             bool obsLinked=inObs==prevOut || (!waited && MutatingPeer(sent[k-1]) && ReadOnlyPeer(peer) && inObs==prevOut+1m);
-            if(!peer.B("Succeeded") || peer.I("Turn")!=t || peer.I("EmpireIndex")!=e || peer.I("Round")!=r ||
+            if((!peer.B("Succeeded") && (waited || !RejectedOrderPeer(peer))) ||
+               peer.I("Turn")!=t || peer.I("EmpireIndex")!=e || peer.I("Round")!=r ||
                pd.I("InputFrame")!=prev.I("ReturnedFrame") || pd.I("ReturnedFrame")<pd.I("InputFrame") ||
                !obsLinked || pd.P("ReturnedObservation").D()<inObs)return false;
             if(MutatingPeer(peer))lastMut=k;
             prev=pd;
         }
-        bool trailingReadOnly=!waited && lastMut>idx && lastMut<sent.Length-1 &&
-            Enumerable.Range(lastMut+1,sent.Length-lastMut-1).All(k=>ReadOnlyPeer(sent[k]) && sent[k].P("Delivery").I("ReturnedFrame")==clockFrame);
-        if(!waited && ((stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() && !trailingReadOnly) ||
+        bool trailingAfterMut=!waited && lastMut>idx && lastMut<sent.Length-1 &&
+            stamp.I("ReturnedFrame")==clockFrame &&
+            Enumerable.Range(lastMut+1,sent.Length-lastMut-1).All(k=>
+                (ReadOnlyPeer(sent[k]) || RejectedOrderPeer(sent[k])) &&
+                sent[k].P("Delivery").I("ReturnedFrame")<=clockFrame);
+        if(!waited && ((stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() && !trailingAfterMut) ||
                stamp.I("ReturnedFrame")<=start.I("ReturnedFrame") ||
                stamp.P("ReturnedObservation").D()<=start.P("ReturnedObservation").D()) ||
            !SharedHistoryClock(stamp,batch[^1].S("content"),t,e,r+1,clockFrame,next.S("PhaseKind"),waited))return false;
@@ -235,9 +272,10 @@ internal sealed partial class Trial
     }
     bool CheckExpiredView(J tool,string text,J first,J next,J request,J[] cameAfter,J source=default)
     {
-        if(tool.S("ToolName")!="view_panel" || !tool.B("Succeeded") || !next.Known())return false;
-        var a=Parse(tool.S("ArgumentsJson"));
-        if(a.S("tab")!="military")return false;
+        bool isPreview=tool.S("ToolName")=="battle_preview" && !tool.B("Succeeded") &&
+            tool.S("ErrorCode")=="BattlePreviewUnavailable" && tool.I("OrderRows")==0 && tool.I("VerifiedActions")==0;
+        if(!isPreview && (tool.S("ToolName")!="view_panel" || !tool.B("Succeeded") ||
+            Parse(tool.S("ArgumentsJson")).S("tab")!="military") || !next.Known())return false;
         int t=tool.I("Turn"),e=tool.I("EmpireIndex"),r=tool.I("Round");
         var p=tool.P("Delivery");
         var earliest=cameAfter.FirstOrDefault();
@@ -263,6 +301,8 @@ internal sealed partial class Trial
         bool civic=!direct && !shared && !final && !concurrent && !released && !confirmation && sameStream &&
             RetiredCivicBatch(tool,text,first,next,source,request,cameAfter,current,out historical);
         bool ok=direct || shared || final || concurrent || released || confirmation || civic;
+        if(ok && isPreview && BoundPreviewPosition(tool,historical,out _) is not ("Separated" or "Withheld" or ArmyWarningOnly or SplitAdviceOnly))
+            ok=false;
         if(civic)CheckValue("HistoricalCivicBatch",t,e,r,p.I("InputFrame"),"RetiredAtFinalRead","bound","bound");
         if(confirmation)CheckValue("HistoricalConfirmation",t,e,r,p.I("InputFrame"),"OwnDeploymentAndFooter","bound","bound");
         if(released)CheckValue("HistoricalRelease",t,e,r,p.I("InputFrame"),"SignedChangeAndFooter","bound","bound");
@@ -270,7 +310,10 @@ internal sealed partial class Trial
         if(shared)CheckValue("HistoricalBatch",t,e,r,p.I("InputFrame"),"SharedClock","reversible","reversible");
         CheckValue("HistoricalPanel",t,e,r,p.I("InputFrame"),"RetiredAt","old-hash-and-current-clock",
             ok?"old-hash-and-current-clock":"",ok?null:"UnverifiedRetirement");
-        if(ok){CheckTacticalPanel(tool,historical,null,true);RangeAudit(tool,historical,true);}
+        if(ok){
+            if(isPreview)CheckPanelAlert(tool,historical,null);
+            else{CheckTacticalPanel(tool,historical,null,true);RangeAudit(tool,historical,true);}
+        }
         return ok;
     }
 }

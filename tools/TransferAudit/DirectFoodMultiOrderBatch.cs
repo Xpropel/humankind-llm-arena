@@ -75,10 +75,18 @@ internal sealed partial class Trial
 
             int orderRows=x.I("OrderRows");
             if(orderRows==0){
-                if(!x.B("Succeeded") || x.S("ErrorCode")!="" || x.I("VerifiedActions")!=0 ||
-                   outClk!=inClk || x.P("Observation").Known() ||
-                   x.P("ReceiptId").Known() && (x.P("ReceiptId").ValueKind!=JsonValueKind.String || x.S("ReceiptId")!=""))
-                    return false;
+                if(x.B("Succeeded")){
+                    if(x.S("ErrorCode")!="" || x.I("VerifiedActions")!=0 ||
+                       outClk!=inClk || x.P("Observation").Known() ||
+                       x.P("ReceiptId").Known() && (x.P("ReceiptId").ValueKind!=JsonValueKind.String || x.S("ReceiptId")!=""))
+                        return false;
+                }else{
+                    if(isTarget || x.S("ErrorCode")=="" || x.I("VerifiedActions")!=0 ||
+                       outClk.Frame!=inClk.Frame || outClk.Observation<inClk.Observation || x.P("Observation").Known() ||
+                       x.P("ReceiptId").Known() && (x.P("ReceiptId").ValueKind is not (JsonValueKind.Null or JsonValueKind.String) ||
+                           x.P("ReceiptId").ValueKind==JsonValueKind.String && x.S("ReceiptId")!=""))
+                        return false;
+                }
             }else if(orderRows==1){
                 string actionId=name=="city_queue"?key+"_0":key;
                 int matchIdx=-1;

@@ -61,7 +61,10 @@ internal sealed partial class Trial
         string header=$"ERROR [PlayerPathUnavailable] {MissingRoute} You selected maxTurns={horizon}.";
         string guide=$" Check range:{id}:{horizon} for visible waypoints. The missing path status does not establish a blocker or travel time. "+
             "Only you can choose a new destination or search horizon. No automatic retry.";
-        if(ReviewedMapDenial(b,actor,x+w*y,arg,p,body)){
+        string coreBody=delivery==null && body.StartsWith(Notice,StringComparison.Ordinal) && !HasPlainMoveGuide(body)
+            ? ActionBody(body,b,f,e,allowErrorPrefix:true)
+            : body;
+        if(ReviewedMapDenial(b,actor,x+w*y,arg,p,coreBody)){
             if(delivery!=null || !stable || !DeniedMapIndex(views,first,last,a) ||
                !StageDeniedMap(tool,a,primary,b,f,body))Fact("NoPost",false,true);
             return;
@@ -73,11 +76,11 @@ internal sealed partial class Trial
                 Fact("NoPost",false,true);
             return;
         }
-        bool intact=body.StartsWith(header,StringComparison.Ordinal) && body.EndsWith(guide,StringComparison.Ordinal) &&
-            !body.Contains("PathResultStatus=Fail") && !body.Contains("SUCCESS:") && !body.Contains("Player path status");
+        bool intact=coreBody.StartsWith(header,StringComparison.Ordinal) && coreBody.EndsWith(guide,StringComparison.Ordinal) &&
+            !coreBody.Contains("PathResultStatus=Fail") && !coreBody.Contains("SUCCESS:") && !coreBody.Contains("Player path status");
         Fact("NoPost",intact,true);
         if(!intact || delivery!=null)return;
-        string scope=body[header.Length..^guide.Length];
+        string scope=coreBody[header.Length..^guide.Length];
         if(scope.StartsWith(" Own army ",StringComparison.Ordinal)){
             string pos=$" Own army {id} at ({actor.I("Column")},{actor.I("Row")}) on input F{start}.";
             bool valid=scope.StartsWith(pos,StringComparison.Ordinal);Fact("Input",valid,true);

@@ -79,7 +79,8 @@ internal sealed partial class Trial
 
     static bool AttachmentFeedback(ActionWitness w,AttachmentLink row)
     {
-        string text=w.Body;
+        string text=ActionBody(w.Body,w.Before,w.After,w.Seat);
+        if(text=="")return false;
         if(text.StartsWith("SUCCESS: ",StringComparison.Ordinal))text=text[9..];
         var a=w.Before;var b=w.After;
         string head=$"Outpost {row.Camp} in territory {row.Area} joined city {row.City}. ";

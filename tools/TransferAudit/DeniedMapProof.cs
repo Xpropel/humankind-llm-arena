@@ -99,8 +99,10 @@ internal sealed partial class Trial
                      "OwnCondition.HasGoToAction","OwnCondition.CanFurtherGoToAction"}.Any(k=>a.At(k).ValueKind!=JsonValueKind.False) ||
                new[]{"GoToDestinationTileIndex","GoToDestinationTurn"}.Any(k=>a.P(k).ValueKind!=JsonValueKind.Null) ||
                a.I("UnitsTotalCount")<=0 || a.I("UnitsTotalCount")!=a.List("Units").Count() ||
-               a.List("Units").Any(u=>u.P("MovementRatio").D() is not (>0 and <=1) ||
-                   u.P("UnitGuid").ValueKind!=JsonValueKind.Number || !PositiveId(u.P("UnitGuid").GetRawText())))return false;
+               a.List("Units").Any(u=>u.P("MovementRatio").D() is not (>=0 and <=1) ||
+                   u.P("UnitGuid").ValueKind!=JsonValueKind.Number || !PositiveId(u.P("UnitGuid").GetRawText())) ||
+               !a.List("Units").OrderBy(u=>u.P("UnitGuid").GetRawText(),StringComparer.Ordinal).Select(u=>u.P("MovementRatio").D())
+                   .SequenceEqual(actor.List("Units").OrderBy(u=>u.P("UnitGuid").GetRawText(),StringComparer.Ordinal).Select(u=>u.P("MovementRatio").D())))return false;
             return DeniedSelection(obs,side,key,a,actor);
         }
         static bool ForeignBorderShown(J v,int territory,int viewer,bool destination){
@@ -123,7 +125,36 @@ internal sealed partial class Trial
         bool borderShown=ForeignBorderShown(before,dest.I("TerritoryIndex"),seat,true) ||
             origin.I("TerritoryIndex")!=dest.I("TerritoryIndex") &&
             ForeignBorderShown(before,origin.I("TerritoryIndex"),seat,false);
-        return body==lead+second+end+(borderShown?DeniedRange(actor.P("ArmyGuid").Value()):"");
+        string expected=lead+second+end+(borderShown?DeniedRange(actor.P("ArmyGuid").Value()):"");
+        if(body==expected)return true;
+        return body.StartsWith(expected+"\n- **[LIVE SIMULTANEOUS-TURN OWN ARMY LOST ALERT]**: Army `",StringComparison.Ordinal) &&
+            AuthenticatedDeniedLossAlert(after,actor.P("ArmyGuid").Value(),body[(expected.Length+1)..]);
+    }
+
+    static bool AuthenticatedDeniedLossAlert(J after,string actorId,string alertBlock)
+    {
+        var lines=alertBlock.Replace("\r\n","\n").Split('\n');
+        if(lines.Length is <1 or >4 || lines.Any(l=>l.Contains("SUCCESS:",StringComparison.Ordinal) || l.Contains("ERROR [",StringComparison.Ordinal)))return false;
+        var m=System.Text.RegularExpressions.Regex.Match(lines[0],
+            @"\A- \*\*\[LIVE SIMULTANEOUS-TURN OWN ARMY LOST ALERT\]\*\*: Army `([1-9]\d*)` @ \((\d+),(\d+)\) \[Str=`([0-9]+(?:\.[0-9]+)?)`, Units=`([1-9]\d*)`\] no longer listed in your current army roster\. Cause and unit survival are unconfirmed\. Live `OwnArmies=(\d+)` \(`TotalStrength=([0-9]+(?:\.[0-9]+)?)`, `UnitUpkeep=([+\-]?[0-9]+(?:\.[0-9]+)?)/t`\)\. All HUD panels and map tools now reflect your live surviving roster\.\z",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+        if(!m.Success)return false;
+        string lostId=m.Groups[1].Value;
+        if(lostId==actorId || !int.TryParse(m.Groups[6].Value,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int count) ||
+           DecimalOf(m.Groups[7].Value) is not decimal shownStr || DecimalOf(m.Groups[8].Value) is not decimal shownUpkeep)return false;
+        var own=after.P("Military").List("OwnArmies").ToArray();
+        if(own.Length!=count || own.Any(a=>a.P("ArmyGuid").Value()==lostId))return false;
+        decimal totalStr=0;
+        foreach(var a in own){
+            if(a.P("CombatStrengthExact").D() is not decimal s || s<0)return false;
+            totalStr+=s;
+        }
+        if(totalStr!=shownStr || after.At("Economy.UnitCollectionUpkeepExact").D() is not decimal upkeep || upkeep!=shownUpkeep)return false;
+        for(int i=1;i<lines.Length;i++){
+            if(!lines[i].StartsWith("  - *Affected City Shifts vs previous observation `[L2.4]`*: ",StringComparison.Ordinal) &&
+               !lines[i].StartsWith("  - *Empire Macro Shift vs previous observation `[L2.3]`*: ",StringComparison.Ordinal))return false;
+        }
+        return true;
     }
 
     // A global Seq may have intervening seats. The index is not an
@@ -192,7 +223,9 @@ internal sealed partial class Trial
             if(DeniedClockBody(from,sent,wire[signed.Length..]) is not {} tick)return false;
             return !pending.Standalone && index+1==count && limit>r &&
                 tick.StartsWith($"\n\n[T{t} E{e} turn response {r+1}/{limit}] ",StringComparison.Ordinal) &&
-                TextRetirementClock(sent.List("messages").LastOrDefault(),tick,t,e,r,d.I("ReturnedFrame"),"","",false);
+                (TextRetirementClock(sent.List("messages").LastOrDefault(),tick,t,e,r,d.I("ReturnedFrame"),"","",false) ||
+                 d.I("ReturnedFrame")>d.I("InputFrame") &&
+                 TextRetirementClock(sent.List("messages").LastOrDefault(),tick,t,e,r,d.I("ReturnedFrame"),"","",true));
         }
         if(!deniedMapWindows.TryAdd(tool,Check()))deniedMapWindows[tool]=false;
     }

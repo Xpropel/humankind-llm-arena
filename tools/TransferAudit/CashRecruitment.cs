@@ -7,7 +7,7 @@ internal sealed partial class Trial
     // Only the cash purchase of a directly available land unit. Neither
     // training a queued unit nor a population buyout has this payment pair.
     sealed record CashRecruit(CashPurchase Price,J Offer,int Population,int Before,int After,decimal Influence,
-        string Army,string Unit,int Tile,int X,int Y,decimal Movement,J Formation,bool Joined=false,int Reserved=0);
+        string Army,string Unit,int Tile,int X,int Y,decimal Movement,J Formation,bool Joined=false,int Reserved=0,int Invested=0);
     static bool IsUnitRecruitment(ActionWitness w)=>w.Kind=="buyout_available_construction" &&
         w.Parameters.S("currency")=="Money" && w.Primary.At("ObservedBuyout.CompletionPopulationInvestedExact").D() is >0 &&
         w.Primary.At("ObservedBuyout.DefinitionName").Value().StartsWith("LandUnit_",StringComparison.Ordinal);
@@ -29,14 +29,17 @@ internal sealed partial class Trial
             if(city.P("Population").D() is not decimal value || value<0 || value>16777215 || decimal.Truncate(value)!=value ||
                 live.At("ExactYields.Population").D()!=value || city.P("QueuedPopulation").ValueKind!=JsonValueKind.Number ||
                 !city.P("QueuedPopulation").TryGetInt32(out var held) || held<0 || held>value ||
-                live.P("QueuedPopulation").D()!=held || live.P("InvestedPopulation").D()!=0 ||
-                held>0 && !city.List("ConstructionQueue").Any(row=>row.S("Category")=="Unit"))return -1;
+                live.P("QueuedPopulation").D()!=held ||
+                live.P("InvestedPopulation").D() is not decimal inv || inv<0 || inv>int.MaxValue || decimal.Truncate(inv)!=inv ||
+                (held>0 || inv>0) && !city.List("ConstructionQueue").Any(row=>row.S("Category")=="Unit"))return -1;
             return (int)value;
         }
         int left=Count(c.First),right=Count(c.Last),reserved=c.First.I("QueuedPopulation");
-        if(reserved!=c.Last.I("QueuedPopulation") ||
+        decimal? invLeft=c.First.At("LiveMeasures.InvestedPopulation").D(),invRight=c.Last.At("LiveMeasures.InvestedPopulation").D();
+        if(reserved!=c.Last.I("QueuedPopulation") || invLeft==null || invLeft!=invRight ||
             c.First.List("ConstructionQueue").Zip(c.Last.List("ConstructionQueue")).Any(p=>
                 p.First.S("Category")!=p.Second.S("Category")))return null;
+        int invested=(int)invLeft.Value;
         decimal? Stock(J v){
             var e=v.P("Economy");var inf=NativeDecimal(e.P("InfluenceStockRaw"),e.I("FixedPointScale"));
             return inf==e.P("InfluenceStockExact").D()?inf:null;
@@ -109,7 +112,7 @@ internal sealed partial class Trial
             (garrisonGuid==null || hex.P("VisibleDistrictGuid").Value()==garrisonGuid && OwnedTerritory(settlement,hex.I("TerritoryIndex"))) &&
             hex.P("VisibleArmyGuid").D()!=null && hex.P("VisibleArmyGuid").Value()==marker;
         if(!Seen(w.Before,c.First,joined?armyId:"0") || !Seen(w.After,c.Last,armyId))return null;
-        return new(c,offer,(int)charge,left,right,influence,armyId,unitId,spawnTile,spawnTile%width,spawnTile/width,movement,army,joined,reserved);
+        return new(c,offer,(int)charge,left,right,influence,armyId,unitId,spawnTile,spawnTile%width,spawnTile/width,movement,army,joined,reserved,invested);
     }
 
     static bool NativeRecruitment(ActionWitness w,CashRecruit purchase,SimulationWitness a,SimulationWitness b)
@@ -129,16 +132,19 @@ internal sealed partial class Trial
                 !town.Known() || NativeDecimal(sim.At("Balances.Money"),s.Scale)!=money ||
                 NativeDecimal(sim.At("Balances.Influence"),s.Scale)!=purchase.Influence ||
                 PopulationReading(v,sim,town,w.T,w.Seat,s.Frame,s.Scale) is not {} count ||
-                count.Count!=pop || count.Held!=purchase.Reserved || count.Invested!=0 || count.Spent!=0 ||
+                count.Count!=pop || count.Held!=purchase.Reserved || count.Invested!=purchase.Invested || count.Spent!=purchase.Invested ||
                 count.Unreserved!=pop-purchase.Reserved || count.PlayerUnreserved!=pop-purchase.Reserved)return false;
             var work=town.P("Construction");var items=work.List("Items").ToArray();var shown=city.List("ConstructionQueue").ToArray();
             if(!HasRows(work,"Items") || work.I("Count")!=items.Length || items.Length!=shown.Length ||
                 !items.Select((q,i)=>q.P("Id").Value()==shown[i].P("ConstructionId").Value() &&
                     q.S("Definition")==shown[i].S("DefinitionName") && ExactQueueSite(q,shown[i],s.Width,s.Height)).All(ok=>ok))return false;
-            var roster=v.P("Military").List("OwnArmies").OrderBy(x=>x.P("ArmyGuid").Value()).ToArray();
-            var ids=roster.Select(x=>x.P("ArmyGuid").Value()).ToArray();
-            bool Same(J parent,string label)=>parent.List(label).Select(x=>x.P("Id").Value()).Order().SequenceEqual(ids);
-            if(!Same(sim,"Armies") || !Same(sim,"Travel") || !Same(raw,"OwnArmies"))return false;
+            var mil=v.P("Military");
+            var roster=mil.List("OwnArmies").OrderBy(x=>x.P("ArmyGuid").Value()).ToArray();
+            var ids=roster.Select(x=>x.P("ArmyGuid").Value()).Order().ToArray();
+            if(!MergeRosterEntries(mil.P("OwnArmies"),"ArmyGuid",mil.P("OwnSquadrons"),"SquadronGuid",w.Seat,out var combined))return false;
+            var allIds=combined.Select(x=>x.Id).Order().ToArray();
+            bool Same(J parent,string label,string[] expected)=>parent.List(label).Select(x=>x.P("Id").Value()).Order().SequenceEqual(expected);
+            if(!Same(sim,"Armies",allIds) || !(Same(sim,"Travel",allIds) || Same(sim,"Travel",ids)) || !Same(raw,"OwnArmies",allIds))return false;
             foreach(var army in roster){
                 string id=army.P("ArmyGuid").Value();var observedArmy=Identified(sim,"Armies",id);
                 var presented=Identified(raw,"OwnArmies",id);var travel=Identified(sim,"Travel",id);

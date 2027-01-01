@@ -54,7 +54,7 @@ internal sealed partial class Trial
         var edges=origin.List("Neighbors").ToArray();
         if(edges.Length==0 || edges.Any(n=>n.P("TileIndex").D()==null || n.I("TileIndex")==tile ||
            n.I("TileIndex")==from || n.I("TileIndex")>=0 && foreign.Any(x=>x.I("TileIndex")==n.I("TileIndex"))))return false;
-        var destination=new List<string>();var source=new List<string>();
+        var destination=new List<string>();var actorNotes=new List<string>();var source=new List<string>();
         string id=actor.P("ArmyGuid").Value(),name=dest.S("DistrictName");
         if(new[]{"ClimbWall","CannotClimbFortification","CannotCrossHostileFortifications"}.Any(
            s=>dest.S("NodeFlags").Contains(s,StringComparison.OrdinalIgnoreCase)))return false;
@@ -94,10 +94,14 @@ internal sealed partial class Trial
             int inside=q.List("VisibleArenaTiles").Count(t=>t.D()==tile);
             if(inside==0)continue;
             if(arena || inside!=1 || !HasRows(q,"VisibleReinforcementEdges") ||
-               q.List("VisibleReinforcementEdges").Any(t=>t.D()==null || t.D()==tile))return false;
+               q.List("VisibleReinforcementEdges").Any(t=>t.D()==null))return false;
+            int edgeHits=q.List("VisibleReinforcementEdges").Count(t=>t.D()==tile);
+            if(edgeHits>1)return false;
             arena=true;
-            destination.Add($"destination ({dest.I("Column")},{dest.I("Row")}) is inside a visible active battle arena"+
-                $" (interior arena tile of battleId={bid}, not a listed reinforcement edge)");
+            string edgeSuffix=edgeHits==1
+                ? $" (listed reinforcement perimeter edge of battleId={bid}; map_route may report this edge blocked. Admission is checked separately. If this edge returned PlayerPathUnavailable, do not repeat move_reinforce without a new route. Use army_upkeep(op=reinforce) only if DirectJoin=true)"
+                : $" (interior arena tile of battleId={bid}, not a listed reinforcement edge)";
+            destination.Add($"destination ({dest.I("Column")},{dest.I("Row")}) is inside a visible active battle arena{edgeSuffix}");
         }
 
         bool closedBorder=false;
@@ -123,14 +127,19 @@ internal sealed partial class Trial
             if(!initial)closedBorder=!can;
             return true;
         }
+        var units=actor.List("Units").ToArray();
+        if(units.Length>0 && units.All(u=>u.P("MovementRatio").D()==0))
+            actorNotes.Add($"armyId={id} reports 0 remaining movement this turn");
         if(origin.I("TerritoryIndex")!=dest.I("TerritoryIndex") && !Access(origin,true,source) ||
-           !Access(dest,false,destination) || destination.Count==0)return false;
-        destination[0]="[Destination] "+destination[0];
+           !Access(dest,false,destination))return false;
         if(source.Count>0 || closedBorder)
-            destination.Add($"[Actor] own trespass flags: IsTrespassing={actor.B("IsTrespassing")}, "+
+            actorNotes.Add($"own trespass flags: IsTrespassing={actor.B("IsTrespassing")}, "+
                 $"CanTrespass={condition.B("CanTrespass")}, TrespassingDemilitarized={condition.B("TrespassingDemilitarized")}");
+        if(destination.Count==0 && actorNotes.Count==0 && source.Count==0)return false;
+        if(destination.Count>0)destination[0]="[Destination] "+destination[0];
+        if(actorNotes.Count>0)actorNotes[0]="[Actor] "+actorNotes[0];
         if(source.Count>0)source[0]="[Origin context] "+source[0];
-        detail=DeniedMapIntro+string.Join("; ",destination.Concat(source))+".";
+        detail=DeniedMapIntro+string.Join("; ",destination.Concat(actorNotes).Concat(source))+".";
         return true;
     }
 }

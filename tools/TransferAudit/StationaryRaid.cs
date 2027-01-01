@@ -98,7 +98,7 @@ internal sealed partial class Trial
         if(!valid)return;
         string note=$"Army {action!.Army} started ransacking at tile {action.Tile}. Completion has not been observed.";
         bool exact=w.Delivery==null && w.Primary.S("VerificationMessage")==note &&
-            VerifiedBody(tool.P("Delivery"),w.Body)==w.Body && w.Body=="SUCCESS: "+note;
+            VerifiedBody(tool.P("Delivery"),w.Body)==w.Body && ActionBody(w.Body,w.Before,w.After,w.Seat)=="SUCCESS: "+note;
         CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,"StationaryRansackNotice","observed",exact?"observed":"different",w.Delivery);
     }
 

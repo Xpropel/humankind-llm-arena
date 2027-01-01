@@ -152,16 +152,19 @@ internal sealed partial class Trial
            VerifiedBody(d,original)!=original || string.IsNullOrWhiteSpace(tool.S("ArgumentsJson")))return "Unbound";
         string split=PanelAnswer(tool,original,out var core);
         if(split is not ("AsRecorded" or "Separated"))return "Unbound";
-        string body=core.Replace("\r\n","\n");
-        string heading=FormattableString.Invariant($"[Player view T{t} E{e} F{f}]\n");
-        if(body.StartsWith(heading,StringComparison.Ordinal))body=body[heading.Length..];
+        string adviceCore=core;
+        string headingLf=FormattableString.Invariant($"[Player view T{t} E{e} F{f}]\n");
+        string headingCrlf=FormattableString.Invariant($"[Player view T{t} E{e} F{f}]\r\n");
+        if(adviceCore.StartsWith(headingLf,StringComparison.Ordinal))adviceCore=adviceCore[headingLf.Length..];
+        else if(adviceCore.StartsWith(headingCrlf,StringComparison.Ordinal))adviceCore=adviceCore[headingCrlf.Length..];
+        string body=adviceCore.Replace("\r\n","\n");
         if(body.Contains('\r') || body.Contains("[Player view",StringComparison.OrdinalIgnoreCase) ||
            body.Contains("[Panel input",StringComparison.OrdinalIgnoreCase) ||
            body.Contains("[Superseded",StringComparison.OrdinalIgnoreCase) ||
            body.Contains("This exact read has failed",StringComparison.OrdinalIgnoreCase) ||
            body.Contains("[Rechecked.",StringComparison.OrdinalIgnoreCase))return "Unbound";
         if(!SplitOrigin(tool,ref body,out var position))return "Unbound";
-        if(position==null && split=="AsRecorded" && ArmyAdviceKey(tool,original) is {} advice)return advice;
+        if(position==null && split is ("AsRecorded" or "Separated") && ArmyAdviceKey(tool,adviceCore,split=="Separated") is {} advice)return advice;
         string result=RoutedPreviewAudit(tool,body);
         if(position!=null && result!="Withheld")return "Unbound";
         if(result=="Separated"){

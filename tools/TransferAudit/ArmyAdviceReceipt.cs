@@ -23,13 +23,14 @@ internal sealed partial class Trial
         "[BattleCreationEligibility] Visible=unknown@F? | Previewable=unknown | DirectOrderValid=unknown@F? | GoToOrderValid=unknown | PublicReason=ApproachUnavailable";
 
     // Called only after the original clock, body digest, role and zero-row checks.
-    static string? ArmyAdviceKey(J tool,string original)
+    static string? ArmyAdviceKey(J tool,string original,bool separatedPanelAlert=false)
     {
         var d=tool.P("Delivery");
         if(tool.P("Succeeded").ValueKind!=JsonValueKind.False || tool.S("ErrorCode")!="BattlePreviewUnavailable" ||
            tool.I("VerifiedActions")!=0 || tool.I("ProviderCallSequence")<1 || string.IsNullOrWhiteSpace(tool.S("ToolCallId")) ||
            tool.P("PendingVerification").ValueKind!=JsonValueKind.False || tool.P("IsEndTurnGate").ValueKind!=JsonValueKind.False ||
-           d.P("PanelAlert").Known() || d.P("OrderText").Known() || d.P("MovementAlert").Known())return null;
+           (separatedPanelAlert ? !d.P("PanelAlert").Known() : d.P("PanelAlert").Known()) ||
+           d.P("OrderText").Known() || d.P("MovementAlert").Known())return null;
         string raw=tool.S("ArgumentsJson");
         var a=Parse(raw);
         bool city=a.P("targetCityId").Known();
@@ -101,6 +102,67 @@ internal sealed partial class Trial
         return true;
     }
 
+    static bool LiveClockedArmyNotice(J source,int limit,J[] issued,J[] rows,string body,J prior=default)
+    {
+        int turn=source.I("Turn"),seat=source.I("EmpireIndex"),round=source.I("Round");
+        if(turn<1 || seat<0 || round<1 || limit is <6 or >100 || round>=limit ||
+           issued.Length is <1 or >16 || rows.Length<=issued.Length || !UniqueKeys(source) ||
+           BoundPreviewOrder(issued[^1],body) is not (ArmyWarningOnly or SplitAdviceOnly))return false;
+        var lastDelivery=issued[^1].P("Delivery");
+        if(CivicPanelClock(lastDelivery,"Returned") is not {} finalStamp)return false;
+        int start=rows.Length-issued.Length;
+        var digests=source.List("ReturnedToolDigests").Select(x=>x.Value()).ToArray();
+        if(start<2 || digests.Length!=issued.Length || !OneToOne(issued,digests) ||
+           !UniqueKeys(rows[start-1]) || rows[start-1].S("role")!="assistant")return false;
+        if(prior.ValueKind!=JsonValueKind.Undefined){
+            if(!UniqueKeys(prior) || !UniqueKeys(rows[start-2]) || !SameData(prior,rows[start-2]))return false;
+            if(prior.S("role")=="tool"){
+                if(round<2 || string.IsNullOrWhiteSpace(prior.S("tool_call_id")) ||
+                   issued.Any(x=>x.S("ToolCallId")==prior.S("tool_call_id")))return false;
+                string prevClock=FormattableString.Invariant(
+                    $"\n\n[T{turn} E{seat} turn response {round}/{limit}] {limit-round+1} response(s) left including this one.");
+                string old=prior.S("content");
+                int firstTick=old.IndexOf("\n\n[T",StringComparison.Ordinal);
+                int lastTick=old.LastIndexOf("\n\n[T",StringComparison.Ordinal);
+                if(firstTick<=0 || firstTick!=lastTick || !old[firstTick..].StartsWith(prevClock,StringComparison.Ordinal))
+                    return false;
+            }
+        }
+        int prevOutFrame=-1;long prevOutObs=-1;
+        for(int j=0;j<issued.Length;j++){
+            var t=issued[j];var d=t.P("Delivery");var reply=rows[start+j];
+            string name=t.S("ToolName"),id=t.S("ToolCallId"),wire=reply.S("content");
+            bool readOnly=name is "battle_preview" or "map_route" or "view_panel" or "map_hex" or "inspect_definition";
+            if(!UniqueKeys(t) || !UniqueKeys(reply) || string.IsNullOrWhiteSpace(id) ||
+               t.I("Turn")!=turn || t.I("EmpireIndex")!=seat || t.I("Round")!=round ||
+               t.I("ProviderCallSequence")!=source.I("CallSequence") ||
+               !FieldFalse(t,"PendingVerification") || !FieldFalse(t,"IsEndTurnGate") ||
+               !ToolDigest(id,name,t.S("ArgumentsJson")).Same(digests[j]) ||
+               d.I("Schema")!=1 || CivicPanelClock(d,"Input") is not {} inClk ||
+               CivicPanelClock(d,"Returned") is not {} outClk ||
+               (readOnly && (t.I("OrderRows")!=0 || t.I("VerifiedActions")!=0 ||
+                   t.P("ReceiptId").Known() || t.P("Observation").Known() || inClk!=outClk)) ||
+               outClk.Frame<inClk.Frame || outClk.Observation<inClk.Observation ||
+               j>0 && (inClk.Frame<prevOutFrame || inClk.Observation<prevOutObs) ||
+               rows.Count(x=>x.S("role")=="tool" && x.S("tool_call_id")==id)!=1 ||
+               rows.Where(x=>x.S("role")=="assistant").SelectMany(x=>x.List("tool_calls")).Count(x=>x.S("id")==id)!=1)
+                return false;
+            prevOutFrame=outClk.Frame;prevOutObs=outClk.Observation;
+            if(j<issued.Length-1){
+                if(wire.Length==0)return false;
+                if(VerifiedBody(d,wire)!=wire){
+                    string trimmed=wire.EndsWith("\r\n",StringComparison.Ordinal)?wire[..^2]:wire;
+                    if(!trimmed.StartsWith("[Superseded T",StringComparison.Ordinal) ||
+                       !ReverseOldPanel(d,trimmed,turn,seat,round+1,finalStamp.Frame,out _))return false;
+                }
+            }else{
+                if(VerifiedBody(d,wire)!=body ||
+                   !SharedHistoryClock(d,wire,turn,seat,round+1,finalStamp.Frame,"Interactive"))return false;
+            }
+        }
+        return true;
+    }
+
     static int ArmyAdviceReceiver(J c,J receiver,J[] stream,J next,J[] issued,J tool,string body,
         J prior=default,int limit=0)
     {
@@ -117,7 +179,7 @@ internal sealed partial class Trial
            rows[k-i-1].S("role")!="assistant")return 0;
         if(tool.S("ToolName")=="battle_preview" && (c.I("SubPhaseIndex")!=1 || k-i+issued.Length!=rows.Length))return 0;
         if(rows[k].S("content")!=body && (i!=issued.Length-1 || k!=rows.Length-1 ||
-           !ClockedArmyNotice(c,prior,limit,issued,rows,body)))return 0;
+           !ClockedArmyNotice(c,prior,limit,issued,rows,body) && !LiveClockedArmyNotice(c,limit,issued,rows,body,prior)))return 0;
         var echo=rows[k-i-1].List("tool_calls").ToArray();
         if(echo.Length!=issued.Length)return 0;
         for(int j=0;j<issued.Length;j++){

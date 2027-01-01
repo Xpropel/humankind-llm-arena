@@ -256,7 +256,9 @@ internal sealed partial class Trial
                     (long)old.I("TurnWhenApplied")+old.I("InitialDuration")<=w.T ||
                  old.S("State")=="Running" && old.I("RemainingTurns")>0 &&
                     old.I("RemainingTurns")<=old.I("InitialDuration") && old.I("TurnWhenApplied")<=w.T &&
-                    (long)old.I("TurnWhenApplied")+old.I("InitialDuration")-old.I("RemainingTurns")==w.T);
+                    ((long)old.I("TurnWhenApplied")+old.I("InitialDuration")-old.I("RemainingTurns")==w.T ||
+                     old.I("TurnWhenApplied")<w.T &&
+                     (long)old.I("TurnWhenApplied")+old.I("InitialDuration")-old.I("RemainingTurns")==w.T-1));
             return relevant is [var current] && current.S("DefinitionName")==status &&
                 current.S("CategoryName")==category && current.S("State")=="Running" && current.I("TurnWhenApplied")==w.T &&
                 current.I("InitialDuration") is >0 and <int.MaxValue && current.I("InitialDuration")==current.I("RemainingTurns");

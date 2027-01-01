@@ -34,10 +34,10 @@ The [sample profiles](scripts/profiles) contain no credentials and use a reserve
 
 [Directory.Build.props](Directory.Build.props) defines the protocol version. Git tags identify engineering revisions separately. [R294](docs/Baselines.md#r294-changes) separates player and spectator observation times and checks tactical and diplomatic replies against the selected action. The spectator uses Chinese. Player tools and development guides use English.
 
-[R305 verification](docs/Baselines.md#r305-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+[R306 verification](docs/Baselines.md#r306-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r304 sr37-r305
+git diff --stat sr37-r305 sr37-r306
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

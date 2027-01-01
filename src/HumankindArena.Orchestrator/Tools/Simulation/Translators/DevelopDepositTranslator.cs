@@ -57,8 +57,13 @@ public sealed partial class SimulationOrderToolHandler
         }
         else if (!deposit && rows is not {Count:>1} && city.AvailableConstructions is {} menu &&
             !menu.Any(a=>a.DefinitionName==item))
-            return ($"ERROR [PurchaseSelection] cityId={id}. No exact match observed in the current direct purchase catalog. "+
+        {
+            string statusNote = city.Status == "BeingSettled"
+                ? " Settlement status is BeingSettled (outpost creation in progress has no buyable direct-purchase catalog; wait until Camp creation completes)."
+                : string.Empty;
+            return ($"ERROR [PurchaseSelection] cityId={id}. No exact match observed in the current direct purchase catalog.{statusNote} "+
                 $"view_panel(tab=\"cities\",targetId=\"{id}:catalog\").",null);
+        }
         else if (deposit || rows is { Count:>1 } || city.AvailableConstructions?.Count(a=>a.DefinitionName==item)!=1 ||
             city.AvailableConstructions.Single(a=>a.DefinitionName==item).IsPositionable!=tile.HasValue)
             return ("ERROR [PurchaseSelection] Check the exact item and site in your settlement panel.",null);

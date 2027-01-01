@@ -4,7 +4,7 @@ using static Source;
 internal sealed partial class Trial
 {
     sealed record StopPoint(string Army,int Seat,int Tile,int X,int Y,decimal Speed,decimal Remaining,Dictionary<string,decimal> Fractions);
-    sealed record ShortMarch(StopPoint First,StopPoint Last,int Start,int End,int Target,int Width,int Height,int Revealed);
+    sealed record ShortMarch(StopPoint First,StopPoint Last,int Start,int End,int Target,int Width,int Height,int Revealed,string DestBlockerNote="");
     static StopPoint? StopPointAt(J actor,int seat,int width,int height){
         var marked=ArmyMark(actor);
         if(!KnownPosition(marked,width,height,seat) || !actor.At("OwnCondition.OwnRosterVerified").Known() ||
@@ -58,13 +58,82 @@ internal sealed partial class Trial
         }
         if(Tiles(initial) is not {} left || Tiles(after) is not {} right || !left.IsSubsetOf(right) ||
             !left.Contains(first.Tile) || !right.Contains(last.Tile))return null;
-        return new(first,last,start,end,target,width,height,right.Count-left.Count);
+        string destNote=StoppedDestinationNote(after,current,seat,target,width);
+        return new(first,last,start,end,target,width,height,right.Count-left.Count,destNote);
+    }
+    static string StoppedDestinationNote(J after,J actor,int seat,int target,int width)
+    {
+        if(!after.P("Map").B("HexTilesIncluded"))return "";
+        int tx=target%width,ty=target/width;
+        var destMatch=after.P("Map").List("ExploredHexTiles")
+            .Where(h=>h.I("TileIndex")==target && h.I("Column")==tx && h.I("Row")==ty && h.S("VisibilityState")=="LiveVisible")
+            .Take(2).ToArray();
+        if(destMatch is not [var dest])return "";
+        var destNotes=new List<string>();
+        string name=dest.S("DistrictName");
+        var local=HasRows(after,"Settlements")
+            ? after.List("Settlements").SelectMany(s=>s.List("Districts")).Where(d=>d.I("TileIndex")==target).Take(2).ToArray()
+            : [];
+        var mil=after.P("Military");
+        var fort=HasRows(mil,"ActiveBattles")
+            ? mil.List("ActiveBattles").Where(b=>b.P("ViewerTurn").List("VisibleFortifications").Any(f=>f.I("TileIndex")==target)).Take(2).ToArray()
+            : [];
+        var defence=new List<string>();
+        if(name!="")defence.Add("visible district: "+name);
+        if(local is [var site] && site.I("Column")==tx && site.I("Row")==ty && IsReadyFlag(site,"IsFortified") && (name=="" || site.S("DefinitionName")==name))
+            defence.Add($"native IsFortified={site.B("IsFortified")}");
+        else if(local.Length==0 && fort is [var wall] && wall.P("IsFinished").ValueKind==JsonValueKind.False && wall.At("ViewerTurn.EmpireIndex").D()==seat)
+            defence.Add("visible battle fortification present");
+        else if(local.Length==0 && fort.Length==0 && name!="")
+            defence.Add("district wall/fortification state not exposed here. A district alone does not confirm a combat target. battle_preview is read-only. attack requests combat");
+        if(defence.Count>0)destNotes.Add(string.Join("; ",defence));
+        if(IsReadyFlag(dest,"IsWater") && IsReadyFlag(actor,"CanMoveOnWater")){
+            if(dest.B("IsWater") && !actor.B("CanMoveOnWater"))
+                destNotes.Add($"destination is Water and armyId={actor.P("ArmyGuid").Value()} reports CanMoveOnWater=False");
+            else if(!dest.B("IsWater") && actor.S("SpawnType")=="Maritime")
+                destNotes.Add($"destination is Land and armyId={actor.P("ArmyGuid").Value()} reports SpawnType=Maritime");
+        }
+        if(HasRows(mil,"ActiveBattles")){
+            var arenaBattles=mil.List("ActiveBattles").Where(b=>b.P("BattleGuid").D() is >0 && b.P("IsFinished").ValueKind==JsonValueKind.False &&
+                b.At("ViewerTurn.EmpireIndex").D()==seat && b.At("ViewerTurn.BattleState").Value()==b.S("BattleState") &&
+                b.P("ViewerTurn").List("VisibleArenaTiles").Any(t=>t.D()==target)).Take(2).ToArray();
+            if(arenaBattles is [var ab]){
+                string bid=ab.P("BattleGuid").Value();
+                bool hasEdges=HasRows(ab.P("ViewerTurn"),"VisibleReinforcementEdges");
+                bool isEdge=hasEdges && ab.P("ViewerTurn").List("VisibleReinforcementEdges").Any(t=>t.D()==target);
+                string suffix=isEdge
+                    ? $" (listed reinforcement perimeter edge of battleId={bid}; map_route may report this edge blocked. Admission is checked separately. If this edge returned PlayerPathUnavailable, do not repeat move_reinforce without a new route. Use army_upkeep(op=reinforce) only if DirectJoin=true)"
+                    : hasEdges ? $" (interior arena tile of battleId={bid}, not a listed reinforcement edge)" : "";
+                destNotes.Add($"destination ({tx},{ty}) is inside a visible active battle arena{suffix}");
+            }
+        }
+        if(HasRows(after.P("Map"),"ExploredTerritories") && dest.I("TerritoryIndex")>=0 &&
+           after.P("Map").List("ExploredTerritories").Where(t=>t.I("TerritoryIndex")==dest.I("TerritoryIndex")).Take(2).ToArray() is [var terr] &&
+           terr.P("OwnerEmpireIndex").ValueKind==JsonValueKind.Number && terr.P("OwnerEmpireIndex").TryGetInt32(out int owner) &&
+           owner>=0 && owner!=seat &&
+           after.P("Diplomacy").List("MajorRelations").Where(r=>r.I("OtherEmpireIndex")==owner).Take(2).ToArray() is [var peer] &&
+           peer.P("ViewerAccess") is var acc && acc.I("ViewerEmpireIndex")==seat && acc.I("PartnerEmpireIndex")==owner &&
+           IsReadyFlag(acc,"CanCrossTerritory") && IsReadyFlag(acc,"CanCrossCity")){
+            string cav=!acc.B("CanCrossTerritory")
+                ? " (diplomatic border state only; own IsTrespassing/CanTrespass flags and EmpireDetectionBits apply for Expansionist trespass)"
+                : "";
+            destNotes.Add($"Destination territory E{owner} ViewerAccess.CanCrossTerritory={acc.B("CanCrossTerritory")}{cav}");
+            if(!string.IsNullOrWhiteSpace(name))destNotes.Add($"Destination ViewerAccess.CanCrossCity={acc.B("CanCrossCity")}");
+        }
+        if(destNotes.Count>0)destNotes[0]="[Destination] "+destNotes[0];
+        if(dest.P("NodeFlags").ValueKind==JsonValueKind.String &&
+           !dest.S("NodeFlags").Contains("Stoppable",StringComparison.OrdinalIgnoreCase))
+            destNotes.Add("destination terrain is non-stoppable/impassable");
+        return destNotes.Count>0 ? $" | Visible destination observations for ({tx},{ty}): {string.Join("; ",destNotes)}" : "";
     }
     static string StoppedText(ShortMarch trip,string body){
         var a=trip.First;var b=trip.Last;
+        string cause=trip.DestBlockerNote.Length>0
+            ? "movement spent; see visible destination observations below"
+            : "movement spent; interruption cause unconfirmed";
         string core=$"SUCCESS: Army `{a.Army}` moved from `({a.X},{a.Y})` to `({b.X},{b.Y})` and stopped short of "+
-            $"`({trip.Target%trip.Width},{trip.Target/trip.Width})` (movement spent; interruption cause unconfirmed). "+
-            $"Inspect `map_hex(armyId=\"{a.Army}\")` before issuing the next order.";
+            $"`({trip.Target%trip.Width},{trip.Target/trip.Width})` ({cause}). "+
+            $"Inspect `map_hex(armyId=\"{a.Army}\")` before issuing the next order.{trip.DestBlockerNote}";
         if(body==core)return "PositionOnly";
         string Amount(StopPoint z)=>Number(z.Remaining)+"/"+Number(z.Speed);
         string full=core+$" Observed MP F{trip.Start} {Amount(a)} -> F{trip.End} {Amount(b)}. No active GoTo route."+
