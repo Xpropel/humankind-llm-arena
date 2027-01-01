@@ -318,10 +318,8 @@ public static partial class MandatoryDecisionService
             }
             else
             {
-                // v0.6.8 (V67-H9): derive allowed battle_command actions from BattleActionPolicy (same truth table
-                // as LegalityPreflights.ValidateBattleActionPreflight) so Deployment / Unstack / ContenderRound
-                // hard locks never advertise illegal "instant" or "retreat" actions.
-                var decision = EnginePanelInspector.EvaluateLiveBattleDecision(b, selfIdx, siegeCommandAvailable: true);
+                // Keep the shared battle policy and narrow only the current deployment menu.
+                var decision = DeploymentMenu.For(view,b,selfIdx);
                 var allowedActs = decision.AllowedBattleCommands.Select(a => $"\"{a}\"").ToList();
                 bool canRetreat = decision.CanRetreat;
                 string localRetFail = !string.IsNullOrWhiteSpace(decision.RetreatLockFailure)
@@ -350,7 +348,9 @@ public static partial class MandatoryDecisionService
                 if (confirmAiNote.Length > 0)
                     line += confirmAiNote;
                 if (TacticalRules.IsOurPhase(b, selfIdx))
-                    line += $" Open view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\") for visible terrain, own units and phase orders. Choose one operation, then refresh.";
+                    line += $" Open view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")"+
+                        (DeploymentMenu.Missing(view,b) is {} why ? ". "+why : " for visible terrain, own units and phase orders.")+
+                        " Choose one operation, then refresh.";
                 string telemetryLine = EnginePanelInspector.FormatBattleTelemetryLine(b, view);
                 string reportSuffix = V065FollowupRenderFacts.FormatBattleReportPromptSuffix(b, selfIdx);
                 string detailedLine = $"{line}\n  - Telemetry: {telemetryLine}{reportSuffix}";

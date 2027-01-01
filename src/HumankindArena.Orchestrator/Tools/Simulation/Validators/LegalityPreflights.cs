@@ -554,7 +554,7 @@ public sealed partial class SimulationOrderToolHandler
         };
         if (string.IsNullOrEmpty(actionKey)) return null;
 
-        var decision = EnginePanelInspector.EvaluateLiveBattleDecision(battle, view.Meta.EmpireIndex, siegeCommandAvailable: true);
+        var decision = DeploymentMenu.For(view,battle,view.Meta.EmpireIndex);
         if (!decision.ViewerIsParticipant)
             return $"ERROR [NotBattleParticipant]: Your empire is not a participant of `battleId={bGuid}` (Attacker=E#{battle.AttackerEmpireIndex}, Defender=E#{battle.DefenderEmpireIndex}) — no battle_command can be issued. {BattleActionPolicy.FormatEcho(decision, battle)}";
 

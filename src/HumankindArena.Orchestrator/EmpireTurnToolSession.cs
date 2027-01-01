@@ -7,8 +7,7 @@ using HumankindArena.Orchestrator.Tools;
 
 namespace HumankindArena.Orchestrator;
 
-/// <summary>Runs ordered tool batches, enforces mandatory decisions and records player feedback.
-/// Captures palette and budget telemetry while respecting MapDiskSyncMode.</summary>
+/// <summary>Runs ordered tool batches, enforces decisions and records feedback and budget telemetry.</summary>
 public sealed partial class EmpireTurnToolSession
 {
     private const int DefaultMaxToolRoundsPerTurn = 14;
@@ -281,6 +280,7 @@ public sealed partial class EmpireTurnToolSession
                 previousAgreementReceiptIds: receipts.AgreementIds ?? peace?.Source(callRes,profile,complete && syntheticAuditParsed.ParseSucceeded),
                 budgetTelemetry: LlmCallAuditRecord.BuildBudgetTelemetry(cb, sysChars, callRes.ToolSchemaChars, roundToolSchemaChars, roundSchemaTokens, roundBudget.EffectiveOutputReserveTokens, roundPolicy.ContinuationHardBudgetChars, preRet, postRet, roundBudget.EffectiveInputBudgetTokens, roundBudget.BudgetMode, callRes.UsageReported, callRes.PromptTokens, continuationMetrics.CompactedEntries, callRes.ParallelToolCallsWireSent, continuationMetrics.RawChars, continuationMetrics.Chars));
             LogLlmCallCompleted(round, callRes, audit);
+            DeploymentBatch?.Observe(currentView,palette,audit,complete && !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation,ct);
             _cashPass?.Bind(audit,callRes,round);
             _noteWindow?.Bind(audit,callRes);
             if (!complete)

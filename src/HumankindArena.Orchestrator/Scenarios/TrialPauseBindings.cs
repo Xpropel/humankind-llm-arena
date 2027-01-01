@@ -19,6 +19,8 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
     private readonly Dictionary<Guid,(ToolCallAuditLine Tool,int Seen)> orders=[];
     private readonly HashSet<int> legacyReplies=[];
     private readonly HashSet<(Guid,string)> actionKeys=[];
+    private WakeReplayProof? replay;
+    private bool explicitClocks=true;
 
     private static void Require(bool ok)
     {
@@ -46,7 +48,13 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
         {canonical=false;return;}
         int at=x.GetProperty("Turn").GetInt32();
         if(at>turn)canonical=false;
-        if(at>=turn)return;
+        if(at>=turn)
+        {
+            if(at==turn && x.TryGetProperty("Succeeded",out var succeeded) && succeeded.ValueKind==JsonValueKind.True)
+                explicitClocks &= x.TryGetProperty("EmpireIndex",out _) && x.TryGetProperty("DecisionView",out var clock) &&
+                    Unique(clock) && clock.TryGetProperty("Seat",out _) && clock.TryGetProperty("Frame",out _);
+            return;
+        }
         priorMax=Math.Max(priorMax,n);
         if(!ReadInt("EmpireIndex",out var seat) || !ReadInt("Round",out var round) ||
             !ReadInt("SubPhaseIndex",out var phase) || !ReadInt("CallIndexWithinTurn",out var index) ||
@@ -66,13 +74,15 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
         }
     }
 
-    internal void Bind(long count,IReadOnlyList<LlmCallAuditRecord> earlier)
+    internal void Bind(long count,IReadOnlyList<LlmCallAuditRecord> earlier,WakeReplayProof? held=null)
     {
-        Require(canonical && sequences.Count==count && sequences.All(i=>i<=count) &&
+        replay=held;
+        Require((held==null || explicitClocks) && canonical && sequences.Count==count && sequences.All(i=>i<=count) &&
             priorMax==count-earlier.Count);
         var previous=new Dictionary<int,long>();
         foreach(var r in earlier)
         {
+            if(replay!=null && r.PhaseKind=="WakeUp")continue;
             Require(r.Turn==turn && r.PhaseKind=="Interactive" && r.SubPhase==1 && r.SubPhaseIndex==1 &&
                 r.Round>0 && r.CallIndexWithinTurn==r.Round && r.CallSequence>priorMax &&
                 r.CallSequence>previous.GetValueOrDefault(r.EmpireIndex) &&
@@ -102,10 +112,11 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
             if(row.ReceiptId!=null)Require(receipts.Add(Receipt(row.ReceiptId)));
             return row;
         }
-        if(!calls.TryGetValue((row.EmpireIndex,row.Round),out var call))
-            throw new InvalidDataException("Tool outside provider pause.");
+        var call=replay!=null ? replay.Tool(row,root) : calls.GetValueOrDefault((row.EmpireIndex,row.Round));
+        if(call==null)throw new InvalidDataException("Tool outside provider pause.");
         Require(call.Succeeded && call.ParseSucceeded && call.HttpStatusCode==200 &&
-            !ends.ContainsKey(row.EmpireIndex) &&
+            (call.PhaseKind=="WakeUp" ? replay!=null && ends.ContainsKey(row.EmpireIndex) && !row.IsEndTurnGate
+                : !ends.ContainsKey(row.EmpireIndex)) &&
             !string.IsNullOrWhiteSpace(row.ToolCallId) && !string.IsNullOrWhiteSpace(row.ToolName) &&
             toolKeys.Add((call.CallSequence,row.ToolCallId)));
         bool hasOrders=row.OrderRows is >0;
@@ -147,6 +158,7 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
         var x=doc.RootElement;
         Require(Unique(x));
         var row=x.Deserialize<ActionAuditLine>()??throw new InvalidDataException();
+        replay?.Chain(row,line);
         if(row.Turn!=turn)
         {
             Require(row.Turn<turn && !(row.ReceiptId!=null && Guid.TryParseExact(row.ReceiptId,"N",out var old) && orders.ContainsKey(old)));
@@ -159,8 +171,10 @@ internal sealed class TrialPauseBindings(int turn,string game,string load)
         var id=Receipt(row.ReceiptId);
         if(!orders.TryGetValue(id,out var source))throw new InvalidDataException("Order without unique successful provider tool.");
         var t=source.Tool;
+        if(replay!=null)replay.Order(row,t,x);
+        else Require(row.PhaseKind=="Interactive" && row.SubPhaseIndex==1 && row.SubPhase==row.Round);
         Require(row.ToolCallId==t.ToolCallId && row.ReceiptId==t.ReceiptId && row.EmpireIndex==t.EmpireIndex &&
-            row.Round==t.Round && row.PhaseKind=="Interactive" && row.SubPhaseIndex==1 && row.SubPhase==row.Round &&
+            row.Round==t.Round &&
             source.Seen<t.OrderRows && !string.IsNullOrWhiteSpace(row.ActionId) && actionKeys.Add((id,row.ActionId)) &&
             (t.Observation==null || t.Observation.ActionIds[source.Seen]==row.ActionId));
         // The current order DTO has no direct provider sequence. If present,

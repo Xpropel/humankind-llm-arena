@@ -178,12 +178,11 @@ public static partial class EnginePanelInspector
         return $"- **Active Siege {coords}** " + string.Join(", ", parts);
     }
 
-    /// <summary>
-    /// Which command tool resolves one active battle: sieges must go through <c>siege_command</c> (the engine
-    /// rejects <c>battle_command</c> for them), other battles through <c>battle_command</c>. Allowed actions
-    /// come from the shared Contracts <see cref="BattleActionPolicy"/>; third parties can command neither.
-    /// </summary>
+    // Signed receipts describe the protocol. Player menus also check the current placement area.
     public static string FormatBattleCommandRoutingHint(BattleCompleteState? battle, EmpireCompleteHumanView? view)
+        => BattleRoutingHint(battle,view,false);
+
+    private static string BattleRoutingHint(BattleCompleteState? battle,EmpireCompleteHumanView? view,bool menu=true)
     {
         if (battle == null || view == null) return string.Empty;
         int viewer = view.Meta.EmpireIndex;
@@ -206,7 +205,7 @@ public static partial class EnginePanelInspector
         }
         if (battle.ViewerTurn == null && ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,17))
             return "Own battle inputs unavailable. Refresh the military panel.";
-        var decision = EvaluateLiveBattleDecision(battle, viewer, siegeCommandAvailable: true);
+        var decision = menu ? DeploymentMenu.For(view,battle,viewer) : EvaluateLiveBattleDecision(battle, viewer, siegeCommandAvailable: true);
         if (decision.ReasonTag=="NativeResultAcknowledgement")
             return BattleActionPolicy.NativeResultText+
                 (decision.AllowedBattleCommands.Contains(BattleActionPolicy.BattleCommandAutoDeploy)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator.Tools;
@@ -97,12 +98,14 @@ internal static class LiveBattleCellPanel
             TacticalRules.Select(v,id,actor,-1,"inspect") is not {} q || !TacticalRules.LiveCell(v,b,q.From) ||
             TacticalRules.UnitAt(b,q.From) is not {BattleUnitState:"Deployed"} own || own.UnitGuid==0 ||
             own.BattleUnitGuid!=actor || own.Column!=q.From%v.Meta.WorldWidth || own.Row!=q.From/v.Meta.WorldWidth)return null;
+        if (moves && b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)!=1)return null;
+        if (DeploymentMenu.Missing(v,b,q.From) is {} reason)
+            return new(false,$"ERROR [BattleCellUnavailable] Deployment: {reason} "+
+                (moves ? "" : "(reason=deployment_only) Attacks require your combat round. ")+
+                "Check the roster. No preview requested. No order sent.",new(),v,"BattleCellUnavailable","military");
         if (moves)
-        {
-            if (b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)!=1)return null;
             return new(false,$"ERROR [BattleCellUnavailable] Deployment: use battle:{id}:unit:{actor} for placement. "+
                 "No preview requested. No order sent.",new(),v,"BattleCellUnavailable","military");
-        }
         return new(false,$"ERROR [BattleCellUnavailable] Battle {id} is in Deployment. (reason=deployment_only) "+
             $"Use battle:{id}:unit:{actor} for this unit's placement options. "+
             "Attack highlights and targets require an eligible unit in your combat round. No preview requested. No order sent.",
@@ -275,8 +278,14 @@ internal static class LiveBattleCellPanel
             }
             if (deploymentInput)
             {
-                string next=tile>=0 ? $"Check battle:{battle}:unit:{unit} for the placement area."
-                    : $"Check battle:{battle}:roster before another selection.";
+                string? missing=view.Meta.BridgeVersion!="0.6.20" ? null :
+                    current!=null && current.BattleState==request.Phase &&
+                    (view.Meta.SandboxFrame,view.Meta.SeatObservationSequence,view.Meta.CapturedAtUtc,
+                        view.Meta.WorldWidth,view.Meta.WorldHeight,view.Meta.WorldWrap)==clock &&
+                    TacticalRules.Same(request,TacticalRules.Select(view,battle,unit,tile,"inspect",0,via))
+                    ? DeploymentMenu.Missing(view,current,request.From) : $"Refresh battle:{battle}:roster before another selection.";
+                string next=missing ?? (tile>=0 ? $"Check battle:{battle}:unit:{unit} for the placement area."
+                    : $"Check battle:{battle}:roster before another selection.");
                 return new(false,$"ERROR [BattleCellUnavailable] Deployment input F{clock.SandboxFrame}. "+
                     $"Placement cursor unconfirmed (reason=no_usable_cursor). {next} "+
                     "Attack previews require your combat round. No order sent.",new(),view,"BattleCellUnavailable",key);
@@ -313,12 +322,14 @@ internal static class LiveBattleCellPanel
             if (targets.Length!=0)text.AppendLine(targets);
             if (answer.SandboxFrame==view.Meta.SandboxFrame && BattleCellGuidance.Preview(view,battle,unit) is { Length:>0 } bands)
                 text.AppendLine(bands);
-            text.AppendLine(request.Phase=="Deployment"
-                ? "Visible deployment area. Some cells may be occupied. Inspect a destination to check for a move or swap."
-                : "Visible reachable cells per engine cursor. Check a specific destination before moving.");
+            bool emptyPlacement=deploymentInput && view.Meta.BridgeVersion=="0.6.20" && answer.Reachable.Count==0;
+            if (!emptyPlacement)
+                text.AppendLine(request.Phase=="Deployment"
+                    ? "Visible deployment area. Some cells may be occupied. Inspect a destination to check for a move or swap."
+                    : "Visible reachable cells per engine cursor. Check a specific destination before moving.");
             text.AppendLine(answer.Reachable.Count == 0 ? "No visible destination returned." :
                 string.Join(" ", answer.Reachable.Select(Cell)));
-            text.AppendLine($"Inspect one cell via targetId=\"battle:{battle}:unit:{unit}:<x>:<y>\".");
+            if (!emptyPlacement)text.AppendLine($"Inspect one cell via targetId=\"battle:{battle}:unit:{unit}:<x>:<y>\".");
             if(answer.Reachable.Count>0 && answer.SandboxFrame==view.Meta.SandboxFrame &&
                 LiveBattleMoves.Actor(view,seat,turn,battle,unit))
                 text.AppendLine($"Candidates only. Check up to {LiveBattleChoices.Size} open cells for exact moves via targetId=\"battle:{battle}:unit:{unit}:moves\", page=1.");

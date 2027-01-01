@@ -173,6 +173,7 @@ public sealed partial class ArenaMatchRunner
         internal readonly Dictionary<int,int> SeatRegularWaves = new();
         internal readonly Dictionary<int,string> Last = new();
         internal readonly Dictionary<int,string> TacticalRetrySignature = new();
+        internal readonly DeploymentWake Deployment = new();
     }
 
 }

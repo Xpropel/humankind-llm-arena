@@ -37,6 +37,7 @@ internal sealed partial class Trial
   NoteTextOnly(c,next,source,request,group,following,repeated);
    NoteProjection(c,next,source,request,group,following,repeated);
    NoteWakeHistory(c,next,source,request,group,following,repeated);
+   NoteWakeMoveHistory(c,next,source,request,group,following,repeated);
   if((!group.Any(x=>x.S("ToolName")=="move_army") || !group.Any(x=>x.S("ToolName")=="city_workers")) &&
      (!group.Any(x=>x.S("ToolName")=="army_cursor_order") || !group.Any(x=>x.S("ToolName")=="battle_preview")) ||
      stream.FirstOrDefault(x=>x.I("CallSequence")>c.I("CallSequence")).I("CallSequence")!=next.I("CallSequence") ||

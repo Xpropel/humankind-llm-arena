@@ -47,6 +47,7 @@ public static partial class ArchitectureUnitTests
     private static void RunTacticalPlayerTests(Action<string,Action> Run)
     {
         Cursor11Tests(Run);RunR290ReserveTests(Run);
+        RunDeploymentMenu311Tests(Run); RunDeploymentWake311Tests(Run); RunChoiceScope311Tests(Run);
         Run("Manual advice follows live player input and cannot invent battle work in peacetime",()=>
         {
             var v=TacticalView(1);v.Meta.IsAlive=true;v.Meta.BridgeVersion=ArenaRelease.Current;

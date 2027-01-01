@@ -182,13 +182,13 @@ namespace HumankindLLMBridge
             // Reviewed deposit quotes hash fields populated only on the Sandbox sync thread
             // (SandboxLegalityAccess.ReadDepositPurchaseDetails). Run reviewed checks there so
             // OutpostPurchase.Review evaluates the exact live sync-thread quote without nesting CityRead.Locked.
-            bool RunBuyoutCheck(out string failureReason)
+            bool RunBuyoutCheck(out string failureReason,Func<bool> life=null)
             {
                 tQueueStart=Stopwatch.GetTimestamp();
                 if (review==null)
                 {
                     string localReason=null;
-                    bool allowed=CityRead.Locked(()=>CheckBuyoutAllowed(out localReason));
+                    bool allowed=CityRead.Locked(()=>CheckBuyoutAllowed(out localReason) && (life==null || life()));
                     tQueueEnd=Stopwatch.GetTimestamp();
                     failureReason=allowed ? null : localReason;
                     return allowed;
@@ -227,10 +227,10 @@ namespace HumankindLLMBridge
                 bool isSyncUnavail=upfrontChannelError.StartsWith("DepositSyncDispatchUnavailable:",StringComparison.Ordinal);
                 return Fail(id,type,isSyncUnavail ? upfrontChannelError+FormatTimingTag(true,false) : upfrontChannelError);
             }
+            var lifeAtDispatch=activeCommand?.ExtendedCityLife;
             bool Current()
             {
-                string reason;
-                if (RunBuyoutCheck(out reason))return true;
+                if (RunBuyoutCheck(out string reason,lifeAtDispatch))return true;
                 if (insideOrderCheck && reason!=null)checkIssue=reason;
                 return false;
             }

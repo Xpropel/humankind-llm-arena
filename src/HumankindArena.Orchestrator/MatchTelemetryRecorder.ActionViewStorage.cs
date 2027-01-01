@@ -22,26 +22,36 @@ public sealed partial class MatchTelemetryRecorder
     {
         using var source = JsonDocument.Parse(ManifestFile.ReadText(path));
         string location = Path.Combine(Path.GetDirectoryName(path)!, "scenario_reference.json");
-        bool packed = ActionPageCodec.CheckedEncoding(source.RootElement, ViewFileBytes(location).HasValue);
+        long? referenceBytes = ViewFileBytes(location);
+        bool packed = ActionPageCodec.CheckedEncoding(source.RootElement, referenceBytes.HasValue);
         bool requested = ActionPageCodec.RecordedCompactRequest(source.RootElement);
-        if (packed)
+        bool anchored = false;
+        // A marked handoff also detects an empty pause that lost both storage declarations.
+        if (packed || (referenceBytes is > 0 && source.RootElement.TryGetProperty("Status", out var status) &&
+            IsSameTurnPause(status)))
         {
             try
             {
                 using var reference = JsonDocument.Parse(ManifestFile.ReadText(location));
-                ActionPageCodec.CheckReference(source.RootElement, reference.RootElement);
+                if (packed) ActionPageCodec.CheckReference(source.RootElement, reference.RootElement);
+                anchored = HasIndexSchema(reference.RootElement);
             }
             catch (JsonException ex) { throw new InvalidDataException("Invalid action page reference.", ex); }
         }
+        CheckSameTurnShape(source.RootElement, packed, anchored);
+        CheckWakeShape(source.RootElement, anchored);
         var saved = source.RootElement.Deserialize<MatchManifestRecord>(ReadJson);
         if (saved == null || saved.ActionViewEncoding != (packed ? ActionPageCodec.EncodingName : null) ||
             requested != (saved.RedactedConfig?.CompactActionViews == true))
             throw new InvalidDataException("The recording has an invalid action view encoding.");
+        saved.TrackWakeAdmissions = anchored;
         // ValidateResume runs before a same-turn provider change can be recorded.
         if (packed && saved.Status is ("PausedForPlayerInput" or "PausedProviderOutage"))
         {
             string root = Path.GetDirectoryName(path)!;
             CheckEmptyPackedJournal(root, ViewFileBytes(Path.Combine(root, "action_view_index.jsonl")), default);
+            if (saved.SameTurnIndexSha256 != null && saved.SameTurnIndexSha256 != SameTurnIndexDigest(root, saved))
+                throw InvalidPauseIndex();
         }
         return saved;
     }
@@ -112,6 +122,7 @@ public sealed partial class MatchTelemetryRecorder
                 throw new InvalidDataException("The original recording changed before storage selection.");
             CheckActionViewDirectory();
             _manifest.ActionViewEncoding = ActionPageCodec.EncodingName;
+            _manifest.SameTurnIndexSchema = 1;
             FlushManifestLocked();
             File.Delete(pending);
             _actionViewWriteBlocked = false;

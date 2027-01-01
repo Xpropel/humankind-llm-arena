@@ -8,6 +8,7 @@ internal sealed partial class Trial
   CursorHistoryControls(check,edit);
    ProjectionControls(check,edit);
    WakeHistoryControls(check,edit);
+   WakeMoveHistoryControls(check,edit);
   J Val(object data)=>JsonSerializer.SerializeToElement(data);
   void Case(bool b,string k)=>check(b,"HistoryFollowup."+k);
   string[] names=["view_panel","view_panel","view_panel","map_hex","map_route","map_route","move_army","city_workers","city_workers",

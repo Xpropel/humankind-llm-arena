@@ -118,7 +118,8 @@ public static partial class EnginePanelInspector
             if (b.BattleState=="ContenderRound" && own.Any(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Attack)))
                 text.AppendLine("Can attack means selectable. MovementRatio=1 is full. Even adjacent or reachable targets need a cursor check.");
             List("Can target fortified districts (verify with the cursor)",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Breach)));
-            List("Can move or reposition",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Move)));
+            List("Can move or reposition",own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Move) &&
+                DeploymentMenu.Missing(view,b,u.TileIndex)==null));
             List(view.Meta.BridgeVersion=="0.6.20" && b.ViewerTurn.OwnReserves?.Any(q=>q is {EntryAvailable:true,Units.Count:>1})==true
                 ? "Reserve candidates sorted by ID (game checks each unit)" : "Reserve candidates (entry subject to the game)",
                 own.Where(u=>TacticalRules.CanSelect(b,u,seat,TacticalRules.Deploy)));

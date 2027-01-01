@@ -22,9 +22,17 @@ namespace HumankindLLMBridge
         private Thread[] _heavyWorkers;
         private bool _workerPoolStopped;
 
+        // Only the worker currently serving a single HTTP request may use its
+        // remaining wait budget. Include queue time and never share clocks across clients.
+        [ThreadStatic] private static BridgeHttpServer currentServer;
+        [ThreadStatic] private static Stopwatch currentOrderClock;
+        internal static Stopwatch ActiveOrderClock =>
+            currentServer!=null && Volatile.Read(ref currentServer._disposed)==0 ? currentOrderClock : null;
+
         private sealed class HeavyWorkItem
         {
             internal HttpRequestData Request;
+            internal Stopwatch OrderClock;
             internal TaskCompletionSource<(int, string, object)> Completion;
         }
 
@@ -63,12 +71,19 @@ namespace HumankindLLMBridge
 
                 try
                 {
+                    currentServer = this;
+                    currentOrderClock = item.OrderClock;
                     var result = RouteRequest(item.Request);
                     item.Completion.TrySetResult(result);
                 }
                 catch (Exception ex)
                 {
                     item.Completion.TrySetException(ex);
+                }
+                finally
+                {
+                    currentOrderClock = null;
+                    currentServer = null;
                 }
             }
         }
@@ -88,7 +103,9 @@ namespace HumankindLLMBridge
                     return Task.FromResult<(int, string, object)>(
                         (503, "Service Unavailable", new { error = "Bridge heavy worker queue busy. Retry shortly." }));
                 }
-                _heavyQueue.Enqueue(new HeavyWorkItem { Request = req, Completion = tcs });
+                var clock = req.Method=="POST" && req.Path.EndsWith("/actions",StringComparison.Ordinal) &&
+                    req.Query?.Count==0 ? Stopwatch.StartNew() : null;
+                _heavyQueue.Enqueue(new HeavyWorkItem { Request = req, Completion = tcs, OrderClock = clock });
                 Monitor.Pulse(_workerQueueLock);
             }
             return tcs.Task;

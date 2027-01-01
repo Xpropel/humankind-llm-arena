@@ -337,7 +337,7 @@ public sealed partial class SimulationOrderToolHandler
                         via = tile;
                     }
                     var q = TacticalRules.Select(view, guid, unit, target, bAct, position, via);
-                    if (q == null) return ("ERROR [BattleSelectionUnavailable]: "+TacticalRules.SelectionProblem(view,guid,unit,target,bAct), null);
+                    if (q == null) return ("ERROR [BattleSelectionUnavailable]: "+DeploymentMenu.SelectionProblem(view,guid,unit,target,bAct), null);
                     return (null, new GameActionCommandDto { ActionId = callId, ActionType = "battle_tactical",
                         Parameters = TacticalRules.Bind(q, bAct) });
                 }

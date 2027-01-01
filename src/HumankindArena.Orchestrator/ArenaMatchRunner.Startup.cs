@@ -90,8 +90,11 @@ public sealed partial class ArenaMatchRunner
         return overview;
     }
 
-    private async Task PrepareRunAsync(GameOverviewDto overview,string? resumeRunDirectory,CancellationToken ct)
+    private async Task PrepareRunAsync(CancellationToken ct)
     {
+        if (_config.ResumeOnOfficialDeepSeek != (Replies?.OfficialContinuation == true))
+            throw new InvalidDataException("The recovery profile requires the original interrupted trial.");
+        ct.ThrowIfCancellationRequested();
         // 3. Apply Approach 2 ZeroRender mode (or configured mode) once safely InGame
         var postStartHealth = await _bridge.TryGetHealthAsync(ct);
         if (!string.IsNullOrWhiteSpace(_config.RenderMode) &&
@@ -100,18 +103,7 @@ public sealed partial class ArenaMatchRunner
             var renderResp = await _bridge.SetRenderConfigAsync(new RenderConfigUpdateRequest { Mode = _config.RenderMode }, ct);
             Console.WriteLine($"[Arena] RenderMode configured: {renderResp.Mode} ({renderResp.Note})");
         }
-
-        if (Replies?.OfficialContinuation==true)
-        {
-            var switchLog=Path.Combine(resumeRunDirectory!,"provider_changes.jsonl");
-            var audit=new { Turn=Replies.Turn,Frame=overview.ReadFrame(),Time=DateTimeOffset.UtcNow,
-                Reason="EmptyProviderFailure",Interrupted=Replies.Interrupted.Select(p=>new{Seat=p.Key,RoundsUsed=p.Value.Spent}),
-                Previous="XS",Next="DeepSeek",_config.DefaultModelProfile.Model,StrictComparison=false };
-            File.AppendAllText(switchLog,System.Text.Json.JsonSerializer.Serialize(audit)+Environment.NewLine);
-            Console.WriteLine("[Arena] Operator selected official DeepSeek for outage recovery. Excluded from matched comparisons.");
-        }
-        else if (_config.ResumeOnOfficialDeepSeek)
-            throw new InvalidDataException("The recovery profile requires the original interrupted trial.");
+        ct.ThrowIfCancellationRequested();
     }
 
     private async Task<TurnBarrierStatusDto> ReserveAsync(List<int> seats,CancellationToken ct)

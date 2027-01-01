@@ -178,16 +178,24 @@ public sealed partial class MatchTelemetryRecorder
         // Rebuild this one aggregate from the existing ledger. No second
         // pass over the billing counters or earlier requests.
         var summary=new AttemptAccounting();
+        List<WakeCall>? wakeRows = _manifest.TrackWakeAdmissions &&
+            _manifest.Status is ("PausedForPlayerInput" or "PausedProviderOutage") ? [] : null;
         if(File.Exists(_llmCallsPath)){
             foreach(string line in File.ReadLines(_llmCallsPath,Utf8NoBom)){
                 if(string.IsNullOrWhiteSpace(line))continue;
                 using var doc=JsonDocument.Parse(line);
                 var row=LlmCallAuditRecord.ReadChecked(doc.RootElement,ReadJson);
+                if (wakeRows != null && row.Turn == _manifest.LastRecordedTurn && row.PhaseKind == "WakeUp")
+                {
+                    TrialReplies.ValidateWakeFields(doc.RootElement, row);
+                    wakeRows.Add(WakeCall.From(row));
+                }
                 summary.Observe(row);
             }
         }
         if(summary.Calls!=_manifest.TotalLlmCalls)
             throw new InvalidDataException("Provider receipt count differs from the resume checkpoint.");
+        if (wakeRows != null) RecheckWakeLedger(wakeRows);
         _manifest.TransportAccounting=summary;
     }
     private void AppendProviderSummary(System.Text.StringBuilder sb)

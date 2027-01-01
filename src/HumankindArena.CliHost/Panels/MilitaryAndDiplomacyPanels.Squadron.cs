@@ -607,7 +607,7 @@ public static partial class EnginePanelInspector
             if (CanInspectBattleTurn(b, view.Meta.EmpireIndex)) sb.AppendLine(paused ? $"  - Roster: battle:{b.BattleGuid}:roster." : $"  - Own unit turns in `view_panel(tab=\"military\", targetId=\"battle:{b.BattleGuid}\")`.");
             string commandHint = replyOnly && TacticalGuard.AllyReinforcementCandidate(b, view.Meta.EmpireIndex)
                 ? $"Ally reinforcement candidate (not a participant). Inspect battle:{b.BattleGuid}:join:<armyId>:<tile>. Reinforcement orders are unavailable in this reply."
-                : FormatBattleCommandRoutingHint(b, view);
+                : BattleRoutingHint(b, view);
             if (!string.IsNullOrEmpty(commandHint))
                 sb.AppendLine($"  - {commandHint}");
         }

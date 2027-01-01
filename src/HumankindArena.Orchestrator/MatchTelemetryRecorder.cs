@@ -71,7 +71,7 @@ public sealed partial class MatchTelemetryRecorder
         : this(config,runSuffix,resumeRunDirectory,null,default) { }
 
     private MatchTelemetryRecorder(ArenaMatchConfig config, string runSuffix, string? resumeRunDirectory,
-        TrialBoundaryPause? boundary, CancellationToken token)
+        TrialBoundaryPause? boundary, CancellationToken token, Action<MatchTelemetryRecorder>? publishOfficial = null)
     {
         bool resuming = !string.IsNullOrWhiteSpace(resumeRunDirectory);
         if (resuming)
@@ -120,15 +120,13 @@ public sealed partial class MatchTelemetryRecorder
             loaded.FinalStandings=new();
             if (boundary != null) RequireBoundary(loaded,boundary,config);
             _manifest = loaded;
-            _manifest.Status = "Running";
-            _manifest.CompletionReason = string.Empty;
-            _manifest.EndedAtUtc = null;
             _callSequence = _manifest.TotalLlmCalls;
             _feedbackSequence = _manifest.TotalBridgeFeedbackItems;
             token.ThrowIfCancellationRequested();
             RestoreTelegramArchive();
             RestoreActionAuditHashChain();
             RestoreJournals(token,boundary != null);
+            FinishManifestRecovery();
         }
         else
         {
@@ -142,7 +140,7 @@ public sealed partial class MatchTelemetryRecorder
             PopulateStartupProvenance(_manifest, config);
         }
 
-        if (boundary == null) PublishRecorder(resuming);
+        if (boundary == null) PublishRecorder(resuming, publishOfficial);
     }
 
     public void UpdateGameMetadata(GameOverviewDto overview)
@@ -601,6 +599,7 @@ public sealed partial class MatchTelemetryRecorder
             _manifest.Status = _actionViewWriteBlocked ? "Failed" : status;
             _manifest.CompletionReason = _actionViewWriteBlocked && status != "Failed" ? PendingViewWarning : completionReason;
             _manifest.EndedAtUtc = DateTimeOffset.UtcNow;
+            BindSameTurnIndexLocked();
             FlushManifestLocked();
         }
         WriteSummaryReport();
@@ -615,7 +614,6 @@ public sealed partial class MatchTelemetryRecorder
         public int MaxContinuationRawChars;
         public int SumContinuationTokens;
     }
-
     /// <summary>Caller must hold <see cref="_fileLock"/> (it also protects the aggregate dictionaries).</summary>
     private void AccumulateTurnCall(int turn, LlmCallAuditRecord rec)
     {
@@ -624,6 +622,7 @@ public sealed partial class MatchTelemetryRecorder
             agg = new TurnCallAggregate();
             _turnCallAggregates[turn] = agg;
         }
+        KeepWakeCall(rec);
         agg.CallCount++;
         agg.MaxGuardLevel = Math.Max(agg.MaxGuardLevel, rec.GuardLevel);
         agg.MaxPromptChars = Math.Max(agg.MaxPromptChars, rec.PromptChars);

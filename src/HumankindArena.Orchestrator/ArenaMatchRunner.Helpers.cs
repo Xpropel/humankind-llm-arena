@@ -251,6 +251,7 @@ public sealed partial class ArenaMatchRunner
                         var wakeSession = new EmpireTurnToolSession(
                             turn, target.Emp.EmpireIndex, _config, _bridge, _llm, _manuals, recorder, null, _proposalHistory[target.Emp.EmpireIndex]);
                         wakeSession.InspectInput=CheckSeatBeforeCallAsync;
+                        wakeSession.DeploymentBatch=admission.Deployment;
                         if (admission.Review is {} review)
                         {
                             if (wakeSession.BeginClosingReview(review,curOv,admission.SeatRegularWave,liveView))urgentBanner=review.Banner()+urgentBanner;
@@ -311,8 +312,11 @@ public sealed partial class ArenaMatchRunner
                     // Busy reads and eliminated seats still advance the bounded scan.
                     if(!attempted.IsEmpty || (completed && expired.IsEmpty && skipped.Count!=wakeTargets.Count))
                         inputs.Waves=wave;
-                    ChargeAttemptedWakeUpWave(inputs,wave,attempted.Values.Select(a=>(a.Seat,a.Kind,a.SeatRegularWave)),
-                        attempted.Keys.ToHashSet());
+                    var charged=attempted.Values.Select(a=>(a.Seat,a.Kind,a.SeatRegularWave)).ToArray();
+                    ChargeAttemptedWakeUpWave(inputs,wave,charged,attempted.Keys.ToHashSet());
+                    // In-memory probes have no journal. Their quota still advances, and
+                    // a missing recorder must not replace an exception from a worker.
+                    if (inputs.Waves==wave && recorder!=null) recorder.KeepWakeScan(turn,wave,charged);
                 }
             }
 
@@ -329,6 +333,7 @@ public sealed partial class ArenaMatchRunner
             inactive.UnionWith(observedDead);
             foreach (var t in attempted.Values)
             {
+                inputs.Deployment.Commit(t.Seat,t.Deployment);
                 if (t.ConsumeRetry) inputs.TacticalRetrySignature[t.Seat] = t.Signature;
                 else if (!string.Equals(lastWakeSignatureByEmpire.GetValueOrDefault(t.Seat), t.Signature, StringComparison.OrdinalIgnoreCase))
                     inputs.TacticalRetrySignature.Remove(t.Seat);
@@ -368,10 +373,11 @@ public sealed partial class ArenaMatchRunner
             if (string.IsNullOrEmpty(signature))
                 throw new InvalidDataException($"T{turn} E{emp.EmpireIndex} reports an unresolved blocker without a visible decision. No replacement order sent.");
             int seatFinalSpent=inputs.SeatRegularWaves.TryGetValue(emp.EmpireIndex,out int finalSpent)?finalSpent:0;
-            bool allowed=!inactive.Contains(emp.EmpireIndex) &&
-                ClassifySeatWakeUp(status,false,seatFinalSpent,regularWaves,inputs.TacticalWaves,tacticalWaves)!=WakeUpWaveKind.None;
+            var kind=ClassifySeatWakeUp(status,false,seatFinalSpent,regularWaves,inputs.TacticalWaves,tacticalWaves);
+            bool allowed=!inactive.Contains(emp.EmpireIndex) && kind!=WakeUpWaveKind.None;
             if (MayRecheckLateInput(inputs.Waves,maxWaves,allowed,signature,
-                lastWakeSignatureByEmpire.GetValueOrDefault(emp.EmpireIndex),lastRecheck))
+                inputs.Deployment.Changed(emp.EmpireIndex,status,kind) ? null :
+                    lastWakeSignatureByEmpire.GetValueOrDefault(emp.EmpireIndex),lastRecheck))
             {
                 lastRecheck=inputs.Waves;
                 goto CheckReplies;

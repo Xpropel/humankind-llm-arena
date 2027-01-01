@@ -11,6 +11,9 @@ public sealed partial class MatchTelemetryRecorder
 
         private static void RegisterEmptyPackedJournal(Action<string, Action> run)
         {
+            RegisterPausedIndex311(run);
+            RegisterProvider311(run);
+            RegisterWake311(run);
             foreach (string status in new[] { "PausedForPlayerInput", "PausedProviderOutage" })
                 foreach (bool empty in new[] { false, true })
                     run($"R309 packed recovery checks {status} with {(empty ? "zero bytes" : "missing index")}",

@@ -55,7 +55,13 @@ public sealed partial class EmpireTurnToolSession
         var m=view.Meta;
         if(m.EmpireIndex!=_empireIndex || result.EmpireIndex!=_empireIndex || m.Turn!=_turn)
             throw new InvalidDataException("Player call identity changed.");
-        var status=await InspectInput(m,_ctx.AfterReady,ct);
+        InputStatus status;
+        try { status=await InspectInput(m,_ctx.AfterReady,ct); }
+        catch (Exception ex) when (ArenaMatchRunner.MissingSeatBeforeCall(ex,_replyOnly,_ctx.AfterReady,BeganWakeRound,ct))
+        {
+            _recorder.NoteUnstartedWake(m);
+            throw;
+        }
         if (!status.NextTurn && !status.InactiveFrame.HasValue)return false;
         result.InactiveFrame=status.InactiveFrame;
         result.ReplyExpired=status.NextTurn;
@@ -65,6 +71,15 @@ public sealed partial class EmpireTurnToolSession
 
 public sealed partial class ArenaMatchRunner
 {
+    // An in-process tag distinguishes two absent reads from a contradictory
+    // seat or load. Do not infer a recoverable pause from exception text.
+    private static readonly object SeatReadMissing = new();
+    internal static bool MissingSeatBeforeCall(Exception ex,bool wake,bool late,bool began,CancellationToken ct) =>
+        wake && !late && !began && !ct.IsCancellationRequested &&
+        ex is PlayerInputRequiredException && ex.Data.Contains(SeatReadMissing);
+    internal static Exception AbsentSeatRead(int turn,int seat) =>
+        new PlayerInputRequiredException(turn,seat) { Data = { [SeatReadMissing]=true } };
+
     internal static bool ProviderWaitRequired(EmpireTurnSessionResult result) =>
         result.PromptTokens<=0 && !result.CalledEndTurnCleanly && result.VerifiedSucceededActions<=0 &&
         (result.ProviderFailed || result.TotalRounds!=0 || result.InactiveFrame==null);
@@ -76,6 +91,7 @@ public sealed partial class ArenaMatchRunner
         var state=await ReadSeatRegisterAsync(m.GameId,m.LoadId,m.SandboxFrame,ct);
         if(state!=null)return CheckSeatBeforeCall(m,state,_config,afterReady);
         var local=await _bridge.GetEmpireHumanViewAsync(m.EmpireIndex,false,true,ct);
+        if(local==null && !afterReady)throw AbsentSeatRead(m.Turn,m.EmpireIndex);
         if (local?.Meta is not {} z || z.GameId!=m.GameId || z.LoadId!=m.LoadId ||
             z.EmpireIndex!=m.EmpireIndex || z.SandboxFrame<m.SandboxFrame || z.WorldSeed.HasValue ||
             z.BridgeVersion!=m.BridgeVersion || z.NumberOfMajorEmpires!=m.NumberOfMajorEmpires ||

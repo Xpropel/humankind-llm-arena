@@ -377,7 +377,7 @@ public sealed partial class SimulationOrderToolHandler
                 ? $"BattleUnit={buGuid}(not found among viewer units)"
                 : $"BattleUnit={buGuid}({unit.DefinitionName}, Pos=({unit.Column},{unit.Row}), State={unit.State}, Dead={unit.IsDead})");
         }
-        var eval = EnginePanelInspector.EvaluateLiveBattleDecision(battle, view.Meta.EmpireIndex, siegeCommandAvailable: true);
+        var eval = DeploymentMenu.For(view,battle,view.Meta.EmpireIndex);
         parts.Add(BattleActionPolicy.FormatEcho(eval, battle));
         return " [BattleTactical: " + string.Join(", ", parts) + "]";
     }

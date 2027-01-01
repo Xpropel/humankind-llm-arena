@@ -54,7 +54,13 @@ namespace HumankindLLMBridge
             try
             {
                 if (mutex == null) return RosterUnavailable(actionId, actionType);
-                Monitor.TryEnter(mutex, 1200, ref taken);
+                bool city = key=="enqueue_construction" || key=="buyout_available_construction";
+                var scope = city ? SnapshotSyncHook.ObservedScope : null;
+                if (city && ProtectedCityThread()) Monitor.TryEnter(mutex,0,ref taken);
+                else Monitor.TryEnter(mutex, 1200, ref taken);
+                Func<bool> finish=null;
+                if (!taken && city && !TryExtendCityRead(mutex,scope,empireIndex,actionId,actionType,p,
+                    ref taken,out finish)) return RosterUnavailable(actionId,actionType);
                 // B-H4/V67-H3: resolve via synchronized snapshots under apiMutex; defer snapshot-miss L1 reads to MainThreadWork AFTER unlock.
                 if (!taken || !ReferenceEquals(mutex,SandboxAccess.GetAiApiMutex()) || FindMajorEmpire(empireIndex)==null)
                     return RosterUnavailable(actionId, actionType);
@@ -96,7 +102,12 @@ namespace HumankindLLMBridge
                     }
                 }
                 if (army) { var f = ValidateOwnedGuids(empireIndex, actionId, actionType, key, p, ArmyOwnKeys, 0, ref pendingL1); if (f != null) return f; }
-                if (sett) { var f = ValidateOwnedGuids(empireIndex, actionId, actionType, key, p, SettlementOwnKeys, 1, ref pendingL1); if (f != null) return f; }
+                if (sett)
+                {
+                    var f = ValidateOwnedGuids(empireIndex, actionId, actionType, key, p, SettlementOwnKeys, 1, ref pendingL1);
+                    if (finish!=null && !finish()) return RosterUnavailable(actionId,actionType);
+                    if (f != null) return f;
+                }
                 if (squadron) { var f = ValidateOwnedGuids(empireIndex, actionId, actionType, key, p, SquadronOwnKeys, 2, ref pendingL1); if (f != null) return f; }
                 if (unit && !(careAction && (squadronCareMatched || squadronCareDeferred)))
                 {

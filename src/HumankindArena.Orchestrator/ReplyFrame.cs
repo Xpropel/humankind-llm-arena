@@ -15,7 +15,10 @@ internal sealed record ReplyFrame(string GameId,string LoadId,int Frame,DateTime
         bool OwnTacticalPhase,
         bool HardLock,
         bool HasActionableBattlePhase = false,
-        bool HasNonBattleMandatory = false);
+        bool HasNonBattleMandatory = false)
+    {
+        internal DeploymentWake.Area[] Deployments {get;init;}=[];
+    }
 
     internal static bool IsActionableBattlePhase(EmpireCompleteHumanView? view, BattleCompleteState? b)
     {
@@ -59,7 +62,8 @@ internal sealed record ReplyFrame(string GameId,string LoadId,int Frame,DateTime
         bool nonBattleMandatory=categories.Any(c=>!string.Equals(c,"ActiveBattle",StringComparison.OrdinalIgnoreCase));
         return new(categories,MandatoryDecisionService.BuildSameTurnWakeUpSignature(view),
             ownTactical,MandatoryDecisionService.HasUnresolvedHardEngineLocks(view),
-            actionableBattle,nonBattleMandatory);
+            actionableBattle,nonBattleMandatory)
+            {Deployments=ownTactical && actionableBattle ? DeploymentWake.Read(view) : []};
     }
 
     // The overview starts one new publication. Requests for different seats

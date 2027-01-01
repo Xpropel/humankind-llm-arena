@@ -6,7 +6,7 @@ namespace HumankindArena.Orchestrator;
 // A pause can occur before the first mandatory reply or between two
 // tactical rounds. Carry forward all spent phases. Never replay strategic
 // calls, re-claim the handoff or infer an end-turn decision.
-internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input,int Output,int Reasoning,
+internal sealed partial record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input,int Output,int Reasoning,
     string Game,string Load,string Id,int Start,int Stop,int Frame,int Waves=0)
 {
     // Only a provider response with no model tokens and no commands is an
@@ -233,14 +233,14 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
     internal TrialBoundaryPause? Boundary {get;init;}
     internal GameOverviewDto? OriginalOpening {get;init;}
     internal List<LlmCallAuditRecord> EarlierCalls {get;init;}=new();
-    internal bool OfficialContinuation {get;init;}
+    internal MatchTelemetryRecorder.ProviderActivation? OfficialProof { get; init; }
+    internal bool OfficialContinuation => OfficialProof != null;
     internal int[] TacticalPending {get;init;}=Array.Empty<int>();
     internal Dictionary<int,TacticalContinuationReceipt> TacticalReceipts {get;init;}=new();
     internal int[] DraftPending {get;init;}=Array.Empty<int>();
     internal int[] ClosingPending {get;init;}=Array.Empty<int>();
     internal int[] ReviewPending {get;init;}=Array.Empty<int>();
-    internal int RegularWaves {get;init;}
-    internal int TacticalWaves {get;init;}
+    internal int RegularWaves {get;init;} internal int TacticalWaves {get;init;}
     internal Dictionary<int,int> SeatRegularWaves {get;init;}=new();
 
     internal static (int RegularWaves,int TacticalWaves,Dictionary<int,int> SeatRegularWaves) ComputeSpentWakeUpWaves(
@@ -337,7 +337,7 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             state.Config.AutoDelegateActiveBattlesOnEndTurn || !state.Config.EnableTacticalBattles ||
             state.Config.RequireManualBattles!=config.RequireManualBattles ||
             !RosterMatches(g,state,config,Controllers,Seats))return false;
-        return Seats.Length>0 && Waves>=0 && Waves<ArenaMatchRunner.ReplyAllowance(config) &&
+        return Seats.Length>0 && Waves>=0 && SchedulerWave>=Waves && SchedulerWave<ArenaMatchRunner.ReplyAllowance(config) &&
             DraftPending.All(i=>config.MaxSameTurnWakeUpWaves>0 && Pending.Contains(i) && !TacticalPending.Contains(i)) &&
             TacticalPending.All(i=>config.RequireManualBattles && config.EnableTacticalBattles && Pending.Contains(i)) &&
             TacticalReceipts.All(kv=>TacticalPending.Contains(kv.Key) && config.AllowTacticalContinuationAtLimit &&
@@ -346,10 +346,12 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             ClosingPending.All(i=>config.AllowClosingReplyAtLimit && config.MaxSameTurnWakeUpWaves>0 &&
                 Pending.Contains(i) && !TacticalPending.Contains(i) && !DraftPending.Contains(i)) &&
             ReviewPending.All(i=>config.AllowClosingReviewAfterRejection && ClosingPending.Contains(i)) &&
-            (Boundary!=null ? Waves==0 && Pending.Length==0 && Interrupted.Count==0 && !OfficialContinuation &&
+            (Boundary!=null ? SchedulerWave==0 && Pending.Length==0 && Interrupted.Count==0 && !OfficialContinuation &&
                 Boundary.PreparationId==Id && Boundary.NextTurn==Turn && Boundary.NextFrame<=g.SandboxFrame &&
                 Boundary.GameId==Game && Boundary.LoadId==Load && Start<Turn && Turn<Stop :
-             Waves==0 ? Pending.Length>0 || Interrupted.Count>0 :
+             Waves==0 ? Pending.Length>0 || Interrupted.Count>0 ||
+                BeforeFirstReply && (!OfficialContinuation || OfficialProof?.PreviousHash!=null) &&
+                PlayerControlAudit.CurrentManualControl(state) :
                 Pending.Length==0 && Interrupted.Count==0 && config.RequireManualBattles) && Pending.All(Seats.Contains) &&
             Interrupted.All(pair=>Seats.Contains(pair.Key) && !Pending.Contains(pair.Key) &&
                 pair.Value.Valid(pair.Key,Turn,Math.Clamp(config.PlayerRoundsPerTurn,1,100))) &&
@@ -362,13 +364,15 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
         JsonSerializer.Deserialize<T>(File.ReadAllText(path)) ?? throw new InvalidDataException("Trial record missing.");
 
     private sealed record Reference(string Id,int Turn,int StopTurn,string Fingerprint,int FingerprintVersion,
-        bool Verified,string GameId,string LoadId,int SandboxFrame,int[] Players,bool RequireManualBattles);
+        bool Verified,string GameId,string LoadId,int SandboxFrame,int[] Players,bool RequireManualBattles,int? SameTurnIndexSchema=null);
 
     internal static TrialReplies LoadPaused(string directory,PreparedBranch branch,GameOverviewDto game,
         TurnBarrierStatusDto state,ArenaMatchConfig config,Func<string,string>? claimPath=null)
     {
         string path=Path.GetFullPath(directory);
-        var saved=JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(Path.Combine(path,"match_manifest.json")))
+        string manifest=Path.Combine(path,"match_manifest.json");
+        string? checkpoint=config.ResumeOnOfficialDeepSeek ? TrialBoundaryPause.Digest(manifest) : null;
+        var saved=JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(manifest))
             ?? throw new InvalidDataException("Trial record missing.");
         var r=Read<Reference>(Path.Combine(path,"scenario_reference.json"));
         int stop=config.MaxTurns+1,turn=game.ReadTurn();
@@ -409,7 +413,6 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             Require(next.Matches(game,state,config),"The next player turn is not held.");
             return next;
         }
-
         // Read the counters and gate decisions only. No request or response history is replayed.
         int input=0,output=0,reasoning=0;
         var opening=TrialOpeningReceipt.Original(path,saved,game,r.Id,players,r.Players,config);
@@ -423,17 +426,15 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
         var earlier=new List<LlmCallAuditRecord>();
         var paused=new Dictionary<int,ProviderPause>();
         var rounds=new Dictionary<int,int>();
-        var noReply=new HashSet<(int,int)>();
-        var noReplySeqs=new HashSet<long>();
+        var noReply=new HashSet<(int,int)>(); var noReplySeqs=new HashSet<long>();
         int limit=Math.Clamp(config.PlayerRoundsPerTurn,1,100);
         var replies=new Dictionary<(int Seat,int Wave),int>();
         var capped=new Dictionary<int,LlmCallAuditRecord>();
         var terminal=new HashSet<int>();
         var inspections=new List<ToolCallAuditLine>();
-        int waves=0;
+        int waves=0; long count=0;
         DateTimeOffset firstReply=DateTimeOffset.MaxValue;
         TrialPauseBindings? scope=new(turn,r.GameId,r.LoadId);
-        long count=0;
         foreach(string line in File.ReadLines(Path.Combine(path,"llm_calls.jsonl")))
         {
             using var doc=JsonDocument.Parse(line);
@@ -441,7 +442,7 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             scope.Observe(x);
             count++;
             if(x.GetProperty("Turn").GetInt32()!=turn)continue;
-            var checkedCall=LlmCallAuditRecord.ReadChecked(x);
+            var checkedCall=ReadTurnCall(x,r.SameTurnIndexSchema);
             earlier.Add(checkedCall);
             int me=x.GetProperty("EmpireIndex").GetInt32();
             int round=x.GetProperty("Round").GetInt32();
@@ -488,8 +489,15 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
         Require(missing.Length==0 || waves==0 && paused.Count>0 && missing.All(i=>!paused.ContainsKey(i) &&
             earlier.LastOrDefault(c=>c.EmpireIndex==i) is {Succeeded:true,HttpStatusCode:200,PromptTokens:>0}),
             "An eliminated player cannot be retried or hide an unfinished provider call.");
-        if(paused.Count==0)scope=null;
-        else scope.Bind(count,earlier);
+        // Only a marked trial can distinguish an interrupted scan or already
+        // recovered strategic call from a missing decision on an older recording.
+        bool preCall=saved.SameTurnWake?.BeforeFirst!=null && waves==0 && paused.Count==0 &&
+            players.All(i=>File.Exists(Path.Combine(path,"turns",$"turn_{turn:D4}",$"empire_{i}","session_complete.marker")));
+        bool mixed=waves>0 && noReplySeqs.Count>0 && paused.Count==0 && r.SameTurnIndexSchema==1;
+        var replay=preCall || mixed ? new WakeReplayProof(saved,r.SameTurnIndexSchema,config,game,state,players,
+            opening.ReadFrame(),earlier,waves,firstReply,missing.Length!=0 || transition!=previouslyChanged) : null;
+        if(paused.Count==0 && replay==null)scope=null;
+        else scope.Bind(count,earlier,replay);
         long tools=0;
         var last=new Dictionary<int,ToolCallAuditLine>();
         string toolFile=Path.Combine(path,"tool_calls.jsonl");
@@ -522,7 +530,7 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
                  final is {IsEndTurnGate:true,Succeeded:true,ToolName:"end_turn"} && decision.CallId==final.ToolCallId),
                 "Prior release attempt or inconsistent final choice for an eliminated player.");
         }
-        if (paused.Count>0 || noReplySeqs.Count>0)
+        if (paused.Count>0 || noReplySeqs.Count>0 || replay!=null)
         {
             string file=Path.Combine(path,"action_audit.jsonl");
             int actions=0;
@@ -531,6 +539,9 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
                 var action=scope?.Order(line)??JsonSerializer.Deserialize<ActionAuditLine>(line)??throw new InvalidDataException();
                 actions++;
                 if (action.Turn!=turn)continue;
+                // A verified receipt maps to a specific successful wake call.
+                // Its round number can also occur in the earlier failed session.
+                if (replay!=null && action.PhaseKind=="WakeUp")continue;
                 Require(opened.Contains(action.EmpireIndex) && action.ActionType!="end_turn" &&
                     action.PhaseKind=="Interactive" && action.SubPhaseIndex==1 &&
                     !noReply.Contains((action.EmpireIndex,action.Round)) &&
@@ -580,7 +591,8 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             if(scope!=null)
             {
                 var folder=Path.Combine(path,"turns",$"turn_{turn:D4}",$"empire_{me}");
-                Require(!Directory.EnumerateFiles(folder,"session_complete.marker.*.attempt").Any(),
+                Require(!(replay==null ? Directory.EnumerateFiles(folder,"session_complete.marker.*.attempt") :
+                    Directory.EnumerateFileSystemEntries(folder,"session_complete.marker.*.attempt")).Any(),
                     "A release attempt already exists for this interrupted turn.");
                 var committed=ArenaMatchRunner.EndTurnDecision.Read(path,game,me);
                 Require((committed!=null)==done,"Inconsistent end-turn marker.");
@@ -689,10 +701,13 @@ internal sealed record TrialReplies(int Turn,int[] Seats,int[] Pending,int Input
             if(!done)pending.Add(me);
         }
         scope?.Finish(pending);
+        replay?.Finish(pending);
         Require(!transition || previouslyChanged || paused.Count>0,
             "The official fallback is available only for an audited empty provider failure.");
-        var (spentRegular,spentTactical,seatRegularWaves)=ComputeSpentWakeUpWaves(config,earlier,battleActionPhases);
-        var resume=new TrialReplies(turn,players,pending.ToArray(),input,output,reasoning,r.GameId,r.LoadId,r.Id,r.Turn,stop,r.SandboxFrame,waves){OriginalOpening=opening,EarlierCalls=earlier,Controllers=r.Players,Interrupted=paused,OfficialContinuation=transition,TacticalPending=tactical.ToArray(),TacticalReceipts=tacticalReceipts,DraftPending=draft.ToArray(),ClosingPending=closing.ToArray(),ReviewPending=review.ToArray(),RegularWaves=spentRegular,TacticalWaves=spentTactical,SeatRegularWaves=seatRegularWaves};
+        var spent=RecoverWakeUsage(config,saved,r.SameTurnIndexSchema,turn,waves,earlier,battleActionPhases);
+        var permit=transition ? MatchTelemetryRecorder.PinProvider(path,saved,checkpoint!,previouslyChanged) : null;
+        var resume=new TrialReplies(turn,players,pending.ToArray(),input,output,reasoning,r.GameId,r.LoadId,r.Id,r.Turn,stop,r.SandboxFrame,waves){OriginalOpening=opening,EarlierCalls=earlier,Controllers=r.Players,Interrupted=paused,OfficialProof=permit,TacticalPending=tactical.ToArray(),TacticalReceipts=tacticalReceipts,DraftPending=draft.ToArray(),ClosingPending=closing.ToArray(),ReviewPending=review.ToArray(),RegularWaves=spent.Regular,TacticalWaves=spent.Tactical,SeatRegularWaves=spent.Seats,ScannedThrough=spent.Through};
+        if(preCall)resume=resume with {BeforeFirstReply=true};
         Require(resume.Matches(game,state,config),"The held player barrier no longer matches the trial.");
         return resume;
     }

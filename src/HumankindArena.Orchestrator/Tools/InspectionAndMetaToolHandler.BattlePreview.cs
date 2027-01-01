@@ -861,7 +861,7 @@ public sealed partial class InspectionAndMetaToolHandler
         var battle = FindLockedArmyBattle(view, army);
         if (battle != null)
         {
-            var decision = EnginePanelInspector.EvaluateLiveBattleDecision(battle, view.Meta.EmpireIndex, siegeCommandAvailable: true);
+            var decision = DeploymentMenu.For(view,battle,view.Meta.EmpireIndex);
             if (decision.AllowedBattleCommands.Count > 0)
             {
                 string acts = string.Join(" | ", decision.AllowedBattleCommands.Select(a => $"\"{a}\""));

@@ -260,7 +260,7 @@ public static partial class EnginePanelInspector
                 sb.AppendLine(
                     $"Tactical unit attack targets (`battle:{guid}:attacks:<x>:<y>` / `battle:{guid}:unit:<battleUnitId>:targets`) " +
                     $"are only evaluated during `{BattleActionPolicy.StateContenderRound}` (not in `{phase}`).");
-                string routingHint = FormatBattleCommandRoutingHint(battle, view);
+                string routingHint = BattleRoutingHint(battle, view);
                 if (!string.IsNullOrWhiteSpace(routingHint))sb.AppendLine(routingHint);
             }
             else if (turn == null || !turn.PlayerControlEnabled)
@@ -270,7 +270,7 @@ public static partial class EnginePanelInspector
                     sb.AppendLine(contacts);
                 else
                     sb.AppendLine("Live tactical unit targets are currently unavailable for this seat.");
-                string routingHint = FormatBattleCommandRoutingHint(battle, view);
+                string routingHint = BattleRoutingHint(battle, view);
                 if (!string.IsNullOrWhiteSpace(routingHint))sb.AppendLine(routingHint);
             }
             return sb.ToString();
@@ -360,8 +360,8 @@ public static partial class EnginePanelInspector
                 }
             }
         }
-
-        sb.AppendLine(FormatBattleCommandRoutingHint(battle, view));
+        if(section=="roster" && DeploymentMenu.Missing(view,battle) is {} unavailable)sb.AppendLine(unavailable);
+        sb.AppendLine(BattleRoutingHint(battle, view));
         bool printedEdges = false;
         if (section != "roster")
         {

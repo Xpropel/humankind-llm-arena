@@ -34,6 +34,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r308` | Army roster read failures, action page journal checks, tactical feedback and more precise movement and queue diagnostics. | 3,887 |
 | `sr37-r309` | Optional action page compression, strict recovery checks and format-aware .NET and C++ readers. | 3,901 |
 | `sr37-r310` | Independent map counts, clock-aware overlays, player page processing and purchase evidence. | 3,913 |
+| `sr37-r311` | City order checks, deployment choices, attack previews and held turns. | 3,932 |
 
 ### SHA-256 of the original packages
 
@@ -69,6 +70,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R308 | `28D017168F5C7A0CFEE4A94966887F5ECC5A1204AB24FC2C1005FB6F8DF10899` |
 | R309 | `29B9DF216B253C1518C670B3182475F9B7FD94D7285354C7EEA90ECC56DDC74E` |
 | R310 | `AAEFD8ED1886AF9AE1AE0E58F223D3E9DC891F6DD6003C4BFA8242C825807383` |
+| R311 | `4ACD52F97EC30CE8C7455E50CA129AA9885CF1CC930A5B29F3DFD52D6ABC8BE8` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -562,6 +564,22 @@ Reinforcement guidance distinguishes a route that was never disclosed from a pat
 - In five archived segments, the main checks, timing report and faith clock matched the previous reader byte for byte. In another segment, 44,463 check rows were unchanged. Four rows for one purchase acquired matching evidence and one additional check recorded the absence of side notices. The raw conflict count there changed from 15 to 13. The other five segments retain 28, 3, 57, 0 and 3 conflicts respectively. A paused recording is incomplete evidence for an entire match.
 - In a local paired test, both readers produced identical serialized player data from a 53,253,152-byte response. The new reader allocated about 145 MB on the measured thread compared with 251 MB for the text path. The placement check used about 2.6 MB compared with 3.7 MB on the archived page. These samples do not measure model latency or match speed.
 - The six scenario checks described in the R309 verification section still need excluded local fixtures. No live recordings, game files or private profiles are distributed. The research gate stays closed.
+
+## R311 changes
+
+A worker handling one ordinary city queue or direct buyout request can wait again for the ownership check if the first 1.2 seconds expire. This extra wait has a five-second budget measured from entry into the queue. The original initial wait and the later dispatch window retain their own behavior. The main thread never waits for this lock. A request admitted after contention checks the current player again under the final selection lock. Waiting cannot post or repeat an order.
+
+A tactical preview identifies which unit can attack a contact and which can attack a wall. A visible target can be out of sight for a particular shooter. If the selection or the player page changes during the read, the preview is discarded. A new deployment opportunity requires evidence from the same seat, battle and round. A candidate cell still needs a cursor check.
+
+Held turns track scan and call budgets separately. Recovery verifies the journal, request order and receipts before reusing decisions. A recovered strategic interruption followed by a tactical order requires a confirmed round closure with the original selection. Other tactical actions in this mixed case keep recovery blocked. The checkpoint does not restore every tactical retry signature. An independent historical check can reconstruct a replaced movement panel without awarding delivery or execution credit.
+
+## R311 verification
+
+- The private build passed 8,053 unit tests, 404 native CLI checks and 23,757 transfer controls. The focused run passed 1,647 checks that overlap the full suite. The spectator suite passed 79 tests. Ten release checks passed, including 4,557 field checks with no outstanding strict audit violations.
+- In an isolated contention test, four readers could finish the ownership check after a 3.5-second hold. Cancellation, replacement and expired budgets refused the extra wait. A separate test ran 30 dispatch cases twice with local snapshots. Only the two valid, reordered rosters passed per run. Neither test sent a game order.
+- Six visibility pairs across 24 seat trials retained the expected output and rejected the deliberately leaky variants. The historical regression covered 36 frames in eight recordings.
+- The final audit binary produced byte-identical primary reports across six earlier recordings compared with the previous reader. Those recordings retain 28, 3, 57, 0, 13 and 3 conflicts. A seventh paused recording retained 12 discrepancies across tactical role comparisons, formation counts, district faith readings and complete feedback text. These are previous builds. None of the replays establishes live coverage for this release.
+- Six scenario checks still depend on excluded local fixtures. No live recordings, game files or private profiles are distributed. The research gate stays closed.
 
 ## Import policy
 

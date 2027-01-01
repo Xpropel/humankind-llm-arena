@@ -204,7 +204,7 @@ public sealed partial class SimulationOrderToolHandler
         var battle = view.Military.ActiveBattles.FirstOrDefault(b => b.BattleGuid == battleGuid);
         if (battle == null)
             return " [Battle: no longer active in the fresh viewer snapshot — it may have resolved/closed mid-turn; no further command needed]";
-        var eval = EnginePanelInspector.EvaluateLiveBattleDecision(battle, view.Meta.EmpireIndex, siegeCommandAvailable: true);
+        var eval = DeploymentMenu.For(view,battle,view.Meta.EmpireIndex);
         return " [" + BattleActionPolicy.FormatEcho(eval, battle) + "]";
     }
 

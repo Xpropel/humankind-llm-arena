@@ -151,7 +151,31 @@ internal static class LiveBattleChoices
         bool anyMissingPair=false;
         var clock=(v.Meta.SandboxFrame,v.Meta.SeatObservationSequence,v.Meta.CapturedAtUtc,b.CurrentRound,b.ViewerTurn.CurrentTurn);
         var selected=options.Skip((index-1)*Size).Take(Size).ToArray();
+        var scope=(v.Meta.GameId,v.Meta.LoadId,v.Meta.Turn,v.Meta.EmpireIndex,v.Meta.WorldWidth,v.Meta.WorldHeight);
+        var pairs=selected.Select(q=>(q.Unit,q.From,q.To,q.Target)).ToArray();
         var answers=await InspectPageAsync(selected,inspect,ct,inspectBatch);
+
+        // The bridge can review a stable pair at a later frame. Keep that separate from a
+        // caller changing the player page or replacing a selected actor during the read.
+        bool Current(BattleCellRequest q,int index) => q!=null &&
+            pairs[index]==(q.Unit,q.From,q.To,q.Target) &&
+            TacticalRules.Same(q,TacticalRules.Select(v,id,q.Unit,q.To,"inspect")) &&
+            TacticalRules.VisibleAttackTarget(v,q);
+        if(v.Meta==null || scope!=(v.Meta.GameId,v.Meta.LoadId,v.Meta.Turn,v.Meta.EmpireIndex,v.Meta.WorldWidth,v.Meta.WorldHeight) ||
+            !ReferenceEquals(b,TacticalRules.Find(v,id)) || b.ViewerTurn==null ||
+            clock!=(v.Meta.SandboxFrame,v.Meta.SeatObservationSequence,v.Meta.CapturedAtUtc,b.CurrentRound,b.ViewerTurn.CurrentTurn) ||
+            !TacticalRules.IsOurPhase(b,seat) || b.Report?.Available!=true || b.Report.RoundCount!=b.CurrentRound ||
+            selected.Where((q,i)=>!Current(q,i)).Any())
+            return new(false,"ERROR [BattleCellUnavailable] The battle or selection changed. Refresh the roster. No order sent.",
+                new(),v,"BattleCellUnavailable","military");
+
+        bool offered=false,sightDenied=false;
+        void LabelTarget(BattleCellRequest request)
+        {
+            if(byUnit || selected.Length<2)return;
+            if(request.Target.StartsWith("fort:",StringComparison.Ordinal))text.Append(" | target=wall");
+            if(request.Target.StartsWith("visible:",StringComparison.Ordinal))text.Append(" | target=unit");
+        }
         foreach(var (q,a) in selected.Zip(answers))
         {
             text.Append($"{q.Unit} → ({q.To%width},{q.To/width}) ");
@@ -160,13 +184,18 @@ internal static class LiveBattleChoices
                 text.Append(a.Action);
                 if(a.Ranged)text.Append(" ranged");
                 AppendPair(text,q,a,width);
+                offered=true;
+                LabelTarget(q);
                 if(a.Forecast==null)anyMissingPair=true;
                 text.AppendLine();
                 known++;
             }
             else if(BattleRestrictionDetail.Explain(v,q,a) is {Length:>0} reason)
             {
-                text.AppendLine(reason);
+                text.Append(reason);
+                sightDenied|=a is {OutOfSight:true};
+                LabelTarget(q);
+                text.AppendLine();
                 known++;
             }
             else text.AppendLine("unconfirmed");
@@ -191,6 +220,8 @@ internal static class LiveBattleChoices
         if (known==0 && options.Length!=0)
             return new(false,$"ERROR [BattleCellUnavailable] frame=F{v.Meta.SandboxFrame} No cursor result confirmed. (reason=no_usable_cursor) Do not repeat this same query on this same frame; refresh battle:"+id+
                 ":roster before selecting again. No order sent.",new(),v,"BattleCellUnavailable","military");
+        if(!byUnit && offered && sightDenied)
+            text.AppendLine("Each check covers one unit and target. OutOfSight blocks that pair. Recheck it after movement.");
         if(index<pages)text.AppendLine($"More with page={index+1}.");
         if(anyMissingPair)text.AppendLine("The reason for 'no pair estimate' is unknown. "+ForecastSightRule);
         text.Append("Read only. For strength breakdowns use battle:"+id+":unit:<id>:<x>:<y>. Refresh after any change.");

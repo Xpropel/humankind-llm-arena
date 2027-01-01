@@ -165,15 +165,15 @@ namespace HumankindLLMBridge
                     bool atTop=RequireBool(p,"atTop");
                     int? tile=ResolveOptionalTileIndex(p);
                     ulong settlementGuid=ResolveSettlementGuid(p);
+                    var lifeAtDispatch=activeCommand?.ExtendedCityLife;
                     var order=new OrderEnqueueConstructible(new SimulationEntityGUID(settlementGuid),
                         new StaticString(constructible),tile.HasValue ? new WorldPosition(tile.Value) : WorldPosition.Invalid)
-                    {
-                        EnqueuePosition=atTop ? EnqueuePosition.AtBegin : EnqueuePosition.AtEnd
-                    };
+                        { EnqueuePosition=atTop ? EnqueuePosition.AtBegin : EnqueuePosition.AtEnd };
                     return EnrichEnqueueInvalidDiagnostics(empireIndex,constructible,tile,settlementGuid,
                         PostAndWaitOrder(empireIndex,actionId,actionType,order,stillCurrent:()=>CityRead.Locked(()=>
                             AISnapshots.Game?.Turn==currentTurn &&
-                            (tile.HasValue ? OwnSite(empireIndex,settlementGuid,tile.Value) : IsOwnSettlementGuid(empireIndex,settlementGuid)))));
+                            (tile.HasValue ? OwnSite(empireIndex,settlementGuid,tile.Value) : IsOwnSettlementGuid(empireIndex,settlementGuid)) &&
+                            (lifeAtDispatch==null || lifeAtDispatch()))));
                 }
 
                 case "change_unit_spawn_position":

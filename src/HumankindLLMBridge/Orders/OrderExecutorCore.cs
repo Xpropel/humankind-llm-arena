@@ -53,13 +53,13 @@ namespace HumankindLLMBridge
             internal string Load, Id, Type, PathResult;
             internal bool Posted;
             internal volatile bool EnteredPost;
+            internal Stopwatch SingleOrderClock;
+            internal Func<bool> ExtendedCityLife;
             internal bool Current() => SandboxManager.IsStarted && SnapshotSyncHook.MatchesLoad(Load)
                 && AISnapshots.Game?.Turn == Turn;
         }
-
         private const int DefaultOrderTimeoutMs = 2500;
         private const int MaxRecentActionHistory = 32;
-
         private static readonly object RecentActionsLock = new object();
         private static readonly Queue<string> RecentActionSummaries = new Queue<string>(MaxRecentActionHistory + 2);
 
@@ -182,6 +182,8 @@ namespace HumankindLLMBridge
                 try
                 {
                     activeCommand = currentCommand;
+                    if (request.Commands.Count==1 && !string.IsNullOrWhiteSpace(cmd.ActionId))
+                        currentCommand.SingleOrderClock=BridgeHttpServer.ActiveOrderClock;
                     if (request.ExpectedTurn!=currentTurn || !activeCommand.Current())
                         throw new PlayerInputError("Submit the current player load and turn. No order sent.");
                     p = StrictInput.Parameters(cmd.Parameters);
@@ -259,7 +261,6 @@ namespace HumankindLLMBridge
 
             return response;
         }
-
         private static GameActionResultDto DispatchSingleCommand(
             int empireIndex,
             int currentTurn,
@@ -272,7 +273,6 @@ namespace HumankindLLMBridge
             markedReady = false;
             isSimOrder = true;
             string key = actionType.ToLowerInvariant();
-
             GameActionResultDto ownershipFailure = ValidateOwnOnlyEntities(empireIndex, actionId, actionType, key, p);
             if (ownershipFailure != null)
             {

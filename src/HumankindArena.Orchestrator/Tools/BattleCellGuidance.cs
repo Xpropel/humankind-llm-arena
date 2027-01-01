@@ -1,4 +1,5 @@
 using System.Globalization;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator.Tools;
@@ -289,7 +290,8 @@ internal static class BattleCellGuidance
         // Do not diagnose occupancy from partial or contradictory views. The
         // player can see the terrain without detecting a unit on that cell.
         string hint=BoundDeployment(v,b)
-            ? $"Check battle:{id}:roster for placement. Attack previews require your combat round."
+            ? (DeploymentMenu.Missing(v,b,b.Report.Units.First(u=>u.BattleUnitGuid==actor).TileIndex)
+                ?? $"Check battle:{id}:roster for placement.")+" Attack previews require your combat round."
             : needOpponent
             ? $"A visible attack or approach target could not be confirmed. Check battle:{id}:targets."
             : $"Terrain alone cannot confirm a target or a move. Check battle:{id}:unit:{actor} for move candidates or battle:{id}:targets for visible contacts.";
@@ -328,14 +330,18 @@ internal static class BattleCellGuidance
         const string stop="Do not repeat the same selector until the view changes. No preview requested. No order sent.";
         // The unqualified unit selector reads the group's area. Sight bands are not placement options.
         if (!target && via==null && !contactOnly && actor is {} unit && BoundDeployment(v,b) &&
-            b.ViewerTurn.ViewerDeploymentTiles is {Count:>0} &&
-            b.Report.Units.FirstOrDefault(u=>u.BattleUnitGuid==unit) is {BattleUnitState:"Deployed",UnitGuid:>0} own &&
-            own.Column==own.TileIndex%width && own.Row==own.TileIndex/width &&
-            TacticalRules.LiveCell(v,b,own.TileIndex) && TacticalRules.UnitAt(b,own.TileIndex)==own &&
-            b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)==1)
-            return new(false,prefix+$"Check battle:{id}:unit:{unit} for your visible deployment area. "+
-                "Inspect a listed cell for a move or swap. Sight alone does not confirm placement. "+stop,
-                new(),v,"BattleCellUnavailable","military");
+            b.Report.Units.FirstOrDefault(u=>u.BattleUnitGuid==unit) is {} own)
+        {
+            if (DeploymentMenu.Missing(v,b,own.TileIndex) is {} reason)
+                return new(false,prefix+reason+" "+stop+"\n"+Bands(v,b),new(),v,"BattleCellUnavailable","military");
+            if (b.ViewerTurn.ViewerDeploymentTiles is {Count:>0} && own is {BattleUnitState:"Deployed",UnitGuid:>0} &&
+                own.Column==own.TileIndex%width && own.Row==own.TileIndex/width &&
+                TacticalRules.LiveCell(v,b,own.TileIndex) && TacticalRules.UnitAt(b,own.TileIndex)==own &&
+                b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)==1)
+                return new(false,prefix+$"Check battle:{id}:unit:{unit} for your visible deployment area. "+
+                    "Inspect a listed cell for a move or swap. Sight alone does not confirm placement. "+stop,
+                    new(),v,"BattleCellUnavailable","military");
+        }
         string choice=actor.HasValue?$"battle:{id}:unit:{actor} for move candidates":$"battle:{id}:targets for visible contacts";
         return new(false,prefix+$"Check {choice}. "+stop+"\n"+
             Bands(v,b),new(),v,"BattleCellUnavailable","military");

@@ -29,6 +29,7 @@ internal sealed partial class Trial
             return;
         }
         var a=prior[0];var z=next[0];var va=a.P("ViewerTurn");var vz=z.P("ViewerTurn");
+        if(phase>1 && op=="move_unit")RememberWakeMoveSource(w,a,z);
         Step("OwnSide",va.I("EmpireIndex")==e && vz.I("EmpireIndex")==e && va.S("BattleState")==a.S("BattleState") &&
             vz.S("BattleState")==z.S("BattleState") && a.S("BattleState")!="" && z.S("BattleState")!="");
         Step("Manual",!va.B("ForceAIControl") && !va.B("AutoDeploy") && !vz.B("ForceAIControl") && !vz.B("AutoDeploy") &&

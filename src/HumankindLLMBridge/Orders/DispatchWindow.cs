@@ -3,10 +3,66 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 
 namespace HumankindLLMBridge
 {
+    // This is only the read lock before dispatch. No order, ticket or player page
+    // is created here. The caller owns the finally block even on a late acquisition.
+    internal static class CityOwnershipWait
+    {
+        internal const int BudgetMs=5000, SliceMs=100;
+        private const int MaxSlices=(BudgetMs-1200)/SliceMs;
+        internal delegate void Acquire(object mutex,int timeout,ref bool taken);
+
+        // Match the ordinary host forms. Reviewed deposits, aliases and other
+        // operations keep their existing wait and their own validation paths.
+        internal static bool Candidate(string action,IDictionary<string,string> args)
+        {
+            bool buy=action=="buyout_available_construction";
+            if ((!buy && action!="enqueue_construction") || args==null ||
+                (args.Count!=3 && args.Count!=4))return false;
+            string option=buy ? "currency" : "atTop";
+            foreach (string field in args.Keys)
+                if (field!="settlementGuid" && field!="constructibleName" && field!="tileIndex" && field!=option)
+                    return false;
+            if (!args.TryGetValue("settlementGuid",out var text) ||
+                !ulong.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out var id) ||
+                id==0 || id.ToString(CultureInfo.InvariantCulture)!=text ||
+                !args.TryGetValue("constructibleName",out var item) || string.IsNullOrWhiteSpace(item) ||
+                !args.TryGetValue(option,out var value))return false;
+            if (args.Count==4 && (!args.TryGetValue("tileIndex",out var raw) ||
+                !int.TryParse(raw,NumberStyles.None,CultureInfo.InvariantCulture,out int tile) ||
+                tile.ToString(CultureInfo.InvariantCulture)!=raw))return false;
+            return buy ? value=="Money" || value=="Population" || value=="Influence" :
+                value=="true" || value=="false";
+        }
+
+        // Only after the original 1200 ms attempt reported contention. Charge
+        // elapsed queue time and that attempt against the same monotonic deadline.
+        internal static bool Extend(object mutex,Func<object> currentMutex,Func<bool> current,
+            Func<long> milliseconds,Acquire enter,ref bool taken)
+        {
+            if (taken || mutex==null || Monitor.IsEntered(mutex) || currentMutex==null ||
+                current==null || milliseconds==null || enter==null)return false;
+            long previous=0;
+            for (int n=0;n<MaxSlices;n++)
+            {
+                if (!current() || !ReferenceEquals(mutex,currentMutex()))return false;
+                long now=milliseconds();
+                if (now<previous || now>=BudgetMs)return false;
+                previous=now;
+                enter(mutex,Math.Min(SliceMs,BudgetMs-(int)now),ref taken);
+                if (!taken)continue;
+                if (!Monitor.IsEntered(mutex) || !current() || !ReferenceEquals(mutex,currentMutex()))return false;
+                long end=milliseconds();
+                return end>=now && end<BudgetMs;
+            }
+            return false;
+        }
+    }
+
     // One HTTP command owns one main-thread iterator. The snapshot lock belongs
     // to the game. A busy reader can yield a frame before any native call.
     internal sealed class DispatchWindow

@@ -19,7 +19,7 @@ public sealed partial class EmpireTurnToolSession
             {
                 if (b.BattleGuid==0 || b.ViewerTurn?.EmpireIndex!=me ||
                     required!=null && !required.Contains(b.BattleGuid.ToString()))continue;
-                var actions=EnginePanelInspector.EvaluateLiveBattleDecision(b,me,true).AllowedBattleCommands;
+                var actions=DeploymentMenu.For(v,b,me).AllowedBattleCommands;
                 if (actions.Count>0)result[b.BattleGuid]=actions;
             }
         }

@@ -82,10 +82,12 @@ public static partial class EnginePanelInspector
             if (TacticalRules.IsOurPhase(battle, viewer))
             {
                 var options = TacticalRules.Options(battle, viewer);
+                DeploymentMenu.Restrict(view,battle,options);
                 bool placement = phase == BattleActionPolicy.StateDeployment;
                 sb.AppendLine("Your tactical input is active. Available phase actions " + string.Join(", ", options));
                 if (placement)
-                    sb.AppendLine(options.Contains(TacticalRules.Move)
+                    sb.AppendLine(DeploymentMenu.Missing(view,battle) is {} reason ? "Deployment phase: "+reason :
+                        options.Contains(TacticalRules.Move)
                         ? $"Deployment phase: inspect battle:{battle.BattleGuid}:unit:<battleUnitId> for your area. Move or swap where offered."
                         : "Deployment phase: check your roster for unit options.");
                 else if (options.Any(TacticalRules.IsCellAction))

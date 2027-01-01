@@ -428,7 +428,7 @@ internal static partial class DynamicActionSchemaPersonalizer
         var live = new SortedDictionary<ulong, List<string>>();
         foreach (var battle in viewerBattles)
         {
-            var allowed = EnginePanelInspector.EvaluateLiveBattleDecision(battle, me, siegeCommandAvailable: true)
+            var allowed = DeploymentMenu.For(view,battle,me)
                 .AllowedBattleCommands
                 .Where(a => !string.IsNullOrWhiteSpace(a))
                 .Select(a => a.Trim().ToLowerInvariant())

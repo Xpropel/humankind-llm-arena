@@ -316,6 +316,7 @@ internal sealed partial class Trial
         Store("superseded-text.json",SupersededReport());
         Store("retired-text-only.json",RetiredTextReport());
         Store("retired-wake-panels.json",WakeHistoryReport());
+        if(!live && !preparation)Store("retired-wake-moves.json",WakeMoveHistoryReport());
         Store("retired-confirmation-interleaving.json",ConfirmationInterleavingReport(Request,DecodeVerifiedView));
         Store("retired-research-panels.json",ResearchPanelHistoryReport(Request,DecodeVerifiedView));
         Store("empire-squadron-scope.json",EmpireSquadronReport(Request,DecodeVerifiedView));

@@ -147,7 +147,7 @@ public sealed partial class SimulationOrderToolHandler
                 if (!string.IsNullOrEmpty(freshPreflight))
                     return new LiveFailureRefresh(fresh, freshPreflight, "LiveBattleStateChanged", null);
 
-                var decision = EnginePanelInspector.EvaluateLiveBattleDecision(liveBattle, ctx.EmpireIndex, siegeCommandAvailable: true);
+                var decision = DeploymentMenu.For(fresh,liveBattle,ctx.EmpireIndex);
                 string echo = " [LiveBattle: " + BattleActionPolicy.FormatEcho(decision, liveBattle);
                 if (decision.RecommendedAction.Length > 0)
                     echo += $", NextStep=battle_command(battleId={battleGuid}, action=\"{decision.RecommendedAction}\")";

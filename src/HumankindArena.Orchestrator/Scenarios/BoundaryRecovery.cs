@@ -112,13 +112,14 @@ public sealed partial class MatchTelemetryRecorder
         RestoreActionViewIndex(token);
     }
 
-    private void PublishRecorder(bool resuming)
+    private void PublishRecorder(bool resuming, Action<MatchTelemetryRecorder>? publishOfficial = null)
     {
         if (resuming) RequireCurrentActionViewIndex();
         else Directory.CreateDirectory(RunDirectory);
         Directory.CreateDirectory(Path.Combine(RunDirectory, "turns"));
         Directory.CreateDirectory(Path.Combine(RunDirectory, "checkpoints"));
-        FlushManifest();
+        if (publishOfficial == null) FlushManifest();
+        else publishOfficial(this);
         _maySelectPageEncoding = !resuming;
     }
 

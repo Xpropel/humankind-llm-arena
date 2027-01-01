@@ -50,14 +50,16 @@ public sealed partial class ArenaMatchRunner
         var overview=await ConnectMatchAsync(waitForGameSeconds,attachExisting,ct,resumeRunDirectory,startFresh);
         if (!string.IsNullOrWhiteSpace(resumeRunDirectory))
             MatchTelemetryRecorder.ValidateResume(resumeRunDirectory, overview, _config);
-        await PrepareRunAsync(overview,resumeRunDirectory,ct);
+        await PrepareRunAsync(ct);
         var recorder = Replies is { Boundary: {} pauseReceipt } continuation
             ? await MatchTelemetryRecorder.ContinueBoundaryAsync(_config, resumeRunDirectory!, pauseReceipt,
                 async token =>
                 {
                     overview = await VerifyBoundaryAsync(continuation,overview,resumeRunDirectory!,token);
                 },ct)
-            : new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
+            : Replies is { OfficialContinuation: true } change
+                ? MatchTelemetryRecorder.ContinueOfficial(_config, resumeRunDirectory!, change, overview, ct)
+                : new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
         // Select a storage format only once. Reopened directories inherit their manifest.
         if (Prepared != null && _config.CompactActionViews && string.IsNullOrWhiteSpace(resumeRunDirectory))
             recorder.EnablePackedActionViews();
@@ -204,7 +206,7 @@ public sealed partial class ArenaMatchRunner
                     foreach (var (seat,view) in turnStartViews)
                         PlayerViewBoundary.Check(view,seat,playerStart.GameId,currentTurn);
                     File.WriteAllText(Path.Combine(recorder.RunDirectory,"scenario_reference.json"),
-                        System.Text.Json.JsonSerializer.Serialize(new { Prepared.Id,Prepared.Turn,Prepared.Fingerprint,FingerprintVersion=OpeningDecisions.Version,
+                        recorder.ScenarioReferenceJson(new { Prepared.Id,Prepared.Turn,Prepared.Fingerprint,FingerprintVersion=OpeningDecisions.Version,
                             StopTurn=_config.MaxTurns+1,playerStart.GameId,playerStart.LoadId,playerStart.SandboxFrame,Players=modelSeats,
                             _config.RequireManualBattles,Build=TrialBuild.Current(playerStart.Modules,_manuals),Verified=true }));
                     if (modelSeats.Length!=initialSeats.Length)
@@ -232,7 +234,7 @@ public sealed partial class ArenaMatchRunner
                             TacticalContinuationSeats=resumed.TacticalReceipts.Keys.Order().ToArray(),
                             Build=TrialBuild.Current(playerStart.Modules,_manuals),
                             Time=DateTimeOffset.UtcNow})+Environment.NewLine);
-                    inputs.Waves=resumed.Waves;
+                    inputs.Waves=resumed.SchedulerWave;
                     AddUsage(resumed.Input,resumed.Output,resumed.Reasoning);
                     Console.WriteLine($"[Arena] Continuing T{currentTurn} with {resumed.Interrupted.Count} provider interruption(s) and {resumed.Pending.Length} pending player response(s). No input budget renewed.");
                 }
