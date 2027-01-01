@@ -30,6 +30,10 @@ function seatCounts(v){
 // Both callers have already admitted the overview. Validate the four compact
 // player maps independently. Do not inspect the world grid, units or treaties.
 const empty=list=>Array.isArray(list)&&list.length===0;
+// playerBound confirms the life flag against the overview. This one diagnostic
+// concerns era stars only. It never supplies a map or a grant for a dead seat.
+const mapWarningsClear=(list,alive)=>empty(list)||(alive===false&&Array.isArray(list)&&
+ list.length===1&&list[0]==='EraStars.FallbackToAiSnapshot');
 const validSeat=n=>Number.isInteger(n)&&n>=0&&n<4;
 const bits=n=>Number.isInteger(n)&&n>=0&&n<16?n:null;
 const keyTime=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}$/.test(t);
@@ -54,7 +58,7 @@ function sharingSnapshot(m,g,kind,playerBound,utcKey){
    const a=player?.Meta,s=a?.EmpireIndex,map=player?.Map;
    if(!validSeat(s)||rows[s]||!playerBound(m,v,a)||utcKey(a.CapturedAtUtc)!==utc||
       typeof a.IsAlive!=='boolean'||(a.BridgeVersion!=null&&a.BridgeVersion!==''&&a.BridgeVersion!==v.PluginVersion)||
-      !empty(player.UnavailableSections)||!empty(player.DiagnosticsWarnings)||
+      !empty(player.UnavailableSections)||!mapWarningsClear(player.DiagnosticsWarnings,a.IsAlive)||
       map?.HexTilesIncluded!==false||!empty(map.ExploredHexTiles)||map.TotalWorldTiles!==counts.tileTotal)return null;
    const {explored,sight}=counts.rows[s];
    if(explored===null||sight===null||map.ExploredTileCount!==explored||map.VisibleTileCount!==sight)return null;

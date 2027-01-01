@@ -32,6 +32,50 @@ public static partial class ArchitectureUnitTests
                 TurnToolCatalog.AllSpecs["view_panel"],args,v,default).GetAwaiter().GetResult();
         }
 
+        Run("R317 empire army counts distinguish only complete, disjoint own squadron rosters",()=>
+        {
+            const string note="Army counts exclude air squadrons. See view_panel(tab=\"military\",targetId=\"air\").";
+            static EmpireCompleteHumanView Air()
+            {
+                var v=Occupied();
+                v.Meta.BridgeVersion="0.6.20";v.Meta.EmpireGuid=71;v.Meta.SeatObservationSequence=9;
+                v.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddMinutes(1);
+                v.Meta.IsEliminationCountdownActive=false;
+                v.Economy.CityCounts.ArmyCount=1;
+                v.Military.OwnArmyCount=1;v.Military.OwnArmiesTotalCount=1;
+                v.Military.OwnArmies=[new(){ArmyGuid=81,OwnerEmpireIndex=3,TileIndex=1,Column=1,Row=0,
+                    OwnCondition=new(){OwnRosterVerified=true},UnitsTotalCount=1,Units=[new(){UnitGuid=811}]}];
+                v.Military.OwnSquadrons=[new(){SquadronGuid=82,OwnerEmpireIndex=3,TileIndex=1,Column=1,Row=0,
+                    OwnRosterVerified=true,UnitCount=2,Units=[new(){UnitGuid=821},new(){UnitGuid=822}]}];
+                return v;
+            }
+            var v=Air();var panel=Open(v,"empire");
+            var lines=panel.Feedback.Replace("\r\n","\n").Split('\n');
+            const string expected="- ControlledSettlements=0 | ControlledCities=0 (excludes captured cities) | OwnArmies=1";
+            Assert(panel.Succeeded && panel.AuditedActions.Count==0 && lines.Count(x=>x.Contains("OwnArmies="))==1 &&
+                lines.Contains(expected) && lines.Count(x=>x=="- "+note)==1 &&
+                Array.IndexOf(lines,expected)<Array.IndexOf(lines,"- "+note) && !Open(v,"economy").Feedback.Contains(note),
+                "The scope note obscured the original signed count or escaped the empire panel.");
+            foreach(var edit in new Action<EmpireCompleteHumanView>[] {
+                x=>x.Meta.BridgeVersion="0.6.19",x=>x.Meta.SeatObservationSequence=null,
+                x=>x.Meta.EmpireGuid=ulong.MaxValue,x=>x.Military.OwnArmies[0].ArmyGuid=ulong.MaxValue,
+                x=>x.Military.OwnSquadrons[0].SquadronGuid=ulong.MaxValue,
+                x=>x.Military.OwnArmies[0].Units[0].UnitGuid=ulong.MaxValue,
+                x=>x.Military.OwnSquadrons[0].Units[0].UnitGuid=ulong.MaxValue,
+                x=>x.Economy.CityCounts.ArmyCount=2,x=>x.Economy.CityCounts.SandboxFrame++,
+                x=>x.Military.OwnArmyCount=2,x=>x.Military.OwnArmiesTotalCount=-1,
+                x=>x.Military.OwnArmies[0].OwnCondition.OwnRosterVerified=false,
+                x=>x.Military.OwnSquadrons.Clear(),x=>x.Military.OwnSquadrons[0].OwnRosterVerified=null,
+                x=>x.Military.OwnSquadrons[0].OwnerEmpireIndex=2,x=>x.Military.OwnSquadrons[0].Column++,
+                x=>x.Military.OwnSquadrons[0].SquadronGuid=81,x=>x.Military.OwnSquadrons[0].UnitCount=1,
+                x=>x.Military.OwnSquadrons[0].Units[0].UnitGuid=811,x=>x.UnavailableSections.Add("Domain9.Military") })
+            {
+                var other=Air();edit(other);
+                Assert(!EnginePanelInspector.InspectPanel(other,"empire",null).Contains(note),
+                    "An incomplete or foreign roster supplied the army scope note.");
+            }
+        });
+
         Run("T356 empire and both city index paths show the same live elimination warning and visible loss",()=>
         {
             var v=Occupied();

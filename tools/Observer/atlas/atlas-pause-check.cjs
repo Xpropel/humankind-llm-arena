@@ -317,6 +317,36 @@ module.exports=(fixture,pack)=>{
   assert.equal(unknown.sharing,null);
   assert.equal(sharingText(unknown,1),'共享情况待核');
  });
+ const era='EraStars.FallbackToAiSnapshot';
+ function eliminated(){
+  const f=sharingFixture(true);
+  for(const v of [f.Player,f.Grid.Overview,f.Summary.Overview])v.MajorEmpires[1].IsAlive=false;
+  for(const g of [f.Summary,f.Grid])g.MajorEmpireViews[1].Meta.IsAlive=false;
+  f.Summary.MajorEmpireViews[1].DiagnosticsWarnings=[era];
+  for(const p of f.Summary.MajorEmpireViews)if(p.Meta.IsAlive)Object.assign(p.Meta,{ExplorationBits:13,VisibilityBits:1<<p.Meta.EmpireIndex});
+  return f;
+ }
+ test('Only the surviving seats retain verified scopes after an era fallback',async()=>{
+  const f=eliminated();f.Summary.MajorEmpireViews.reverse();
+  for(const page of [await active(f),archive(f,pack(f).decode())]){
+   assert.equal(page.sharing.all,false);
+   assert.deepEqual(page.sharing.rows[1],{seat:1,maps:null,vision:null});
+   for(const seat of [0,2,3])assert.deepEqual(page.sharing.rows[seat],{seat,maps:[0,2,3],vision:[seat]});
+   assert.doesNotMatch(JSON.stringify(page),/EraStars|FallbackToAiSnapshot/);
+  }
+ });
+ test('The era exception cannot clear other diagnostics or repair missing or conflicting evidence',async()=>{
+  for(const change of [
+   (p,g)=>g.MajorEmpireViews[0].DiagnosticsWarnings=[era],p=>p.Meta.IsAlive=true,p=>delete p.Meta.IsAlive,
+   p=>delete p.UnavailableSections,p=>p.UnavailableSections=['Domain8.Map'],p=>p.Map=null,
+   p=>p.Meta.LoadId='other',p=>p.Meta.SandboxFrame++,p=>p.Meta.CapturedAtUtc=tick(4),p=>p.Map.ExploredTileCount--,
+   ...[[era,era],[era,'fault'],['fault',era],['fault'],[era+' '],[era+': detail'],[null],era,null,undefined]
+    .map(value=>p=>p.DiagnosticsWarnings=value)
+  ]){
+   const f=eliminated();change(f.Summary.MajorEmpireViews[1],f.Summary);
+   assert.equal((await active(f)).sharing,null);
+  }
+ });
  test('The approved summary is read once, keeps its own clock and never uses grid masks',()=>{
   for(const aligned of [false,true]){
    const f=sharingFixture(aligned),p=pack(f),layer=p.decode();

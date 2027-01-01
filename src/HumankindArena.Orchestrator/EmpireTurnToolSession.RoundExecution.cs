@@ -74,13 +74,14 @@ public sealed partial class EmpireTurnToolSession
         int subPhaseIndex,
         bool isWakeUpSubPhase,
         int maxRounds,
-        long callSequence,
+        LlmCallAuditRecord provider,
         EmpireTurnSessionResult sessionResult,
         Dictionary<string, string> toolFeedbackById,
         ToolDeliveryProof.FirstPanelFailure.Batch panelErrors,
         ref bool anyActionFailedInThisRound,
-        EmpireCompleteHumanView? toolInput, string? inputError)
+        EmpireCompleteHumanView? toolInput, string? inputError, MatchTelemetryRecorder.CheckedPreflight? checkedRefusal)
     {
+        long callSequence=provider.CallSequence;
         _closing?.ObserveTool(tc, outcome);
         _finalObservations.Observe(callSequence,_empireIndex,_turn,tc.Name,toolInput,outcome);
         if (!isWakeUpSubPhase && round == maxRounds)
@@ -141,6 +142,8 @@ public sealed partial class EmpireTurnToolSession
             if (!_ctx.RememberRoute(tc,toolInput,outcome,!pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null ? toolLine : null))
                 _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
         }
+        if (!isWakeUpSubPhase && subPhaseIndex==1 && inputError==null && checkedRefusal!=null)
+            _recorder.CapturePreflightInput(_ctx,provider,panelErrors,tc,toolInput,outcome,toolLine,toolFeedbackById,checkedRefusal);
         _recorder.CommitTool(toolLine, outcome.AuditedActions, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive");
         if (trackPreview && !_recorder.PreviewIssues.Record(toolLine,toolInput,outcome,toolFeedbackById[tc.Id],toolFeedbackById.Count) && !outcome.Succeeded)
             _ctx.RecordToolOutcomeForRejectionFeedback(toolLine.ToolName, outcome.TargetKey, false, errCode, outcome.Feedback);

@@ -33,6 +33,37 @@ function scheduler(initial,peek,visible=()=>true){
 }
 
 module.exports=viewer=>{
+ async function armyPage(alive,duplicate=false,reverse=false){
+  const s=viewer(),g=s.map,p=g.MajorEmpireViews[1];
+  for(const v of [s.view,g.Overview])Object.assign(v.MajorEmpires[1],{IsAlive:alive,ArmyCount:1});
+  p.Meta.IsAlive=alive;
+  const id=duplicate?71:72;
+  p.Military.OwnArmies=[{ArmyGuid:id,OwnerEmpireIndex:1,TileIndex:1,Column:1,Row:0,UnitsTotalCount:3}];
+  if(reverse)g.MajorEmpireViews.reverse();
+  g.AllActiveBattles=[{IsFinished:false,AttackerEmpireIndex:1,DefenderEmpireIndex:0,
+   AttackerMainArmyGuid:id,DefenderMainArmyGuid:71,BattleTileIndex:2}];
+  await s.warm();
+  return s.getState(true);
+ }
+ test('Only a living owner can keep these army markers and battle jump targets',async()=>{
+  const live=(await armyPage(true)).details;
+  assert.deepEqual(live.pieces,[{s:0,t:0,units:2},{s:1,t:1,units:3}]);
+  assert.deepEqual([live.battles[0].aa,live.battles[0].da],[1,0]);
+  assert.equal(live.partialArmies,false);
+  const page=await armyPage(false),d=page.details;
+  assert.equal(page.board.roster[1].armies,1);
+  assert.equal(d.partialArmies,true);
+  assert.deepEqual(d.pieces,[{s:0,t:0,units:2}]);
+  assert.deepEqual([d.battles[0].aa,d.battles[0].da,d.battles[0].t],[-1,0,2]);
+ });
+ test('A duplicate from a dead owner invalidates both marker claims in either input order',async()=>{
+  for(const reverse of [false,true]){
+   const d=(await armyPage(false,true,reverse)).details;
+   assert.equal(d.partialArmies,true);
+   assert.deepEqual(d.pieces,[]);
+   assert.deepEqual([d.battles[0].aa,d.battles[0].da],[-1,-1]);
+  }
+ });
  function counts(v,sight=2){
   for(const e of v.MajorEmpires)Object.assign(e,{ExploredTileCount:6,VisibleTileCount:sight});
  }

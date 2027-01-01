@@ -83,17 +83,16 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
                 validationError = DiplomacyAgreementOptions.RecheckWar(ctx, cmd, view, vCode, validationError);
             audited.Add((cmd, new GameActionResultDto
             {
-                ActionId = cmd.ActionId,
-                ActionType = cmd.ActionType,
-                Succeeded = false,
-                OrderType = "PreFlightValidation",
-                OrderResponse = vCode,
-                Message = validationError
+                ActionId = cmd.ActionId, ActionType = cmd.ActionType,
+                Succeeded = false, OrderType = "PreFlightValidation",
+                OrderResponse = vCode, Message = validationError
             }));
             string annex=lower=="use_affinity" && vCode=="AffinityAbilityUnavailable"
                 ? AnnexConflictReadback(ctx.EmpireIndex,ctx.Turn,call,cmd,view,validationError) : "";
-            return new ToolProcessOutcome(false,validationError+DecisionReadback(lower,view)+annex+WorkerStopNote(lower,vCode,ctx,call.Id,cmd,view),
-                audited,view,vCode,targetScopeKey);
+            string sight=lower=="air_command" && vCode=="OperationUnavailable"
+                ? StrikeSightNote(ctx,call,args,cmd,view,validationError) : "";
+            return new ToolProcessOutcome(false,validationError+DecisionReadback(lower,view)+annex+
+                WorkerStopNote(lower,vCode,ctx,call.Id,cmd,view)+sight,audited,view,vCode,targetScopeKey);
         }
         if (decision?.Check(cmd,view) is {} rejectedTerms) return rejectedTerms;
         string b1Suffix = FormatB1BuyAllWarningForCommand(cmd, view) is string b1W ? " " + b1W : string.Empty;

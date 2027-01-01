@@ -476,6 +476,29 @@ public static partial class EnginePanelInspector
             : null;
     }
 
+    // Explain the simulation counter only when both of this player's rosters are
+    // complete and disjoint. Never infer a squadron count from a difference.
+    private static bool SeparateArmyAndSquadronCounts(EmpireCompleteHumanView view)
+    {
+        var m=view.Meta;
+        if(m.BridgeVersion!="0.6.20" || !m.IsAlive || m.EmpireGuid is 0 or ulong.MaxValue || m.EmpireIndex<0 ||
+           m.EmpireIndex>=m.NumberOfMajorEmpires || m.WorldSeed.HasValue || m.WorldWidth<=0 || m.WorldHeight<=0 ||
+           string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+           m.SeatObservationSequence is not >0 || m.CapturedAtUtc==default || view.UnavailableSections is not {Count:0} ||
+           !CityControlVisibility.Bound(view) || view.Economy?.CityCounts?.ArmyCount is not int count ||
+           view.Military is not {OwnArmies:{} armies,OwnSquadrons:{Count:>0} squadrons} mil ||
+           count!=armies.Count || count!=mil.OwnArmyCount || count!=mil.OwnArmiesTotalCount)return false;
+        var ids=new HashSet<ulong>();
+        bool Formation(ulong id,int seat,int tile,int x,int y,int total,List<UnitCompleteState>? units) =>
+            id is >0 and <ulong.MaxValue && ids.Add(id) && seat==m.EmpireIndex && tile>=0 && tile<(long)m.WorldWidth*m.WorldHeight &&
+            x==tile%m.WorldWidth && y==tile/m.WorldWidth && total>0 && units!=null && units.Count==total &&
+            units.All(u=>u?.UnitGuid is ulong key && key is >0 and <ulong.MaxValue && ids.Add(key));
+        return armies.All(a=>a?.OwnCondition?.OwnRosterVerified==true &&
+                   Formation(a.ArmyGuid,a.OwnerEmpireIndex,a.TileIndex,a.Column,a.Row,a.UnitsTotalCount,a.Units)) &&
+               squadrons.All(a=>a?.OwnRosterVerified==true &&
+                   Formation(a.SquadronGuid,a.OwnerEmpireIndex,a.TileIndex,a.Column,a.Row,a.UnitCount,a.Units));
+    }
+
     private static string RenderEmpirePanel(EmpireCompleteHumanView view)
     {
         var m = view.Meta;
@@ -483,6 +506,8 @@ public static partial class EnginePanelInspector
         var info = m.EmpireInfo;
         var s = new StringBuilder($"## E{m.EmpireIndex} | Turn {m.Turn} | {m.EmpireName}\n");
         OccupationReading.AppendPanel(s,view);
+        if(SeparateArmyAndSquadronCounts(view))
+            s.AppendLine("- Army counts exclude air squadrons. See view_panel(tab=\"military\",targetId=\"air\").");
         s.AppendLine($"- Fame {CityReadings.Text(TreasuryReading.Amount(m.OwnFame,m.OwnFameExact))} | rank #{(m.OwnFameRank+1)?.ToString() ?? "unknown"} | bonus {m.FameGainBonus?.ToString("+0.###%;-0.###%;0%") ?? "unknown"}");
         if(m.FameLeaderboardEnabled==false)s.AppendLine("- Live leaderboard disabled by the current game settings.");
         if (info.RankSinceTurn is int since && since >= 0 && since <= m.Turn)

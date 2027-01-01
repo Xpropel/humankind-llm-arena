@@ -8,11 +8,13 @@ public sealed partial class SimulationOrderToolHandler
     private static string BattleCommandRejection(string code,GameActionCommandDto command,
         GameActionResultDto ticket,EmpireCompleteHumanView input,ToolSessionContext context,
         LlmToolCall call,LiveFailureRefresh? observed) =>
-        code switch
+        input?.Meta is null ? "" : code switch
         {
             "BridgeRejected" when command.Parameters?.GetValueOrDefault("operation")==TacticalRules.Attack =>
                 UnconfirmedBattleAttack(command,ticket,input,context,call,observed),
             "BridgeRejected" => UnconfirmedBattleMove(command,ticket,input),
+            "BattleCursorUnavailable" when ticket.ValidationFrame>input.Meta.SandboxFrame =>
+                LaterMoveCursor(command,ticket,input,context,call,observed),
             "BattleCursorUnavailable" => UnsentBattleCursor(command,ticket,input,context.EmpireIndex,context.Turn),
             _ => ""
         };

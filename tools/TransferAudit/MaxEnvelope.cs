@@ -3,6 +3,7 @@ using J=System.Text.Json.JsonElement;
 using static Source;
 internal sealed partial class Trial
 {
+    private const string RequiredXsEndpoint="https://relay.example.invalid/v1";
     const string RelayModel="deepseek-v4.1-flash-1214";
     sealed record Envelope(int Sequence,int Seat,int Turn,int Round,bool Identity,bool Request,bool Limits,bool Counters,int Input,int Completion);
     readonly List<Envelope> envelopes=new();
@@ -51,7 +52,7 @@ internal sealed partial class Trial
 
     static Envelope XsMax(J cfg,J profile,J c,J request,J raw)
     {
-        bool match=profile.S("ProviderName")=="XS" && profile.S("BaseUrl")=="https://relay.example.invalid/v1" &&
+        bool match=profile.S("ProviderName")=="XS" && profile.S("BaseUrl")==RequiredXsEndpoint &&
             !c.P("AgyWrite").Known() && profile.B("RequireServedModelMatch") && profile.S("Model")==RelayModel &&
             request.S("model")==RelayModel && raw.S("model")==RelayModel && c.S("RequestedModel")==RelayModel &&
             c.S("ServedModel")==RelayModel && Valid(c);

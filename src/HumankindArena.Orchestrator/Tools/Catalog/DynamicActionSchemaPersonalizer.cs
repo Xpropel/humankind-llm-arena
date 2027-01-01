@@ -609,7 +609,10 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (props["maxTurns"] is JsonObject maxTurnsProp)
         {
             string baseDesc = StripLiveNote(maxTurnsProp["description"]?.GetValue<string>() ?? string.Empty);
-            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} Multi-turn previews need a path. ApproachFail or ApproachUnavailable may yield BattlePreviewUnavailable with no combat verdict.";
+            string route = props["targetArmyId"] is JsonObject && props["acceptHostileAtDestination"] is JsonObject
+                ? "For targetArmyId, check acceptHostileAtDestination."
+                : "Multi-turn previews need a path.";
+            maxTurnsProp["description"] = $"{baseDesc}{BattlePreviewLiveNoteMarker} {route} ApproachFail or ApproachUnavailable can yield BattlePreviewUnavailable. No verdict.";
         }
     }
 

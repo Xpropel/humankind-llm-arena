@@ -58,7 +58,6 @@ public sealed partial class EmpireTurnToolSession
             outputReserve,
             schemaReserve);
     }
-
     internal static string FormatSerializedRequestBudgetTag(
         int sysChars, int toolSchemaChars, int firstTurnChars,
         int continuationChars, int outputReserveTokens, PromptBudgetPolicy policy) =>
@@ -313,9 +312,9 @@ public sealed partial class EmpireTurnToolSession
             bool anyActionFailedInThisRound = false, pendingOrderInRound = false, finalRoundMixedMutation = false;
             TrialReplies.TacticalContinuationReceipt? finalTacticalReceipt = null;
             var nonTerminalCalls = callRes.ToolCalls.Take(callRes.ToolCalls.Count - (pendingEndTurnCall == null ? 0 : 1)).ToList();
-            void RecordNonTerminalResult(LlmToolCall tc, ToolProcessOutcome outcome, double elapsedMs, EmpireCompleteHumanView? toolInput = null)
+            void RecordNonTerminalResult(LlmToolCall tc, ToolProcessOutcome outcome, double elapsedMs, EmpireCompleteHumanView? toolInput = null, MatchTelemetryRecorder.CheckedPreflight? checkedRefusal = null)
             {
-                var committed = RecordNonTerminalResultCore(tc, outcome, elapsedMs, round, subPhaseIndex, isWakeUpSubPhase, maxRounds, audit.CallSequence, sessionResult, toolFeedbackById, panelErrors, ref anyActionFailedInThisRound, toolInput, inputError);
+                var committed = RecordNonTerminalResultCore(tc, outcome, elapsedMs, round, subPhaseIndex, isWakeUpSubPhase, maxRounds, audit, sessionResult, toolFeedbackById, panelErrors, ref anyActionFailedInThisRound, toolInput, inputError, checkedRefusal);
                 selection.Terms.Observe(tc,outcome);
                 notebookClock.Observe(_ctx,audit,callRes,committed,toolInput,outcome);
                 ObserveArmyCancellation(tc,committed,toolInput,outcome,audit,callRes);
@@ -389,8 +388,8 @@ public sealed partial class EmpireTurnToolSession
                 }
                 if (isParallelReadOnly && groupCalls.Count >= 2)
                 {
-                    currentView = await ExecuteParallelReadOnlyGroupAsync(
-                        groupCalls, currentView, preReadSimultaneousAlert, roundEmittedAlertText, RecordNonTerminalResult, round, ct);
+                    currentView = await ExecuteParallelReadOnlyGroupAsync(groupCalls, currentView, preReadSimultaneousAlert, roundEmittedAlertText,
+                        (call, result, ms, input) => RecordNonTerminalResult(call, result, ms, input), round, ct);
                 }
                 else
                 {
@@ -403,6 +402,7 @@ public sealed partial class EmpireTurnToolSession
                         using var auditScope = new InterruptedTool(_ctx, tc, round, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive", audit.CallSequence);
                         var outcome = battleBatch.TryHalt(tc, currentView) ?? await DispatchNonTerminalToolAsync(tc, currentView, selection.Queues, selection.Terms, ct);
                         callSw.Stop();
+                        var checkedRefusal = !isWakeUpSubPhase && subPhaseIndex==1 && outcome.ErrorCode=="OperationUnavailable" ? _recorder.CheckPreflightRefusal(_ctx,tc,toolInput,outcome) : null;
                         if (!attachedPreReadAlert && !string.IsNullOrEmpty(preReadSimultaneousAlert))
                         {
                             outcome = outcome.PrependReadAlert(TenetNotice.Annotate(
@@ -424,7 +424,7 @@ public sealed partial class EmpireTurnToolSession
                         if(tc.Name=="grievance" && callRes.ToolCalls.Count==1 && !ct.IsCancellationRequested)
                             outcome=auditScope.WithMoneyRequests(tc,audit.CallSequence,toolInput,currentView,outcome);
                         auditScope.Completed();
-                        RecordNonTerminalResult(tc, outcome, callSw.Elapsed.TotalMilliseconds, toolInput);
+                        RecordNonTerminalResult(tc, outcome, callSw.Elapsed.TotalMilliseconds, toolInput, checkedRefusal);
                         if (refreshWonders) await RefreshWonderPlacementAsync(currentView, ct);
                     }
                 }

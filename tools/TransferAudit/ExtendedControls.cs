@@ -177,6 +177,7 @@ internal sealed partial class Trial
         ConstructionStatusControls(check);
         OpeningPaymentControls(check,Change);
         ApproachReplyControls(check,Change);
+        BattleTicketControls(check,Change);
         check(ApproachPath(JsonSerializer.SerializeToElement(new{}))=="NotReported" &&
             ApproachPath(JsonSerializer.SerializeToElement(new{PathResultStatus="Success"}))=="Match" &&
             ApproachPath(JsonSerializer.SerializeToElement(new{PathResultStatus=0}))=="Mismatch" &&

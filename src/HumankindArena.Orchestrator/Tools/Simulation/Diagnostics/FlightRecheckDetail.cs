@@ -10,6 +10,7 @@ public sealed partial class SimulationOrderToolHandler
     internal static string FlightRecheckDetail(ToolSessionContext ctx,string id,GameActionCommandDto cmd,
         GameActionResultDto result,EmpireCompleteHumanView input,EmpireCompleteHumanView after)
     {
+        if (cmd is {ActionType:"missile_strike"})return MissileRecheckDetail(ctx,id,cmd,result,input,after);
         if (cmd is {ActionType:"nuclear_strike"})return NuclearRecheckDetail(ctx,id,cmd,result,input,after);
         // Only the two actor checks are available after an OrderFlyTo rejection.
         const string source="DepartmentOfTransportation.ValidateOrderFlyTo_ValidateSquadron";
@@ -61,8 +62,7 @@ public sealed partial class SimulationOrderToolHandler
             site+" Check the intended base and its status. See view_panel(tab=\"military\",targetId=\"air\").";
     }
 
-    // The recheck describes one own unit, never the target or the reason for rejection.
-    // Avoid interpreting another launcher's existing strike at the same coordinates.
+    // The recheck describes one own unit. An existing mission is a separate observation.
     private static string NuclearRecheckDetail(ToolSessionContext ctx,string id,GameActionCommandDto cmd,
         GameActionResultDto result,EmpireCompleteHumanView input,EmpireCompleteHumanView after)
     {
@@ -96,7 +96,9 @@ public sealed partial class SimulationOrderToolHandler
             m.EmpireIndex==ctx.EmpireIndex && m.EmpireIndex>=0 && m.EmpireIndex<m.NumberOfMajorEmpires &&
             m.Turn==ctx.Turn && m.SandboxFrame==frame && IdentifiedObservation(v) &&
             m.CapturedAtUtc!=default && m.CapturedAtUtc.Offset==TimeSpan.Zero && v.UnavailableSections is {Count:0} &&
-            RouteDisclosure.CurrentCell(v,tile) &&
+            RouteDisclosure.CurrentCell(v,tile);
+
+        bool Single(EmpireCompleteHumanView v) => v.Meta is {} m &&
             FieldIdentity.Squadron(v,squadron) is {OwnRosterVerified:true,UnitCount:1,
                 IsLockedByBattle:false,IsLockedByAirStrike:false,Units:[{UnitGuid:ulong member} selected]} own &&
             member==unit && FieldOperationRules.TagMatches(selected,"nuclear_strike") &&
@@ -116,8 +118,52 @@ public sealed partial class SimulationOrderToolHandler
             b.SeatObservationSequence<=a.SeatObservationSequence || b.ObservationSequence<=a.ObservationSequence ||
             b.CapturedAtUtc<=a.CapturedAtUtc) return "";
 
+        if (FieldIdentity.Squadron(input,squadron) is {UnitCount:>1})
+            return SameOtherMemberMission(input,after,squadron,unit,tile)
+                ? "\nEngine rejection. Another member of this squadron still has a listed mission."+
+                  " The selected member's empty flag mask confirms neither target validity nor the reason for rejection."
+                : "";
+        if (!Single(input) || !Single(after)) return "";
         return " Engine rejection. Unit check only. No target verdict or cause."+
             FormattableString.Invariant($" No flags for unit {unit} at F{frame}. Check view_panel(tab=\"military\",targetId=\"nuclear:{squadron}:{tile%a.WorldWidth},{tile/a.WorldWidth}\").");
+    }
+
+    // Both pages already passed the ticket, clock, current-cell and stable-roster checks.
+    // Correlate the pre-existing row only. This cannot authenticate a previous order.
+    private static bool SameOtherMemberMission(EmpireCompleteHumanView input,EmpireCompleteHumanView after,
+        ulong squadron,ulong unit,int tile)
+    {
+        NuclearStrikeDto? Listed(EmpireCompleteHumanView v)
+        {
+            int me=v.Meta.EmpireIndex, width=v.Meta.WorldWidth;
+            if (!ValidOwnSquadronRosters(v,me) ||
+                FieldIdentity.Squadron(v,squadron) is not {OwnRosterVerified:true,UnitCount:>1,
+                    IsLockedByBattle:false,IsLockedByAirStrike:true,SquadronState:"OnMission"} own ||
+                own.TileIndex==tile || own.Column!=own.TileIndex%width || own.Row!=own.TileIndex/width ||
+                v.Military.OwnArmies is not {} armies || v.Military.ActiveNuclearStrikes is not {} rows)
+                return null;
+            var members=own.Units.Select(u=>u.UnitGuid!.Value).ToHashSet();
+            if (armies.Any(a=>a?.Units==null || a.ArmyGuid==squadron ||
+                    a.Units.Any(u=>u?.UnitGuid is not ulong member || member==0 || members.Contains(member))) ||
+                rows.Any(r=>r==null || (r.InstigatorEmpireIndex==me
+                    ? r.OwnLauncherUnitGuid is null or 0 || r.OwnLauncherUnitGuid==unit
+                    : r.OwnLauncherUnitGuid.HasValue))) return null;
+            var matching=rows.Where(r=>r.TargetTileIndex==tile).Take(2).ToArray();
+            if (matching is not [{IsCanceled:false,Radius:>0,OwnLauncherUnitGuid:ulong other} row] ||
+                row.InstigatorEmpireIndex!=me || row.TurnLaunched!=v.Meta.Turn ||
+                row.TurnToTrigger<=v.Meta.Turn || row.TurnToTrigger==int.MaxValue ||
+                row.TargetColumn!=tile%width || row.TargetRow!=tile/width ||
+                rows.Count(r=>r.OwnLauncherUnitGuid==other)!=1 || other==unit ||
+                !members.Contains(unit) || !members.Contains(other) ||
+                own.Units.Any(u=>(u.UnitGuid==unit || u.UnitGuid==other) &&
+                    !FieldOperationRules.TagMatches(u,"nuclear_strike"))) return null;
+            return row;
+        }
+
+        return Listed(input) is {} a && Listed(after) is {} b &&
+            a.OwnLauncherUnitGuid==b.OwnLauncherUnitGuid && a.TurnToTrigger==b.TurnToTrigger &&
+            a.Radius==b.Radius && a.TargetEmpireIndex==b.TargetEmpireIndex &&
+            a.IsFirst==b.IsFirst && a.IsFirstCapital==b.IsFirstCapital;
     }
 
     // The live hex may omit the district marker. Only a unique, stable own district

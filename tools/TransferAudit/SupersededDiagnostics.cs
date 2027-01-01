@@ -34,12 +34,12 @@ internal sealed partial class Trial
     {
         var rows=SupersededRows();
         var pages=rows.SelectMany(r=>r.Pages).ToArray();
-        return new{DiagnosticOnly=true,FullBodyCredit=0,DeliveryCredit=0,CurrentPanelCredit=0,ExecutionCredit=0,ScoreCredit=0,
+        return WithInterposedCards(new{DiagnosticOnly=true,FullBodyCredit=0,DeliveryCredit=0,CurrentPanelCredit=0,ExecutionCredit=0,ScoreCredit=0,
             Scope="Previous text reconstructed from an exact historical heading and signed body. "+
                 "No current observation, full original delivery, action or result is inferred. Original checks stand.",
             Reconstructed=pages.Length,OriginalMismatch=pages.Count(p=>p.WholeFeedbackBody=="Mismatch"),
             OriginalRetiredView=pages.Count(p=>p.WholeFeedbackBody=="RetiredView"),
-            RendererCrlf=pages.Count(p=>p.RendererCrlf),Rows=rows};
+            RendererCrlf=pages.Count(p=>p.RendererCrlf),Rows=rows},rows);
     }
 
     static bool SupersededDecision(J call,int t,int e,int r,out RetiredStamp point)
@@ -163,6 +163,7 @@ internal sealed partial class Trial
            !PreservedControlLabels(sent,msg[..(pos-1)],t,e,first.Frame,out bool prior))return;
         var echoes=msg[pos-1].List("tool_calls").ToArray();
         if(echoes.Length!=batch.Length)return;
+        if(prior && batch.Length==4)NoteInterposedCards(source,next,sent,received,batch,echoes,msg,repeated,receipt,offset,first,final,limit);
         var pages=new List<SupersededPage>();
         var prev=first;
         var lastLogged=done;

@@ -101,6 +101,9 @@ internal sealed partial class Trial
         WireSizeControls(Verify);
         DecisionClockControls(Verify,Edited);
         SupersededControls(Verify,Edited);
+        InterposedArmyPanelControls(Verify,Edited);
+        StrikeInputControls(Verify,Edited);
+        StrikeInputCoverageControls(Verify,Edited);
         GiftOpeningControls(Verify,Edited);
         CheckRetries(Verify);
         CheckRegionLinks(Verify);
@@ -265,6 +268,7 @@ internal sealed partial class Trial
         ReportOutput.Controls(output,Verify);
         JournalReadControls(output,Verify);
         ActionPageReaderControls(output,Verify);
+        StrikeInputIntegrationControls(Verify,Edited,output);
         File.WriteAllText(Path.Combine(output,"controls.json"),JsonSerializer.Serialize(new{Scope="isolated",Run=id,Passed=outcome.Count,Tests=outcome},
             new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("TransferAudit in-memory controls: "+outcome.Count+" passed");

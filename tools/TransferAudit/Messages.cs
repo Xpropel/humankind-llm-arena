@@ -230,6 +230,13 @@ internal sealed partial class Trial
                        state==null && chosen && oneToOne && echo && !pending && i+1<known.Length && messages.Length==1)
                         NoteUnconfirmedSiteStop(c,known[i+1],stream,doc,next,issued,tool,body);
                     CheckStoppedBattle(tool,c,issued,body,state,oneToOne);
+                    if(name is ("attack" or "army_upkeep") && state==null && chosen && oneToOne && echo && !pending &&
+                       i+1<known.Length && body.StartsWith(Notice,StringComparison.Ordinal) &&
+                       issued.All(z=>!repeated.Contains(z.S("ToolCallId"))) &&
+                       messages.Length==1 &&
+                       BattleTicketEcho(c,known[i+1],stream,doc,next,issued,tool,body,
+                           m.P("RedactedConfig").I("PlayerRoundsPerTurn")) is {} ticketEcho)
+                        battleTicketReceivers.TryAdd(tool,(ticketEcho,messages[0].S("content")!=body));
                     if(name=="move_army" && state==null && i+1<known.Length && messages.Length==1 && echo &&
                        oneToOne && !pending && ContiguousToolResults(next,issued,1) &&
                        TransitRecipient(c,known[i+1],tool,stream,issued.Length,body) is {} receiving)
@@ -345,8 +352,10 @@ internal sealed partial class Trial
             if(befores.Length!=1||afters.Length!=1){
                 CheckValue("ActionFrames",t,e,r,-1,kind,"pair","",index.Length>0?"AmbiguousOrOtherStage":"Missing");continue;
             }
+            int ticketOpening=checks.Count;
             using var prePage=OpenOrderPage(befores[0],t,e,name,kind,window!=null,out var b);
             using var postPage=OpenOrderPage(afters[0],t,e,name,kind,window!=null,out var f);
+            int ticketResumed=checks.Count;
             int frame=f.At("Meta.SandboxFrame").GetInt32();
             bool clock=frame>b.At("Meta.SandboxFrame").GetInt32() && befores[0].I("Seq")<afters[0].I("Seq") &&
                 BoundDraftClock(a,tool,b,f);
@@ -506,6 +515,12 @@ internal sealed partial class Trial
                 independent=RecordFieldOpening(a,tool,c,independent);
             if(rows.Length==1 && kind is ("goto_and_create_battle" or "confirm_battle"))
                 NoteApproachLeg(c,a,tool,independent,windowReceiver);
+            if(rows.Length==1 && index.Length==2 && battleTicketReceivers.TryGetValue(tool,out var recipient) &&
+               b.P("Meta").S("GameId")==game && b.P("Meta").S("LoadId")==load &&
+               BattleTicketArchive(c,a,tool,BattleTicketActionChecks(checks,start,ticketOpening,ticketResumed),recipient.Progress) &&
+               tools.Count(x=>x.S("ReceiptId").Same(receipt))==1 && orders.Count(x=>x.S("ReceiptId").Same(receipt))==1 &&
+               BusyPathClock(tool,a,befores[0],afters[0],recipient.Echo))
+                battleTicketSuffixes.Add((recipient.Echo.Issued,recipient.Echo.Received,kind,recipient.Progress));
             if(position==rows.Length-1 && c.Kind=="enqueue_construction" &&
                 directByView.TryGetValue(afters[0].S("Sha256"),out var projection) &&
                 AttachedAlert(c,tool,projection.Actual) is {} attached)returnedNotices.Add(attached);

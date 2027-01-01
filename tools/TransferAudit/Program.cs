@@ -339,9 +339,7 @@ internal sealed partial class Trial
         Store("relay-packing.json",new{DiagnosticOnly=true,
             Scope="Bodies in an archived relay request after a failed attempt. No provider acknowledgement, delivery credit or usage inference.",
             Rows=relayInputs});
-        Store("receipt-windows.json",new{DiagnosticOnly=true,DeliveryCredit=0,
-            Scope="Next recorded same-session call versus the legacy comparison call. A retry attempt is not a new call. No receipt or billing inferred.",
-            Rows=receiptWindows});
+        Store("receipt-windows.json",WithPreflightInputs(ReceiptWindowReport()));
         Store("resumed-relay-reads.json",new{DiagnosticOnly=true,
             Scope="Read-only batches in a failed local input, followed by a fresh same-seat request. No inference of remote receipt, usage, restored history or recovery permission.",
             Rows=resumedRelayReads});

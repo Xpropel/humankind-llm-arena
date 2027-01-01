@@ -278,10 +278,9 @@ public static partial class EnginePanelInspector
                 return "No matching own squadron. Use an ID from the military air panel.";
             list = [sq];
         }
-        else
-        {
-            AppendAirSiteSummaryAndProduction(sb, view);
-        }
+        if (list.Count > 0)
+            sb.AppendLine("Strikes require LiveVisible at order time. `actions:squadron:<id>` can list units and tiles separately. A menu pass does not confirm a pair.");
+        if (token == null) AppendAirSiteSummaryAndProduction(sb, view);
         if (list.Count == 0) sb.AppendLine("No own squadron reported.");
         bool compactMultiSquadron = token == null && list.Count >= 2;
         foreach (var s in list)
@@ -379,7 +378,7 @@ public static partial class EnginePanelInspector
         {
             sb.AppendLine("`air_command(squadronId, units)`: `patrol`(enabled=true|false), `split`, `merge`(targetSquadronId, x, y), `air_strike`, `missile_strike`, `nuclear_strike`, `disband`; `fly_to` moves full squadron (100% Movement for fly_to/split/merge).");
             sb.AppendLine("Patrol rule (native engine): `patrol(enabled=false)` zeroes MovementRatio=0 for this turn (blocking same-turn fly_to/air_strike/split/merge); patrolling units at 100% Movement can execute fly_to/split/merge/air_strike DIRECTLY without calling patrol=false first.");
-            sb.AppendLine("Abilities do not guarantee legality; inspect `squadron:<squadronId>` for templates or read-only `military` targetId=`bombard:<op>:<squadronId>:<unitIds>:<x>:<y>` (`air_strike`|`missile_strike`|`nuclear_strike`).");
+            sb.AppendLine("Strike tags show capability only. See `squadron:<squadronId>` for templates or `bombard:<op>:<squadronId>:<unitIds>:<x>:<y>` for estimates (`air_strike`|`missile_strike`|`nuclear_strike`).");
         }
         return sb.ToString().TrimEnd();
     }

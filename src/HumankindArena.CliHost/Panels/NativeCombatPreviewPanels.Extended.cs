@@ -417,6 +417,26 @@ public static partial class NativeCombatPreviewPanels
             return;
         }
 
+        // Standalone archived previews can lack a player roster. A live preview
+        // may list only some members, but each must still belong to this squadron.
+        if (view?.Military?.OwnSquadrons?.Count > 0 || !string.IsNullOrEmpty(view?.Meta?.BridgeVersion))
+        {
+            var squadron = FieldIdentity.Squadron(view, p.SquadronGuid);
+            bool busy = squadron is { IsLockedByBattle: true } or { IsLockedByAirStrike: true };
+            var roster = FormationRoster.Select(view, true, p.SquadronGuid);
+            if (busy || roster == null || p.Units is not { } members ||
+                members.Any(u => u == null || !roster.Units.Contains(u.UnitGuid)) ||
+                members.Select(u => u.UnitGuid).Distinct().Count() != members.Count)
+            {
+                sb.AppendLine(busy
+                    ? "- Squadron lock reported. This preview does not confirm a launch."
+                    : "- Squadron roster unconfirmed. This preview does not confirm a launch.");
+                if (p.TargetTileIndex.HasValue && p.CanStrikeTarget == true && !p.WillDeclareWar.HasValue)
+                    sb.AppendLine("- Note: `WillDeclareWar` is `unknown` for this target tile.");
+                return;
+            }
+        }
+
         string selectedUnit = readyIds[0].ToString(CultureInfo.InvariantCulture);
         string extraUnitsNote = readyIds.Count > 1
             ? $" (exactly one `unitId` per launch; other ready unitIds: {string.Join(", ", readyIds.Skip(1))})"
@@ -443,7 +463,7 @@ public static partial class NativeCombatPreviewPanels
 
         if (p.CanStrikeTarget == true && p.TargetExists != false && hasCoords)
         {
-            sb.AppendLine($"- Executable launch call: `air_command(op=\"nuclear_strike\", squadronId=\"{p.SquadronGuid}\", units=\"{selectedUnit}\", x={col}, y={row})`{extraUnitsNote}.");
+            sb.AppendLine($"- Executable launch call: `air_command(op=\"nuclear_strike\", squadronId=\"{p.SquadronGuid}\", units=\"{selectedUnit}\", x={col}, y={row})`{extraUnitsNote}. Still subject to LiveVisible and order checks.");
             if (!p.WillDeclareWar.HasValue)
                 sb.AppendLine("- Note: `WillDeclareWar` is `unknown` for this target tile; verify diplomatic status before launching.");
             return;

@@ -152,15 +152,15 @@ public static partial class TurnToolCatalog
                 required:new[]{"reportId"}),
 
             Make("air_command", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 12, "", "",
-                "Command a verified own squadron (list unit IDs csv for subset/disband).",
+                "Command your squadron. Strikes need a LiveVisible world tile.",
                 new()
                 {
-                    ["op"] = Prop("string", "Air op: " + string.Join("|", DynamicActionSchemaPersonalizer.CanonicalAirOps) + "."),
+                    ["op"] = Prop("string", "Air op: " + string.Join("|", DynamicActionSchemaPersonalizer.CanonicalAirOps) + ". Examples use ability tags across squadrons."),
                     ["squadronId"] = Prop("string", "Own squadronId."),
                     ["units"] = Prop("string", "Unit IDs csv (1 for missile/nuclear; omit for full fly_to)."),
-                    ["targetSquadronId"] = Prop("string", "Receiving squadronId (merge, with x,y)."),
-                    ["x"] = Prop("integer", "Target x (omit for patrol/disband)."),
-                    ["y"] = Prop("integer", "Target y (omit for patrol/disband)."),
+                    ["targetSquadronId"] = Prop("string", "Merge recipient (needs x,y)."),
+                    ["x"] = Prop("integer", "Omit for patrol or disband."),
+                    ["y"] = Prop("integer", "Omit for patrol or disband."),
                     ["enabled"] = Prop("boolean", "For patrol only.")
                 },
                 required: new[] { "op", "squadronId" }),

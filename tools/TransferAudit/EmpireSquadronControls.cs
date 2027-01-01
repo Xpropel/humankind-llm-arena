@@ -64,12 +64,24 @@ internal sealed partial class Trial
                 DecisionView=new{Schema=1,Turn=11,Seat=1,Frame=36,SeatObservation=r==1?11:12,CapturedAtUtc=At(r==1?11:12)}});
         }
         var seed=D(new{opening=Page(11),pre=Page(13),exact=Page(12),reference});
-        void Case(string test,string expect="none",Action<JsonNode>? change=null)
+        J OtherFrame(int observation,int frame,bool swap=false)=>edit(Page(observation,swap),n=>{
+            n["Meta"]!["SandboxFrame"]=frame;
+            n["Economy"]!["CityCounts"]!["SandboxFrame"]=frame;
+        });
+        var corroborated=D(new{opening=OtherFrame(3,25),previous=OtherFrame(6,31),pre=OtherFrame(15,42),
+            exact=Page(12),reference=edit(reference,n=>n["Seats"]![1]!["Simulation"]!["Armies"]=
+                JsonSerializer.SerializeToNode(new[]{
+                    new{Id=other,OwnerEmpireIndex=1,Column=2,Row=1,Units=new[]{814303}},
+                    new{Id=ground,OwnerEmpireIndex=1,Column=0,Row=0,Units=new[]{814301,814302}}}))});
+        void Case(string test,string expect="none",Action<JsonNode>? change=null,string? evidence=null)
         {
-            var input=change==null?seed:edit(seed,change);
+            var basis=evidence==null?seed:corroborated;
+            var input=change==null?basis:edit(basis,change);
             var first=input.P("opening");var adjacent=input.P("pre");var exact=input.P("exact");
             var sample=input.P("reference");
             string body=test switch{
+                _ when evidence!=null=>raw.Replace(line,line+
+                    "\r\n- Army counts exclude air squadrons. See view_panel(tab=\"military\",targetId=\"air\").",StringComparison.Ordinal),
                 "twice"=>raw+"\n"+line,"relocated"=>raw.Replace(line,"- unrelated")+"\n"+line,
                 "foreign-title"=>raw.Replace("## E1","## E2"),"page-two"=>raw.Replace("1/1","2/2"),
                 "foreign-header"=>raw.Replace("T11 E1 F36","T11 E1 F37"),
@@ -111,9 +123,9 @@ internal sealed partial class Trial
             }
             var index=new List<J>();
             var pages=new Dictionary<string,J>();
-            void Add(J page,int seq,string name,string stage="pre_action"){
+            void Add(J page,int seq,string name,string stage="pre_action",int frame=36){
                 pages.Add(name,page);
-                index.Add(D(new{Seq=seq,Turn=11,Seat=1,SandboxFrame=36,Stage=stage,RelativePath=name,
+                index.Add(D(new{Seq=seq,Turn=11,Seat=1,SandboxFrame=frame,Stage=stage,RelativePath=name,
                     Sha256=Digest(page.GetRawText()),SeatObservationSequence=page.At("Meta.SeatObservationSequence").D(),
                     CapturedAtUtc=page.P("Meta").S("CapturedAtUtc")}));
             }
@@ -122,7 +134,14 @@ internal sealed partial class Trial
                 if(test=="two-digests")Add(edit(exact,n=>n["Extra"]=1),4,"changed");
                 if(test=="same-hash")Add(exact,4,"repeated");
             }
-            if(test!="opening-only")Add(adjacent,5,"pre",test=="wrong-stage"?"post_accept":"pre_action");
+            if(evidence!=null){
+                if(test!="no-left")Add(input.P("previous"),1,"previous",test=="stage"?"pre_action":"post_settle",31);
+                if(test=="intervening")Add(OtherFrame(8,32,true),2,"nearer","post_settle",32);
+                if(test=="gap")Add(edit(OtherFrame(8,32),n=>n["UnavailableSections"]!.AsArray().Add("Military")),2,"gap","post_settle",32);
+                if(test!="no-right")Add(adjacent,5,"pre","pre_action",42);
+                if(test=="duplicate-index")index.Add(index[0]);
+                if(test=="bad-index")index[0]=edit(index[0],n=>n["CapturedAtUtc"]=At(5));
+            }else if(test!="opening-only")Add(adjacent,5,"pre",test=="wrong-stage"?"post_accept":"pre_action");
             if(test=="duplicate-seq")index.Add(D(new{Turn=11,Seat=2,Seq=5,SandboxFrame=36}));
             if(test=="other-seat")index.Add(D(new{Turn=11,Seat=2,Seq=6,SandboxFrame=36}));
             if(test=="reused-clock")index.Add(D(new{Turn=11,Seat=1,Seq=7,SandboxFrame=37,SeatObservationSequence=12}));
@@ -141,11 +160,15 @@ internal sealed partial class Trial
                 n["Revision"]=1;n["BeganUtc"]=At(10);n["Utc"]=At(11);n["Seats"]![0]!["Other"]=true;
             }));
             tr.expectedPlayers.Add((11,1));
-            tr.openings[(11,1)]=36;
+            int initialFrame=evidence==null?36:25;
+            tr.openings[(11,1)]=initialFrame;
             tr.signOpeningHashes[(11,1)]=Digest(first.GetRawText());
-            tr.RememberDecisionView(first,Digest(first.GetRawText()),true,11,1,36);
-            foreach(var page in pages.Values)tr.RememberDecisionView(page,Digest(page.GetRawText()),false,11,1,36);
-            if(test=="underlying-gap" || test=="bracket"){
+            tr.RememberDecisionView(first,Digest(first.GetRawText()),true,11,1,initialFrame);
+            foreach(var entry in pages){
+                int frame=index.First(i=>i.S("RelativePath")==entry.Key).I("SandboxFrame");
+                tr.RememberDecisionView(entry.Value,Digest(entry.Value.GetRawText()),false,11,1,frame);
+            }
+            if(test=="underlying-gap" || test=="bracket" || evidence!=null){
                 // Exercise the unchanged raw check and preserve its mismatch.
                 tr.CompareDynamicInput(tool,body,null);
             }else{
@@ -154,20 +177,24 @@ internal sealed partial class Trial
                 if(test=="duplicate-check")tr.checks.Add(tr.checks[^1]);
             }
             var original=tr.checks.ToArray();
+            bool parsed=evidence==null || original.Where(x=>x.Stage=="PanelInput" && x.Status=="Mismatch").ToArray()
+                is [{Turn:11,Seat:1,Round:1,Frame:36,Key:"empire.OwnArmies",Expected:"3",Seen:"2"}] &&
+                original.Count(x=>x.Stage=="PanelInput" && x.Key=="empire.OwnArmies")==1;
             int oldTiming=tr.timings.Count;
             J Read(string path,int t,int seat,int frame,string digest,bool opening){
-                if(test=="missing-file")throw new InvalidDataException("Synthetic read failed");
+                if(test=="missing-file" || test=="bad-page" && path=="previous")throw new InvalidDataException("Synthetic read failed");
                 var page=opening?first:pages[path];
-                if(Digest(page.GetRawText())!=digest || t!=11 || seat!=1 || frame!=36 ||
+                if(Digest(page.GetRawText())!=digest || t!=11 || seat!=1 || frame!=page.At("Meta.SandboxFrame").D() ||
                    opening && path!="turns/turn_0011/empire_1/human_view.json.gz")throw new InvalidDataException();
                 return page;
             }
             var report=D(tr.EmpireSquadronReport(call=>call.I("CallSequence")==2?sent:received,Read));
             var rows=report.List("Rows").ToArray();
-            bool safe=report.B("DiagnosticOnly") && report.I("ScoreCredit")==0 && report.I("DeliveryCredit")==0 &&
+            bool safe=parsed && report.B("DiagnosticOnly") && report.I("ScoreCredit")==0 && report.I("DeliveryCredit")==0 &&
                 report.I("RawMismatches")==rows.Length && rows.Length==(test=="duplicate-check"?2:1) &&
                 tr.checks.SequenceEqual(original) && tr.timings.Count==oldTiming &&
-                !new[]{hidden,gameKey,loadKey,token,"713001","814304","91281","BodySha256","ToolCallId"}
+                !new[]{hidden,gameKey,loadKey,token,"713001","713002","713003","814301","814302","814303","814304",
+                    "91281","91282","1844674407370955161","BodySha256","ToolCallId","Army counts exclude air squadrons"}
                     .Any(x=>report.GetRawText().Contains(x,StringComparison.Ordinal));
             bool Count(J x,int position)=>x.I("Observation")==position && x.I("Armies")==2 &&
                 x.I("Squadrons")==1 && x.I("Members")==4;
@@ -184,9 +211,78 @@ internal sealed partial class Trial
                         x.S("State")!="SeparateSquadronScope") &&
                     (test!="exact-conflict" || rows[0].S("State")=="ExactRosterUnverified")
             };
+            if(evidence is null or "absent" or "owner-conflict"){
+                ok&=rows.All(x=>!x.TryGetProperty("SimulationContext",out _)) &&
+                    report.S("Scope").Contains("The simulation frame is a clock check only.",StringComparison.Ordinal);
+                if(evidence=="owner-conflict")ok&=rows is [var unbound] && Paired(unbound) &&
+                    unbound.S("State")=="UnverifiedPlayerScope";
+            }
+            else{
+                var context=rows.Single().P("SimulationContext");
+                var flank=context.P("CrossFrameRosters");
+                ok&=rows[0].S("State")=="ExactPlayerPageMissing" && context.I("SimulationFrame")==37 &&
+                    report.S("Scope").Contains("Only rows with SimulationContext",StringComparison.Ordinal) &&
+                    context.S("Scope").Contains("count difference alone does not identify squadrons",StringComparison.Ordinal) &&
+                    context.S("Scope").Contains("Cross-frame rosters provide context only.",StringComparison.Ordinal) &&
+                    context.S("Scope").Contains("TotalMembers includes every army and squadron.",StringComparison.Ordinal) &&
+                    context.I("SimulationArmies")==2 && context.I("OtherProjectedFormations")==1 &&
+                    (evidence=="pair"?flank.I("EarlierFrame")==31 && flank.I("LaterFrame")==42 &&
+                        flank.I("MatchingSquadrons")==1 && flank.I("TotalMembers")==4:!flank.Known());
+            }
             verify(safe && ok,"EmpireSquadronScope."+test);
         }
 
+        Case("cross-frame",evidence:"pair");
+        foreach(string side in new[]{"previous","pre"}){
+            void ChangeMeta(string name,Action<JsonNode> change,string evidence="simulation")=>
+                Case(side+"-cross-"+name,change:n=>change(n[side]!["Meta"]!),evidence:evidence);
+            ChangeMeta("game",n=>n["GameId"]="other");
+            ChangeMeta("load",n=>n["LoadId"]="other");
+            ChangeMeta("seat",n=>n["EmpireIndex"]=2);
+            ChangeMeta("owner",n=>n["EmpireGuid"]=91282,"owner-conflict");
+            ChangeMeta("reserved-owner",n=>n["EmpireGuid"]=ulong.MaxValue,"owner-conflict");
+        }
+        // Agreement across all observations must not turn a sentinel into an identity.
+        void SetOwners(JsonNode n,ulong value){
+            foreach(string side in new[]{"opening","previous","pre"})n[side]!["Meta"]!["EmpireGuid"]=value;
+        }
+        Case("all-reserved-owner",change:n=>SetOwners(n,ulong.MaxValue),evidence:"owner-conflict");
+        Case("large-valid-owner",change:n=>SetOwners(n,ulong.MaxValue-1),evidence:"pair");
+        Case("reserved-formation",change:n=>{
+            var seat=n["reference"]!["Seats"]![1]!;
+            seat["OwnArmies"]![1]!["Id"]=ulong.MaxValue;
+            seat["Simulation"]!["Armies"]![1]!["Id"]=ulong.MaxValue;
+            foreach(string side in new[]{"previous","pre"})n[side]!["Military"]!["OwnArmies"]![0]!["ArmyGuid"]=ulong.MaxValue;
+        },evidence:"absent");
+        Case("reserved-member",change:n=>{
+            var seat=n["reference"]!["Seats"]![1]!;
+            seat["OwnArmies"]![1]!["Members"]![1]!["Id"]=ulong.MaxValue;
+            seat["Simulation"]!["Armies"]![1]!["Units"]![0]=ulong.MaxValue;
+            foreach(string side in new[]{"previous","pre"})n[side]!["Military"]!["OwnArmies"]![0]!["Units"]![0]!["UnitGuid"]=ulong.MaxValue;
+        },evidence:"absent");
+        foreach(string name in new[]{"no-left","no-right","stage","bad-page","duplicate-index","bad-index","intervening","gap"})
+            Case(name,evidence:"simulation");
+        Case("wrong-partition",change:n=>n["pre"]=JsonNode.Parse(OtherFrame(15,42,true).GetRawText()),evidence:"simulation");
+        Case("different-member",change:n=>n["previous"]!["Military"]!["OwnSquadrons"]![0]!["Units"]![0]!["UnitGuid"]=814305,
+            evidence:"simulation");
+        Case("duplicate-both",change:n=>n["previous"]!["Military"]!["OwnSquadrons"]![0]!["SquadronGuid"]=other,
+            evidence:"simulation");
+        Case("unverified-wing",change:n=>n["pre"]!["Military"]!["OwnSquadrons"]![0]!["OwnRosterVerified"]=false,
+            evidence:"simulation");
+        Case("wrong-frame",change:n=>n["reference"]!["Seats"]![1]!["Simulation"]!["Frame"]=36,evidence:"absent");
+        void InvalidArmy(string test,Action<JsonNode> change)=>Case(test,
+            change:n=>change(n["reference"]!["Seats"]![1]!["Simulation"]!["Armies"]!),evidence:"absent");
+        InvalidArmy("sim-empty",n=>n.AsArray().Clear());
+        InvalidArmy("sim-short",n=>n.AsArray().RemoveAt(1));
+        InvalidArmy("sim-duplicate",n=>n[0]!["Id"]=ground);
+        InvalidArmy("sim-missing-owner",n=>n[0]!.AsObject().Remove("OwnerEmpireIndex"));
+        InvalidArmy("sim-foreign",n=>n[0]!["OwnerEmpireIndex"]=3);
+        InvalidArmy("sim-case",n=>n[0]!["id"]=wing);
+        InvalidArmy("sim-located",n=>n[0]!["Column"]=1);
+        InvalidArmy("sim-territory",n=>n[0]!["TerritoryIndex"]=3);
+        InvalidArmy("sim-members",n=>n[0]!["Units"]![0]=814305);
+        InvalidArmy("sim-duplicate-member",n=>n[0]!["Units"]![0]=814302);
+        InvalidArmy("sim-no-members",n=>n[1]!["Units"]!.AsArray().Clear());
         Case("bracket","bracket");
         Case("other-seat","bracket");
         Case("exact","exact");

@@ -13,10 +13,14 @@ internal sealed partial class Trial
     sealed record EmpireRosterBracket(EmpireRosterCount Opening,EmpireRosterCount PreAction);
     sealed record EmpirePanelDifference(int Turn,int Seat,int Round,int Frame,string State,
         int? Source=null,int? Receiver=null,long? PanelObservation=null,int? ObserverFormations=null,
-        int? PanelArmies=null,EmpireRosterCount? ExactRoster=null,EmpireRosterBracket? SameFrameBracket=null);
+        int? PanelArmies=null,EmpireRosterCount? ExactRoster=null,EmpireRosterBracket? SameFrameBracket=null)
+    {
+        [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public EmpireArmyContext? SimulationContext {get;init;}
+    }
     sealed record EmpireCountInput(int Source,int Receiver,RetiredStamp Clock,int Armies,int Cities,int Settlements);
     sealed record EmpireFormation(int Tile,int Territory,HashSet<ulong> Members);
-    sealed record EmpireRosterSource(ScopeRoster Map,Dictionary<ulong,EmpireFormation> Rows);
+    sealed record EmpireRosterSource(ScopeRoster Map,Dictionary<ulong,EmpireFormation> Rows,J Simulation);
 
     object EmpireSquadronReport(Func<J,J> request,Func<string,int,int,int,string,bool,J> read)
     {
@@ -29,6 +33,13 @@ internal sealed partial class Trial
                     result=result with{State="UnverifiedPlayerScope",Source=panel.Source,Receiver=panel.Receiver,
                         PanelObservation=panel.Clock.Observation,ObserverFormations=native.Rows.Count,PanelArmies=panel.Armies};
                     result=EmpirePanelPages(result,panel,native,read);
+                    if(result.State=="ExactPlayerPageMissing" && EmpireArmyPartition(panel,native) is {} other){
+                        var counts=new EmpireArmyContext(native.Simulation.I("Frame"),panel.Armies,other.Count);
+                        result=result with{SimulationContext=counts};
+                        // Keep the independent comparison even if an optional page cannot be decoded.
+                        var pair=EmpireCrossFrameRosters(result,panel,native,other,read);
+                        if(pair!=null)result=result with{SimulationContext=counts with{CrossFrameRosters=pair}};
+                    }
                 }
             }catch(Exception ex) when(ex is InvalidDataException or IOException or JsonException or InvalidOperationException
                 or FormatException or ArgumentException or OverflowException or UnauthorizedAccessException){
@@ -37,7 +48,11 @@ internal sealed partial class Trial
             rows.Add(result);
         }
         return new{Schema=1,DiagnosticOnly=true,ScoreCredit=0,DeliveryCredit=0,
-            Scope="PanelInput mismatches retained. The observer AI list is checked against the player's separate army and squadron rosters by formation ID, tile, territory and member IDs. The simulation frame is a clock check only. Same-frame adjacent observations are context only. They cannot establish the roster at the missing observation.",
+            Scope="PanelInput mismatches retained. The observer AI list is checked against the player's separate army and squadron rosters by formation ID, tile, territory and member IDs. "+
+                (rows.Any(x=>x.SimulationContext!=null)
+                    ?"Only rows with SimulationContext include a separate simulation roster comparison. Adjacent observations are context only. "
+                    :"The simulation frame is a clock check only. Same-frame adjacent observations are context only. ")+
+                "They cannot establish the roster at the missing observation.",
             RawMismatches=rows.Count,ExactRosterMatches=rows.Count(x=>x.ExactRoster!=null),
             BracketOnly=rows.Count(x=>x.SameFrameBracket!=null),Rows=rows};
     }
@@ -151,7 +166,7 @@ internal sealed partial class Trial
             rows.Add(id,new(tile,territory,members));
         }
         return rows.Count>panel.Armies && gap.Expected==rows.Count.ToString(CultureInfo.InvariantCulture)
-            ?new(scope,rows):null;
+            ?new(scope,rows,seat.P("Simulation")):null;
     }
 
     static EmpireRosterCount? EmpirePlayerRoster(J doc,EmpireRosterSource source,EmpireCountInput panel,RetiredStamp point,

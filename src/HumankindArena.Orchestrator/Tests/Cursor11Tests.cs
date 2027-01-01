@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         DeploymentDiscovery292Tests(run);
         DeploymentSight296Tests(run);
         RunBattleCursor307Tests(run);
+        RunLaterMoveCursor317Tests(run);
         RunRejectedAttack312Tests(run);
         RunBattleRange312Tests(run);
         static BattleCellResult Pair(BattleCellRequest q,bool moving=true)

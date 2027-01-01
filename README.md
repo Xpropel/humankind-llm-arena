@@ -54,10 +54,12 @@ R315 distinguishes a known tile from one a player can see now. It also separates
 
 R316 keeps a newer player observation when parallel reads return out of order. It also makes route failures and battle refusals more precise about what the game actually checked.
 
-[R316 verification](docs/Baselines.md#r316-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R317 clarifies air and battle rejections, checks the player view behind local strike refusals, and keeps eliminated armies off the live map.
+
+[R317 verification](docs/Baselines.md#r317-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r315 sr37-r316
+git diff --stat sr37-r316 sr37-r317
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

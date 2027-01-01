@@ -153,10 +153,10 @@ function project(m,world,g){
   if(b.roster[s].armies!==null&&list.length!==b.roster[s].armies)partialArmies=true;
   for(const a of list){
    // Keep one index for the map, the unit sum and battle jump targets.
-   // A duplicate withdraws both claims, even across two different tiles.
+   // A dead seat cannot supply a marker. Its duplicate still withdraws both claims.
    const key=a?.ArmyGuid;
    if(!nonnegative(key)||!key){partialArmies=true;continue}
-   if(armies.has(key)||a.OwnerEmpireIndex!==s||!tile(m,a.TileIndex)||
+   if(b.roster[s].alive===false||armies.has(key)||a.OwnerEmpireIndex!==s||!tile(m,a.TileIndex)||
       a.Column!==a.TileIndex%m.w||a.Row!==Math.floor(a.TileIndex/m.w)){
     partialArmies=true;armies.set(key,null);continue;
    }

@@ -40,6 +40,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r314` | Saved match reentry, map visibility after diplomacy and combat preview feedback. | 3,999 |
 | `sr37-r315` | Tile coverage, visibility labels and camp order feedback. | 4,002 |
 | `sr37-r316` | Player observations, route history and combat feedback. | 4,005 |
+| `sr37-r317` | Combat feedback, strike evidence and observer visibility. | 4,024 |
 
 ### SHA-256 of the original packages
 
@@ -81,6 +82,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R314 | `0A7A891ECF862142ED0271D7193D53D644A9E7E39BB2A4C899E465E3BC561839` |
 | R315 | `DAC52775B65B321B87DB6536F45618C430E65E4D325DD53620576FA46A00B2B4` |
 | R316 | `C8830B8EEDF68DB428D26541F3CDEB95C92A4B6F16ECFDC546E251098ECB5E24` |
+| R317 | `842119C8A298CB2C5B1480F34F388C47887F1C146951F5318962126FEE32091F` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -672,6 +674,22 @@ The private candidate passed 8,705 controller tests, 404 native checks, 24,700 t
 Replaying one recorded refusal reproduced the old reply and the additional explanation. Six altered inputs withheld that explanation. These checks sent no live order and made no model request. They do not establish that a live model has received this new wording.
 
 The transfer reader and its four companion artifacts matched the verified parent byte for byte. The 944 earlier reports were rechecked by digest. A fresh offline replay of a separate archived segment reproduced 118 reports after excluding the summary timestamp. All nine reported conflicts remain. These are offline checks and do not establish an overall accuracy rate, a game result or a new research baseline.
+
+## R317 changes
+
+The player can now tell which checks ran before a rejected air or battle action. Strike menus explain that a unit and a tile can appear separately. The engine can still reject their pairing. A launch preview with a known squadron lock or a conflicting roster withholds its command template. A route preview leaves the destination choice to the caller.
+
+For a local strike refusal, the recorder can capture the exact player observation used for validation. This optional compressed page belongs to the recorded tool slot and stays outside the posted-order index. The reader checks the original command, response, timing, provider receipt, roster and target tile. It reports incomplete coverage separately and awards no action, delivery or research credit. Recordings with no declarations retain the previous report format.
+
+The observer keeps retired armies off the current map. A retired empire's isolated era-star fallback no longer blocks verified sharing information for living players. Missing sections, mixed diagnostics, clock conflicts and inconsistent seat counts still invalidate the sharing evidence.
+
+## R317 verification
+
+The private build passed 8,975 unit checks, including 270 new checks. The 2,781 focused checks overlap that total. Separate suites covered 404 native checks, 108 observer tests and 24,917 transfer checks. Fog-of-war verification covered six pairs and 24 seat trials. A historical regression set covered 36 frames.
+
+Four archived refusals were replayed through both controller versions with a local transport stub. All commands and rejection fields matched apart from the newly measured round-trip duration. Three cases gained context and the existing same-frame explanation stayed unchanged. No live order or model request was sent by these replays.
+
+The transfer reader regenerated 1,180 reports from ten archived segments. The scoring records matched the prior files byte for byte. The comparison allowed report creation times and separately checked diagnostic annotations. Prior conflicts remain visible. These checks establish neither a match winner nor an overall accuracy percentage. The research gate remains closed.
 
 ## Import policy
 
