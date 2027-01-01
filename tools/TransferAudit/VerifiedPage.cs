@@ -23,18 +23,23 @@ internal sealed partial class Trial
         return buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length));
     }
 
-    static JsonElement VerifiedViewBody(ReadOnlyMemory<byte> bytes, string hash)
+    static JsonDocument OpenVerifiedBody(ReadOnlyMemory<byte> bytes, string hash)
     {
         Require(hash.Same(Convert.ToHexString(SHA256.HashData(bytes.Span))), "View digest mismatch");
-        using var doc = JsonDocument.Parse(bytes);
+        return JsonDocument.Parse(bytes);
+    }
+
+    static JsonElement VerifiedViewBody(ReadOnlyMemory<byte> bytes, string hash)
+    {
+        using var doc = OpenVerifiedBody(bytes, hash);
         return doc.RootElement.Clone();
     }
 
-    // One key set per active object depth. Siblings reuse the set after it has
-    // been cleared. The parent retains its keys while nested objects are read.
-    static bool UniqueViewKeys(JsonElement view)
+    // A fresh key set for each active object depth. Siblings share storage
+    // only after the set is cleared. Names are hints, never schema checks.
+    static bool UniqueViewKeys(JsonElement view, bool reuseNames = false)
     {
-        var levels = new List<HashSet<string>>();
+        var levels = new List<(HashSet<string> Keys, string?[] Names)>();
         return Check(view, 0);
 
         bool Check(JsonElement node, int depth)
@@ -46,11 +51,27 @@ internal sealed partial class Trial
                 return true;
             }
             if (node.ValueKind != JsonValueKind.Object) return true;
-            if (depth == levels.Count) levels.Add(new(StringComparer.Ordinal));
-            var keys = levels[depth];
+            if (depth == levels.Count)
+                levels.Add((new(StringComparer.Ordinal), reuseNames ? new string?[64] : Array.Empty<string?>()));
+            var (keys, names) = levels[depth];
             keys.Clear();
+            int position = 0;
             foreach (var property in node.EnumerateObject())
-                if (!keys.Add(property.Name) || !Check(property.Value, depth + 1)) return false;
+            {
+                // Consecutive cells usually have the same keys in the same
+                // order. NameEquals still reads the actual token, including
+                // escapes. Changed order, long names and wide objects work too.
+                string key;
+                if (position >= names.Length) key = property.Name;
+                else if (names[position] is { } previous && property.NameEquals(previous)) key = previous;
+                else
+                {
+                    key = property.Name;
+                    names[position] = key.Length <= 96 ? key : null;
+                }
+                position++;
+                if (!keys.Add(key) || !Check(property.Value, depth + 1)) return false;
+            }
             return true;
         }
     }

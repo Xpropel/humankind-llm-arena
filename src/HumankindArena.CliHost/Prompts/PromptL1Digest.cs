@@ -28,7 +28,7 @@ Camp cost scales live with owned territories/Cities and distance. Before direct 
 ## [L1.5] Production and research
 Only one queued construction can occupy a hex. `city_queue` always needs cityId. `add` appends item or items. `top` prepends one. `research_queue` uses tech or techs. `move` uses from and to, `remove` uses index. Batches stop on rejection or uncertainty. Recheck current zero-based indices.
 Use `start_shared` with item and x,y to place a shared project. Check the new queue before `shared` with the exact ParticipationDefinitionName and no coordinates.
-`view_panel(tab="cities",targetId="<cityId>:placements")` checks current visible sites. Use `map_city` for replacements, worker effects and borough extension. Prices can change. A buyout requires an eligible queued item and a permitted currency. Recheck `<cityId>:buyout`. Requirements show current access, minimum and optimal levels. Examine `trade` for paid and delivered amounts.
+`view_panel(tab="cities",targetId="<cityId>:placements")` checks current visible sites. Use `map_city` for replacements, worker effects and borough extension. Prices can change. Use `city_buyout` for the queue head or set `available=true` for an eligible catalog item. Use a currency offered on that row. Recheck `<cityId>:buyout`. Requirements show current access, minimum and optimal levels. Examine `trade` for paid and delivered amounts.
 
 ## [L1.6] Diplomacy, society and turn control
 Use `diplomacy` for known partners, war support, obligations, valid demands and peace terms. A private draft still needs a valid submission. Check accepted terms or an actual relation change before treating a war as over. Use `civics`, `religion` and `research` for available choices. Use `save_notes` for your own notebook.

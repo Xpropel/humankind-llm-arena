@@ -96,6 +96,7 @@ public static partial class ArchitectureUnitTests
         RunTradeLiveTests(Run);
         RunPlayerFreshnessTests(Run);
         PlayerReader310Tests.Register(Run);
+        OpeningPayload313Tests.Register(Run);
         RunSocietyLiveStateTests(Run);
         RunSettlementLiveMeasureTests(Run);
         RunDynamicArmyInputsTests(Run);
@@ -283,6 +284,7 @@ public static partial class ArchitectureUnitTests
         DeepRound20CUnclaimedAdminCenterSentinelTests.Run(Run);
         DeepRound20DResidualCivicSimTagsTests.Run(Run);
         RunCityPurchasePages20Tests(Run);
+        RunDirectRepeatablePurchase313Tests(Run);
         RunConnectionOnlyTests(Run);
         RunBattlePin20Tests(Run);
         RunEraSelection20Tests(Run);

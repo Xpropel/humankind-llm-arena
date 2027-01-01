@@ -114,23 +114,69 @@ internal sealed partial class Trial
                 "Invalid opening page path");
             return VerifiedViewBody(ViewBytes(Child(rel),live,true),hash);
         }
+        using var doc=OpenActionDocument(rel,t,e,frame,hash,out page);
+        return doc.RootElement.Clone();
+    }
+
+    // Both ownership paths must open the physical page and verify its bytes
+    // on every call. An alias is an index relation, never a DOM cache hit.
+    JsonDocument OpenActionDocument(string rel,int t,int e,int frame,string hash,out IndexedActionPage? page)
+    {
         if(rel.EndsWith(".json",StringComparison.Ordinal))rel=rel.Replace('\\','/');
         if(!actionPages.TryGetValue(rel,out page) || !page.Matches(t,e,frame,hash))
             throw new InvalidDataException("Unknown or conflicting action page");
         string file=Child(rel);
         if(page.Storage is {} stored)
-            return Parse(ActionPageCodec.Read(file,stored,page.Bytes,page.Hash,live));
+            return JsonDocument.Parse(ActionPageCodec.Read(file,stored,page.Bytes,page.Hash,live));
         var raw=ViewBytes(file,live,false);
         Require(raw.Length==page.Bytes,"Action page size mismatch");
-        return VerifiedViewBody(raw,hash);
+        return OpenVerifiedBody(raw,hash);
+    }
+
+    // Opt in only paths whose witnesses stay inside this one CompareActions
+    // iteration. ArrivalBatch, PolicyLead and splitFollowups can outlive it.
+    // Unknown operations retain detached pages until their consumers are audited.
+    static bool UseScopedOrderPage(string tool,string action,bool arrivalWindow)=>(tool,action) switch {
+        ("move_army","move_army")=>!arrivalWindow,
+        ("battle_command","battle_tactical" or "confirm_battle" or "retreat_battle")=>true,
+        ("acknowledge_report","ack_battle_aftermath")=>true,
+        ("auto_explore","toggle_auto_explore")=>true,
+        ("army_upkeep","further_actions")=>true,
+        ("city_queue","enqueue_construction" or "reorder_construction" or "remove_construction")=>true,
+        ("city_buyout","buyout_construction" or "buyout_available_construction")=>true,
+        ("research_queue","enqueue_technology" or "move_technology" or "remove_technology_at")=>true,
+        _=>false
+    };
+
+    // The caller keeps both documents open through all comparisons for the
+    // order. A retained or unclassified read uses the original detached path.
+    JsonDocument? OpenOrderPage(J row,int t,int e,string tool,string action,bool arrivalWindow,out J view)
+    {
+        string rel=row.S("RelativePath"),hash=row.S("Sha256");
+        int frame=row.I("SandboxFrame");
+        if(!UseScopedOrderPage(tool,action,arrivalWindow)){
+            view=ReadView(rel,t,e,frame,hash,false);
+            return null;
+        }
+        var doc=OpenActionDocument(rel,t,e,frame,hash,out var page);
+        try{
+            var root=ValidateDecodedPage(doc.RootElement,t,e,frame,page);
+            view=InspectPlayerPage(root,t,e,frame,hash,false);
+            return doc;
+        }catch{
+            doc.Dispose();
+            throw;
+        }
     }
 
     // A logical digest can already be present in an opening or panel cache.
     // Exercise the remaining packed owners without registering any observations.
     void CheckUnreadPackedPages()
     {
-        foreach(var (rel,page) in actionPages)
-            if(page.Storage.HasValue && !page.Inspected)
-                DecodeVerifiedView(rel,page.Turn,page.Seat,page.Frame,page.Hash,false);
+        foreach(var (rel,page) in actionPages){
+            if(!page.Storage.HasValue || page.Inspected)continue;
+            using var doc=OpenActionDocument(rel,page.Turn,page.Seat,page.Frame,page.Hash,out var owner);
+            ValidateDecodedPage(doc.RootElement,page.Turn,page.Seat,page.Frame,owner);
+        }
     }
 }

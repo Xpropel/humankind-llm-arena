@@ -9,6 +9,7 @@ public static partial class ArchitectureUnitTests
     private static void RunSignedLevelChecks(Action<string,Action> run)
     {
         RunSignedMoney299Tests(run);
+        RunGiftCarry313Tests(run);
         EmpireCompleteHumanView V(bool done=false)
         {
             var v=FieldView(2);var m=v.Meta;

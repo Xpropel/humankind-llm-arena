@@ -10,6 +10,7 @@ internal sealed partial class Trial
     // fixtures. The envelope measurement, typed echoes and clocks are real.
     static void SupersededControls(Action<bool,string> verify,Func<J,Action<JsonNode>,J> edit)
     {
+        RetiredPanelWordingControls(verify);
         const string hidden="SYNTHETIC_PANEL_CONTENT";
         const string old="[Player view T8 E1 F21]\n";
         const string middle="[Player view T8 E1 F24]\n";

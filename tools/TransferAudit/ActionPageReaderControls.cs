@@ -148,6 +148,8 @@ internal sealed partial class Trial
             }
             SaveManifest(head);
             var audit=Open();
+            ActionNameControls(check);
+            ActionPageLifetimeControls(Open(),Open(),owner,alias,"packed",check);
             Test(audit.actionPages.Count==1 && audit.views.Length==2 &&
                 CanonicalActionOwner(owner,3,1,1,"pre_action") && SameActionFile(owner,alias) &&
                 audit.PausedExplorePage(alias),"owner-and-cross-stage-alias");
@@ -173,6 +175,9 @@ internal sealed partial class Trial
             Reject("path-spelling",()=>audit.DecodeVerifiedView("./"+packedName,3,1,27,logical,false));
             File.WriteAllBytes(At(packedName),[0]);
             Reject("changed-after-read",()=>Read(audit));
+            Reject("changed-after-read-scoped",()=>{
+                using var held=audit.OpenOrderPage(alias,3,1,"battle_command","battle_tactical",false,out _);
+            });
             File.WriteAllBytes(At(packedName),encoded);
             InvalidRows("alias-before-owner",alias,owner);
             InvalidRows("missing-owner",Edit(alias,n=>n["Seq"]=1));
@@ -212,6 +217,9 @@ internal sealed partial class Trial
             Test(dual.actionPages.Count==2 && dual.actionPages.Values.All(p=>p.Inspected) &&
                 dual.fieldViews.Count==0 && dual.checks.Count==0,"same-frame-distinct-original-bytes");
             File.Delete(At(another));
+            ActionPageStopControls(Open,Order,Rows,owner,alias,check);
+            File.Delete(actions);
+            Rows(owner,alias);
 
             void BadPayload(string label,byte[] payload,J indexRow)
             {
@@ -312,6 +320,7 @@ internal sealed partial class Trial
                 var running=Open();
                 Test(running.views.Length==1 && Read(running).GetRawText()==text,"live-shared-complete-prefix");
             }
+            ActionPageLifetimeControls(Open(),Open(),owner,owner,"shared",check);
             File.WriteAllBytes(At(packedName),[0]);
             Reject("live-broken-owner-no-plain-fallback",()=>Read(Open()));
             File.Delete(At(packedName));
@@ -323,6 +332,7 @@ internal sealed partial class Trial
             J legacy=Edit(head,n=>{n.Remove("ActionViewEncoding");n.Remove("RedactedConfig");});
             SaveManifest(legacy);
             var old=Open();
+            ActionPageLifetimeControls(Open(),Open(),Plain(1,false),Plain(2,true),"legacy",check);
             Test(old.DecodeVerifiedView(file,3,1,27,logical,false).GetRawText()==text &&
                 old.PausedExplorePage(old.views[1]),"legacy-alias");
             SaveManifest(Edit(legacy,n=>n["ActionViewEncoding"]=null));

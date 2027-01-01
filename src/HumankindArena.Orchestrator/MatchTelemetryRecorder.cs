@@ -335,11 +335,11 @@ public sealed partial class MatchTelemetryRecorder
             RelativeReasoningPath = Path.GetRelativePath(RunDirectory, reasoningFile),
             RelativeResponsePath = Path.GetRelativePath(RunDirectory, responseFile)
         };
-
         if(callResult.CodexUnclosed is {} counts && counts.MatchesFailure(rec))rec.CodexUnclosed=counts;
         LlmCallAuditRecord.ApplyBudgetTelemetry(rec, budgetTelemetry);
         rec.PreviousMoveSegments=callResult.MoveTailCandidate?.Finish(rec);
         rec.DecisionView=Interlocked.Exchange(ref callResult.DecisionCandidate,null)?.Finish(this,rec,callResult);
+        BindWakeClaims(callResult,rec);
         WriteUtf8Atomic(metaFile, JsonSerializer.Serialize(rec, PrettyJson));
 
         lock (_fileLock)
@@ -707,8 +707,10 @@ public sealed partial class MatchTelemetryRecorder
         else LedgerWriter.AppendAllText(path, line, Utf8NoBom, beforeWrite);
     }
 
-    internal static void WriteGzipJson<T>(string path, T obj) => WriteGzipBytes(path, JsonSerializer.SerializeToUtf8Bytes(obj, PlayerArchiveJson.Write));
-    internal static void WriteGzipBytes(string path, byte[] raw)
+    internal static void WriteGzipJson<T>(string path, T obj) =>
+        PublishGzip(path, gz => JsonSerializer.Serialize(gz, obj, PlayerArchiveJson.Write));
+    internal static void WriteGzipBytes(string path, byte[] raw) => PublishGzip(path, gz => gz.Write(raw, 0, raw.Length));
+    private static void PublishGzip(string path, Action<GZipStream> write)
     {
         string dir = Path.GetDirectoryName(path) ?? ".";
         string temp = Path.Combine(dir, "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -716,9 +718,7 @@ public sealed partial class MatchTelemetryRecorder
         {
             using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var gz = new GZipStream(fs, CompressionLevel.Fastest))
-            {
-                gz.Write(raw, 0, raw.Length);
-            }
+                write(gz);
             ManifestFile.Publish(temp, path, OperatingSystem.IsWindows(),
                 () => File.Move(temp, path, overwrite: true), Thread.Sleep);
         }

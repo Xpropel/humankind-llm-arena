@@ -127,6 +127,8 @@ public sealed partial class SimulationOrderToolHandler
         if (p==null || !int.TryParse(p.GetValueOrDefault("maxTurns"),NumberStyles.None,
             CultureInfo.InvariantCulture,out int turns) || turns<=0)return text;
         text+=$" Search horizon {turns} turn(s).";
+        if (cmd.ActionType=="goto_and_use_settler_ability" && result.PathResultStatus=="Fail")
+            return text+SettlerPathHint(cmd,result,view,turns);
         if (cmd.ActionType=="move_army" && result.PathResultStatus=="Fail" &&
             !result.Succeeded && !result.IsTimeout && result.OutcomeKind==OrderOutcomeKind.Failed &&
             result.OrderResponse is "PlayerPathUnavailable" or "Invalid" && string.IsNullOrEmpty(result.OrderType) &&
@@ -159,6 +161,49 @@ public sealed partial class SimulationOrderToolHandler
             text+=$" This was a path result for attack(mode=\"move\"). Combat admission was not tested.{hostileHint} Check range:{atkId}:{turns} for visible stops.";
         }
         return text;
+    }
+
+    // The bridge returns these public zero-step failures before constructing the order.
+    // Keep the original first line. Only repeat a selection from this player's input.
+    private static string SettlerPathHint(GameActionCommandDto cmd,GameActionResultDto r,
+        EmpireCompleteHumanView? v,int turns)
+    {
+        if (r is not {Succeeded:false,IsTimeout:false,OutcomeKind:OrderOutcomeKind.Failed,
+            OrderResponse:"PlayerPathUnavailable",OrderType:"",PostOrderResponse:null,PostOrderResponseValue:null,
+            FailureCode:null,ValidationFrame:null,ValidationStatus:null,ValidationReadings:null,EngineFailureFlags:null,
+            VerificationMessage:null,SubmittedTargetTile:null,SubmittedTargetKind:null,SubmittedVisibleSettlement:null,
+            EngagementReceipt:null,ObservedTargetImpact:null,ObservedTargetDeath:null,ObservedBattleMove:null,
+            ObservedEndRound:null,ObservedEndDeployment:null,ObservedWallBreach:null,ObservedAirReport:null,
+            ObservedDisband:null,ObservedLicenseChange:null,ObservedPingAcknowledgement:null,ObservedBuyout:null} ||
+            r.Message is not ("Adjacent route search failed with native PathResultStatus=Fail (0 steps returned). No order sent." or
+                "Direct adjacent step failed with native PathResultStatus=Fail (0 steps returned). No order sent.") ||
+            string.IsNullOrWhiteSpace(cmd.ActionId) || cmd.ActionId!=r.ActionId || cmd.ActionType!=r.ActionType ||
+            cmd.Parameters is not {Count:4} p || p.Keys.Any(k=>k is not ("armyGuid" or "unitGuid" or "tileIndex" or "maxTurns")) ||
+            v?.Meta is not {BridgeVersion:"0.6.20",Turn:>0,EmpireIndex:>=0,EmpireGuid:>0,IsAlive:true,WorldSeed:null,
+                SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m ||
+            !IdentifiedObservation(v) || m.CapturedAtUtc==default || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+            m.EmpireIndex>=m.NumberOfMajorEmpires || v.UnavailableSections is not {Count:0} ||
+            v.Map is not {HexTilesIncluded:true,ExploredHexTiles:{} cells} map ||
+            map.TotalWorldTiles!=(long)m.WorldWidth*m.WorldHeight || map.TotalWorldTiles>1000000 ||
+            cells.Count!=map.ExploredTileCount)return "";
+
+        var inv=CultureInfo.InvariantCulture;
+        if (!ulong.TryParse(p["armyGuid"],NumberStyles.None,inv,out var id) || id.ToString(inv)!=p["armyGuid"] ||
+            !ulong.TryParse(p["unitGuid"],NumberStyles.None,inv,out var unit) || unit.ToString(inv)!=p["unitGuid"] ||
+            !int.TryParse(p["tileIndex"],NumberStyles.None,inv,out int tile) || tile.ToString(inv)!=p["tileIndex"] ||
+            tile<0 || tile>=map.TotalWorldTiles || p["maxTurns"]!=turns.ToString(inv) ||
+            FieldIdentity.Army(v,id) is not {IsLocked:false,AvailableUnitTags:{} tags} actor ||
+            !tags.Any(t=>t?.StartsWith("Settler:",StringComparison.OrdinalIgnoreCase)==true) ||
+            SettlerSelectionIssue(v,actor,p,false)!=null || actor.TileIndex==tile ||
+            actor.Column!=actor.TileIndex%m.WorldWidth || actor.Row!=actor.TileIndex/m.WorldWidth)return "";
+        int x=tile%m.WorldWidth,y=tile/m.WorldWidth;
+        bool Visible(int index,int col,int row)=>cells.Where(c=>c==null || c.TileIndex==index ||
+            c.Column==col && c.Row==row).Take(2).ToArray() is [{VisibilityState:"LiveVisible"} h] &&
+            h.TileIndex==index && h.Column==col && h.Row==row;
+        if (!Visible(actor.TileIndex,actor.Column,actor.Row) || !Visible(tile,x,y) ||
+            HumankindArena.CliHost.LiveMapDatabase.EstimateWrappedHexDistance(
+                actor.Column,actor.Row,x,y,m.WorldWidth,m.WorldWrap)!=1)return "";
+        return FormattableString.Invariant($"\nFounding was not tested. Optional map_route(armyId=\"{id}\",x={x},y={y},maxTurns={turns}) checks visible routes only. No automatic retry.");
     }
 
     internal static string FormatVisibleFortificationBlocker(HexTileCompleteState? liveHex) =>

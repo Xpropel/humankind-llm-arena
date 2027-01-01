@@ -156,7 +156,7 @@ public static partial class EnginePanelInspector
                 : $"tile={resp.TargetTileIndex.Value}";
             sb.AppendLine($"- TargetTile: {targetCoords}");
         }
-
+        bool readySettler = false;
         if (resp.Units == null || resp.Units.Count == 0)
         {
             sb.AppendLine("- No unit action rows returned.");
@@ -165,7 +165,6 @@ public static partial class EnginePanelInspector
         {
             var groupedProfiles = new Dictionary<string, UnitActionProfile>(StringComparer.Ordinal);
             var profileOrder = new List<string>(resp.Units.Count);
-
             for (int i = 0; i < resp.Units.Count; i++)
             {
                 var u = resp.Units[i];
@@ -194,6 +193,7 @@ public static partial class EnginePanelInspector
                         if (act.IsValid == true)
                         {
                             ready.Add(actName);
+                            if (actName == "FoundCityWithSettler" && act.FailureFlags == "None") readySettler = true;
                         }
                         else if (act.IsValid == false)
                         {
@@ -253,7 +253,6 @@ public static partial class EnginePanelInspector
                 }
                 profile.UnitGuids.Add(u.UnitGuid);
             }
-
             foreach (string key in profileOrder)
             {
                 var p = groupedProfiles[key];
@@ -294,8 +293,9 @@ public static partial class EnginePanelInspector
                     sb.AppendLine($"- Unknown ({p.Unknown.Count}): [{string.Join(", ", p.Unknown)}]");
             }
         }
-
-        sb.AppendLine("Read only. Native RequestArmyUnitsAction per-unit check for the current frame (for army-wide target/cost legality see `actions:army:<armyId>`); no order sent.");
+        sb.AppendLine(readySettler && view?.Meta?.BridgeVersion == "0.6.20"
+            ? "Read only. Native RequestArmyUnitsAction checks each unit. FoundCityWithSettler Ready does not confirm a route. `actions:army:<armyId>` checks the current site. No order sent."
+            : "Read only. Native RequestArmyUnitsAction per-unit check for the current frame (for army-wide target/cost legality see `actions:army:<armyId>`); no order sent.");
         return SanitizePlayerText(sb.ToString().TrimEnd());
     }
 

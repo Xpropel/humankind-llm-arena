@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunSkippedPanelCases(run);
         NonLethalTacticalImpact20Tests.RunWakeStrikeOnly(run);
         NonLethalTacticalImpact20Tests.RunWakeStrikeLossOnly(run);
+        NonLethalTacticalImpact20Tests.RunWakeTactic313(run);
         static EmpireCompleteHumanView State(int frame,int actor,int round,int counter)
         {
             var v=TacticalView(2);v.Meta.BridgeVersion=ArenaRelease.Current;v.Meta.Turn=93;

@@ -34,6 +34,10 @@ public sealed class LlmCallAuditRecord
     public MoveSegmentStamp? PreviousMoveSegments {get;set;}
     public string? PreviousRoundReceiptId {get;set;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PreviousTacticalReceiptId {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public GiftOpeningStamp? PreviousGiftReceipt {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PreviousQueueReceiptId {get;set;}
     public string[]? PreviousAgreementReceiptIds {get;set;}
     public Llm.AgyWriteReceipt? AgyWrite {get;set;}

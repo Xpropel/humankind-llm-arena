@@ -13,11 +13,12 @@ public sealed partial class EmpireTurnToolSession
         bool ordinary=!_replyOnly && round==1 && phase==1 && _spentRounds==0 && _interruption==null &&
             !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
             _config.RequireManualBattles && _config.ContextBudget?.EqualBudgetResearchMode==true;
-        _strikeRound=new object();
-        bool reply=_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
+        bool eligible=_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
             !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
-            _config.RequireManualBattles && _config.ContextBudget?.EqualBudgetResearchMode==true &&
-            palette.ActiveToolNames.Contains("diplomacy");
+            _config.RequireManualBattles && _config.ContextBudget?.EqualBudgetResearchMode==true;
+        _strikeRound=eligible && palette.ActiveToolNames.Contains("battle_command")
+            ? new ExpiredPanelReads.TacticalRequest(_recorder.ExpiredPanels,_empireIndex,_turn,phase,round) : new object();
+        bool reply=eligible && palette.ActiveToolNames.Contains("diplomacy");
         return _recorder.ExpiredPanels.NewRequest(_strikeRound,ordinary,initial,messages,current,_turn,
             _empireIndex,profile,budget,_config.ContextBudget?.ContextWindowTokens,palette.OpenAiTools,receiptOffset,
             reply?phase:0,reply?round:0);
@@ -29,6 +30,13 @@ public sealed partial class EmpireTurnToolSession
         IReadOnlyDictionary<string,string> committed)
     {
         receipts.Observe(tc.Name,row.ReceiptId,input,result,_config.RequireManualBattles,tc.Id,source.CallSequence);
+        if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
+           !_ctx.InputClosed && !_ctx.LastRefreshFailed && !_ctx.NeedsFreshViewBeforeNextMutation &&
+           _config.RequireManualBattles && _strikeRound is {} giftToken && input!=null && tc.Name=="diplomacy" &&
+           result.AuditedActions is [{Cmd.ActionType:"configure_gift"}] && committed.Count==1 &&
+           committed.TryGetValue(tc.Id,out var giftBody))
+            _recorder.ExpiredPanels.StageGift(giftToken,_empireIndex,_turn,phase,round,profile,source,batch,
+                row,input,result,giftBody);
         if(_replyOnly && phase>1 && _spentRounds==0 && _interruption==null && _closing==null &&
            !_ctx.InputClosed && !_ctx.LastRefreshFailed && _config.RequireManualBattles &&
            _strikeRound is {} wake && input!=null && tc.Name=="diplomacy" && committed.Count==1 &&
@@ -47,6 +55,8 @@ public sealed partial class EmpireTurnToolSession
             string? body=inspected?.ToolCallId is {Length:>0} id && committed.TryGetValue(id,out var rendered)
                 ? rendered.TrimEnd() : null;
             _recorder.ExpiredPanels.StageStrike(request,profile,source,batch,row,input,result,inspected,body);
+            if(request is ExpiredPanelReads.TacticalRequest tactic && !_ctx.NeedsFreshViewBeforeNextMutation)
+                tactic.Observe(profile,source,batch,row,input,result,committed);
         }
         return tc.Name=="view_panel" && committed.Count==1 ? row : null;
     }
@@ -67,7 +77,8 @@ internal sealed partial class ExpiredPanelReads
     private sealed record Strike(Clock At,int Start,decimal Prior,decimal Later,string Model,DateTimeOffset Recorded,string? LostActor);
     private sealed record LastCall(object Token,Strike? Item=null,bool Closed=false,
         SignedPeace? Peace=null,bool PeaceSeen=false,SignedPeace? OfferedPeace=null,
-        OfferWindow? Window=null,OfferWindow? IgnoreWindow=null,WakeOffer? Reply=null,WakeOffer? OfferedReply=null);
+        OfferWindow? Window=null,OfferWindow? IgnoreWindow=null,WakeOffer? Reply=null,WakeOffer? OfferedReply=null,
+        GiftDecision? GiftWindow=null,GiftFact? Gift=null,bool GiftSeen=false,GiftWire? GiftWire=null);
     private readonly Dictionary<int,LastCall> strikes=[];
 
     internal void StageStrike(object request,LlmEndpointProfile profile,LlmCallAuditRecord source,
@@ -128,7 +139,11 @@ internal sealed partial class ExpiredPanelReads
     {
         lock(strikes)
             if(strikes.TryGetValue(seat,out var slot) && ReferenceEquals(slot.Token,request))
-                strikes[seat]=slot with{Closed=true,Window=null,IgnoreWindow=null,Reply=slot.Closed?null:slot.Reply};
+            {
+                if(!slot.Closed && request is TacticalRequest tactic)tactic.Seal();
+                strikes[seat]=slot with{Closed=true,Window=null,IgnoreWindow=null,Reply=slot.Closed?null:slot.Reply,
+                    GiftWindow=null,Gift=slot.Closed?null:slot.Gift};
+            }
     }
 
     // A quoted mailbox label is not a host notice. Exempt only an exact replay
@@ -164,20 +179,27 @@ internal sealed partial class ExpiredPanelReads
         EmpireTurnToolSession.SessionBudgetResolution budget,int? window,IReadOnlyList<object> tools,int offset,
         int wakePhase=0,int wakeRound=0)
     {
-        Strike note;
+        Strike? note;
+        GiftFact? gift;
         bool reply=!ordinary && wakePhase>1 && wakeRound>0;
+        var giftWindow=GiftWindow(reply,current,profile,turn,seat,wakePhase,wakeRound);
         var source=reply ? CounterDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
         var ignore=reply ? IgnoreDecision(current,profile,turn,seat,wakePhase,wakeRound) : null;
         lock(strikes)
         {
             strikes.TryGetValue(seat,out var prior);
-            strikes[seat]=new(request,OfferedPeace:ordinary && prior is {Closed:true,Item:null} &&
+            if(request is TacticalRequest next && prior is {Closed:true,Token:TacticalRequest previous})
+                next.Receive(previous);
+            strikes[seat]=new(request,GiftWindow:giftWindow,OfferedPeace:ordinary && prior is {Closed:true,Item:null} &&
                 !ReferenceEquals(request,prior.Token) ? prior.Peace : null,Window:source,IgnoreWindow:ignore,
                 OfferedReply:ordinary && prior is {Closed:true,Item:null,PeaceSeen:false} &&
                     !ReferenceEquals(request,prior.Token) ? prior.Reply : null);
-            if(!ordinary || prior is not {Closed:true,Item:{} valid} || ReferenceEquals(request,prior.Token))return prompt;
-            note=valid;
+            if(!ordinary || prior is not {Closed:true} || ReferenceEquals(request,prior.Token))return prompt;
+            note=prior.Item;
+            gift=prior is {Item:null,Peace:null,PeaceSeen:false,Reply:null}?prior.Gift:null;
         }
+        if(note==null)return gift==null?prompt:
+            OfferGift(gift,request,prompt,messages,current,turn,seat,profile,budget,window,tools,offset);
         try
         {
             var at=note.At;

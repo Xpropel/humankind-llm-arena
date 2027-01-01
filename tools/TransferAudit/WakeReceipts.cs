@@ -8,6 +8,7 @@ internal sealed partial class Trial
 
     static void WakeChecks(Action<bool,string> verify)
     {
+        WakeTacticalControls(verify);
         J Item(object a)=>JsonSerializer.SerializeToElement(a);
         J Battle(int playing,int round,int counter)=>Item(new{BattleGuid=5064,EmpirePlayingIndex=playing,BattleState="ContenderRound",
             CurrentRound=round,Report=new{OwnEndRoundCount=counter},ViewerTurn=new{EmpireIndex=2,OwnContenderVerified=true,

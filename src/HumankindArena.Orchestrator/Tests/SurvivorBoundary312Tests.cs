@@ -232,9 +232,10 @@ public static partial class ArchitectureUnitTests
         run(tag + "real opening leaves the metric and unused pause receipt intact without an observer grid", () =>
             SurvivorOpening312(true));
         run(tag + "two live seats still open with the same read budget", () => SurvivorOpening312(false));
+        SurvivorProof313Tests(run);
     }
 
-    private static void SurvivorOpening312(bool one)
+    private static void SurvivorOpening312(bool one, bool delayed = false)
     {
         var f = new SurvivorCase312();
         var folder = Directory.CreateTempSubdirectory("survivor-boundary-");
@@ -246,6 +247,7 @@ public static partial class ArchitectureUnitTests
             rec.RecordPlayerOpening(f.Played, new Dictionary<int, EmpireCompleteHumanView>(),
                 new() { BarrierEnabled = true, SandboxFrame = f.Played.SandboxFrame }, f.Policy, f.Prep.Id);
             if (!one) f.Next.MajorEmpires[1].IsAlive = f.Initial.MajorEmpires[1].IsAlive = true;
+            if (delayed) f.Next.MajorEmpires[1].IsAlive = true;
             rec.RecordTurnMetrics(2, 1, f.Played, 0, 0, 0, f.Played, f.Next);
             foreach (var file in new[] { "scenario_reference.json", "llm_calls.jsonl", "tool_calls.jsonl", "action_audit.jsonl" })
                 File.WriteAllText(Path.Combine(rec.RunDirectory, file), "{}");
@@ -271,6 +273,12 @@ public static partial class ArchitectureUnitTests
             rec.FinalizeRun("Paused", opened.PauseReason!);
             var saved = JsonSerializer.Deserialize<MatchManifestRecord>(File.ReadAllBytes(Path.Combine(path, "match_manifest.json")))!;
             var proof = TrialBoundaryPause.Read(path, saved, f.Prep.Id, 2, opened.Game, f.Controllers);
+            var metric = JsonSerializer.Deserialize<TurnMetricLine>(File.ReadLines(Path.Combine(path, "turn_metrics.jsonl")).Single())!;
+            Assert(SurvivorPauseProof.Review(saved, proof, metric) == 2 &&
+                metric.Following!.Empires.Count(x => x.IsAlive) == (delayed ? 2 : 1) &&
+                saved.LatestStandings.Count(x => x.IsAlive) == (delayed ? 2 : 1) &&
+                JsonSerializer.SerializeToElement(proof).EnumerateObject().Count() == 9,
+                "The manifest lost the survivor observation or rewrote the original boundary.");
             var continuation = new TrialReplies(3, [2], [], 0, 0, 0, proof.GameId, proof.LoadId,
                 proof.PreparationId, 2, 13, proof.NextFrame) { Controllers = f.Controllers, Boundary = proof };
             Assert(proof.NextFrame == f.Next.SandboxFrame && proof.NextFrame < opened.Game.ReadFrame() &&

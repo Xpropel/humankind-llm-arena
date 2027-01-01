@@ -134,6 +134,7 @@ internal sealed partial class Trial
         var receipt=checks.Skip(offset).Where(x=>x.Stage=="WholeFeedbackBody").ToArray();
         if(receipt.Length!=batch.Length ||
            !receipt.Any(x=>x.Status is ("Mismatch" or "RetiredView") && x.Key is ("view_panel" or "battle_preview")))return;
+        NoteRetiredPanelWording(source,next,sent,received,batch,repeated,offset,receipt);
         int t=source.I("Turn"),e=source.I("EmpireIndex"),r=source.I("Round");
         int a=source.I("CallSequence"),b=next.I("CallSequence");
         int limit=m.P("RedactedConfig").I("PlayerRoundsPerTurn");

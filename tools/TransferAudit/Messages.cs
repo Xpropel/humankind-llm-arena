@@ -345,8 +345,8 @@ internal sealed partial class Trial
             if(befores.Length!=1||afters.Length!=1){
                 CheckValue("ActionFrames",t,e,r,-1,kind,"pair","",index.Length>0?"AmbiguousOrOtherStage":"Missing");continue;
             }
-            J Read(J row)=>ReadView(row.S("RelativePath"),t,e,row.I("SandboxFrame"),row.S("Sha256"),false);
-            var b=Read(befores[0]);var f=Read(afters[0]);
+            using var prePage=OpenOrderPage(befores[0],t,e,name,kind,window!=null,out var b);
+            using var postPage=OpenOrderPage(afters[0],t,e,name,kind,window!=null,out var f);
             int frame=f.At("Meta.SandboxFrame").GetInt32();
             bool clock=frame>b.At("Meta.SandboxFrame").GetInt32() && befores[0].I("Seq")<afters[0].I("Seq") &&
                 BoundDraftClock(a,tool,b,f);

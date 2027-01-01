@@ -54,7 +54,6 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
             return new ToolProcessOutcome(false,(mapErr ?? "ERROR [InvalidArguments]: Could not build command.")+hint,
                 audited,view,code,targetScopeKey);
         }
-
         if(lower=="auto_explore" && BeforeExplore(ctx,mappedCmd,view,targetScopeKey) is {} readout)return readout;
         if (mappedCmd.ActionType=="configure_surrender_terms" && PlayerViewBoundary.SupportsLiveOrders(view.Meta.BridgeVersion) &&
             SurrenderSelection.Parse(mappedCmd.Parameters) is { Configuring:true, Submit:false } terms &&
@@ -73,7 +72,8 @@ public sealed partial class SimulationOrderToolHandler : ITurnToolHandler
         string? validationError = ValidateAgainstLiveState(cmd, view);
         if (validationError==null && lower=="city_buyout" && cmd.ActionType=="buyout_available_construction")
             validationError = view.Meta.EmpireIndex!=ctx.EmpireIndex || view.Meta.Turn!=ctx.Turn
-                ? ToolSessionContext.NoLiveView : ValidateDirectSiegePurchase(cmd,view,ctx.EmpireIndex,ctx.Turn);
+                ? ToolSessionContext.NoLiveView : ValidateDirectSiegePurchase(cmd,view,ctx.EmpireIndex,ctx.Turn)
+                    ?? DirectRepeatableConflict(cmd,view,ctx.EmpireIndex,ctx.Turn);
         if (validationError != null)
         {
             string vCode = ToolSessionContext.ExtractErrorCode(validationError, "PreFlightRejected");

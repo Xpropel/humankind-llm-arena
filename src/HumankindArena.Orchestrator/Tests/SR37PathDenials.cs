@@ -10,6 +10,7 @@ public static partial class ArchitectureUnitTests
     private static void RunSR37PathDenials(Action<string,Action> run)
     {
         RunR289AdjacentStepTests(run);
+        RunR313SettlerPathTests(run);
         static EmpireCompleteHumanView Current()
         {
             var v=TacticalView(1);v.Meta.BridgeVersion=ArenaRelease.Current;v.Meta.IsAlive=true;

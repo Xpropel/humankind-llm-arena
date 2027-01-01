@@ -4,6 +4,8 @@
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {firstMapPeek,pageAt,sharingText,tileNoteChanged}=require('./arena.js');
+const {admit,atlas}=require('./survey.cjs');
+const {project}=require('./observer.cjs');
 
 function page(){
  const seats=[0,1,2,3];
@@ -31,6 +33,93 @@ function scheduler(initial,peek){
 }
 
 module.exports=viewer=>{
+ function counts(v,sight=2){
+  for(const e of v.MajorEmpires)Object.assign(e,{ExploredTileCount:6,VisibleTileCount:sight});
+ }
+ function pair(){
+  const s=viewer();
+  counts(s.view);counts(s.map.Overview);
+  s.view.MajorEmpires.reverse();
+  return s;
+ }
+ test('A contradictory tile count at the exact tick keeps the overview and withholds the map',async()=>{
+  for(const bad of [{ExploredTileCount:5},{VisibleTileCount:0}]){
+   const s=pair();
+   Object.assign(s.map.Overview.MajorEmpires[2],bad);
+   s.view.CapturedAtUtc=s.view.CapturedAtUtc.replace('Z','+00:00');
+   await s.warm();
+   const d=s.getState(true);
+   withdrawn(d,'live');
+   assert.equal(d.mapIssue,true);
+   assert.deepEqual([d.board.roster[2].explored,d.board.roster[2].sight,d.received],[6,2,0]);
+   assert.deepEqual(s.requests,['view','map']);
+  }
+ });
+ test('A cached conflict or a conflicting new pair hides even a young map until a valid refresh',async()=>{
+  for(const advance of [3001,12001]){
+   const s=pair();
+   await s.warm();
+   const prior=s.getState(true);
+   assert.ok(prior.details);
+   s.now+=advance;
+   counts(s.view,3);
+   if(advance>12000){
+    // The old layer is still within its lease, but the new map contradicts the new overview.
+    for(const r of [s.view,s.map.Overview,...s.map.MajorEmpireViews.map(p=>p.Meta)]){
+     r.SandboxFrame++;
+     r.CapturedAtUtc='2024-02-28T15:30:41.0000003Z';
+    }
+   }
+   s.getState();
+   await new Promise(setImmediate);
+   const conflict=s.getState(true);
+   withdrawn(conflict,'live');
+   assert.equal(conflict.mapIssue,true);
+   assert.equal(conflict.received,prior.received);
+   assert.equal(conflict.board.roster[0].sight,3);
+   assert.equal(s.requests.length,advance>12000?4:3);
+   counts(s.map.Overview,3);
+   s.now+=12001;
+   s.getState();
+   await new Promise(setImmediate);
+   const recovered=s.getState(true);
+   assert.equal(recovered.mapIssue,false);
+   assert.equal(recovered.details.frame,recovered.board.frame);
+   assert.equal(recovered.received,s.now);
+  }
+ });
+ test('Missing evidence and distinct ticks within a millisecond do not establish a conflict',async()=>{
+  for(const key of ['no-view-time','no-map-time','no-times','no-count','later-map','later-view']){
+   const s=pair(),m=s.map.Overview;
+   counts(m,3);
+   if(key==='no-view-time'||key==='no-times')delete s.view.CapturedAtUtc;
+   if(key==='no-map-time'||key==='no-times')delete m.CapturedAtUtc;
+   if(key==='no-count')for(const e of m.MajorEmpires)delete e.VisibleTileCount;
+   if(key==='later-map')s.view.CapturedAtUtc='2024-02-28T15:30:40.0000002Z';
+   if(key==='later-view')s.view.CapturedAtUtc='2024-02-28T15:30:40.0000004Z';
+   await s.warm();
+   const d=s.getState(true);
+   assert.equal(d.mapIssue,false);
+   assert.ok(d.details);
+   assert.equal(d.board.roster[0].sight,key==='later-map'?3:2);
+  }
+ });
+ test('A new load owns its sight counts even on the same turn and frame as the previous hold',()=>{
+  const old=pair().map,v=old.Overview;
+  const prior={game:v.GameId,load:v.LoadId,w:v.WorldWidth,h:v.WorldHeight,wrap:v.WorldWrap,seed:v.WorldSeed,
+   start:1,last:v.Turn-1,ended:false};
+  const next={...prior,load:'continued',start:v.Turn,last:v.Turn},world=atlas(prior,old);
+  admit(prior,next,new Set([prior.load]));
+  assert.throws(()=>project(next,world,old),/overview/);
+  for(const sight of [0,3]){
+   const newer=pair().map;
+   for(const row of [newer.Overview,...newer.MajorEmpireViews.map(p=>p.Meta)])row.LoadId=next.load;
+   counts(newer.Overview,sight);
+   const b=project(next,world,newer).board;
+   assert(b.roster.every(e=>e.explored===6&&e.sight===sight));
+   assert(project(prior,world,old).board.roster.every(e=>e.explored===6&&e.sight===2));
+  }
+ });
  test('A slow first basemap counts against both deadlines before the first draw',()=>{
   const d=page(),start=5000;
   d.beat=d.received;

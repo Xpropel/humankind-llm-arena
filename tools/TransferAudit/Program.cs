@@ -127,15 +127,21 @@ internal sealed partial class Trial
     // discrepancies to the earlier order. The sibling keeps its own audit.
     J DecodeVerifiedView(string rel,int t,int e,int frame,string hash,bool gz){
         var v=ReadIndexedViewBody(rel,t,e,frame,hash,gz,out var page);
+        return ValidateDecodedPage(v,t,e,frame,page);
+    }
+    J ValidateDecodedPage(J v,int t,int e,int frame,IndexedActionPage? page){
         if(page?.Storage!=null)HumankindArena.Recording.ActionPageCodec.CheckIdentity(v,e,t,frame,game,load);
         var meta=v.P("Meta");
         Require(meta.I("Turn")==t && meta.I("EmpireIndex")==e && meta.S("GameId")==game && meta.S("LoadId")==load &&
-            meta.I("SandboxFrame")==frame && UniqueViewKeys(v),"View identity or structure mismatch");
+            meta.I("SandboxFrame")==frame && UniqueViewKeys(v,page!=null),"View identity or structure mismatch");
         if(page!=null)page.Inspected=true;
         return v;
     }
     J ReadView(string rel,int t,int e,int frame,string hash,bool gz){
         var v=DecodeVerifiedView(rel,t,e,frame,hash,gz);
+        return InspectPlayerPage(v,t,e,frame,hash,gz);
+    }
+    J InspectPlayerPage(J v,int t,int e,int frame,string hash,bool gz){
         RecordFields(v,hash,gz,t,e,frame);
         RememberDecisionView(v,hash,gz,t,e,frame);
         StoreRosters(v,t,e,frame,hash);
@@ -228,6 +234,7 @@ internal sealed partial class Trial
         Store("release-loss-diagnostics.json",ReleaseLossReport());
         Store("released-signing.json",new{DiagnosticOnly=true,Rows=ReleasedSignatures(Request,DecodeVerifiedView)});
         Store("peace-openings.json",PeaceHistoryReport(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
+        Store("gift-openings.json",GiftOpeningReport(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("procession-openings.json",ProcessionOpenings(Request,DecodeVerifiedView,()=>ReadRows("trial_continuations.jsonl").Length>0));
         Store("xs-max.json",RelayProof());
         Store("wire-sizes.json",WireSizeReport());
@@ -306,6 +313,7 @@ internal sealed partial class Trial
         Store("wonder-panel-observations.json",WonderPanelReport());
         Store("queue-alignment-context.json",QueueScopeTrace());
         Store("wake-receipts.json",handoffChecks);
+        if(!preparation)Store("wake-tactical-boundaries.json",WakeTacticalReport(Request));
         Store("queue-wake-receipts.json",new{Scope="Authenticated same-turn queue reminders only. No credit for full tool bodies, current visibility, next-turn summaries or battle exits.",Rows=queueWakeRows});
         Store("battle-stops.json",battleStops);
         Store("science-delivery.json",scienceReceipts);
@@ -316,6 +324,7 @@ internal sealed partial class Trial
         Store("science-order-windows.json",ResearchOrderWindows());
         Store("retired-panel-batches.json",HistoryFollowupReport());
         Store("superseded-text.json",SupersededReport());
+        Store("retired-panel-wording.json",RetiredPanelWordingReport());
         Store("retired-text-only.json",RetiredTextReport());
         Store("retired-wake-panels.json",WakeHistoryReport());
         if(!live && !preparation)Store("retired-wake-moves.json",WakeMoveHistoryReport());

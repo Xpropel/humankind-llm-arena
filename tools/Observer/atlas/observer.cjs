@@ -264,8 +264,15 @@ function earlierInFrame(a,b){
 function mapOverview(current,map){
  return compatibleMap(current,map)&&(map.frame>current.frame||earlierInFrame(current,map))?map:current;
 }
+// Both overviews were admitted against the same game and load. The frame alone
+// cannot identify a capture. A later tick can legitimately change either count.
+function coverageConflict(current,map){
+ if(current.turn!==map.turn||current.frame!==map.frame||!current[captured]||current[captured]!==map[captured])return false;
+ return current.roster.some((e,i)=>['explored','sight'].some(key=>
+  e[key]!=null&&map.roster[i][key]!=null&&e[key]!==map.roster[i][key]));
+}
 function countConflict(current,map){
- return current.frame===map.frame&&current.roster.some((e,i)=>{
+ return coverageConflict(current,map)||current.frame===map.frame&&current.roster.some((e,i)=>{
   const other=map.roster[i];
   return ['cities','armies','area'].some(key=>e[key]!=null&&other[key]!=null&&e[key]!==other[key]);
  });
@@ -316,7 +323,7 @@ function warmHome(url,headers,warm,schedule=setImmediate){
 }
 function source(input,bridge,request=readBridge,clock=Date.now){
  let current=null,layer=null,beat=0,received=0,checking=null,nextPoll=0,nextMap=0;
- let liveSharing=null;
+ let liveSharing=null,blocked=false;
  let summary=input.counters(),nextStats=0,offline=false,mapIssue=false;
  const recorded=input.recorded;
  const opening=groundView({layer:input.openingLayer,status:'sync'},recorded.board,recorded.board);
@@ -327,6 +334,9 @@ function source(input,bridge,request=readBridge,clock=Date.now){
     (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current)||
      clockConflict(current,fresh))))throw Error('clock');
   current=fresh;beat=clock();offline=false;
+  // Keep the last accepted clock for anti-regression checks, but do not fall
+  // back to a cached map after a conflict until a map passes validation again.
+  if(layer&&coverageConflict(fresh,layer.board))blocked=mapIssue=true;
   if(beat<nextMap)return;
   nextMap=beat+12000;
   try{
@@ -334,11 +344,12 @@ function source(input,bridge,request=readBridge,clock=Date.now){
    const page=project(input.current,input.world,g);
    const frame=page.board;
    const time=clock(),accepted=mapReceipt(fresh,layer?.board,frame,received,time);
+   if(accepted===null&&coverageConflict(fresh,frame))blocked=true;
    if((g.Overview.IsInGame!==true&&!frame.end)||accepted===null)throw Error('map clock');
    current=mapOverview(fresh,frame);
    if(current===frame)beat=time;
    liveSharing=sharingSnapshot(input.current,g,'live',playerBound,utcKey);
-   layer=page;received=accepted;mapIssue=false;
+   layer=page;received=accepted;blocked=mapIssue=false;
   }catch{mapIssue=true}
  };
  // Every tab and the regular state endpoint share this in-flight read and cooldown.
@@ -373,7 +384,7 @@ function source(input,bridge,request=readBridge,clock=Date.now){
    return {now,source:!bridge?'archive':offline?'offline':'waiting',summary:shownSummary(false),...recorded,ground:opening,sharing};
   }
   const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
-  const show=layer&&!stale&&mapCurrent(current,layer.board,now-received);
+  const show=layer&&!blocked&&!stale&&mapCurrent(current,layer.board,now-received);
   const details=show?battleView(current,layer.details):null;
   const available=details&&summary&&!mapIssue&&!offline;
   const probe=available?input.layerAt(current.turn,now):null;

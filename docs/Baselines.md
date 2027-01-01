@@ -36,6 +36,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r310` | Independent map counts, clock-aware overlays, player page processing and purchase evidence. | 3,913 |
 | `sr37-r311` | City order checks, deployment choices, attack previews and held turns. | 3,932 |
 | `sr37-r312` | Shared visibility, action feedback, diplomatic evidence and optional pauses. | 3,948 |
+| `sr37-r313` | Gift openings, tactical transitions, settlement paths and observer consistency. | 3,968 |
 
 ### SHA-256 of the original packages
 
@@ -73,6 +74,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R310 | `AAEFD8ED1886AF9AE1AE0E58F223D3E9DC891F6DD6003C4BFA8242C825807383` |
 | R311 | `4ACD52F97EC30CE8C7455E50CA129AA9885CF1CC930A5B29F3DFD52D6ABC8BE8` |
 | R312 | `1B843A08B69C9EEE48D2B33C33167D576D9D6D7BC86E9655349E5A2159A64B9B` |
+| R313 | `17230995DFBBE46F680A3A6C4600D80AC4E843017E5587EAD91BDA2208AF3D88` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -598,6 +600,22 @@ The private candidate passed 8,120 controller tests, 404 native checks and 24,14
 Eight archived segments were compared with prior results. Four order windows across two segments now distinguish changes to a surrender draft from submission. Two windows also had aligned player feedback. The other two lacked a verified receiver clock. Independent target counts and existing conflict counts stayed unchanged.
 
 These are engineering checks. They do not establish a live win, a research result or a global accuracy percentage.
+
+## R313 changes
+
+Player tools keep a blocked settlement move separate from founding a city. A direct buy checks the selected city and the repeatable item again before submission. A wake order can change an army's stance while a battle or a tactical target remains unconfirmed.
+
+Gift feedback distinguishes the immediate game receipt from a later balance reading. The next opening only uses evidence linked to the same game, recipients and turns. A matching balance alone cannot prove the source of a change or what a player decided.
+
+The observer checks tile counts for each seat before presenting a shared view. The trial runner also checks the stored roster when evaluating a pause with a single surviving player. The diagnostic files for gift openings, panel wording and tactical transitions carry no score or delivery credit.
+
+## R313 verification
+
+The private candidate passed 8,198 controller tests, 404 native checks and 24,467 transfer checks. The 1,900 focused checks overlap the controller suite. The public observer passed 91 tests. Visibility checks covered six pairs and 24 seat trials. A separate replay covered 36 frames from eight historical runs.
+
+Eight archived segments produced the same 114 earlier reports per segment after excluding the generation time in each summary. Existing conflicts and unresolved observations remain visible. The three additional diagnostics are outside those counts.
+
+Four offline cases used recorded settler and city observations. A separate gift replay supplied a missing earlier observation for a controlled reconstruction. It cannot establish historical delivery or a later decision. These results do not certify the outcome of a live match or a global accuracy rate.
 
 ## Import policy
 

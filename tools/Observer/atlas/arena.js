@@ -658,7 +658,7 @@ function render(){
   if(d.partialCities)src.push('聚落读数不完整');
   if(!d.battlesKnown)src.push('战斗数待核');
   if(data.mapIssue)src.push('等待刷新');
- }else src.push('动态地图待更新');
+ }else src.push(data.mapIssue?'动态地图待核':'动态地图待更新');
  txt('pose',src.join(' · '));
  groundLegend();battleStrip(d);
  $('pose').classList.toggle('mapWarn',!d||!!d.unknown||d.partialArmies||d.partialCities||!d.battlesKnown||data.mapIssue===true);

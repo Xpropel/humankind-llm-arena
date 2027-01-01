@@ -84,7 +84,8 @@ internal sealed record PlayerMemory(int Seat,List<string> Rejections,IncomingDem
 public sealed partial class MatchTelemetryRecorder
 {
     internal void PauseAtBoundary(ArenaMatchRunner.Handoff prep,GameOverviewDto next,int completed,
-        IReadOnlyDictionary<int,List<string>> previous,IReadOnlyDictionary<int,IncomingDemandProjector> history)
+        IReadOnlyDictionary<int,List<string>> previous,IReadOnlyDictionary<int,IncomingDemandProjector> history,
+        SurvivorPauseProof.Readings? survivor=null)
     {
         lock (_fileLock)
         {
@@ -109,6 +110,7 @@ public sealed partial class MatchTelemetryRecorder
                 output.Flush(true);
             }
             _manifest.BoundaryPauseSha256=TrialBoundaryPause.Digest(file);
+            _manifest.SoleSurvivorPause=survivor==null?null:SurvivorPauseProof.Seal(survivor,_manifest.BoundaryPauseSha256);
         }
     }
 }

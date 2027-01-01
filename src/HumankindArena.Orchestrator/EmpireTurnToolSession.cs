@@ -11,7 +11,6 @@ namespace HumankindArena.Orchestrator;
 public sealed partial class EmpireTurnToolSession
 {
     private const int DefaultMaxToolRoundsPerTurn = 14;
-
     /// <summary>Only contiguous reads with no file writes may run together.
     /// Actions, notes and feedback always delimit these batches.</summary>
     internal static readonly HashSet<string> ParallelSafeReadOnlyTools = new(StringComparer.OrdinalIgnoreCase)
@@ -33,7 +32,6 @@ public sealed partial class EmpireTurnToolSession
     private readonly PlayerReadFeedback _readFeedback = new();
     private string? _interruption;
     private readonly Dictionary<string, int> _toolCallCounts = new(StringComparer.OrdinalIgnoreCase);
-
     internal static PromptBudgetPolicy ResolvePromptPolicy(
         PromptContextBudgetConfig? cb, LlmEndpointProfile? profile,
         int actualSystemAndToolSchemaTokens = 0)
@@ -228,6 +226,7 @@ public sealed partial class EmpireTurnToolSession
             var selection = (Queues: EditableQueueToolHandler.DecisionQueues.Capture(currentView), Terms: SurrenderDecision.Capture(currentView,_empireIndex,_turn));
             ReviewArmyRoutes(currentView);
             var point=notebookClock.Capture(_ctx,initialView,currentView,subPhaseIndex,isWakeUpSubPhase,messages,maxRounds);
+            var tactic=OfferTactic(point,initialView,currentView,profile,roundBudget,palette,messages,receipts,receiptOffset,ref userPrompt);
             string phaseTag = isWakeUpSubPhase ? $" WakeUp(SubPhase#{subPhaseIndex})" : string.Empty;
             string budgetTag = FormatSerializedRequestBudgetTag(sysChars, roundToolSchemaChars, userPrompt.Length, continuationMetrics.Chars, effectiveOutputReserve, roundPolicy);
             Console.WriteLine($"  [LLM T{_turn} E{_empireIndex} ({currentView.EraAndCulture.CurrentFactionName}){phaseTag} Round#{round}/{maxRounds}] Calling {profile.Model} (dynamicTools={palette.ActiveToolNames.Count}, excluded={palette.ExcludedToolsWithReason.Count}, reasoning={profile.ReasoningEffort}, {budgetTag})...");
@@ -252,6 +251,7 @@ public sealed partial class EmpireTurnToolSession
             if (string.IsNullOrWhiteSpace(callRes.Content) && callRes.ToolCalls.Count > 0)
                 callRes.Content = FormatToolCallsForArchive(callRes.ToolCalls);
             callRes.DecisionCandidate=complete && syntheticAuditParsed.ParseSucceeded ? point : null;
+            if(callRes.DecisionCandidate!=null && inputError==null && !ct.IsCancellationRequested)BindWakeClaim(callRes,tactic);
             var audit = _recorder.RecordLlmCall(
                 _turn,
                 subPhase: subPhaseIndex,

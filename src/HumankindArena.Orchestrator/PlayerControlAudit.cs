@@ -49,11 +49,19 @@ internal static class PlayerControlAudit
         }
     }
 
+    // Hash the same uncompressed bytes as the archive. A living controller
+    // subset can have gaps, so retain its actual seat numbers in sorted order.
+    private static string HashView(EmpireCompleteHumanView view)
+    {
+        using var sha = SHA256.Create();
+        using var sink = new CryptoStream(Stream.Null, sha, CryptoStreamMode.Write);
+        JsonSerializer.Serialize(sink, view, PlayerArchiveJson.Write);
+        sink.FlushFinalBlock();
+        return Convert.ToHexString(sha.Hash ?? throw new CryptographicException("Missing player opening digest."));
+    }
+
     internal static object[] HashViews(IReadOnlyDictionary<int,EmpireCompleteHumanView> frames) =>
-        frames.OrderBy(p=>p.Key).Select(p=>(object)new
-        {
-            Seat=p.Key,Sha256=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(p.Value,PlayerArchiveJson.Write)))
-        }).ToArray();
+        frames.OrderBy(p=>p.Key).Select(p=>(object)new { Seat=p.Key, Sha256=HashView(p.Value) }).ToArray();
 }
 
 public sealed partial class MatchTelemetryRecorder

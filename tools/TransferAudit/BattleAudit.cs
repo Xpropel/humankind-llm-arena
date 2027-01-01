@@ -12,6 +12,7 @@ internal sealed partial class Trial
             CheckValue("FeedbackFacts",t,e,r,frame,op+"."+k,actual,seen,delivery??status);
         J[] Combat(J v)=>v.P("Military").List("ActiveBattles").Where(x=>x.P("BattleGuid").Value()==id).ToArray();
         var prior=Combat(b);var next=Combat(f);
+        if(phase>1 && kind=="battle_tactical")RememberTacticalEdge(w,prior,next);
         string request=op switch{"confirm_battle"=>"confirm","retreat_battle"=>"retreat",_=>op};
         Step("Intent",id!="" && id!="0" && arg.P("battleId").Value()==id && arg.S("action")==request);
         if(op is "attack_unit" or "move_attack"){

@@ -52,7 +52,8 @@ public sealed partial class ArenaMatchRunner
         {
             PlayerControlAudit.Validate(start.Game, register, start.Views, assigned, _config);
             ct.ThrowIfCancellationRequested();
-            recorder.PauseAtBoundary(prep, preceding.Following, turn - 1, _previousTurnRejections, _proposalHistory);
+            recorder.PauseAtBoundary(prep, preceding.Following, turn - 1, _previousTurnRejections, _proposalHistory,
+                SurvivorPauseProof.Capture(preceding.Following, settled, start, register));
             return start with { PauseReason = reason };
         }
         string folder = recorder.EnsureTurnDirectory(turn);
