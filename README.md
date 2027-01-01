@@ -38,10 +38,12 @@ R307 checks available recording space at turn boundaries and protects the recove
 
 R308 distinguishes an unavailable army roster from a confirmed ownership change. It keeps delayed movement evidence separate from rejected orders, checks combat hints against the observed frame and protects the archive while a page write is pending.
 
-[R308 verification](docs/Baselines.md#r308-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R309 adds optional gzip storage for action pages. A recorder checks both the stored file and the original player view. Existing recordings retain their original encoding.
+
+[R309 verification](docs/Baselines.md#r309-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r307 sr37-r308
+git diff --stat sr37-r308 sr37-r309
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

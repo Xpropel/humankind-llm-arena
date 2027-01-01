@@ -58,6 +58,9 @@ public sealed partial class ArenaMatchRunner
                     overview = await VerifyBoundaryAsync(continuation,overview,resumeRunDirectory!,token);
                 },ct)
             : new MatchTelemetryRecorder(_config, resumeRunDirectory: resumeRunDirectory);
+        // Select a storage format only once. Reopened directories inherit their manifest.
+        if (Prepared != null && _config.CompactActionViews && string.IsNullOrWhiteSpace(resumeRunDirectory))
+            recorder.EnablePackedActionViews();
         recorder.UpdateGameMetadata(overview);
         Console.WriteLine($"[Arena] Telemetry Archive Directory: {recorder.RunDirectory}{(!string.IsNullOrWhiteSpace(resumeRunDirectory) ? " (RESUMED IN-PLACE)" : "")}");
 

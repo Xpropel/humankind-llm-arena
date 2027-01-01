@@ -7,4 +7,7 @@
     <AssemblyName>HumankindArena.ScenarioBank</AssemblyName>
     <RootNamespace>HumankindArena.ScenarioBank</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/HumankindArena.Orchestrator/Recording/ActionPageCodec.cs" Link="Recording/ActionPageCodec.cs" />
+  </ItemGroup>
 </Project>

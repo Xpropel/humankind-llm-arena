@@ -81,6 +81,38 @@ install roots, compiling with `cl.exe /nologo /std:c++17 /O2 /EHsc /W4 /WX /utf-
 - Outputs structured JSON (`NativeArenaCli-AuditRun-v1`); exits `0` on `PASS`,
   `1` on `FAIL`, `2` on invalid arguments.
 
+#### Action view storage
+
+A new prepared match can opt in with `CompactActionViews` set to `true`.
+The recorder publishes `ActionViewEncoding` as `gzip1` in the manifest
+before the first player decision. Ordinary runs keep the plain format.
+Resume uses the recorded mode. Keep the original directory intact when
+moving a match to a newer recorder. Never convert pages in place.
+
+| Record | What the reader checks |
+| --- | --- |
+| `scenario_reference.json` | The game and load match the prepared run. |
+| `action_view_index.jsonl` | Each committed row binds a seat, turn, frame and page. |
+| `Bytes`, `Sha256` | Length and digest of the original UTF-8 bytes, including whitespace. |
+| `StoredBytes`, `StoredSha256` | Length and digest of the single gzip member on disk. Only packed rows carry this pair. |
+
+A packed page has a canonical `.json.gz` name and decodes to at most
+128 MiB. The limit on stored bytes is the original length plus 1 MiB.
+An alias reuses its seat's first verified owner and both digests. A repeated
+observation adds no second page. Opening views keep their separate format.
+A valid opening digest does not establish that an action page was saved.
+
+Run `audit-run` on a closed copy. A pending publication marker, a torn
+index, an unbound page or a conflicting seat fails the integrity check.
+If a write was interrupted, retain the evidence and restore a verified
+boundary. Do not remove the pending marker to make a check pass.
+
+The secret scan checks action page text after decoding. Other scanned
+text files retain the 64 MiB limit. When the scan cannot finish, the
+report returns `secretScanComplete=false` and a null `secretLeakCount`.
+A successful scan still leaves real player data private. Keep archives,
+credentials, configuration, requests and responses out of source releases.
+
 ### 4. `summarize-run <run_dir>`
 - Reads `tool_calls.jsonl`, `action_audit.jsonl`, and optional `turn_metrics.jsonl`
   strictly (via `parse_jsonl_strict_file`).

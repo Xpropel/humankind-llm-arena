@@ -193,12 +193,12 @@ internal sealed partial class Trial
                !EraEntrySha(hash) ||
                !DefLine(stage,"[a-zA-Z0-9_]{1,64}").Success)return null;
             if(x.B("Deduplicated")){
-                if(!owners.TryGetValue(hash,out var prior) || prior.S("RelativePath")!=file ||
+                if(!owners.TryGetValue(hash,out var prior) || !SameActionFile(prior,x) ||
                     prior.I("Bytes")!=x.I("Bytes") || !(Stamp(x,"TimestampUtc")>=Stamp(prior,"TimestampUtc")))return null;
                 continue;
             }
             if(!FieldFalse(x,"Deduplicated") || !owners.TryAdd(hash,x) ||
-               file!=$"action_views/T{t:D4}_E{e}_seq{n:D4}_{stage}.json" || !Add(file,f,hash,false,x))return null;
+               !CanonicalActionOwner(x,t,e,n,stage) || !Add(file,f,hash,false,x))return null;
         }
         var points=snapshots.Values.OrderBy(x=>x.At.Observation).ToArray();
         if(points.Length==0 || points[0].Source!="Opening")return null;

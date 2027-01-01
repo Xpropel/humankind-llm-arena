@@ -32,9 +32,7 @@ public static partial class ArchivePort
         {
             string a = ResolveSealedRunPath(sourceRun);
             string b = ResolveSealedRunPath(copiedRun);
-            string ar = a + Path.DirectorySeparatorChar;
-            string br = b + Path.DirectorySeparatorChar;
-            if (ar.StartsWith(br, StringComparison.OrdinalIgnoreCase) || br.StartsWith(ar, StringComparison.OrdinalIgnoreCase))
+            if (Overlaps(a, b))
                 throw new InvalidDataException("Overlap");
 
             var one = ReadSealedRunInventory(a, allowMissingTurnMetricsOnZeroTurnPause, checkFolderName: true);
@@ -61,25 +59,26 @@ public static partial class ArchivePort
         try
         {
             string a = ResolveSealedRunPath(sourceRun);
-            string parent = ResolveDirectoryNoSymlink(destinationParent, createIfMissing: true);
+            // Validate existing ancestors without creating even an empty directory.
+            string parent = ResolveDirectoryNoSymlink(destinationParent, createIfMissing: false, allowMissing: true);
             string name = string.IsNullOrWhiteSpace(runName) ? Path.GetFileName(a) : runName.Trim();
             ScenarioJson.Require(!string.IsNullOrEmpty(name) && name.IndexOfAny(new[] { '/', '\\', ':' }) < 0 && name != "." && name != "..", "InvalidRunName");
             finalDir = Path.Combine(parent, name);
-            if (Directory.Exists(finalDir) || File.Exists(finalDir))
+            if (EntryAttributes(finalDir).HasValue)
                 return new ArchiveResult(false, "DestinationExists", finalDir, 0);
-
-            string stagingDir = Path.Combine(parent, name + ".staging-" + Guid.NewGuid().ToString("N"));
-            if (Directory.Exists(stagingDir))
-                return new ArchiveResult(false, "StagingCollision", finalDir, 0);
-
-            // Fail before copying if source is not sealed or overlaps destination.
-            string ar = a + Path.DirectorySeparatorChar;
-            string pr = parent + Path.DirectorySeparatorChar;
-            if (ar.StartsWith(pr, StringComparison.OrdinalIgnoreCase) || pr.StartsWith(ar, StringComparison.OrdinalIgnoreCase))
-                return new ArchiveResult(false, "Overlap", finalDir, 0);
+            if (Overlaps(a, parent)) return new ArchiveResult(false, "Overlap", finalDir, 0);
 
             var srcCheck = ReadSealedRunInventory(a, allowPausedZeroTurn, checkFolderName: true);
             PreparedOperatorReport? opReport = PreserveOperatorReportIfPresent(a, parent, operatorReportPath);
+            CheckOperatorDestination(parent, name, opReport);
+            ResolveDirectoryNoSymlink(parent, createIfMissing: true);
+            if (EntryAttributes(finalDir).HasValue)
+                return new ArchiveResult(false, "DestinationExists", finalDir, 0);
+            string stagingDir = Path.Combine(parent, name + ".staging-" + Guid.NewGuid().ToString("N"));
+            if (EntryAttributes(stagingDir).HasValue)
+                return new ArchiveResult(false, "StagingCollision", finalDir, 0);
+            Directory.CreateDirectory(stagingDir);
+            ResolveSealedRunPath(stagingDir);
             bool moved = false;
             try
             {
@@ -90,7 +89,8 @@ public static partial class ArchivePort
                     return new ArchiveResult(false, stagedVerify.Code ?? "StagingVerifyFailed", finalDir, 0);
 
                 // Atomic move into non-existent target; never delete an existing destination.
-                if (Directory.Exists(finalDir) || File.Exists(finalDir))
+                CheckOperatorDestination(parent, name, opReport);
+                if (EntryAttributes(finalDir).HasValue)
                     return new ArchiveResult(false, "DestinationExists", finalDir, 0);
                 Directory.Move(stagingDir, finalDir);
                 moved = true;
@@ -171,25 +171,63 @@ public static partial class ArchivePort
         return 2;
     }
 
-    private static string ResolveSealedRunPath(string value)
+    private static bool Overlaps(string first, string second)
     {
-        if (string.IsNullOrWhiteSpace(value) || !Directory.Exists(value))
-            throw new InvalidDataException("NotDirectory");
-        var cur = new DirectoryInfo(Path.GetFullPath(value));
-        while (cur != null)
-        {
-            if (cur.Attributes.HasFlag(FileAttributes.ReparsePoint) || cur.LinkTarget != null)
-                throw new InvalidDataException("ReparsePoint");
-            cur = cur.Parent;
-        }
-        return Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        static string Prefix(string path) => Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
+        string a = Prefix(first), b = Prefix(second);
+        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string ResolveDirectoryNoSymlink(string value, bool createIfMissing)
+    private static FileAttributes? EntryAttributes(string path)
     {
-        string full = Path.GetFullPath(value);
-        if (createIfMissing && !Directory.Exists(full)) Directory.CreateDirectory(full);
-        return ResolveSealedRunPath(full);
+        try { return File.GetAttributes(path); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    private static string ResolveSealedRunPath(string value) => ResolveDirectoryNoSymlink(value, createIfMissing: false);
+
+    private static string ResolveDirectoryNoSymlink(string value, bool createIfMissing, bool allowMissing = false)
+    {
+        if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("NotDirectory");
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
+        var ancestors = new Stack<DirectoryInfo>();
+        for (DirectoryInfo? part = new(full); part != null; part = part.Parent) ancestors.Push(part);
+        foreach (var part in ancestors)
+        {
+            var attributes = EntryAttributes(part.FullName);
+            if (!attributes.HasValue)
+            {
+                if (part.Parent == null) throw new InvalidDataException("NotDirectory");
+                if (allowMissing) break;
+                if (!createIfMissing) throw new InvalidDataException("NotDirectory");
+                Directory.CreateDirectory(part.FullName);
+                attributes = File.GetAttributes(part.FullName);
+            }
+            if (attributes.Value.HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("ReparsePoint");
+            if (!attributes.Value.HasFlag(FileAttributes.Directory)) throw new InvalidDataException("NotDirectory");
+            if (part.LinkTarget != null) throw new InvalidDataException("ReparsePoint");
+        }
+        return full;
+    }
+
+    private static void CheckOperatorDestination(string parent, string name, PreparedOperatorReport? report)
+    {
+        // A later run may publish a report even if this run has none.
+        if (name.TrimEnd(' ', '.').Equals("operator_reports", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Overlap");
+        if (report == null) return;
+        string folder = ResolveDirectoryNoSymlink(Path.Combine(parent, "operator_reports"), createIfMissing: false, allowMissing: true);
+        if (EntryAttributes(Path.Combine(folder, "match_manifest.json")).HasValue)
+            throw new InvalidDataException("Overlap");
+        foreach (var (path, expected) in new[] { (report.DestFilePath, report.DestFileExists), (report.DestShaPath, report.DestShaExists) })
+        {
+            var attributes = EntryAttributes(path);
+            if (attributes.HasValue && attributes.Value.HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("ReparsePoint");
+            if (attributes.HasValue != expected || attributes.HasValue && attributes.Value.HasFlag(FileAttributes.Directory))
+                throw new InvalidDataException("ContentMismatch");
+        }
     }
 
     private static Dictionary<string, string> ReadSealedRunInventory(string root, bool allowPausedZeroTurn, bool checkFolderName = true)
@@ -357,7 +395,16 @@ public static partial class ArchivePort
                                ScenarioJson.IsHex64(ver.InventorySha256, upperOnly: true) &&
                                arch.InventorySha256 == ver.InventorySha256, "verify-archive 2-pass match and canonical InventorySha256");
 
-            CheckPendingActionView(src, arch.FinalPath);
+            string pending = Path.Combine(src, "action_view_index.pending");
+            File.WriteAllBytes(pending, [1]);
+            ScenarioJson.Check(VerifyArchive(src, arch.FinalPath).Code == "UnsealedRun" &&
+                File.ReadAllBytes(pending) is [1], "an uncertain action page cannot be sealed");
+            File.Delete(pending);
+            Directory.CreateDirectory(pending);
+            ScenarioJson.Check(VerifyArchive(src, arch.FinalPath).Code == "UnsealedRun" &&
+                Directory.Exists(pending), "a pending marker directory blocks publication");
+            Directory.Delete(pending);
+
             // Refuse existing target without deleting it.
             ArchiveResult dup = ArchiveRun(src, dstParent, "run_ok");
             ScenarioJson.Check(!dup.Ok && dup.Code == "DestinationExists" && Directory.Exists(arch.FinalPath), "existing target preserved");
@@ -411,90 +458,11 @@ public static partial class ArchivePort
                                "F05 operator report auto-discovered via scenario_reference.json Id");
 
             CheckIndexedViews(tmp, src);
+            CheckPackedViews(tmp, src);
+            CheckArchiveDestinations(tmp, src, opSrc, unsealed);
             Console.WriteLine("ArchivePort self-test: 9/9 passed");
             return 0;
         }
         finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true); }
-    }
-
-    private static void CheckIndexedViews(string tmp, string source)
-    {
-        var roots = new[] { Path.Combine(tmp, "memo", "src_run"), Path.Combine(tmp, "memo", "copy") };
-        foreach (string root in roots) CopyTreeWithRetry(source, root);
-        const string rel = "action_views/T0001_E0_seq0001_pre_action.json";
-        const string invalid = "IndexReferenceInvalid";
-        const string valid = "{\"Meta\":{\"GameId\":\"g1\",\"LoadId\":\"l1\",\"Turn\":1,\"EmpireIndex\":0,\"SandboxFrame\":10}}";
-        int checks = 0;
-        void Verify(string body, string? code, Action<JsonObject>? editSecond = null)
-        {
-            byte[] bytes = ScenarioJson.Utf8NoBom.GetBytes(body);
-            string sha = Convert.ToHexString(SHA256.HashData(bytes));
-            var first = new JsonObject
-            {
-                ["Seq"] = 1, ["Seat"] = 0, ["Turn"] = 1, ["SandboxFrame"] = 10,
-                ["Stage"] = "pre_action", ["RelativePath"] = rel, ["Deduplicated"] = false,
-                ["Bytes"] = bytes.Length, ["Sha256"] = sha
-            };
-            var second = first.DeepClone().AsObject();
-            second["Seq"] = 2; second["Deduplicated"] = true; second["Sha256"] = sha.ToLowerInvariant();
-            editSecond?.Invoke(second);
-            string ledger = first.ToJsonString() + "\n" + second.ToJsonString() + "\n";
-            foreach (string root in roots)
-            {
-                File.WriteAllBytes(Path.Combine(root, rel), bytes);
-                File.WriteAllText(Path.Combine(root, "action_view_index.jsonl"), ledger, ScenarioJson.Utf8NoBom);
-            }
-            var v = VerifyArchive(roots[0], roots[1]);
-            checks++;
-            ScenarioJson.Check(v.Code == code && v.Writes == 0 && (code == null
-                ? v.Equal && v.Passes == 2 && v.Files == 9 && ScenarioJson.IsHex64(v.InventorySha256, true)
-                : !v.Equal && v.Passes == 0 && v.Files == 0 && v.InventorySha256 == ""),
-                "Action view control " + checks);
-        }
-        Verify(valid, null);
-        Verify(valid, invalid, r => r["Turn"] = 2);
-        Verify(valid, invalid, r => r["SandboxFrame"] = 11);
-        Verify(valid, invalid, r => r["Seat"] = 1);
-        Verify(valid, invalid, r => r["Seq"] = 3);
-        Verify(valid, invalid, r => r["RelativePath"] = "action_views/other.json");
-        Verify(valid, invalid, r => r["Deduplicated"] = false);
-        Verify(valid, invalid, r => r["Bytes"] = 1);
-        Verify(valid, invalid, r => r["Sha256"] = new string('0', 64));
-        Verify("{}", invalid);
-        Verify("{\"Meta\":[]}", invalid);
-        foreach (string k in new[] { "GameId", "LoadId", "Turn", "EmpireIndex", "SandboxFrame" })
-        {
-            JsonObject doc = JsonNode.Parse(valid)!.AsObject();
-            JsonObject meta = doc["Meta"]!.AsObject();
-            meta.Remove(k);
-            Verify(doc.ToJsonString(), invalid);
-            foreach (string bad in new[] { "null", "true", "[]", "{}", "9223372036854775808", "\"0\"", "\"1\"", "\"10\"", "\"G1\"", "\"L1\"" })
-            {
-                meta[k] = JsonNode.Parse(bad);
-                Verify(doc.ToJsonString(), invalid);
-            }
-        }
-        Verify(valid.Replace("10}", "10.0}"), invalid);
-        Verify(valid.Replace("10}", "1e1}"), invalid);
-        Verify(valid[..^1] + ",\"Other\":{\"nested\":0,\"nest\\u0065d\":1}}", "InvalidJsonContent");
-        Verify("\uFEFF" + valid, "InvalidJsonContent");
-        foreach (string root in roots)
-        foreach (string file in new[] { "match_manifest.json", "scenario_reference.json" })
-        {
-            string path = Path.Combine(root, file);
-            var doc = ReadStrictJsonObjectStrict(path);
-            doc.Remove("GameId");
-            if (file == "match_manifest.json") doc["LastLoadId"] = "different";
-            File.WriteAllText(path, doc.ToJsonString(), ScenarioJson.Utf8NoBom);
-        }
-        Verify("{\"Meta\":{\"Turn\":1,\"EmpireIndex\":0,\"SandboxFrame\":10,\"LoadId\":[]}}", null);
-        ScenarioJson.Check(checks == 71, "Incomplete action view controls");
-        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-        var shape = typeof(ArchivePort).GetNestedType("IndexedViewMeta", all);
-        var fields = shape?.GetFields(all | System.Reflection.BindingFlags.Instance);
-        ScenarioJson.Check(shape?.IsValueType == true && fields is { Length: 5 } &&
-            fields.Count(f => f.FieldType == typeof(long)) == 3 && fields.Count(f => f.FieldType == typeof(string)) == 2,
-            "Action view cache values must not retain JSON nodes or backing documents");
-        Console.WriteLine($"ArchivePort indexed views: {checks} controls passed. Cache field types verified.");
     }
 }

@@ -32,6 +32,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r306` | BeingSettled buyout and broken-road trade diagnostics plus zero-conflict T100-T108 TransferAudit bindings across battle alerts, historical panels, denied moves, recruitment, and stopped movement. | 3,859 |
 | `sr37-r307` | Recording space checks, verified resume, clearer movement and diplomacy feedback, sequence-bound replay and smaller retained audit views. | 3,877 |
 | `sr37-r308` | Army roster read failures, action page journal checks, tactical feedback and more precise movement and queue diagnostics. | 3,887 |
+| `sr37-r309` | Optional action page compression, strict recovery checks and format-aware .NET and C++ readers. | 3,901 |
 
 ### SHA-256 of the original packages
 
@@ -65,6 +66,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R306 | `8472F804FA97FE31C0056ADBD706DBAF8D902B85184EE3E8585532CA9454ED66` |
 | R307 | `A3DE6F60EE5FF15FC476F58D9A8AEFD64C5C604ED157D7D96CEF8CAEE4FD343C` |
 | R308 | `28D017168F5C7A0CFEE4A94966887F5ECC5A1204AB24FC2C1005FB6F8DF10899` |
+| R309 | `29B9DF216B253C1518C670B3182475F9B7FD94D7285354C7EEA90ECC56DDC74E` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -526,6 +528,22 @@ The recorder checks for incomplete action pages before continuing a match or sea
 The private build passed 7,659 unit checks, 212 native tests and 1,206 focused checks. The focused checks overlap the full suite. The transfer verifier passed 23,212 controls. The viewer suites passed 61 shared checks and six local checks. The fallback audit found no unapproved sites among 4,542 reviewed sites. Six pairs of fog-of-war fixtures covered 24 seat trials. The historical regression suite checked 36 frames from eight recordings.
 
 Six previous recordings retained byte-identical check, timing and faith-clock reports. Existing conflicts remained in those reports. Two additional recordings produced 19 and 15 conflicting checks. These diagnostics carry no score credit and do not establish live match coverage or a success percentage. The local release manifest verified 3,887 source entries across five gates. Private recordings, executable files, game content and local configuration are excluded.
+
+## R309 changes
+
+New prepared recordings can opt into gzip storage with `CompactActionViews`. The default stays off. Resume uses the existing recording's encoding. Compressed pages retain both the original byte count and SHA-256, plus a separate count and digest for the stored bytes. A repeated observation may reuse a page only when its identity and content agree.
+
+The recorder, transfer verifier, scenario archive and native audit reader check the page format and paths. Recovery refuses an empty compressed index when the order ledger proves a game order was applied. Interrupted or ambiguous page writes remain visible as failures. An incomplete native secret scan cannot report zero leaks.
+
+## R309 verification
+
+The full private suite passed 7,841 checks. Additional runs covered 404 native tests, 1,388 focused checks, 23,335 transfer controls, 47 scenario archive checks and 61 shared viewer checks. The focused suite overlaps the unit suite. Five archived samples retained byte-identical checks, timing and faith-clock reports. Previously recorded conflicts remain in the evidence.
+
+A local round trip checked 288 index rows referencing 190 distinct player pages. The original 8,879,586,500 bytes encoded to 276,178,742 bytes. All decoded pages matched the originals byte for byte. Median encoding time was 134.8 ms per distinct page in this sample. These are file sizes before filesystem compression and timings from one machine. The measurements do not predict total disk savings or live response latency.
+
+Six ScenarioBank checks use example profiles and case specifications that are excluded from this repository. A plain checkout can run 41 of the 47 checks without these inputs. The public executable passed all 47 in an isolated validation directory with the example files supplied locally. Relay-specific fixtures used the public placeholder endpoint.
+
+Five release checks covered 3,901 source entries. The public tree excludes recorded pages, real game data, local configuration, private endpoints and compiled artifacts.
 
 ## Import policy
 

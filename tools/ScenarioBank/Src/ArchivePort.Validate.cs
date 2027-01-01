@@ -8,25 +8,13 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using HumankindArena.Recording;
 
 namespace HumankindArena.ScenarioBank;
 
 public static partial class ArchivePort
 {
     private const long MaxDecompressedViewBytes = 128L * 1024L * 1024L;
-
-    private static void CheckPendingActionView(string fixture, string copy)
-    {
-        string pending = Path.Combine(fixture, "action_view_index.pending");
-        File.WriteAllBytes(pending, [1]);
-        ScenarioJson.Check(VerifyArchive(fixture, copy).Code == "UnsealedRun" &&
-            File.ReadAllBytes(pending) is [1], "an uncertain action page cannot be sealed");
-        File.Delete(pending);
-        Directory.CreateDirectory(pending);
-        ScenarioJson.Check(VerifyArchive(fixture, copy).Code == "UnsealedRun" &&
-            Directory.Exists(pending), "a pending marker directory blocks publication");
-        Directory.Delete(pending);
-    }
 
     private static readonly Regex CanonicalOpeningRegex = new(
         @"\Aturns/turn_([0-9]{4,})/empire_([0-9]+)/human_view\.json\.gz\z",
@@ -38,30 +26,41 @@ public static partial class ArchivePort
         "turn_metrics.jsonl", "action_view_index.jsonl"
     };
 
-    // Cache the five checked scalar values. A JsonNode child's Parent would keep the
-    // whole action view reachable until the last index row had been validated.
+    // Keep only five scalars. JsonNode.Parent would retain the whole action page.
     private readonly record struct IndexedViewMeta(long Seat, long Turn, long Frame, string? GameId, string? LoadId);
 
-    private static void ValidateActionViewMeta(string path, IndexedViewMeta expected)
+    private static void ValidateActionViewMeta(string path, IndexedViewMeta expected,
+        ActionPageStorage? storage, long bytes, string sha)
     {
-        JsonObject avDoc = ReadStrictJsonObjectStrict(path);
+        if (storage is {} encoded)
+        {
+            byte[] data;
+            try { data = ActionPageCodec.Read(path, encoded, checked((int)bytes), sha); }
+            catch (InvalidDataException) { throw new InvalidDataException("IndexReferenceInvalid"); }
+            // Validate the original UTF-8 before checking the five identity fields.
+            JsonDocument doc;
+            try { ValidateNoDuplicateKeysUtf8(data); doc = JsonDocument.Parse(data); }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            { throw new InvalidDataException("InvalidJsonContent"); }
+            using (doc)
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("InvalidJsonContent");
+                if (expected.GameId is null || expected.LoadId is null) throw new InvalidDataException("IndexReferenceInvalid");
+                try { ActionPageCodec.CheckIdentity(doc.RootElement, checked((int)expected.Seat), checked((int)expected.Turn),
+                    checked((int)expected.Frame), expected.GameId, expected.LoadId); }
+                catch (Exception ex) when (ex is InvalidDataException or OverflowException)
+                { throw new InvalidDataException("IndexReferenceInvalid"); }
+            }
+            return;
+        }
+        var avDoc = ReadStrictJsonObjectStrict(path);
         if (avDoc["Meta"] is not JsonObject avMeta ||
             !ScenarioJson.IsExactInt(avMeta["EmpireIndex"], out long ms) || expected.Seat != ms ||
             !ScenarioJson.IsExactInt(avMeta["Turn"], out long mtt) || expected.Turn != mtt ||
-            !ScenarioJson.IsExactInt(avMeta["SandboxFrame"], out long mf) || expected.Frame != mf)
+            !ScenarioJson.IsExactInt(avMeta["SandboxFrame"], out long mf) || expected.Frame != mf ||
+            (!string.IsNullOrEmpty(expected.GameId) && ScenarioJson.GetStrOrNull(avMeta, "GameId") != expected.GameId) ||
+            (!string.IsNullOrEmpty(expected.LoadId) && ScenarioJson.GetStrOrNull(avMeta, "LoadId") != expected.LoadId))
             throw new InvalidDataException("IndexReferenceInvalid");
-        if (!string.IsNullOrEmpty(expected.GameId))
-        {
-            string? avGid = ScenarioJson.GetStrOrNull(avMeta, "GameId");
-            if (string.IsNullOrEmpty(avGid) || !string.Equals(avGid, expected.GameId, StringComparison.Ordinal))
-                throw new InvalidDataException("IndexReferenceInvalid");
-        }
-        if (!string.IsNullOrEmpty(expected.LoadId))
-        {
-            string? avLid = ScenarioJson.GetStrOrNull(avMeta, "LoadId");
-            if (string.IsNullOrEmpty(avLid) || !string.Equals(avLid, expected.LoadId, StringComparison.Ordinal))
-                throw new InvalidDataException("IndexReferenceInvalid");
-        }
     }
 
     private static void ValidateSealedRunContent(string root,
@@ -99,6 +98,7 @@ public static partial class ArchivePort
         bool hasExpectedOpenTurn = ScenarioJson.IsExactInt(refDoc["Turn"], out _) || ScenarioJson.IsExactInt(manifest["FirstRecordedTurn"], out _);
 
         // 3. Strict JSONL parsing for all required/present ledgers + manifest-count reconciliation (F04).
+        bool packed = PackedArchive(manifest, refDoc);
         var ledgerCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         List<JsonObject>? indexRows = null;
         List<JsonObject>? metricRows = null;
@@ -109,7 +109,8 @@ public static partial class ArchivePort
                 if (zeroTurnPause && rel == "turn_metrics.jsonl") continue;
                 throw new InvalidDataException("MissingRequiredFile");
             }
-            List<JsonObject> rows = ReadStrictJsonlStrict(Path.Combine(root, rel));
+            string ledgerPath = Path.Combine(root, rel);
+            var rows = packed && rel == "action_view_index.jsonl" ? ReadPackedIndex(ledgerPath) : ReadStrictJsonlStrict(ledgerPath);
             ledgerCounts[rel] = rows.Count;
             if (rel == "action_view_index.jsonl") indexRows = rows;
             if (rel == "turn_metrics.jsonl") metricRows = rows;
@@ -150,6 +151,7 @@ public static partial class ArchivePort
             ? refLid : null;
         if (indexRows != null)
         {
+            var lengths = new Dictionary<string, long>(StringComparer.Ordinal);
             var avMetaCache = new Dictionary<string, IndexedViewMeta>(StringComparer.Ordinal);
             var claimedSlots = new HashSet<string>(StringComparer.Ordinal);
             var registeredBySeatSha = new Dictionary<(long Seat, string ShaLower), string>();
@@ -161,11 +163,21 @@ public static partial class ArchivePort
                                     row.ContainsKey("Sha256") || row.ContainsKey("Bytes") ||
                                     row.ContainsKey("Stage") || row.ContainsKey("SandboxFrame") ||
                                     row.ContainsKey("Deduplicated") || row.ContainsKey("Seat");
-                if (!isFullSchema) continue;
+                if (!isFullSchema)
+                {
+                    if (packed || row.Any(p => p.Key.Equals("StoredBytes", StringComparison.OrdinalIgnoreCase) ||
+                        p.Key.Equals("StoredSha256", StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidDataException("IndexReferenceInvalid");
+                    continue;
+                }
                 long expectedSeq = prevSeq + 1;
                 string? relPath = ScenarioJson.GetStrOrNull(row, "RelativePath");
                 string? sha = ScenarioJson.GetStrOrNull(row, "Sha256");
                 string? stage = ScenarioJson.GetStrOrNull(row, "Stage");
+                if (packed && (stage is not { Length: > 0 } ||
+                    stage.Any(c => c is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '_')) ||
+                    row.Select(p=>p.Key.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != row.Count))
+                    throw new InvalidDataException("IndexReferenceInvalid");
                 if (string.IsNullOrEmpty(relPath) || string.IsNullOrEmpty(sha) || !ScenarioJson.IsHex64(sha, upperOnly: false) ||
                     string.IsNullOrWhiteSpace(stage))
                     throw new InvalidDataException("IndexReferenceInvalid");
@@ -187,26 +199,38 @@ public static partial class ArchivePort
                 if (!IsSafeArchiveRelPath(norm) || !norm.StartsWith("action_views/", StringComparison.Ordinal) ||
                     !inventory.TryGetValue(norm, out string? invEntry))
                     throw new InvalidDataException("IndexReferenceInvalid");
+                ActionPageStorage? storage;
+                try { storage = ActionPageCodec.Parse(JsonSerializer.SerializeToElement(row)); }
+                catch (InvalidDataException) { throw new InvalidDataException("IndexReferenceInvalid"); }
+                if (storage.HasValue != packed || (packed && norm != relPath))
+                    throw new InvalidDataException("IndexReferenceInvalid");
+
+                // The inventory represents physical files. Reused index rows still
+                // have to agree with the original page's byte length and identity.
                 string[] invParts = invEntry.Split('|');
                 if (invParts.Length < 3 || !long.TryParse(invParts[invParts.Length - 2], NumberStyles.None, CultureInfo.InvariantCulture, out long diskBytes) ||
-                    declBytes != diskBytes)
+                    (storage?.StoredBytes ?? declBytes) != diskBytes ||
+                    (packed && !string.Equals(invParts[0], norm, StringComparison.Ordinal)))
                     throw new InvalidDataException("IndexReferenceInvalid");
                 string gotHash = invParts[invParts.Length - 1];
-                if (!string.Equals(gotHash, sha, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(gotHash, storage?.StoredSha256 ?? sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("IndexReferenceInvalid");
 
                 string shaLower = sha.ToLowerInvariant();
                 if (!isDedup)
                 {
-                    string expectedNorm = string.Format(CultureInfo.InvariantCulture, "action_views/T{0:D4}_E{1}_seq{2:D4}_{3}.json", rtt, rs, seq, stage);
+                    string expectedNorm = string.Format(CultureInfo.InvariantCulture, "action_views/T{0:D4}_E{1}_seq{2:D4}_{3}", rtt, rs, seq, stage)
+                        + ActionPageCodec.Suffix(packed);
                     if (!string.Equals(norm, expectedNorm, StringComparison.Ordinal) || !claimedSlots.Add(norm))
                         throw new InvalidDataException("IndexReferenceInvalid");
-                    registeredBySeatSha.TryAdd((rs, shaLower), norm);
+                    if (!registeredBySeatSha.TryAdd((rs, shaLower), norm) && packed)
+                        throw new InvalidDataException("IndexReferenceInvalid");
+                    lengths.Add(norm, declBytes);
                 }
                 else
                 {
                     if (!registeredBySeatSha.TryGetValue((rs, shaLower), out string? priorNorm) ||
-                        !string.Equals(priorNorm, norm, StringComparison.Ordinal))
+                        !string.Equals(priorNorm, norm, StringComparison.Ordinal) || lengths[norm] != declBytes)
                         throw new InvalidDataException("IndexReferenceInvalid");
                 }
                 indexedPaths.Add(norm);
@@ -218,7 +242,8 @@ public static partial class ArchivePort
                 }
                 else
                 {
-                    ValidateActionViewMeta(Path.Combine(root, norm.Replace('/', Path.DirectorySeparatorChar)), expected);
+                    ValidateActionViewMeta(Path.Combine(root, norm.Replace('/', Path.DirectorySeparatorChar)),
+                        expected, storage, declBytes, sha);
                     avMetaCache.Add(norm, expected);
                 }
             }
@@ -381,11 +406,8 @@ public static partial class ArchivePort
         return true;
     }
 
-    private static JsonObject ReadStrictJsonObjectStrict(string path)
-    {
-        byte[] raw = File.ReadAllBytes(path);
-        return ParseStrictObjectBytes(raw, "InvalidJsonContent");
-    }
+    private static JsonObject ReadStrictJsonObjectStrict(string path) =>
+        ParseStrictObjectBytes(File.ReadAllBytes(path), "InvalidJsonContent");
 
     private static List<JsonObject> ReadStrictJsonlStrict(string path)
     {

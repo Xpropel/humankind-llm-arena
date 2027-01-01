@@ -36,17 +36,18 @@ internal sealed partial class Trial
         if(orders.Any(x=>x.S("ToolCallId").Same(id) || Related(x.S("ActionId"))))return null;
         var rows=views.Where(x=>Related(x.S("ActionId")) || Related(x.S("BatchId"))).Take(3).ToArray();
         if(rows is not [var p,var q])return null;
-        int n=p.I("Seq");string path=$"action_views/T{t:D4}_E{seat}_seq{n:D4}_pre_action.json";
+        int n=p.I("Seq");
         if(n<=0 || n>=views.Length || q.I("Seq")!=(long)n+1 ||
            views.Count(v=>v.I("Seq")==n)!=1 || views.Count(v=>v.I("Seq")==n+1)!=1 ||
            !views[n-1].Equals(p) || !views[n].Equals(q) || p.S("Stage")!="pre_action" || p.S("Disposition")!="pre_action" ||
            q.S("Stage")!="post_unsubmitted" || q.S("Disposition")!="not_submitted" ||
+            !CanonicalActionOwner(p,t,seat,n,"pre_action") || !SameActionFile(p,q) ||
            !FieldFalse(p,"Deduplicated") || !q.B("Deduplicated") || p.S("Sha256").Length!=64 ||
            !p.S("Sha256").All(char.IsAsciiHexDigit) || p.S("Sha256")!=q.S("Sha256") ||
            p.I("Bytes")<=0 || q.I("Bytes")!=p.I("Bytes") || Stamp(p,"TimestampUtc") is not {} start ||
            start<time || !(Stamp(q,"TimestampUtc")>start))return null;
         if(rows.Any(x=>!UniqueKeys(x) || x.I("Turn")!=t || x.I("Seat")!=seat ||
-            x.S("ActionId")!=key || x.S("BatchId")!=key || x.S("RelativePath")!=path ||
+            x.S("ActionId")!=key || x.S("BatchId")!=key ||
             x.S("ToolName")!="city_queue" || x.S("ActionType")!=PlaceShared || x.S("NativeOrder")!=PlaceNative ||
             x.I("ItemIndex")!=1 || x.I("BatchTotal")!=1 || x.I("SandboxFrame")!=d.I("InputFrame") ||
             x.P("AutoQueuedPrerequisites").Known()))return null;

@@ -53,7 +53,7 @@ public sealed partial class MatchTelemetryRecorder
         if (!File.Exists(path))
             throw new InvalidDataException("Cannot resume without the original match manifest.");
         RequireNoPendingActionView(directory);
-        var saved = JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(path), ReadJson);
+        var saved = ReadRecorderManifest(path);
         // Loading a copy of a save can preserve game id, seed, map and turn.
         // A run still belongs to its original load and its own player notebooks.
         bool pinned=PlayerViewBoundary.SupportsLiveOrders(game.PluginVersion) ||
@@ -106,7 +106,7 @@ public sealed partial class MatchTelemetryRecorder
         if (resuming)
         {
             // A lost, unreadable or malformed checkpoint is never a fresh run.
-            loaded = JsonSerializer.Deserialize<MatchManifestRecord>(ManifestFile.ReadText(_manifestPath), ReadJson);
+            loaded = ReadRecorderManifest(_manifestPath);
             if (loaded==null || string.IsNullOrWhiteSpace(loaded.RunId) || loaded.RunId!=RunId)
                 throw new InvalidDataException("Missing or mismatched resume manifest. No checkpoint replaced.");
         }
@@ -118,7 +118,7 @@ public sealed partial class MatchTelemetryRecorder
             if (loaded.FinalStandings.Count>0 && loaded.LatestStandings.Count==0)
                 loaded.LatestStandings=loaded.FinalStandings;
             loaded.FinalStandings=new();
-            if (boundary != null) RequireBoundary(loaded,boundary);
+            if (boundary != null) RequireBoundary(loaded,boundary,config);
             _manifest = loaded;
             _manifest.Status = "Running";
             _manifest.CompletionReason = string.Empty;

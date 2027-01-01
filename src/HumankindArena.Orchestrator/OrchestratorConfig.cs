@@ -16,6 +16,9 @@ public sealed class ArenaMatchConfig
     public string RunName { get; set; } = "humankind_4llm_150turns";
     public string BridgeBaseUrl { get; set; } = "http://127.0.0.1:18765";
     public string RunsOutputDirectory { get; set; } = ResolveDefaultRunsDirectory();
+    // Applies only to new prepared recordings. Resumes honor the original manifest.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CompactActionViews { get; set; }
     public string RenderMode { get; set; } = "ZeroRender";
 
     // Native battle automation is still available as an explicit choice in the player tool.

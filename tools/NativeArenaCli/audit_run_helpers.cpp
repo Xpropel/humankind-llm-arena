@@ -110,6 +110,16 @@ void audit_add_failure(std::vector<AuditFailure>& failures,
     failures.push_back(AuditFailure{code, detail});
 }
 
+bool audit_read_jsonl_file(const std::filesystem::path& path,
+                           const std::string& prefix,
+                           std::vector<JsonValue>& out_rows,
+                           std::vector<AuditFailure>& failures) {
+    std::vector<AuditExtraFailure> errs;
+    const bool ok = parse_jsonl_strict_file(path, prefix, out_rows, errs);
+    for (const auto& e : errs) audit_add_failure(failures, e.code, e.detail);
+    return ok;
+}
+
 bool parse_expected_models_spec(const std::string& spec,
                                 std::map<int, std::string>& out,
                                 std::string& err) {

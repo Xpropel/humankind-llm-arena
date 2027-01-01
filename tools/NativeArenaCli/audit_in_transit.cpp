@@ -1,5 +1,6 @@
 #include "audit_in_transit.hpp"
 
+#include "audit_action_pages.hpp"
 #include "audit_deferred_settlement.hpp"
 #include "audit_scoreboard_manifest.hpp"
 
@@ -41,33 +42,6 @@ bool is_safe_action_view_rel_path(const std::string& rel) {
         pos = slash + 1;
     }
     return true;
-}
-
-bool read_safe_action_view_obj(const fs::path& run_dir,
-                               const std::string& rel,
-                               JsonValue& out_doc) {
-    if (!is_safe_action_view_rel_path(rel)) return false;
-    std::error_code ec;
-    const fs::path av_dir = run_dir / "action_views";
-    const fs::file_status dir_st = fs::symlink_status(av_dir, ec);
-    if (ec || !fs::exists(dir_st) || fs::is_symlink(dir_st) || !fs::is_directory(dir_st)) return false;
-    const fs::path full = run_dir / fs::path(rel);
-    const fs::file_status st = fs::symlink_status(full, ec);
-    if (ec || !fs::exists(st) || fs::is_symlink(st) || !fs::is_regular_file(st)) return false;
-    const fs::path canon_dir = fs::weakly_canonical(av_dir, ec);
-    if (ec) return false;
-    const fs::path canon_file = fs::weakly_canonical(full, ec);
-    if (ec) return false;
-    const std::string dir_s = canon_dir.generic_string();
-    const std::string file_s = canon_file.generic_string();
-    if (file_s.size() <= dir_s.size() + 1 || file_s.compare(0, dir_s.size(), dir_s) != 0 || file_s[dir_s.size()] != '/') {
-        return false;
-    }
-    std::string raw;
-    std::vector<AuditExtraFailure> ignored;
-    if (!read_utf8_no_bom_file(full, "AV", "AV", raw, ignored)) return false;
-    std::string err;
-    return parse_json_strict(raw, out_doc, err) && out_doc.is_object();
 }
 
 bool get_army_goto_state(const JsonValue& view_doc,
@@ -151,14 +125,13 @@ bool has_later_intervening_action(const std::vector<JsonValue>& aa_rows,
 struct AvRef {
     std::int64_t seq = 0;
     std::int64_t frame = 0;
-    std::string stage;
-    std::string rel_path;
+    std::size_t position = 0;
 };
 
-bool is_verified_in_transit_goto_and_settle(const fs::path& run_dir,
-                                            const std::vector<JsonValue>& aa_rows,
+bool is_verified_in_transit_goto_and_settle(const std::vector<JsonValue>& aa_rows,
                                             std::size_t row_idx,
-                                            const std::vector<JsonValue>& av_index) {
+                                            const std::vector<JsonValue>& av_index,
+                                            const action_pages::Index& pages) {
     const JsonValue& row = aa_rows[row_idx];
     const JsonValue* ot = row.find("OrderType");
     const JsonValue* succ = row.find("Succeeded");
@@ -197,46 +170,38 @@ bool is_verified_in_transit_goto_and_settle(const fs::path& run_dir,
     AvRef best_post;
     std::map<std::int64_t, AvRef> latest_by_turn;
 
-    for (const JsonValue& idx : av_index) {
-        if (!idx.is_object()) continue;
-        const JsonValue* it = idx.find("Turn");
-        const JsonValue* is = idx.find("Seat");
-        const JsonValue* iseq = idx.find("Seq");
-        const JsonValue* ifr = idx.find("SandboxFrame");
-        const JsonValue* ist = idx.find("Stage");
-        const JsonValue* iaid = idx.find("ActionId");
-        const JsonValue* irel = idx.find("RelativePath");
-        if (it == nullptr || !it->is_int() || is == nullptr || !is->is_int()) continue;
-        if (is->int_val != sn->int_val) continue;
-        if (iseq == nullptr || !iseq->is_int() || ifr == nullptr || !ifr->is_int()) continue;
-        if (irel == nullptr || !irel->is_string()) continue;
-
-        const std::string stage = (ist != nullptr && ist->is_string()) ? ist->str_val : "";
-        if (it->int_val > tn->int_val) {
-            auto cur = latest_by_turn.find(it->int_val);
-            if (cur == latest_by_turn.end() || iseq->int_val > cur->second.seq) {
-                latest_by_turn[it->int_val] = {iseq->int_val, ifr->int_val, stage, irel->str_val};
+    for (std::size_t i = 0; i < av_index.size(); ++i) {
+        const auto& page = pages.at(i);
+        if (page.seat != sn->int_val) continue;
+        if (!is_safe_action_view_rel_path(page.relative)) return false;
+        const auto* iaid = av_index[i].find("ActionId");
+        if (page.turn > tn->int_val) {
+            const auto cur = latest_by_turn.find(page.turn);
+            if (cur == latest_by_turn.end() || page.seq > cur->second.seq) {
+                latest_by_turn[page.turn] = {page.seq, page.frame, i};
             }
         }
-        if (it->int_val != tn->int_val || iaid == nullptr || !iaid->is_string() || iaid->str_val != aid->str_val) {
+        if (page.turn != tn->int_val || iaid == nullptr || !iaid->is_string() || iaid->str_val != aid->str_val) {
             continue;
         }
-        if (stage == "pre_action") {
-            if (!has_pre || ifr->int_val < pre_frame) {
+        if (page.stage == "pre_action") {
+            JsonValue pre_doc;
+            if (!pages.read(i, pre_doc)) return false;
+            if (!has_pre || page.frame < pre_frame) {
                 has_pre = true;
-                pre_frame = ifr->int_val;
+                pre_frame = page.frame;
             }
-        } else if (stage == "post_verify" || stage == "post_settle") {
-            if (!has_post || iseq->int_val > best_post.seq) {
+        } else if (page.stage == "post_verify" || page.stage == "post_settle") {
+            if (!has_post || page.seq > best_post.seq) {
                 has_post = true;
-                best_post = {iseq->int_val, ifr->int_val, stage, irel->str_val};
+                best_post = {page.seq, page.frame, i};
             }
         }
     }
     if (!has_post || (has_pre && best_post.frame < pre_frame)) return false;
 
     JsonValue post_doc;
-    if (!read_safe_action_view_obj(run_dir, best_post.rel_path, post_doc)) return false;
+    if (!pages.read(best_post.position, post_doc)) return false;
     bool has_goto = false;
     std::int64_t dest_tile = 0;
     std::int64_t dest_turn = 0;
@@ -245,15 +210,17 @@ bool is_verified_in_transit_goto_and_settle(const fs::path& run_dir,
         return false;
     }
     if (!has_goto || dest_tile != target_tile || !has_dest_turn || dest_turn < 1) return false;
+    post_doc = JsonValue{};
 
     // Cross-turn stall guard: if the run outlived Turn + GoToDestinationTurn without intervening actions,
     // verify the army is not still stuck on the exact same pending GoTo order.
+    if (dest_turn > (std::numeric_limits<std::int64_t>::max)() - tn->int_val) return false;
     const std::int64_t due_turn = tn->int_val + dest_turn;
     for (const auto& kv : latest_by_turn) {
         if (kv.first < due_turn) continue;
         if (has_later_intervening_action(aa_rows, row_idx, sn->int_val, tn->int_val, army_guid)) break;
         JsonValue later_doc;
-        if (!read_safe_action_view_obj(run_dir, kv.second.rel_path, later_doc)) return false;
+        if (!pages.read(kv.second.position, later_doc)) return false;
         bool l_goto = false;
         std::int64_t l_tile = 0;
         std::int64_t l_turn = 0;
@@ -358,10 +325,25 @@ void audit_classify_in_transit_pending(const fs::path& run_dir,
     std::vector<JsonValue> av_index;
     std::error_code ec;
     const fs::path idx_path = run_dir / "action_view_index.jsonl";
-    const fs::file_status idx_st = fs::symlink_status(idx_path, ec);
-    if (!ec && fs::exists(idx_st) && !fs::is_symlink(idx_st) && fs::is_regular_file(idx_st)) {
+    action_pages::Journal journal;
+    if (!journal.capture(run_dir)) {
+        actions.deferred_failures.push_back({"DEFERRED_SETTLEMENT_VIEW_MISMATCH", "Incomplete action page journal"});
+        return;
+    }
+    if (journal.present) {
+        const auto idx_st = fs::symlink_status(idx_path, ec);
         std::vector<AuditExtraFailure> ignored;
-        has_av_index = parse_jsonl_strict_file(idx_path, "AV_INDEX", av_index, ignored);
+        if (ec || fs::is_symlink(idx_st) || !fs::is_regular_file(idx_st) ||
+            !parse_jsonl_strict_file(idx_path, "AV_INDEX", av_index, ignored)) {
+            actions.deferred_failures.push_back({"DEFERRED_SETTLEMENT_VIEW_MISMATCH", "Unreadable action page index"});
+            return;
+        }
+        has_av_index = true;
+    }
+    action_pages::Index pages;
+    if (!pages.bind(run_dir, av_index) || !journal.stable(run_dir, pages.packed())) {
+        actions.deferred_failures.push_back({"DEFERRED_SETTLEMENT_VIEW_MISMATCH", "Unbound action page index"});
+        return;
     }
 
     std::map<std::string, VerifiedDeferredSettlement> deferred_settled;
@@ -380,9 +362,14 @@ void audit_classify_in_transit_pending(const fs::path& run_dir,
     for (std::size_t i = 0; i < aa_rows.size(); ++i) {
         const JsonValue* out_n = aa_rows[i].find("Outcome");
         if (out_n == nullptr || !out_n->is_string() || out_n->str_val != "PendingOrUnverified") continue;
-        if (has_av_index && is_verified_in_transit_goto_and_settle(run_dir, aa_rows, i, av_index)) ++verified_transit;
+        if (has_av_index && is_verified_in_transit_goto_and_settle(aa_rows, i, av_index, pages)) ++verified_transit;
         else if (is_verified_deferred_settled(aa_rows[i], deferred_settled)) ++verified_deferred;
         else ++unresolved;
+    }
+    if (!journal.stable(run_dir, pages.packed())) {
+        actions.deferred_failures.push_back({"DEFERRED_SETTLEMENT_VIEW_MISMATCH", "Action page journal changed"});
+        actions.deferred_settled_count = 0;
+        return;
     }
     actions.verified_in_transit_count = verified_transit;
     actions.verified_deferred_settled_count = verified_deferred;

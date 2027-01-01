@@ -5,6 +5,7 @@
 #include "json_mini.hpp"
 
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <ostream>
 #include <set>
@@ -47,6 +48,11 @@ bool audit_is_non_empty_string(const JsonValue* v);
 void audit_add_failure(std::vector<AuditFailure>& failures,
                        const std::string& code,
                        const std::string& detail);
+
+bool audit_read_jsonl_file(const std::filesystem::path& path,
+                           const std::string& prefix,
+                           std::vector<JsonValue>& out_rows,
+                           std::vector<AuditFailure>& failures);
 
 bool parse_expected_models_spec(const std::string& spec,
                                 std::map<int, std::string>& out,

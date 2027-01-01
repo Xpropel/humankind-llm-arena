@@ -3,6 +3,7 @@
 
 #include "audit_consistency.hpp"
 #include "audit_in_transit.hpp"
+#include "audit_action_pages.hpp"
 #include "audit_eliminations.hpp"
 #include "audit_release.hpp"
 #include "audit_readiness.hpp"
@@ -36,19 +37,8 @@ namespace fs = std::filesystem;
 using Failure = AuditFailure;
 using SeatStats = AuditSeatStats;
 
-inline bool is_non_empty_string(const JsonValue* v) { return audit_is_non_empty_string(v); }
 inline void add_failure(std::vector<Failure>& failures, const std::string& code, const std::string& detail) {
     audit_add_failure(failures, code, detail);
-}
-
-bool parse_jsonl_file(const fs::path& path,
-                      const std::string& prefix,
-                      std::vector<JsonValue>& out_rows,
-                      std::vector<Failure>& failures) {
-    std::vector<AuditExtraFailure> errs;
-    const bool ok = parse_jsonl_strict_file(path, prefix, out_rows, errs);
-    for (const auto& e : errs) add_failure(failures, e.code, e.detail);
-    return ok;
 }
 
 void write_audit_json(std::ostream& out_json,
@@ -65,6 +55,7 @@ void write_audit_json(std::ostream& out_json,
                       std::int64_t required_turns,
                       const std::set<std::int64_t>& global_turns,
                       std::size_t files_scanned,
+                      bool scan_complete,
                       const std::vector<SecretFinding>& secret_findings,
                       const std::vector<std::string>& skipped_large,
                       const std::map<int, SeatStats>& seat_stats,
@@ -95,7 +86,11 @@ void write_audit_json(std::ostream& out_json,
     }
     out_json << "],\n";
     out_json << "  \"secretFilesScanned\": " << files_scanned << ",\n";
-    out_json << "  \"secretLeakCount\": " << secret_findings.size() << ",\n";
+    out_json << "  \"secretScanComplete\": " << (scan_complete ? "true" : "false") << ",\n";
+    out_json << "  \"secretLeakCount\": ";
+    if (scan_complete) out_json << secret_findings.size();
+    else out_json << "null";
+    out_json << ",\n";
     out_json << "  \"secretFindings\": [";
     for (std::size_t i = 0; i < secret_findings.size(); ++i) {
         if (i > 0) out_json << ",";
@@ -131,7 +126,7 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
     std::vector<Failure> failures;
     std::map<int, SeatStats> seat_stats;
     std::vector<JsonValue> llm_rows;
-    const bool llm_ok = parse_jsonl_file(run_dir / "llm_calls.jsonl", "LLM_CALLS", llm_rows, failures);
+    const bool llm_ok = audit_read_jsonl_file(run_dir / "llm_calls.jsonl", "LLM_CALLS", llm_rows, failures);
 
     std::size_t calls_to_1017 = 0;
     std::size_t wire_checked = 0;
@@ -166,8 +161,8 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
 
             const JsonValue* req_node = row.find("RequestedModel");
             const JsonValue* srv_node = row.find("ServedModel");
-            const bool req_ok = is_non_empty_string(req_node);
-            const bool srv_ok = is_non_empty_string(srv_node);
+            const bool req_ok = audit_is_non_empty_string(req_node);
+            const bool srv_ok = audit_is_non_empty_string(srv_node);
             if (!req_ok) {
                 add_failure(failures, "LLM_MISSING_REQUESTED_MODEL",
                             "llm_calls.jsonl:" + std::to_string(idx) + " seat=" + std::to_string(seat));
@@ -269,7 +264,7 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
                             "llm_calls.jsonl:" + std::to_string(idx) + " seat=" + std::to_string(seat));
             }
 
-            const bool has_err_msg = is_non_empty_string(row.find("ErrorMessage"));
+            const bool has_err_msg = audit_is_non_empty_string(row.find("ErrorMessage"));
             record_parse_row(row, seat, turn_ok, turn_ok ? turn_node->int_val : 0, i, parse_stats);
             if (!succ_ok || !http_ok || has_err_msg) {
                 ++st.error_count;
@@ -301,7 +296,7 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
     bool tm_loaded = false;
     const fs::path tm_path = run_dir / "turn_metrics.jsonl";
     if (fs::exists(tm_path, ec)) {
-        if (parse_jsonl_file(tm_path, "TURN_METRICS", tm_rows, failures)) {
+        if (audit_read_jsonl_file(tm_path, "TURN_METRICS", tm_rows, failures)) {
             tm_loaded = true;
             extract_verified_eliminations(tm_rows, elim_from_turn, opts.strict_admission ? &extra_failures : nullptr);
             inspect_turn_metrics_terminal_fields(tm_rows, tm_term);
@@ -384,7 +379,7 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
         if (!aa_exists) {
             add_failure(failures, "ACTION_AUDIT_MISSING", "missing file: action_audit.jsonl");
         } else {
-            if (parse_jsonl_file(aa_path, "ACTION_AUDIT", aa_rows, failures)) {
+            if (audit_read_jsonl_file(aa_path, "ACTION_AUDIT", aa_rows, failures)) {
                 aa_loaded = true;
                 std::set<int> valid_aa_seats = required_seats;
                 for (const auto& kv : seat_stats) valid_aa_seats.insert(kv.first);
@@ -471,6 +466,13 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
     std::vector<SecretScanIoError> scan_errors;
     std::size_t files_scanned = 0;
     scan_secrets_recursive(run_dir, run_dir, secret_findings, skipped_large, files_scanned, scan_errors);
+    const bool scan_complete = scan_errors.empty() && skipped_large.empty();
+    if (!action_pages::verify_archive(run_dir)) {
+        add_failure(failures, "ACTION_PAGE_INTEGRITY", "Invalid action page storage");
+    }
+    if (!skipped_large.empty()) {
+        add_failure(failures, "SECRET_SCAN_INCOMPLETE", "One or more files exceeded the scan limit");
+    }
     for (const auto& io_err : scan_errors) {
         add_failure(failures, io_err.code, io_err.detail);
     }
@@ -483,7 +485,7 @@ int run_audit_to_stream(const AuditRunOptions& opts, std::ostream& out_json) {
     const bool zero_1017 = llm_ok && (calls_to_1017 == 0);
     write_audit_json(out_json, opts, passed, zero_1017, wire_all_true, llm_rows.size(),
                      total_http_200, total_served_eq_req, total_stream_false, calls_to_1017,
-                     wire_checked, required_turns, global_turns, files_scanned,
+                     wire_checked, required_turns, global_turns, files_scanned, scan_complete,
                      secret_findings, skipped_large, seat_stats, markers, actions, board, manifest, parse_stats, battle_policy_stratum, deferred_settlements, failures);
     return passed ? 0 : 1;
 }

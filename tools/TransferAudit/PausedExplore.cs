@@ -167,7 +167,6 @@ internal sealed partial class Trial
            DecisionUtc(owner,"TimestampUtc") is not {} stored || !(stored<=DecisionUtc(entry,"TimestampUtc")))return false;
         string stage=owner.S("Stage");
         if(stage is not ("pre_action" or "post_accept" or "post_settle" or "post_pending" or "post_reject"))return false;
-        string canonical=$"action_views/T{t:D4}_E{e}_seq{owner.I("Seq"):D4}_{stage}.json";
-        return entry.S("RelativePath")==canonical && owner.S("RelativePath")==canonical;
+        return CanonicalActionOwner(owner,t,e,owner.I("Seq"),stage) && SameActionFile(owner,entry);
     }
 }

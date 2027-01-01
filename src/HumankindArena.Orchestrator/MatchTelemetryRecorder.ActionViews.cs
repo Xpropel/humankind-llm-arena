@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HumankindArena.Contracts;
+using HumankindArena.Recording;
 
 namespace HumankindArena.Orchestrator;
 
@@ -25,7 +27,7 @@ public sealed partial class MatchTelemetryRecorder
         "The action view journal is busy or incomplete. A row may already be on disk. " +
         "Stop and reconcile the recording before continuing. Do not resubmit orders.";
     private readonly Dictionary<(int Seat, string Sha256), string> _actionViewPathsByHash = new();
-    private readonly Dictionary<string, string> _occupiedActionViewPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ViewPage> _occupiedActionViewPaths = new(StringComparer.Ordinal);
     private readonly Dictionary<(string ActionId, string Stage), ActionViewRef> _actionViewRefsByActionStage = new();
 
     internal static void RequireNoPendingActionView(string directory)
@@ -51,8 +53,11 @@ public sealed partial class MatchTelemetryRecorder
     {
         if (_actionViewWriteBlocked) throw new InvalidOperationException(PendingViewWarning);
         RequireNoPendingActionView(RunDirectory);
+        if (!HasPublishedPageEncoding())
+            throw new InvalidDataException("The recording changed its action view encoding.");
         if (ViewFileBytes(Path.Combine(RunDirectory, "action_view_index.jsonl")) != _actionViewIndexBytes)
             throw new InvalidDataException("The action view index changed outside this recorder.");
+        CheckActionViewDirectory();
     }
 
     private static bool IsHex64(string? s) => s != null && s.Length == 64 && s.All(Uri.IsHexDigit);
@@ -74,30 +79,37 @@ public sealed partial class MatchTelemetryRecorder
     private void RestoreActionViewIndex(CancellationToken token)
     {
         string indexPath = Path.Combine(RunDirectory, "action_view_index.jsonl");
-        string viewsDir = Path.Combine(RunDirectory, "action_views");
+        bool packed = PackedActionViews;
         RequireNoPendingActionView(RunDirectory);
         _actionViewIndexBytes = ViewFileBytes(indexPath);
+        // Cover direct restoration as well as loss since preflight. A boundary
+        // resume independently checks the sealed journal and its restored count.
+        if (packed && _recoveryPages == null)
+            CheckEmptyPackedJournal(RunDirectory, _actionViewIndexBytes, token);
         if (_actionViewIndexBytes == null)
         {
-            if (Directory.Exists(viewsDir) && Directory.EnumerateFiles(viewsDir, "*.json").Any())
-                throw new InvalidDataException("Missing action_view_index.jsonl with existing action_views files. Resume aborted.");
             RequireCurrentActionViewIndex();
             return;
         }
         string rootFull = Path.GetFullPath(RunDirectory);
         string rootPrefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
         long rowCount = 0;
-        foreach (string line in File.ReadLines(indexPath))
+        foreach (string line in packed ? ActionPageCodec.IndexRows(indexPath) : File.ReadLines(indexPath))
         {
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(line)) continue;
             rowCount++;
             ActionViewIndexLine? row;
+            ActionPageStorage? storage;
             try
             {
                 using var doc = JsonDocument.Parse(line);
                 if (!HasRequiredActionViewIndexKeys(doc.RootElement))
                     throw new InvalidDataException($"Missing or invalid required keys at action_view_index.jsonl row {rowCount}. Resume aborted.");
+                CheckPageKeys(doc.RootElement);
+                storage = ActionPageCodec.Parse(doc.RootElement);
+                if (storage.HasValue != packed)
+                    throw new InvalidDataException($"Unexpected action view storage at row {rowCount}.");
                 row = doc.RootElement.Deserialize<ActionViewIndexLine>(ReadJson);
             }
             catch (JsonException ex)
@@ -109,17 +121,43 @@ public sealed partial class MatchTelemetryRecorder
                 string.IsNullOrWhiteSpace(row.Stage) || SanitizeActionViewStage(row.Stage) != row.Stage)
                 throw new InvalidDataException($"Corrupt action_view_index.jsonl row {rowCount}. Resume aborted.");
             string normRel = row.RelativePath.Replace('\\', '/');
+            string expectedSha = row.Sha256.ToLowerInvariant();
+            var identity = new ViewPage(row.Turn, row.Seat, row.SandboxFrame, row.Bytes, expectedSha, storage);
+            if (packed && normRel != row.RelativePath)
+                throw new InvalidDataException($"Non-canonical packed action path at row {rowCount}.");
+            if (row.Deduplicated)
+            {
+                if (!_actionViewPathsByHash.TryGetValue((row.Seat, expectedSha), out string? priorRel) ||
+                    !string.Equals(priorRel, normRel, packed ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) ||
+                    !_occupiedActionViewPaths.TryGetValue(priorRel, out var prior) || prior != identity)
+                    throw new InvalidDataException($"Invalid deduplicated action view reference at index row {rowCount}.");
+            }
+            else
+            {
+                string expectedCanon = $"action_views/T{row.Turn:D4}_E{row.Seat}_seq{row.Seq:D4}_{row.Stage}" + ActionPageCodec.Suffix(packed);
+                if (normRel != expectedCanon || packed && _actionViewPathsByHash.ContainsKey((row.Seat, expectedSha)))
+                    throw new InvalidDataException($"Invalid primary action view at index row {rowCount}.");
+            }
             string fullPath = Path.GetFullPath(Path.Combine(rootFull, normRel.Replace('/', Path.DirectorySeparatorChar)));
             if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                 throw new InvalidDataException($"Invalid or missing action view path at index row {rowCount}: '{row.RelativePath}'.");
-            RememberPage(fullPath,row.Bytes);
-            byte[] raw = File.ReadAllBytes(fullPath);
-            string actualSha = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant();
-            string expectedSha = row.Sha256.ToLowerInvariant();
-            if (raw.Length != row.Bytes || !string.Equals(actualSha, expectedSha, StringComparison.Ordinal))
+            RememberPage(fullPath, storage?.StoredBytes ?? row.Bytes);
+            byte[] raw = storage is { } encoded
+                ? ActionPageCodec.Read(fullPath, encoded, row.Bytes, expectedSha) : File.ReadAllBytes(fullPath);
+            if (!packed && (raw.Length != row.Bytes || Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant() != expectedSha))
                 throw new InvalidDataException($"Action view integrity mismatch at index row {rowCount}: '{normRel}'.");
             EmpireCompleteHumanView? av;
-            try { av = JsonSerializer.Deserialize<EmpireCompleteHumanView>(raw, ReadJson); }
+            try
+            {
+                if (packed)
+                {
+                    using var body = JsonDocument.Parse(raw);
+                    ActionPageCodec.CheckIdentity(body.RootElement, row.Seat, row.Turn, row.SandboxFrame,
+                        _manifest.GameId!, _manifest.LastLoadId!);
+                    av = body.RootElement.Deserialize<EmpireCompleteHumanView>(ReadJson);
+                }
+                else av = JsonSerializer.Deserialize<EmpireCompleteHumanView>(raw, ReadJson);
+            }
             catch (JsonException ex)
             {
                 throw new InvalidDataException($"Malformed action view JSON at index row {rowCount}: '{normRel}'.", ex);
@@ -128,36 +166,15 @@ public sealed partial class MatchTelemetryRecorder
                 (!string.IsNullOrEmpty(_manifest.GameId) && !string.IsNullOrEmpty(av.Meta.GameId) && av.Meta.GameId != _manifest.GameId) ||
                 (!string.IsNullOrEmpty(_manifest.LastLoadId) && !string.IsNullOrEmpty(av.Meta.LoadId) && av.Meta.LoadId != _manifest.LastLoadId))
                 throw new InvalidDataException($"Action view Meta mismatch at index row {rowCount}: '{normRel}'.");
-            if (row.Deduplicated)
+            if (packed) CheckPackedScope(row.Turn, row.Seat, av);
+            if (!row.Deduplicated)
             {
-                if (!_actionViewPathsByHash.TryGetValue((row.Seat, expectedSha), out string? priorRel) ||
-                    !string.Equals(priorRel, normRel, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Invalid deduplicated action view reference at index row {rowCount}: '{normRel}'.");
-            }
-            else
-            {
-                string expectedCanon = $"action_views/T{row.Turn:D4}_E{row.Seat}_seq{row.Seq:D4}_{row.Stage}.json";
-                if (!string.Equals(normRel, expectedCanon, StringComparison.Ordinal))
-                    throw new InvalidDataException($"Non-canonical action view path at index row {rowCount}: '{normRel}' != '{expectedCanon}'.");
-                if (_occupiedActionViewPaths.TryGetValue(normRel, out string? priorSha) &&
-                    !string.Equals(priorSha, expectedSha, StringComparison.Ordinal))
-                    throw new InvalidDataException($"Conflicting hashes recorded for action view path '{normRel}'.");
-                _occupiedActionViewPaths[normRel] = expectedSha;
-                if (!_actionViewPathsByHash.ContainsKey((row.Seat, expectedSha)))
-                    _actionViewPathsByHash[(row.Seat, expectedSha)] = normRel;
+                _occupiedActionViewPaths.Add(normRel, identity);
+                _actionViewPathsByHash.TryAdd((row.Seat, expectedSha), normRel);
             }
             if (!string.IsNullOrEmpty(row.ActionId))
                 _actionViewRefsByActionStage[(row.ActionId, row.Stage)] = new ActionViewRef(
                     row.Turn, row.Seat, row.SandboxFrame, av.Meta.ObservationSequence ?? av.Meta.SeatObservationSequence, expectedSha, row.Bytes, normRel);
-        }
-        if (Directory.Exists(viewsDir))
-        {
-            foreach (string file in Directory.EnumerateFiles(viewsDir, "*.json"))
-            {
-                string rel = "action_views/" + Path.GetFileName(file);
-                if (!_occupiedActionViewPaths.ContainsKey(rel))
-                    throw new InvalidDataException($"Unindexed action view file detected: '{rel}'. Resume aborted.");
-            }
         }
         RequireCurrentActionViewIndex();
         _actionViewSeq = rowCount;
@@ -165,7 +182,7 @@ public sealed partial class MatchTelemetryRecorder
 
     /// <summary>
     /// Persists content-hash-deduplicated single-seat FoW-safe snapshots under
-    /// <c>&lt;RunDir&gt;/action_views/T{turn:D4}_E{seat}_seq{seq:D4}_{stage}.json</c>
+    /// <c>&lt;RunDir&gt;/action_views/</c> in the manifest's original storage mode
     /// and appends an index row to <c>action_view_index.jsonl</c> (UTF-8 no-BOM).
     /// </summary>
     internal void RecordActionView(
@@ -210,30 +227,24 @@ public sealed partial class MatchTelemetryRecorder
                 // CreateNew arbitrates writers, including separate recorder instances.
                 // Never clean up a pre-existing marker or clear ours in a finally block.
                 File.Open(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
-                if (ViewFileBytes(indexPath) != _actionViewIndexBytes)
+                if (ViewFileBytes(indexPath) != _actionViewIndexBytes || !HasPublishedPageEncoding())
                 {
                     // We hold our own marker and have attempted no page or ledger write.
                     File.Delete(pending);
-                    throw new InvalidDataException("The action view index changed outside this recorder.");
+                    throw new InvalidDataException("The action view index or storage mode changed outside this recorder.");
                 }
 
+                bool packed = PackedActionViews;
+                if (packed) CheckPackedScope(turn, seat, view);
                 long seq = checked(_actionViewSeq + 1);
-                string canonical = $"action_views/T{turn:D4}_E{seat}_seq{seq:D4}_{safeStage}.json";
+                string canonical = $"action_views/T{turn:D4}_E{seat}_seq{seq:D4}_{safeStage}" + ActionPageCodec.Suffix(packed);
                 string fullPath = Path.Combine(RunDirectory, canonical);
                 if (_occupiedActionViewPaths.ContainsKey(canonical) || Path.Exists(fullPath))
                     throw new InvalidDataException("The next action view path is occupied. Sequence numbers cannot be skipped.");
+                RejectSiblingPage(fullPath, packed);
                 bool deduplicated = _actionViewPathsByHash.TryGetValue((seat, sha), out string? existing);
                 string relPath = deduplicated ? existing! : canonical;
-                if (deduplicated)
-                {
-                    if (ViewFileBytes(Path.Combine(RunDirectory, relPath)) != payload.LongLength)
-                        throw new InvalidDataException("The original action view is missing or its size changed.");
-                }
-                else
-                {
-                    Directory.CreateDirectory(Path.Combine(RunDirectory, "action_views"));
-                    WriteUtf8BytesAtomic(fullPath, payload, overwrite: false);
-                }
+                var page = StoreActionPage(relPath, deduplicated, turn, seat, view.Meta.SandboxFrame, payload, sha, packed);
 
                 var indexRow = new ActionViewIndexLine
                 {
@@ -255,7 +266,9 @@ public sealed partial class MatchTelemetryRecorder
                     BatchTotal = batchMeta?.BatchTotal,
                     NativeOrder = batchMeta?.NativeOrder,
                     Disposition = batchMeta?.Disposition,
-                    AutoQueuedPrerequisites = batchMeta?.AutoQueuedPrerequisites
+                    AutoQueuedPrerequisites = batchMeta?.AutoQueuedPrerequisites,
+                    StoredBytes = page.Storage?.StoredBytes,
+                    StoredSha256 = page.Storage?.StoredSha256
                 };
                 // Same wire bytes and bounded acquisition retry as AppendJsonLineLocked.
                 // AppendOnce is synchronous and returns only after the stream closes.
@@ -268,7 +281,7 @@ public sealed partial class MatchTelemetryRecorder
                 if (!deduplicated)
                 {
                     _actionViewPathsByHash.Add((seat, sha), relPath);
-                    _occupiedActionViewPaths.Add(relPath, sha);
+                    _occupiedActionViewPaths.Add(relPath, page);
                 }
                 if (!string.IsNullOrEmpty(actionId))
                     _actionViewRefsByActionStage[(actionId, safeStage)] = new ActionViewRef(
@@ -343,4 +356,8 @@ public sealed class ActionViewIndexLine
     public string? NativeOrder { get; set; }
     public string? Disposition { get; set; }
     public string[]? AutoQueuedPrerequisites { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StoredBytes { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StoredSha256 { get; set; }
 }

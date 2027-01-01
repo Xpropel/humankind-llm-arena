@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -30,7 +31,17 @@ void scan_line_for_secrets(const std::string& line,
                            std::size_t line_no,
                            std::vector<SecretFinding>& findings);
 
-// Recursively scans text files (<= 64 MiB) under root, skipping symlinks.
+namespace action_scan_limits {
+constexpr std::size_t plain = 128u * 1024u * 1024u;
+constexpr std::size_t stored = 129u * 1024u * 1024u;
+constexpr bool fits(std::uintmax_t size, bool gzip) noexcept {
+    return size != 0u && size <= (gzip ? stored : plain);
+}
+}  // namespace action_scan_limits
+
+// Scan ordinary text up to 64 MiB and plain or single-member gzip action
+// pages under their own limits. Links and incomplete reads are scan errors.
+// A zero finding count is meaningful only when scan coverage is complete.
 void scan_secrets_recursive(const std::filesystem::path& root,
                             const std::filesystem::path& current,
                             std::vector<SecretFinding>& findings,

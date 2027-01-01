@@ -81,12 +81,13 @@ internal sealed partial class Trial
            q.S("Stage")!="post_unsubmitted" || q.S("Disposition")!="not_submitted" ||
            !q.B("Deduplicated") || p.S("Sha256").Length!=64 || !p.S("Sha256").All(char.IsAsciiHexDigit) ||
            p.S("Sha256")!=q.S("Sha256") || p.I("Bytes")<=0 || q.I("Bytes")!=p.I("Bytes") ||
-           p.S("RelativePath")!=q.S("RelativePath") || Stamp(p,"TimestampUtc") is not {} start ||
+           !SameActionFile(p,q) || Stamp(p,"TimestampUtc") is not {} start ||
            start<time || !(Stamp(q,"TimestampUtc")>start))return null;
         if(!p.B("Deduplicated")){
-            if(p.S("RelativePath")!=$"action_views/T{t:D4}_E{seat}_seq{n:D4}_pre_action.json")return null;
+            if(!CanonicalActionOwner(p,t,seat,n,"pre_action"))return null;
         }else if(!views.Take(n-1).Any(o=>!o.B("Deduplicated") && o.I("Turn")==t && o.I("Seat")==seat &&
-            o.I("SandboxFrame")==d.I("InputFrame") && o.S("RelativePath")==p.S("RelativePath") &&
+            o.I("SandboxFrame")==d.I("InputFrame") && SameActionFile(o,p) &&
+            CanonicalActionOwner(o,t,seat,o.I("Seq"),o.S("Stage")) &&
             o.S("Sha256")==p.S("Sha256") && o.I("Bytes")==p.I("Bytes")))return null;
         string wantAct=err=="InvalidWonderPlacementSite"?PlaceShared:"enqueue_construction";
         string wantNat=err=="InvalidWonderPlacementSite"?PlaceNative:"OrderEnqueueConstructible";

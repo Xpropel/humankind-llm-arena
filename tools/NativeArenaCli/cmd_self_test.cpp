@@ -3,6 +3,8 @@
 
 #include "cmd_audit_run.hpp"
 #include "cmd_self_test_usage.hpp"
+#include "cmd_self_test_action_pages.hpp"
+#include "cmd_self_test_action_scan.hpp"
 #include "cmd_self_test_crosscheck.hpp"
 #include "cmd_self_test_gzip.hpp"
 #include "cmd_summarize_run.hpp"
@@ -54,8 +56,13 @@ struct TempDirGuard {
 #endif
         path = fs::temp_directory_path() / ("native_arena_cli_st_" + tag + "_" + std::to_string(pid) + "_" + std::to_string(now));
         std::error_code ec;
-        fs::create_directories(path, ec);
+        if (!fs::create_directory(path, ec)) {
+            throw fs::filesystem_error("Cannot reserve private test directory", path,
+                                       ec ? ec : std::make_error_code(std::errc::file_exists));
+        }
     }
+    TempDirGuard(const TempDirGuard&) = delete;
+    TempDirGuard& operator=(const TempDirGuard&) = delete;
     ~TempDirGuard() {
         std::error_code ec;
         fs::remove_all(path, ec);
@@ -410,6 +417,9 @@ int cmd_self_test(const std::string& self_exe_path) {
 
         run_usage_selftest(tmp.path, write_file, check,
                            [](int turn) { return make_valid_llm_row(0, turn, "m"); }, passed, failed);
+        run_action_page_selftest(tmp.path, write_file, check, passed, failed);
+        run_action_page_scan_selftest(tmp.path, write_file, check,
+            [](int turn) { return make_valid_llm_row(0, turn, "m"); }, passed, failed);
 
         const fs::path r_wire = tmp.path / "bad_wire";
         write_file(r_wire / "llm_calls.jsonl", make_valid_llm_row(0, 1, "m", false) + "\n");

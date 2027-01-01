@@ -1,6 +1,6 @@
 #include "audit_deferred_views.hpp"
 
-#include "audit_scoreboard_manifest.hpp"
+#include "audit_action_pages.hpp"
 #include "gzip_inflate.hpp"
 #include "secret_scan.hpp"
 #include "sha256.hpp"
@@ -14,24 +14,6 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::size_t kMaxViewBytes = 128u * 1024u * 1024u;
-
-bool is_safe_av_rel(const std::string& rel) {
-    const std::string prefix = "action_views/";
-    if (rel.size() <= prefix.size() || rel.compare(0u, prefix.size(), prefix) != 0) return false;
-    if (rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos ||
-        rel.find('\0') != std::string::npos) {
-        return false;
-    }
-    std::size_t pos = prefix.size();
-    while (pos <= rel.size()) {
-        const std::size_t slash = rel.find('/', pos);
-        const std::string seg = (slash == std::string::npos) ? rel.substr(pos) : rel.substr(pos, slash - pos);
-        if (seg.empty() || seg == "." || seg == "..") return false;
-        if (slash == std::string::npos) break;
-        pos = slash + 1u;
-    }
-    return true;
-}
 
 std::string pad4(std::int64_t t) {
     std::string s = std::to_string(t);
@@ -194,59 +176,39 @@ const CachedViewSet& load_independent_views_ds(const fs::path& run_dir,
 
     const fs::path hv_path = run_dir / "turns" / ("turn_" + pad4(key.turn)) /
                              ("empire_" + std::to_string(key.seat)) / "human_view.json.gz";
-    std::string plain;
-    std::string gz_err;
-    if (inflate_gzip_file_no_symlink(hv_path, plain, gz_err, kMaxViewBytes)) {
-        JsonValue doc;
-        std::string jerr;
-        if (parse_json_strict(plain, doc, jerr) && doc.is_object()) {
-            CachedView cv;
-            parse_view_settlements(doc, key.seat, key.turn, key.frame,
-                                   to_lower_ascii(Sha256::hash_string(plain)), "", plain.size(), cv);
-            if (cv.meta_ok) cvs.views.push_back(std::move(cv));
+    {
+        std::string plain;
+        std::string gz_err;
+        if (inflate_gzip_file_no_symlink(hv_path, plain, gz_err, kMaxViewBytes)) {
+            JsonValue doc;
+            std::string jerr;
+            if (parse_json_strict(plain, doc, jerr) && doc.is_object()) {
+                CachedView cv;
+                parse_view_settlements(doc, key.seat, key.turn, key.frame,
+                                       to_lower_ascii(Sha256::hash_string(plain)), "", plain.size(), cv);
+                if (cv.meta_ok) cvs.views.push_back(std::move(cv));
+            }
         }
     }
 
-    // G08/F02: inspect ALL action_view_index.jsonl rows for (Seat, Turn, SandboxFrame);
-    // missing or invalid Bytes/Sha256/body on ANY matching row sets integrity_mismatch.
-    if (has_av_index) {
-        for (const auto& idx : av_index) {
-            if (!idx.is_object()) continue;
-            const JsonValue* is = idx.find("Seat");
-            const JsonValue* it = idx.find("Turn");
-            const JsonValue* ifr = idx.find("SandboxFrame");
-            const JsonValue* irel = idx.find("RelativePath");
-            if (is == nullptr || !is->is_int() || is->int_val != key.seat ||
-                it == nullptr || !it->is_int() || it->int_val != key.turn ||
-                ifr == nullptr || !ifr->is_int() || ifr->int_val != key.frame) continue;
-            const JsonValue* ibytes = idx.find("Bytes");
-            const JsonValue* isha = idx.find("Sha256");
-            if (irel == nullptr || !irel->is_string() || !is_safe_av_rel(irel->str_val) ||
-                ibytes == nullptr || !ibytes->is_int() || ibytes->int_val <= 0 ||
-                isha == nullptr || !isha->is_string() || !is_hex64_ds(isha->str_val)) {
-                cvs.integrity_mismatch = true;
-                continue;
-            }
-            std::string raw;
-            std::vector<AuditExtraFailure> ignored;
-            if (!read_utf8_no_bom_file(run_dir / utf8_to_path_portable(irel->str_val), "AV", "AV", raw, ignored)) {
-                cvs.integrity_mismatch = true;
-                continue;
-            }
-            const std::string got_sha = to_lower_ascii(Sha256::hash_string(raw));
-            if (static_cast<std::size_t>(ibytes->int_val) != raw.size() ||
-                to_lower_ascii(isha->str_val) != got_sha) {
-                cvs.integrity_mismatch = true;
-                continue;
-            }
+    // Check every sibling, even when an opening or another row has the desired
+    // digest. A broken action page cannot be replaced by a valid opening.
+    action_pages::Index pages;
+    if (!pages.bind(run_dir, av_index) || (pages.packed() && av_index.empty()) ||
+        (!has_av_index && !av_index.empty())) {
+        cvs.integrity_mismatch = true;
+    } else if (has_av_index) {
+        for (std::size_t i = 0; i < av_index.size(); ++i) {
+            const auto& page = pages.at(i);
+            if (page.seat != key.seat || page.turn != key.turn || page.frame != key.frame) continue;
             JsonValue doc;
-            std::string jerr;
-            if (!parse_json_strict(raw, doc, jerr) || !doc.is_object()) {
+            if (!pages.read(i, doc)) {
                 cvs.integrity_mismatch = true;
                 continue;
             }
             CachedView cv;
-            parse_view_settlements(doc, key.seat, key.turn, key.frame, got_sha, irel->str_val, raw.size(), cv);
+            parse_view_settlements(doc, key.seat, key.turn, key.frame, page.sha, page.relative,
+                                   static_cast<std::size_t>(page.bytes), cv);
             if (!cv.meta_ok) {
                 cvs.integrity_mismatch = true;
                 continue;
@@ -270,36 +232,19 @@ bool verify_origin_view_binding_ds(const fs::path& run_dir,
                                    const std::string& sha_lower,
                                    bool require_indexed,
                                    std::string& out_err) {
+    action_pages::Index pages;
+    if (!pages.bind(run_dir, av_index)) {
+        out_err = "invalid origin action page index";
+        return false;
+    }
     bool found = false;
-    for (const auto& idx : av_index) {
-        if (!idx.is_object()) continue;
-        const JsonValue* isha = idx.find("Sha256");
-        const JsonValue* is = idx.find("Seat");
-        const JsonValue* it = idx.find("Turn");
-        if (isha == nullptr || !isha->is_string() || !is_hex64_ds(isha->str_val)) continue;
-        if (to_lower_ascii(isha->str_val) != sha_lower) continue;
-        if (is == nullptr || !is->is_int() || is->int_val != seat ||
-            it == nullptr || !it->is_int() || it->int_val != origin_turn) continue;
+    for (std::size_t i = 0; i < av_index.size(); ++i) {
+        const auto& page = pages.at(i);
+        if (page.sha != sha_lower || page.seat != seat || page.turn != origin_turn) continue;
         found = true;
-        const JsonValue* irel = idx.find("RelativePath");
-        const JsonValue* ibytes = idx.find("Bytes");
-        if (irel == nullptr || !irel->is_string() || !is_safe_av_rel(irel->str_val) ||
-            ibytes == nullptr || !ibytes->is_int() || ibytes->int_val <= 0) {
-            out_err = "origin index row missing valid RelativePath/Bytes";
-            return false;
-        }
-        std::string raw;
-        std::vector<AuditExtraFailure> ignored;
-        if (!read_utf8_no_bom_file(run_dir / utf8_to_path_portable(irel->str_val), "AV", "AV", raw, ignored) ||
-            static_cast<std::size_t>(ibytes->int_val) != raw.size() ||
-            to_lower_ascii(Sha256::hash_string(raw)) != sha_lower) {
-            out_err = "origin action view failed disk Bytes/Sha256";
-            return false;
-        }
         JsonValue doc;
-        std::string jerr;
-        if (!parse_json_strict(raw, doc, jerr) || !doc.is_object()) {
-            out_err = "origin action view JSON invalid";
+        if (!pages.read(i, doc)) {
+            out_err = "origin action view failed storage, digest or identity verification";
             return false;
         }
         const JsonValue* meta = doc.find("Meta");
@@ -333,7 +278,7 @@ bool verify_origin_view_binding_ds(const fs::path& run_dir,
             }
         }
     }
-    if (!found && require_indexed) {
+    if (!found && (require_indexed || pages.packed())) {
         out_err = "origin Sha256 not found in action_view_index.jsonl";
         return false;
     }

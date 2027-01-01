@@ -7,6 +7,12 @@
 
 namespace native_arena {
 
+// Packed action pages have a fixed header, a single member and no trailing data.
+bool inflate_single_action_gzip(const std::string& gz_bytes,
+                                std::string& out_plain,
+                                std::string& out_err,
+                                std::size_t max_output_bytes);
+
 // Pure ISO C++17 RFC 1952 gzip + RFC 1951 DEFLATE decompressor (zero zlib/external deps).
 // Verifies gzip header flags, optional FEXTRA/FNAME/FCOMMENT/FHCRC, stored/fixed/dynamic
 // Huffman blocks, IEEE 802.3 CRC-32, ISIZE modulo 2^32, multi-member streams, and bomb cap.

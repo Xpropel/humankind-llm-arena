@@ -88,6 +88,7 @@ internal sealed partial class Trial
         Require(calls.All(ConsistentUnclosed),"Inconsistent incomplete CLI item diagnostic.");
         orders=ReadRows("action_audit.jsonl");views=ReadRows("action_view_index.jsonl");
         if (!preparation) JournalStable(path);
+        if(!preparation)BindActionPages();
         if(samplesFile!=null)LoadSamples(samplesFile);
     }
     string Child(string rel){
@@ -101,10 +102,20 @@ internal sealed partial class Trial
     }
     J[] ReadRows(string key){
         var p=Child(key);
+        bool strictIndex=!preparation && key=="action_view_index.jsonl" && HumankindArena.Recording.ActionPageCodec.Packed(m);
+        if(strictIndex)Require(!Directory.Exists(p),"Invalid packed action index");
         if(!File.Exists(p))return [];
         var all=new List<J>();
         var data=live?ReadPublishedBytes(p):null;
         using Stream opened=data==null?File.OpenRead(p):new MemoryStream(data,0,CompleteLength(data),false);
+        if(strictIndex){
+            foreach(string s in HumankindArena.Recording.ActionPageCodec.IndexRows(opened)){
+                var item=Parse(s);
+                Require(UniqueKeys(item),"Duplicate action index keys");
+                all.Add(item);
+            }
+            return all.ToArray();
+        }
         using var input=new StreamReader(opened,new System.Text.UTF8Encoding(false,true));
         while(input.ReadLine() is string line){
             if(line.Length==0)continue;
@@ -115,11 +126,12 @@ internal sealed partial class Trial
     // Only decode sibling frames for printing evidence, without moving native
     // discrepancies to the earlier order. The sibling keeps its own audit.
     J DecodeVerifiedView(string rel,int t,int e,int frame,string hash,bool gz){
-        var file=Child(rel);
-        var v=VerifiedViewBody(ViewBytes(file,live,gz),hash);
+        var v=ReadIndexedViewBody(rel,t,e,frame,hash,gz,out var page);
+        if(page?.Storage!=null)HumankindArena.Recording.ActionPageCodec.CheckIdentity(v,e,t,frame,game,load);
         var meta=v.P("Meta");
         Require(meta.I("Turn")==t && meta.I("EmpireIndex")==e && meta.S("GameId")==game && meta.S("LoadId")==load &&
             meta.I("SandboxFrame")==frame && UniqueViewKeys(v),"View identity or structure mismatch");
+        if(page!=null)page.Inspected=true;
         return v;
     }
     J ReadView(string rel,int t,int e,int frame,string hash,bool gz){
@@ -180,6 +192,7 @@ internal sealed partial class Trial
     }
     public int Run(bool strict=false){
         var conflicts=RunChecks();
+        CheckUnreadPackedPages();
         var stats=checks.GroupBy(c=>c.Stage).OrderBy(g=>g.Key).Select(g=>new{
             Stage=g.Key,Matches=g.Count(c=>c.Status=="Match"),Conflicts=g.Count(c=>c.Status=="Mismatch"),
             Missing=g.Count(c=>c.Status=="Missing"),Other=g.Count(c=>c.Status!="Match"&&c.Status!="Mismatch"&&c.Status!="Missing"),

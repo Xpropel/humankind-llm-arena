@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using HumankindArena.Contracts;
+using HumankindArena.Recording;
 
 namespace HumankindArena.Orchestrator;
 
@@ -21,6 +22,8 @@ public sealed partial class MatchTelemetryRecorder
     {
         var value = new StringBuilder();
         value.Append(_actionViewSeq.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        // Keep legacy recovery digests byte-for-byte, including empty journals.
+        if (PackedActionViews) value.Append("ActionViewEncoding=").Append(ActionPageCodec.EncodingName).Append('\n');
         foreach (string path in new[] { Path.Combine(RunDirectory, "action_view_index.jsonl"),
             _telegramsPath, _deferredSettlementsPath, _bridgeFeedbackPath,
             Path.Combine(RunDirectory,"trial_continuations.jsonl") })
@@ -61,10 +64,15 @@ public sealed partial class MatchTelemetryRecorder
             token.ThrowIfCancellationRequested();
             if (PageStamp(path,stamp.Bytes) != stamp)
                 throw new InvalidDataException("An action view changed during the final control check.");
+            if (PackedActionViews)
+            {
+                string relative = "action_views/" + Path.GetFileName(path);
+                if (!_occupiedActionViewPaths.TryGetValue(relative, out var page) || page.Storage is not { } storage)
+                    throw new InvalidDataException("Missing verified storage for a restored action view.");
+                CheckStoredBytes(path, storage);
+            }
         }
-        string folder = Path.Combine(RunDirectory,"action_views");
-        if (Directory.Exists(folder) && Directory.EnumerateFiles(folder,"*.json").Any(p=>!pages.ContainsKey(p)))
-            throw new InvalidDataException("A new action view appeared during recovery.");
+        // The final index check also rescans both page suffixes before claiming.
         _recoveryPages = null;
     }
 
@@ -111,6 +119,7 @@ public sealed partial class MatchTelemetryRecorder
         Directory.CreateDirectory(Path.Combine(RunDirectory, "turns"));
         Directory.CreateDirectory(Path.Combine(RunDirectory, "checkpoints"));
         FlushManifest();
+        _maySelectPageEncoding = !resuming;
     }
 
     // The caller holds the trial reply lock. Restore all archive state in memory
@@ -130,24 +139,35 @@ public sealed partial class MatchTelemetryRecorder
         ct.ThrowIfCancellationRequested();
         string path = recorder.RunDirectory;
         var saved = recorder._manifest;
-        CheckDestinations(path,stop.NextTurn);
-        if (before != TrialBoundaryPause.Digest(manifest) ||
-            saved.BoundaryPauseSha256 != TrialBoundaryPause.Digest(TrialBoundaryPause.FileName(path, stop.NextTurn)) ||
-            saved.BoundaryRecoverySha256 is {} expected && recorder.RecoveryDigest() != expected ||
-            !TrialBoundaryPause.Receipts(path,stop.NextTurn).OrderBy(p=>p.Key).SequenceEqual(stop.Journals.OrderBy(p=>p.Key)))
-            throw new InvalidDataException("The recording changed during recovery. The boundary was not claimed.");
-        recorder.CheckRestoredPages(ct);
+        void CheckPause()
+        {
+            ct.ThrowIfCancellationRequested();
+            CheckDestinations(path,stop.NextTurn);
+            if (before != TrialBoundaryPause.Digest(manifest) ||
+                saved.BoundaryPauseSha256 != TrialBoundaryPause.Digest(TrialBoundaryPause.FileName(path, stop.NextTurn)) ||
+                !TrialBoundaryPause.Receipts(path,stop.NextTurn).OrderBy(p=>p.Key).SequenceEqual(stop.Journals.OrderBy(p=>p.Key)) ||
+                saved.BoundaryRecoverySha256 is {} expected && recorder.RecoveryDigest() != expected)
+                throw new InvalidDataException("The recording changed during recovery. The boundary was not claimed.");
+        }
+        CheckPause();
         RecordingSpace.Require((volume ?? RecordingSpace.Measure)(path));
+        recorder.CheckRestoredPages(ct);
         recorder.RequireCurrentActionViewIndex();
+        // Rebind the pause after the external probes and the full physical page
+        // check. Comparing index length cannot detect an equal-size replacement.
+        CheckPause();
         stop.Claim(path,ct);
         recorder.PublishRecorder(true);
         return recorder;
     }
 
-    private static void RequireBoundary(MatchManifestRecord saved,TrialBoundaryPause stop)
+    private static void RequireBoundary(MatchManifestRecord saved,TrialBoundaryPause stop,ArenaMatchConfig config)
     {
+        bool packed = saved.ActionViewEncoding == ActionPageCodec.EncodingName;
         if (saved.Status != "Paused" || saved.RunId != stop.RunId || saved.GameId != stop.GameId ||
             saved.LastLoadId != stop.LoadId || saved.LastRecordedTurn != stop.NextTurn - 1 ||
+            packed != (saved.RedactedConfig?.CompactActionViews == true) || packed != config.CompactActionViews ||
+            packed && string.IsNullOrEmpty(saved.BoundaryRecoverySha256) ||
             string.IsNullOrEmpty(saved.BoundaryPauseSha256))
             throw new InvalidDataException("The paused recording is no longer the selected boundary.");
     }
