@@ -31,6 +31,7 @@ internal sealed partial class Trial
  }
 
  void NoteHistoryFollowup(J c,J next,J source,J request,J[] stream,J[] group,J[] following,HashSet<string> repeated){
+  NoteBattleRoleBatch(c,next,source,request,stream,group,repeated);
   NoteWaitingPanel(c,next,source,request,stream,group,following,repeated);
   NoteIssuedArmy(c,next,source,request,stream,group,following,repeated);
   NoteHeldBattle(c,next,source,request,stream,group,following,repeated);

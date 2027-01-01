@@ -35,6 +35,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r309` | Optional action page compression, strict recovery checks and format-aware .NET and C++ readers. | 3,901 |
 | `sr37-r310` | Independent map counts, clock-aware overlays, player page processing and purchase evidence. | 3,913 |
 | `sr37-r311` | City order checks, deployment choices, attack previews and held turns. | 3,932 |
+| `sr37-r312` | Shared visibility, action feedback, diplomatic evidence and optional pauses. | 3,948 |
 
 ### SHA-256 of the original packages
 
@@ -71,6 +72,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R309 | `29B9DF216B253C1518C670B3182475F9B7FD94D7285354C7EEA90ECC56DDC74E` |
 | R310 | `AAEFD8ED1886AF9AE1AE0E58F223D3E9DC891F6DD6003C4BFA8242C825807383` |
 | R311 | `4ACD52F97EC30CE8C7455E50CA129AA9885CF1CC930A5B29F3DFD52D6ABC8BE8` |
+| R312 | `1B843A08B69C9EEE48D2B33C33167D576D9D6D7BC86E9655349E5A2159A64B9B` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -580,6 +582,22 @@ Held turns track scan and call budgets separately. Recovery verifies the journal
 - Six visibility pairs across 24 seat trials retained the expected output and rejected the deliberately leaky variants. The historical regression covered 36 frames in eight recordings.
 - The final audit binary produced byte-identical primary reports across six earlier recordings compared with the previous reader. Those recordings retain 28, 3, 57, 0, 13 and 3 conflicts. A seventh paused recording retained 12 discrepancies across tactical role comparisons, formation counts, district faith readings and complete feedback text. These are previous builds. None of the replays establishes live coverage for this release.
 - Six scenario checks still depend on excluded local fixtures. No live recordings, game files or private profiles are distributed. The research gate stays closed.
+
+## R312 changes
+
+The observer separates explored tiles from current sight for each seat. Shared-map labels require compatible observations. An expired map loses its sharing label until a fresh reading arrives.
+
+Combat feedback keeps blocked moves, unsubmitted attacks and incomplete artillery reports distinct. A missing damage report cannot establish a hit. Financial warnings use available player readings. The optional `PauseOnSoleSurvivor` flag defaults to off. It can stop a prepared trial at an unused turn boundary when independent roster readings and the turn barrier agree. A pause alone establishes no winner.
+
+The transfer audit checks selected land, explicit zero compensation and the observation clock for surrender decisions. An unselected location can provide context without becoming a selected demand. The side that started a battle can differ from its current role after a sortie. The diagnostic record preserves both observations without awarding credit.
+
+## R312 verification
+
+The private candidate passed 8,120 controller tests, 404 native checks and 24,147 transfer checks. The 1,785 focused checks overlap the controller suite. The public observer passed 87 tests. Fog-of-war controls covered six pairs and 24 seat trials. A separate historical check covered 36 frames from eight runs.
+
+Eight archived segments were compared with prior results. Four order windows across two segments now distinguish changes to a surrender draft from submission. Two windows also had aligned player feedback. The other two lacked a verified receiver clock. Independent target counts and existing conflict counts stayed unchanged.
+
+These are engineering checks. They do not establish a live win, a research result or a global accuracy percentage.
 
 ## Import policy
 

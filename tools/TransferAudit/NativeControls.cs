@@ -8,6 +8,7 @@ internal sealed partial class Trial
     void AdditionalNativeControls(Action<bool,string> verify)
     {
         SourceTypesControls(verify);
+        BattleRoleContextControls(verify);
         J Change(J source,Action<JsonNode> change){
             var n=JsonNode.Parse(source.GetRawText())!;change(n);return JsonSerializer.SerializeToElement(n);
         }

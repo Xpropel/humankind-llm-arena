@@ -44,10 +44,12 @@ R310 separates explored terrain from current sight in the observer. It checks wh
 
 R311 rechecks city ownership under contention, scopes a battle preview to its selected actor and target, and preserves retry limits when resuming a held turn.
 
-[R311 verification](docs/Baselines.md#r311-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R312 separates battlefield observations from confirmed damage. It clarifies path failures and keeps shared-map indicators tied to fresh readings.
+
+[R312 verification](docs/Baselines.md#r312-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r310 sr37-r311
+git diff --stat sr37-r311 sr37-r312
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

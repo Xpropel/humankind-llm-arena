@@ -33,6 +33,7 @@
 !/tools/Observer/atlas/atlas-state-check.cjs
 !/tools/Observer/atlas/atlas-window-check.cjs
 !/tools/Observer/atlas/atlas-pause-check.cjs
+!/tools/Observer/atlas/atlas-age-check.cjs
 !/tools/Observer/atlas/observer-window.cjs
 !/tools/ScenarioBank/*.js
 !/tools/ScenarioBank/*.cjs

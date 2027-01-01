@@ -41,11 +41,15 @@ internal sealed partial class Trial
             $"Money claims 0 + separate reparations {amount}. Listed loser payment {amount}. Review view_panel(tab=\"diplomacy\",targetId=\"{peer}\").";
     }
 
-    static string? WinAlerts(ActionWitness w,WinProof f)
+    static string? WinAlerts(ActionWitness w,WinProof f,bool clocked=false)
     {
         string header=$"\n- [Surrender changed with E{f.Peer}] ";
         string inspect=$" Refresh view_panel(tab=\"diplomacy\",targetId=\"{f.Peer}\").";
         const string stop=" Ignore its earlier mandatory prompt. Do not retry the old action. Check current diplomacy for any new decision.";
+        if(clocked && f.Step==WinStep.Send)
+            return header+"The earlier forced draft is no longer open. Another item remains. "+
+                "Check current mandatory decisions and refresh diplomacy before acting."+
+                header+"Terms submitted. Await a response."+inspect;
         if(f.Step==WinStep.Send)return header+"Your earlier draft is no longer open. The old draft task has ended."+
             stop+header+"Terms submitted. Await a response."+inspect;
         if(f.Step!=WinStep.Accept)
@@ -59,23 +63,28 @@ internal sealed partial class Trial
             $"\n- **Updated this turn** Money={Number(f.End)}, CityCap={b.I("CityCountingTowardCap")}/{b.I("CityCap")}"+
             $"\n- [War status changed] E{f.Peer} is no longer at war with you. Current relationship Peace. Check city control and resource access.";
     }
-    static string WinBodyResult(ActionWitness w,WinProof f,J tool)
+    static string WinBodyResult(ActionWitness w,WinProof f,J tool,WinReturn window=default)
     {
+        bool clocked=window.Clocked.HasValue;
+        if(window.MissingClock && f.Terms.Coins==0 ||
+           clocked && (window.Clocked!=f.Step || !WinClockPage(w,f)))return "Unverified";
         var d=tool.P("Delivery");
         if(w.Delivery!=null || !UpperDigest(d.S("BodySha256")) || VerifiedBody(d,w.Body)!=w.Body ||
            new[]{"OrderText","MovementAlert","ReadAlert","PanelAlert","March"}.Any(k=>d.P(k).Known()) ||
-           WinReply(w,f,false) is not {} main || WinAlerts(w,f) is not {} alerts)return "Unverified";
+           WinReply(w,f,false) is not {} main || WinAlerts(w,f,clocked) is not {} alerts)return "Unverified";
         string actual=w.Primary.S("VerificationMessage");
-        if(actual!=main && (f.Step!=WinStep.Add || actual!=WinReply(w,f,true)) ||
+        if(clocked && f.Step==WinStep.Add && actual==main ||
+           actual!=main && (f.Step!=WinStep.Add || actual!=WinReply(w,f,true)) ||
            w.Body!="SUCCESS: "+actual+alerts)return "Unverified";
         return f.Step==WinStep.Add && actual==main?"DraftCostWithoutTerritory":"Match";
     }
 
     // CompareMessages already binds request digests, typed echoes and the issued body.
-    // Do not strip an arbitrary tail. Only the settlement menu removal and the exact clock are admissible.
+    // Keep the original acceptance clock separate from the two forced-draft clocks.
     const string WinPalette="\n[Dynamic Palette Update] Currently unavailable: \u0060surrender_terms\u0060. "+
         "Check the current panel for pending choices. Removing a tool does not confirm resolution.";
-    static int WinWindow(J source,J receiver,J[] stream,J doc,J next,J[] issued,J tool,J[] messages,string body)
+    readonly record struct WinReturn(int Received,WinStep? Clocked=null,bool MissingClock=false);
+    WinReturn WinWindow(J source,J receiver,J[] stream,J doc,J next,J[] issued,J tool,J[] messages,string body,J prev)
     {
         if(tool.S("ToolName")!="surrender_terms" || tool.I("OrderRows")!=1 || messages is not [var result] ||
            !ContiguousToolResults(next,issued,1) || result.S("role")!="tool" ||
@@ -83,12 +92,17 @@ internal sealed partial class Trial
            result.P("name").Known() && result.S("name")!="surrender_terms" ||
            source.S("PhaseKind")!="Interactive" || receiver.S("PhaseKind")!="Interactive" ||
            source.S("ServedModel")=="" || source.S("ServedModel")!=receiver.S("ServedModel") ||
-           TransitRecipient(source,receiver,tool,stream,issued.Length,body) is not {Immediate:true} echo)return 0;
-        if(result.S("content")==body)return echo.Received;
-        if(!result.Equals(next.List("messages").LastOrDefault()) ||
-           Parse(tool.S("ArgumentsJson")).S("op")!="accept" ||
+           TransitRecipient(source,receiver,tool,stream,issued.Length,body) is not {Immediate:true} echo)return default;
+        bool lastTool=result.Equals(next.List("messages").LastOrDefault());
+        // A missing decision marker cannot turn a stripped single-result clock
+        // into legacy evidence. Only zero-reparation terms consume this flag.
+        if(result.S("content")==body)return new(echo.Received,MissingClock:issued.Length==1);
+        if(!lastTool)return default;
+        var args=Parse(tool.S("ArgumentsJson"));
+        if(args.S("op")=="force")return ForcedClockWindow(source,receiver,doc,next,issued,tool,args,result,body,prev);
+        if(args.S("op")!="accept" ||
            !CivicPanelMenu(source,doc,out var old) || !CivicPanelMenu(receiver,next,out var now) ||
-           !old.Remove("surrender_terms") || !old.SetEquals(now))return 0;
+           !old.Remove("surrender_terms") || !old.SetEquals(now))return default;
         int t=source.I("Turn"),seat=source.I("EmpireIndex"),r=source.I("Round");
         string label=$"[T{t} E{seat} turn response ";
         var last=doc.List("messages").LastOrDefault();
@@ -96,8 +110,8 @@ internal sealed partial class Trial
         if(r<=1 || last.S("role")!="tool" ||
            !int.TryParse(Match(previous,Regex.Escape(label+r+"/")+@"([1-9][0-9]{0,2})\]"),out int n) ||
            n<=r || previous.Split(label,StringSplitOptions.None).Length!=2 ||
-           !previous.Contains($"\n\n{label}{r}/{n}] {n-r+1} response(s) left including this one.",StringComparison.Ordinal))return 0;
-        return result.S("content")==body+WinPalette+$"\n\n{label}{r+1}/{n}] {n-r} response(s) left including this one."?echo.Received:0;
+           !previous.Contains($"\n\n{label}{r}/{n}] {n-r+1} response(s) left including this one.",StringComparison.Ordinal))return default;
+        return result.S("content")==body+WinPalette+$"\n\n{label}{r+1}/{n}] {n-r} response(s) left including this one."?new WinReturn(echo.Received):default;
     }
 
     static bool WinActionBound(ActionWitness w,J action,J tool,J pre,J post,int n,int count)
@@ -119,7 +133,7 @@ internal sealed partial class Trial
     readonly record struct WaitingTerms(int Source,int Receiver,int OutcomeAt,int FactsAt,int DetailAt,string Key,string Status);
     readonly List<WaitingTerms> termsWaiting=[];
 
-    void CheckWinTerms(ActionWitness w,J action,J tool,J pre,J post,int n,int count,int receiver)
+    void CheckWinTerms(ActionWitness w,J action,J tool,J pre,J post,int n,int count,WinReturn window)
     {
         var proof=WinActionBound(w,action,tool,pre,post,n,count) &&
             views.Count(v=>v.I("Seq")==pre.I("Seq"))==1 && views.Count(v=>v.I("Seq")==post.I("Seq"))==1 &&
@@ -133,7 +147,8 @@ internal sealed partial class Trial
         CheckValue("GameEffect",w.T,w.Seat,w.Round,w.Frame,key,"verified",proof!=null?"verified":"",
             proof==null?"UnboundWinnerTerms":null);
         if(proof==null)return;
-        string status=WinBodyResult(w,proof,tool);
+        int receiver=window.Received;
+        string status=WinBodyResult(w,proof,tool,window);
         if(status!="Unverified" && TrespassReceiver(w,tool,receiver))
             termsWaiting.Add(new(tool.I("ProviderCallSequence"),receiver,outcomes.Count,checks.Count,diplomaticDetailRows.Count,key,status));
         CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,key,"exact","",w.Delivery??WinReceiverUnknown);

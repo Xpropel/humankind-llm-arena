@@ -5,7 +5,10 @@ namespace HumankindArena.Orchestrator;
 public sealed partial class ArenaMatchRunner
 {
     internal sealed record SeatOpening(GameOverviewDto Game, Dictionary<int,EmpireCompleteHumanView> Views,
-        List<EmpireSummaryDto> Living, TurnBarrierStatusDto? Authority);
+        List<EmpireSummaryDto> Living, TurnBarrierStatusDto? Authority)
+    {
+        internal string? PauseReason { get; init; }
+    }
 
     private static void CheckRosterClock(GameOverviewDto basis,GameOverviewDto sample,int minimum,
         bool allowFollowing=false)

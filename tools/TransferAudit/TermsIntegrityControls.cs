@@ -5,6 +5,7 @@ internal sealed partial class Trial
 {
     static void TermsIntegrityControls(Action<bool,string> check)
     {
+        ZeroReparationControls(check);
         static J Direct(string stage,int source,int signer,int turn=147,string kind="Military")=>
             JsonSerializer.SerializeToElement(new{Category=kind,Status=stage,Initiator=source,Signer=signer,Turn=turn});
         static J Shown(string stage,int source,int signer,int turn=147,string kind="Military",decimal price=30)=>

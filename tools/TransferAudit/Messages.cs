@@ -265,7 +265,7 @@ internal sealed partial class Trial
                             name=="grievance" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?ConversionWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,
                             name=="surrender_terms" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
-                            ?WinWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,
+                            ?WinWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body,prev):default,
                             name=="diplomacy" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?TreatyOfferWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,phase>1 && name=="battle_command"?next:default);
                 }
@@ -296,7 +296,7 @@ internal sealed partial class Trial
         CompleteArmyAdvice();
         CompleteDeniedGuides();
     }
-    void CompareActions(int t,int e,int phase,int r,J tool,string body,string? delivery,int windowReceiver=0,ArrivalBatch? window=null,bool exactReceiver=false,int conversionReceiver=0,int winnerReceiver=0,int offerReceiver=0,J wakeNext=default){
+    void CompareActions(int t,int e,int phase,int r,J tool,string body,string? delivery,int windowReceiver=0,ArrivalBatch? window=null,bool exactReceiver=false,int conversionReceiver=0,WinReturn winnerReceiver=default,int offerReceiver=0,J wakeNext=default){
         string name=tool.S("ToolName"),id=tool.S("ToolCallId"),receipt=tool.S("ReceiptId");
         var rows=orders.Where(a=>a.I("EmpireIndex")==e && a.I("Turn")==t && a.I("SubPhaseIndex")==phase &&
             a.I("Round")==r && a.S("ToolCallId")==id && receipt!="" && a.S("ReceiptId")==receipt).ToArray();

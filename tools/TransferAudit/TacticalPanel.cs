@@ -40,7 +40,10 @@ internal sealed partial class Trial
         }
         var direct=sim.List("Battles").Where(x=>x.P("Id").Value()==id).ToArray();
         if(direct.Length!=1){Missing("NoUniqueSource");return;}
+        int firstFact=checks.Count;
         MatchOwnTacticalOutput(direct[0],pages,t,e,r,frame,sample.I("One"),historical);
+        if(!historical && !live && !preparation)
+            NoteBattleRoleConflict(tool,body,sample,sim,direct[0],firstFact);
         if(!historical && tool.I("Round")>0 &&
             AttackerPage(direct[0],pages,t,e,r,frame,receipt.S("BodySha256")) is {} page)currentBattlePages.Add(page);
     }

@@ -34,6 +34,7 @@ public static partial class ArchitectureUnitTests
 
     private static void RunDefinitionLoadTests(Action<string, Action> Run)
     {
+        RunDeficitDefinition312Tests(Run);
         RunInspectionPump277Tests(Run);
         RunInspectionDispatch278Tests(Run);
         Run("Definitions. A reload at the same turn and frame is a distinct viewer context even for cache hits", () =>

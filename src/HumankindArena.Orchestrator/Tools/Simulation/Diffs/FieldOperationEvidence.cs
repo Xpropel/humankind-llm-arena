@@ -17,7 +17,7 @@ public sealed partial class SimulationOrderToolHandler
         var wait=(OrderOutcomeKind.PendingOrUnverified,
             FieldOperationRules.RequiresArmyContact(op)
                 ? "Do not resubmit automatically. Operation unverified. Check your military operations panel."
-                : $"Pending verification for {op}. Check your own military {(air?"air":"operations")} panel before retrying. No damage inferred.");
+                : $"Pending verification for {op}. {PendingFieldHint(op,air,before)}");
         var p=cmd.Parameters;
         if (before.Meta.SandboxFrame >= after.Meta.SandboxFrame || after.UnavailableSections.Count!=0 ||
             FieldOperationRules.Check(before,op,p)!=null ||
@@ -52,11 +52,11 @@ public sealed partial class SimulationOrderToolHandler
             bool reportsReadable = before.Military?.OwnStrikeReports != null && after.Military?.OwnStrikeReports != null;
             int beforeReportMatches = reportsReadable ? before.Military!.OwnStrikeReports.Count(Match) : 0;
             int afterReportMatches = reportsReadable ? after.Military!.OwnStrikeReports.Count(Match) : 0;
-            verified = reportsReadable && afterReportMatches == beforeReportMatches + 1;
+            verified = reportsReadable && afterReportMatches == beforeReportMatches + 1 &&
+                (op!="artillery_strike" || FreshArtilleryReport(cmd,ticket,before,after,Match,units,cell));
             evidence="new matching own mission report";
             string obsNote = reportsReadable && afterReportMatches > beforeReportMatches + 1
-                ? "; multiple new matching own strike reports observed"
-                : string.Empty;
+                ? "; multiple new matching own strike reports observed" : string.Empty;
             if (!verified && op=="nuclear_strike" && units.Length==1 &&
                 BoundNativeChange(cmd,ticket,"OrderNuclearStrike",before,after) &&
                 ValidOwnSquadronRosters(after,me) &&
@@ -391,7 +391,7 @@ public sealed partial class SimulationOrderToolHandler
             }));
         }
         string details=$"NativeAccepted={nativeResp} | TargetProof=Unconfirmed | ObservedMpSpent={mpSummary}{obsNote}";
-        return $"Pending verification for {op}. {details}. Check your own military {(air?"air":"operations")} panel before retrying. No damage inferred.";
+        return $"Pending verification for {op}. {details}. {PendingFieldHint(op,air,before)}";
     }
 
     // Strict live-visible, seat-isolated target delta check for strike secondary proof.

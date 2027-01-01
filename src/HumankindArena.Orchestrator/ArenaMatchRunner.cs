@@ -111,7 +111,7 @@ public sealed partial class ArenaMatchRunner
         {
             _bridge.AttachCultureChoiceTimeline(new CultureChoiceTimelineTracker(recorder.RunDirectory));
             int turnsExecuted = 0;
-
+            SurvivorWindow? preceding = null;
             while (!ct.IsCancellationRequested)
             {
                 overview = await _bridge.ReadControllerOverviewAsync(ct);
@@ -147,7 +147,7 @@ public sealed partial class ArenaMatchRunner
 
                 var resumed=Replies?.Turn==currentTurn && Replies.Boundary==null ? Replies : null;
                 var start=await CaptureTurnOpeningAsync(recorder,overview,llmEmpireIndices,initialSeats,handoff,
-                    resumed!=null,turnsExecuted==0 && resumeRunDirectory!=null,turnsExecuted,ct);
+                    resumed!=null,turnsExecuted==0 && resumeRunDirectory!=null,turnsExecuted,ct,preceding);
                 overview=start.Game;
                 if (!IsMatchOngoing(overview.EndGameStatus,overview.CurrentSandboxState))
                 {
@@ -156,6 +156,7 @@ public sealed partial class ArenaMatchRunner
                     (finalStatus,completionReason)=RecordEnd(recorder,terminal,overview);
                     break;
                 }
+                if (start.PauseReason is { } reason) { finalStatus="Paused"; completionReason=reason; break; }
                 var aliveLlmEmpires=start.Living;
                 if (aliveLlmEmpires.Count == 0)
                 {
@@ -441,6 +442,8 @@ public sealed partial class ArenaMatchRunner
                     Console.WriteLine($"[Arena] {completionReason}");
                     break;
                 }
+                preceding = _config.PauseOnSoleSurvivor && Prepared != null && nextOverview != null
+                    ? new(playerStart, nextOverview, llmEmpireIndices.ToArray()) : null;
             }
 
             if (InterruptedAtExit(ct.IsCancellationRequested, Prepared != null, finalStatus))

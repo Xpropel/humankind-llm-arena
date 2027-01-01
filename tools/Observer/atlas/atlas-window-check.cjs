@@ -46,7 +46,6 @@ test('Missing readings, invalid units and read errors do not invent free space',
  assert.deepEqual(large(1),{at:1,tenths:250});
  assert.equal(recordingLabel(null,1),null);assert.equal(recordingLabel({at:1,tenths:-1},1),null);
 });
-
 module.exports=({construction})=>{
  function fixture(){
   const {m,world,base,g}=construction();
@@ -83,6 +82,7 @@ module.exports=({construction})=>{
   return Object.assign(s,source(data,bridge,request,()=>s.now));
  }
  require('./atlas-pause-check.cjs')(fixture,pack);
+ require('./atlas-age-check.cjs')(viewer);
  test('Home preheating is asynchronous, document-only and shared with in-flight state reads',async()=>{
   const s=viewer(),jobs=[];
   const home=(url,headers)=>warmHome(url,headers,s.warm,job=>jobs.push(job));

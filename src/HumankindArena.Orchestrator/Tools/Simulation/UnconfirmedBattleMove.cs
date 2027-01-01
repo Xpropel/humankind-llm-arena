@@ -6,9 +6,12 @@ namespace HumankindArena.Orchestrator.Tools;
 public sealed partial class SimulationOrderToolHandler
 {
     private static string BattleCommandRejection(string code,GameActionCommandDto command,
-        GameActionResultDto ticket,EmpireCompleteHumanView input,ToolSessionContext context) =>
+        GameActionResultDto ticket,EmpireCompleteHumanView input,ToolSessionContext context,
+        LlmToolCall call,LiveFailureRefresh? observed) =>
         code switch
         {
+            "BridgeRejected" when command.Parameters?.GetValueOrDefault("operation")==TacticalRules.Attack =>
+                UnconfirmedBattleAttack(command,ticket,input,context,call,observed),
             "BridgeRejected" => UnconfirmedBattleMove(command,ticket,input),
             "BattleCursorUnavailable" => UnsentBattleCursor(command,ticket,input,context.EmpireIndex,context.Turn),
             _ => ""
@@ -17,18 +20,24 @@ public sealed partial class SimulationOrderToolHandler
     // This rejection precedes posting, even if an order was built. Report only
     // what is known about the submitted seat selection. Never diagnose a
     // hidden obstruction or claim that an engine path has been checked.
+    private static bool RejectedBattleSelection(GameActionCommandDto cmd,GameActionResultDto ticket)
+    {
+        const string message="Battle selection unavailable. Refresh your military panel and verify the phase, acting side, battle unit and visible cell.";
+        return cmd?.ActionType=="battle_tactical" && !string.IsNullOrWhiteSpace(cmd.ActionId) &&
+            ticket!=null && ticket.ActionId==cmd.ActionId && ticket.ActionType==cmd.ActionType &&
+            !ticket.Succeeded && !IsTimeoutResult(ticket) && ticket.Message==message &&
+            ticket.OutcomeKind==OrderOutcomeKind.Failed && ticket.ObservedBattleMove==null && ticket.ObservedTargetImpact==null &&
+            ticket.ObservedTargetDeath==null && ticket.ObservedWallBreach==null && ticket.ObservedEndRound==null &&
+            ticket.ObservedEndDeployment==null && string.IsNullOrEmpty(ticket.PathResultStatus) &&
+            ticket.OrderResponse=="BridgeRejected" && string.IsNullOrEmpty(ticket.OrderType) && ticket.PostOrderResponse==null &&
+            ticket.PostOrderResponseValue==null && string.IsNullOrEmpty(ticket.FailureCode) && ticket.EngineFailureFlags is not {Count:>0} &&
+            ticket.ValidationReadings is not {Count:>0} && ticket.ValidationFrame==null && string.IsNullOrEmpty(ticket.ValidationStatus);
+    }
+
     internal static string UnconfirmedBattleMove(GameActionCommandDto cmd,GameActionResultDto ticket,
         EmpireCompleteHumanView view)
     {
-        const string message="Battle selection unavailable. Refresh your military panel and verify the phase, acting side, battle unit and visible cell.";
-        if(cmd.ActionType!="battle_tactical" || string.IsNullOrWhiteSpace(cmd.ActionId) || ticket.ActionId!=cmd.ActionId ||
-            ticket.ActionType!=cmd.ActionType || ticket.Succeeded || IsTimeoutResult(ticket) || ticket.Message!=message ||
-            ticket.OutcomeKind!=OrderOutcomeKind.Failed || ticket.ObservedBattleMove!=null || ticket.ObservedTargetImpact!=null ||
-            ticket.ObservedTargetDeath!=null || ticket.ObservedWallBreach!=null || ticket.ObservedEndRound!=null ||
-            ticket.ObservedEndDeployment!=null || !string.IsNullOrEmpty(ticket.PathResultStatus) ||
-            ticket.OrderResponse!="BridgeRejected" || !string.IsNullOrEmpty(ticket.OrderType) || ticket.PostOrderResponse!=null ||
-            ticket.PostOrderResponseValue!=null || !string.IsNullOrEmpty(ticket.FailureCode) || ticket.EngineFailureFlags is {Count:>0} ||
-            ticket.ValidationReadings is {Count:>0} || ticket.ValidationFrame!=null || !string.IsNullOrEmpty(ticket.ValidationStatus) ||
+        if(!RejectedBattleSelection(cmd,ticket) ||
             view?.Meta is not {EmpireIndex:>=0,Turn:>0,SeatObservationSequence:>0,SandboxFrame:>=0,WorldSeed:null,
                 WorldWidth:>0,WorldHeight:>0,IsAlive:true} m || !IdentifiedObservation(view) ||
             view.UnavailableSections is not {Count:0} || !ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,20) ||

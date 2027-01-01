@@ -374,7 +374,7 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                 {
                     if (PlayerLookupRecovery.UpgradeTargetFailure(request, inspection, view) is {} upgrade)
                         return new ToolProcessOutcome(false, upgrade, audited, view, "DefinitionNotFound", inspectTarget);
-                    var (failureCode, failureText) = DefinitionInspectFormatter.FormatFailureForInput(request, inspection, view);
+                    var (failureCode, failureText) = DefinitionInspectFormatter.FormatFailureForInput(request, inspection, view, args);
                     return new ToolProcessOutcome(false, failureText, audited, view, failureCode, inspectTarget);
                 }
 

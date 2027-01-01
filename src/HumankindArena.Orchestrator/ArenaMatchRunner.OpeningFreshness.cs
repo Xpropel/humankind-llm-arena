@@ -11,7 +11,7 @@ public sealed partial class ArenaMatchRunner
     // put the existing player capture after all optional reads and heavy map writes.
     internal async Task<SeatOpening> CaptureTurnOpeningAsync(MatchTelemetryRecorder recorder,
         GameOverviewDto initial, List<int> assigned, int[] allSeats, bool handoff, bool resumed,
-        bool restoring, int completed, CancellationToken ct)
+        bool restoring, int completed, CancellationToken ct, SurvivorWindow? preceding = null)
     {
         int turn = initial.ReadTurn();
         bool saveGrid = completed == 0 ||
@@ -45,6 +45,16 @@ public sealed partial class ArenaMatchRunner
                 v.Meta.WorldWrap != start.Game.WorldWrap || v.Meta.NumberOfMajorEmpires != start.Game.NumberOfMajorEmpires ||
                 v.Meta.BridgeVersion != start.Game.PluginVersion || v.Meta.WorldSeed.HasValue))
             throw RegisterError("PlayerOpeningClock");
+        // Publish no next-turn files before the existing boundary receipt has been sealed.
+        if (preceding != null && Prepared is { } prep && start.Authority is { } register &&
+            _proposalHistory.Keys.Order().SequenceEqual(assigned) &&
+            SoleSurvivorReason(_config, prep, preceding, initial, settled, start, assigned) is { } reason)
+        {
+            PlayerControlAudit.Validate(start.Game, register, start.Views, assigned, _config);
+            ct.ThrowIfCancellationRequested();
+            recorder.PauseAtBoundary(prep, preceding.Following, turn - 1, _previousTurnRejections, _proposalHistory);
+            return start with { PauseReason = reason };
+        }
         string folder = recorder.EnsureTurnDirectory(turn);
         draft.Begin(folder);
         string header = MatchTelemetryRecorder.WriteOpeningHeader(folder, start.Game);

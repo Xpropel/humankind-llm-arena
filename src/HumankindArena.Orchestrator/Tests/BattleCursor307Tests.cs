@@ -13,6 +13,9 @@ public static partial class ArchitectureUnitTests
         const string sightHint=" No order sent. F332 attack_unit at (2,0) failed the line of sight check. If still acting, check battle:99:unit:88:targets.";
         const string oldHint=" No order sent. The F332 cursor check stopped before order creation. Battle 99 round 1, unit 88 lacked movement for this attack to (2,0). Check battle:99:roster for current options.";
 
+        const string pathRefused="InvalidPath";
+        const string pathHint=" No order sent. F332 move_unit to (1,0) failed the path check. Cause unknown. If still acting, check battle:99:unit:88:moves.";
+
         static EmpireCompleteHumanView Frame(bool moving)
         {
             var v=TacticalView();
@@ -37,7 +40,7 @@ public static partial class ArchitectureUnitTests
         {
             string hex=reason switch
             {
-                needsMove=>"0x20000",noSight=>"0x4",exhausted=>"0x100000",
+                needsMove=>"0x20000",noSight=>"0x4",exhausted=>"0x100000",pathRefused=>"0x40",
                 _=>throw new ArgumentOutOfRangeException(nameof(reason))
             };
             return new(){ActionId=action,ActionType="battle_tactical",OrderResponse=code,Message=reason,
@@ -58,7 +61,9 @@ public static partial class ArchitectureUnitTests
         static void Pipeline(string reason,bool wrongFrame=false)
         {
             bool moving=reason!=noSight;
-            string op=moving?TacticalRules.MoveAttack:TacticalRules.Attack;
+            bool path=reason==pathRefused;
+            int x=path?1:2;
+            string op=path?TacticalRules.Move:moving?TacticalRules.MoveAttack:TacticalRules.Attack;
             var before=Frame(moving);var after=Frame(moving);
             after.Meta.SeatObservationSequence=10;after.Meta.ObservationSequence=30;
             after.Meta.CapturedAtUtc=before.Meta.CapturedAtUtc.AddSeconds(1);
@@ -69,7 +74,7 @@ public static partial class ArchitectureUnitTests
             }
             foreach(var v in new[]{before,after})PlayerViewBoundary.Check(v,1,before.Meta.GameId,127);
             var ticket=Refusal(reason);
-            if(wrongFrame)ticket.ValidationFrame=after.Meta.SandboxFrame;
+            if(wrongFrame)ticket.ValidationFrame=path?after.Meta.SandboxFrame+1:after.Meta.SandboxFrame;
             var wire=new ScriptedObservations();
             wire.Add(new GameActionBatchResponse{EmpireIndex=1,Turn=127,TotalCommands=1,FailedCount=1,Results=[ticket]});
             wire.Add(after);
@@ -80,19 +85,19 @@ public static partial class ArchitectureUnitTests
             var ctx=new ToolSessionContext(127,1,new(){RequireManualBattles=true,MapDiskSyncMode="Disabled"},bridge,null!,null!);
             ctx.AfterReady=reason!=exhausted;
             var call=new LlmToolCall{Id=action,Name=tool,ArgumentsJson=System.Text.Json.JsonSerializer.Serialize(
-                new{battleId="99",battleUnitId="88",action=op,x=2,y=0})};
+                new{battleId="99",battleUnitId="88",action=op,x,y=0})};
             var args=TurnToolCatalog.ParseArgumentsToStringMap(tool,call.ArgumentsJson);
             var outcome=new SimulationOrderToolHandler().ExecuteAsync(ctx,call,TurnToolCatalog.AllSpecs[tool],args,before,default)
                 .GetAwaiter().GetResult();
             var (cmd,result)=outcome.AuditedActions.Single();
             string prefix=$"ERROR [{code}] {reason} Engine validation [{reason}].";
-            string extra=wrongFrame ? "" : reason==noSight ? sightHint : reason==needsMove ? moveHint : oldHint;
+            string extra=wrongFrame ? "" : path ? pathHint : reason==noSight ? sightHint : reason==needsMove ? moveHint : oldHint;
             Assert(!outcome.Succeeded && outcome.ErrorCode==code && outcome.Feedback==prefix+extra &&
                 result.Message==reason && result.OrderType=="" && result.PostOrderResponse==null &&
                 result.PostOrderResponseValue==null && result.EngineFailureFlags.SequenceEqual(new[]{reason}) &&
                 OrderAudit.Kind(result)==OrderAudit.Rejected && OrderAudit.VerifiedActions([result])==0,
                 "The refusal, reason or disposition changed: "+reason);
-            Assert(cmd.Parameters.Count==9 && cmd.Parameters["operation"]==op && cmd.Parameters["tileIndex"]=="2" &&
+            Assert(cmd.Parameters.Count==9 && cmd.Parameters["operation"]==op && cmd.Parameters["tileIndex"]==(path?"1":"2") &&
                 wire.Requests.SequenceEqual(new[]{"POST /api/v1/empires/1/actions",
                     "GET /api/v1/empires/1/human-view?includeHexes=true&fresh=true"}) && wire.Replies.Count==0 &&
                 !ctx.LastRefreshFailed && ctx.NeedsFreshViewBeforeNextMutation==moving,
@@ -103,6 +108,56 @@ public static partial class ArchitectureUnitTests
                 proof.HasFullBody(prefix)==wrongFrame && !proof.HasFullBody(extra),
                 "The signed body must keep the input clock, refusal and exact optional detail.");
         }
+        static GameActionCommandDto OpenStep(EmpireCompleteHumanView v)
+        {
+            var q=TacticalRules.Select(v,99,88,1,TacticalRules.Move)!;
+            return new(){ActionId=action,ActionType="battle_tactical",Parameters=TacticalRules.Bind(q,TacticalRules.Move)};
+        }
+
+        run("R312 a refused open step records a checked cursor and keeps the single refresh",()=>Pipeline(pathRefused));
+        run("R312 a different validation frame cannot explain a step",()=>Pipeline(pathRefused,true));
+        run("R312 a step explanation needs one scoped refusal without a native receipt",()=>
+        {
+            var v=Frame(true);
+            var cmd=OpenStep(v);
+            Assert(Read(cmd,Refusal(pathRefused),v)==pathHint && Read(cmd,Refusal(noSight),v)=="" &&
+                Read(Select(v,TacticalRules.Attack),Refusal(pathRefused),v)=="","Wrong operation or mask.");
+            foreach(var edit in new Action<GameActionResultDto>[]{
+                t=>t.OrderType="OrderBattleMove",t=>t.PostOrderResponse="Valid",t=>t.PostOrderResponseValue=1,
+                t=>t.ObservedBattleMove=new(),t=>t.ObservedTargetDeath=new(),t=>t.IsTimeout=true,
+                t=>t.ValidationReadings[0].Masks[0].MaskHex="0x4",t=>t.ValidationReadings[0].Accepted=true,
+                t=>t.Message="Invalid",t=>t.EngineFailureFlags.Add("InvalidPath"),t=>t.ActionId="other",
+                t=>t.ValidationFrame=null,t=>t.OrderResponse="Timeout",t=>t.OutcomeKind=OrderOutcomeKind.PendingOrUnverified})
+            {
+                var t=Refusal(pathRefused);edit(t);
+                Assert(Read(cmd,t,v)=="","Conflicting disposition received a path hint.");
+            }
+        });
+        run("R312 a refused step never infers an obstruction, a contact or another seat's move",()=>
+        {
+            var cmd=OpenStep(Frame(true));var ticket=Refusal(pathRefused);
+            foreach(var edit in new Action<EmpireCompleteHumanView>[]{
+                v=>v.Meta.LoadId="",v=>v.Meta.SandboxFrame++,v=>v.Meta.EmpireGuid=0,
+                v=>v.Map.TotalWorldTiles++,v=>v.Map.ExploredHexTiles[1].VisibilityState="ExploredFogged",
+                v=>v.Map.ExploredHexTiles.Add(v.Map.ExploredHexTiles[1]),
+                v=>v.Military.ActiveBattles[0].ViewerTurn.BattleSightOnly.Add(1),
+                v=>v.Military.ActiveBattles[0].ViewerTurn.RequireManualBattles=false,
+                v=>v.Military.ActiveBattles[0].EmpirePlayingIndex=2,
+                v=>v.Military.ActiveBattles[0].BattleUnits[0].OwnBattleUnitGuid=98,
+                v=>v.Military.ActiveBattles[0].BattleUnits.Add(new(){TileIndex=1}),
+                v=>v.Military.ActiveBattles[0].Report.Units.Add(new(){TileIndex=1}),
+                v=>v.Military.ActiveBattles[0].Report.Units[0].CanMove=false})
+            {
+                var v=Frame(true);edit(v);
+                Assert(Read(cmd,ticket,v)=="","Unbound player step.");
+            }
+            foreach(string field in cmd.Parameters.Keys)
+            {
+                var v=Frame(true);var changed=OpenStep(v);changed.Parameters[field]="7";
+                Assert(Read(changed,ticket,v)=="","Stale move selector: "+field);
+            }
+        });
+
         run("R307 battle cursor identifies a movement prerequisite without issuing a move",()=>
         {
             var v=Frame(true);

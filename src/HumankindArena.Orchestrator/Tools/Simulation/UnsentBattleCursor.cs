@@ -31,6 +31,7 @@ public sealed partial class SimulationOrderToolHandler
         {
             ("OutOfRoundMovement","0x100000") or ("NeedToMoveFirst","0x20000") => TacticalRules.MoveAttack,
             ("OutOfSight","0x4") => TacticalRules.Attack,
+            ("InvalidPath","0x40") => TacticalRules.Move,
             _ => null
         };
         if(operation==null)return "";
@@ -52,12 +53,29 @@ public sealed partial class SimulationOrderToolHandler
            b.Report?.Units==null || b.Report.Units.Any(u=>u==null) || b.BattleUnits==null || b.BattleUnits.Any(u=>u==null) ||
            TacticalRules.Resolve(view,args) is not {Phase:"ContenderRound",Unit:>0,From:>=0,To:>=0,
                Round:>=0,PenultimateTileIndex:null} q ||
-           q.BattleGuid!=id || q.Viewer!=seat || q.To==q.From || !q.Target.StartsWith("visible:",StringComparison.Ordinal) ||
-           !TacticalRules.VisibleAttackTarget(view,q) || TacticalRules.UnitAt(b,q.From) is not {} own ||
+           q.BattleGuid!=id || q.Viewer!=seat || q.To==q.From ||
+           TacticalRules.UnitAt(b,q.From) is not {} own ||
            own.BattleUnitGuid!=q.Unit || own.UnitGuid==0 || own.ArmyGuid==0 || own.BattleUnitState!="Deployed" ||
            own.Column!=q.From%m.WorldWidth || own.Row!=q.From/m.WorldWidth ||
            !TacticalRules.CanSelect(b,own,seat,operation) ||
-           !Single(q.To) || !Single(q.From) ||
+           !Single(q.To) || !Single(q.From))return "";
+
+        if(operation==TacticalRules.Move)
+        {
+            // A refused path describes the submitted cursor check only. An empty
+            // destination in the player view proves neither occupancy nor a cause.
+            if(q.Target!="open" || !LiveBattleMoves.Actor(view,seat,turn,id,q.Unit) ||
+               m.EmpireGuid==0 || m.NumberOfMajorEmpires<=seat || b.ViewerTurn.RequireManualBattles!=true ||
+               view.Map.TotalWorldTiles!=m.WorldWidth*m.WorldHeight || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+               q.To>=view.Map.TotalWorldTiles || q.From>=view.Map.TotalWorldTiles ||
+               b.Report.Units.Count(u=>u.UnitGuid==own.UnitGuid)!=1 ||
+               b.BattleUnits.Count(u=>u.OwnBattleUnitGuid==q.Unit)!=1 || !SameCell(own,q.Unit) ||
+               string.IsNullOrWhiteSpace(own.DefinitionName) ||
+               b.Report.Units.Any(u=>!u.IsDead && !u.IsUndeployed && u.TileIndex==q.To) ||
+               b.BattleUnits.Any(u=>!u.IsDead && u.TileIndex==q.To))return "";
+            return FormattableString.Invariant($" No order sent. F{m.SandboxFrame} move_unit to ({q.To%m.WorldWidth},{q.To/m.WorldWidth}) failed the path check. Cause unknown. If still acting, check battle:{id}:unit:{q.Unit}:moves.");
+        }
+        if(!q.Target.StartsWith("visible:",StringComparison.Ordinal) || !TacticalRules.VisibleAttackTarget(view,q) ||
            b.BattleUnits.Count(x=>x.IsVisibleToViewer && !x.IsDead && x.TileIndex==q.To)!=1)return "";
         bool Single(int tile)=>
             b.ViewerTurn.VisibleArenaTiles.Count(k=>k==tile)==1 && !b.ViewerTurn.BattleSightOnly.Contains(tile) &&

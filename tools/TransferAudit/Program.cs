@@ -144,6 +144,7 @@ internal sealed partial class Trial
         RememberFaithWindow(v,hash,t,e,frame);
         RememberTransitClock(v,hash);
         RememberWonderPoint(v,hash,t,e,frame);
+        RememberBattleRoleView(v,hash,t,e,frame);
         return v;
     }
     static string Number(decimal v)=>v.ToString("G29",CultureInfo.InvariantCulture);
@@ -238,6 +239,7 @@ internal sealed partial class Trial
         Store("attempt-trace.json",AttemptEvidence());
         Store("catalog-detail.json",new{DiagnosticOnly=true,Scope="The native reading covers city identity only. Clause order is a literal subset of the exact player view.",Rows=catalogReadings});
         Store("engagements.json",engagementHistory);
+        Store("battle-role-context.json",BattleRoleContext());
         Store("approach-confirmations.json",ApproachConfirmations());
         if(!live && !preparation)Store("late-approach-settings.json",LateApproachSettings());
         Store("withdrawal-notice-chain.json",ExitPinHistory(directTargets,exitLegs,transitProviders,orders));

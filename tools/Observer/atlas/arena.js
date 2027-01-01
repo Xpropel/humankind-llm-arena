@@ -76,21 +76,28 @@ function anchoredPan(pan,k,ratio,x,y){
 }
 const groundTime=g=>'第 '+g.turn+' 回合地格快照 · 帧 '+g.frame+(Number.isSafeInteger(g.beforePlayerFrame)?
  ' · 早于玩家开局（'+(g.frame===g.beforePlayerFrame?'同帧':'帧 '+g.beforePlayerFrame)+'）':'');
-// Only a first, visible, empty live response can ask once for the result of an existing refresh.
-// The callback never starts a new bridge sample. Later polls retain their normal cadence.
+// Count from request start through the initial basemap load. A missed peek never renews a poll.
+function pageAt(d,start,now,{failed=false,peek=false}={}){
+ const lost=failed&&!peek,elapsed=now-start,valid=Number.isSafeInteger;
+ if(lost&&d)d={...d,summary:null,space:null};
+ if(d?.source!=='live'||d.board.end)return d;
+ const fresh=t=>valid(t)&&t>0&&valid(d.now)&&d.now>=t&&valid(elapsed)&&elapsed>=0&&d.now-t+elapsed<=25000;
+ const live=!lost&&fresh(d.beat);
+ if(live&&(d.details?fresh(d.received):!d.sharing&&d.ground?.status!=='ready'))return d;
+ return {...d,source:live?'live':'last',details:null,sharing:null,ground:{status:'waiting'}};
+}
+// A recording shown during startup cannot consume the one cache-only live peek.
 function firstMapPeek(current,visible,peek,schedule=setTimeout,clock=Date.now){
  let first=true;
- function waiting(d){
-  return d?.board?.end===false&&Number.isSafeInteger(d.board.turn)&&d.board.turn>=0&&
+ const waiting=d=>d?.board?.end===false&&Number.isSafeInteger(d.board.turn)&&d.board.turn>=0&&
    Number.isSafeInteger(d.board.frame)&&d.board.frame>=0&&d.details===null&&
    Number.isSafeInteger(d.beat)&&d.beat>0&&Number.isSafeInteger(d.now)&&d.now>=d.beat&&
    d.summary?.ended===false&&d.mapIssue===false&&
    (d.source==='live'||(d.source==='last'&&d.now-d.beat>25000));
- }
  return ()=>{
-  if(!first)return;
+  const initial=first&&current();
+  if(!initial||initial.source==='waiting'||initial.source==='offline')return;
   first=false;
-  const initial=current();
   if(!visible()||!waiting(initial))return;
   const started=clock();
   schedule(()=>{
@@ -171,11 +178,11 @@ function tileRead(n,t){
 // A scope lists seat numbers for one channel. It says nothing about the
 // origin of a particular cell or how a diplomatic relationship was formed.
 function sharingText(page,seat){
- const {sharing:p,board:b,source}=page;
+ const {sharing:p,board:b,details:d,source}=page;
  const pending='共享情况待核';
- if(!p||!b||b.end||p.turn!==b.turn||!Number.isSafeInteger(p.frame)||p.frame<0||p.frame>b.frame||
-    !['archive','live'].includes(source)||!['opening','live'].includes(p.kind)||
-    p.kind==='live'&&(source!=='live'||p.frame!==b.frame)||!Array.isArray(p.rows)||p.rows.length!==4)return pending;
+ if(!p||!b||!d||b.end||p.turn!==b.turn||d.turn!==b.turn||!Number.isSafeInteger(p.frame)||p.frame<0||
+    !Number.isSafeInteger(d.frame)||p.frame>d.frame||d.frame>b.frame||!Array.isArray(p.rows)||p.rows.length!==4||
+    !['archive','live'].includes(source)||!(p.kind==='opening'||p.kind==='live'&&source==='live'&&p.frame===b.frame))return pending;
  const label=p.kind==='opening'?'开局 T'+p.turn+' F'+p.frame+' · ':'';
  function names(list,s){
   if(!Array.isArray(list)||list.length>4||list.some((n,i)=>!Number.isInteger(n)||n<0||n>3||(i&&n<=list[i-1])))return '待核';
@@ -193,7 +200,7 @@ function sharingText(page,seat){
  return label+(maps===vision?'地图与视野共享范围 '+maps:'地图共享范围 '+maps+' · 视野共享范围 '+vision);
 }
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={tileRead,sharingText,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
+ if(typeof module!=='undefined')module.exports={tileRead,sharingText,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,pageAt,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
 }else startAtlas();
 function startAtlas(){
 const $=s=>document.getElementById(s),txt=(s,x)=>$(s).textContent=x;
@@ -667,34 +674,31 @@ function render(){
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary,space);
 }
-let receivedAt=0,reloading=false;
+let requestedAt=0,reloading=false;
 const checkOpening=firstMapPeek(()=>data,()=>document.visibilityState==='visible'&&!document.prerendering,()=>poll(true));
 async function poll(peek=false){
  if(pending||reloading)return;
- pending=true;
+ const start=Date.now();pending=true;
  try{
-  const res=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(peek?1200:7000),
-   headers:peek?{'X-Atlas-Peek':'1'}:undefined});
+  const res=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(peek?1200:7000),headers:peek?{'X-Atlas-Peek':'1'}:undefined});
   if(!res.ok)throw Error('state');
   const next=await res.json();
   if(!revision||!next.revision)throw Error('revision');
-  if(next.revision!==revision){
-   reloading=true;txt('live','更新观战页');window.location.reload();return;
-  }
+  if(next.revision!==revision){reloading=true;txt('live','更新观战页');window.location.reload();return}
   if(!world){
    const m=await fetch(asset('/map'),{cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!m.ok)throw Error('map');
    world=await m.json();
    $('canvasBox').style.aspectRatio=String((world.w+.5)/((world.h-1)*h+2*R));
   }
-  if(tileNoteChanged(data,next))txt('legendNote','');
-  data=next;receivedAt=Date.now();
-  render();draw();checkOpening();
+  const page=pageAt(next,start,Date.now());
+  if(tileNoteChanged(data,page))txt('legendNote','');
+  data=page;requestedAt=start;render();draw();checkOpening();
  }catch{
   if(data&&world){
-   data.summary=null;data.space=null;
-   if(data.source==='live'&&!data.board.end){data.source='last';data.details=null}
-   txt('legendNote','');render();draw();
+   const fallback=pageAt(data,requestedAt,Date.now(),{failed:true,peek});
+   if(fallback!==data){data=fallback;txt('legendNote','');render();draw()}
+   if(peek)return;
   }else{
    txt('phase','待重连');txt('legendNote','地图暂不可用，正在重试。');
    $('notice').hidden=false;txt('notice','暂时无法读取观战数据，正在重新连接。');
@@ -703,13 +707,9 @@ async function poll(peek=false){
  }finally{pending=false}
 }
 function expire(){
- if(data?.space&&!recordingLabel(data.space,Date.now())){data.space=null;render()}
- if(data?.source!=='live'||data.board.end)return;
- const now=data.now+Date.now()-receivedAt;
- if(now-data.beat>25000){data.source='last';data.details=null}
- else if(data.details&&now-data.received>25000)data.details=null;
- else return;
- txt('legendNote','');render();draw();
+ const now=Date.now(),page=pageAt(data,requestedAt,now);
+ if(page!==data){data=page;txt('legendNote','');render();draw()}
+ if(data?.space&&!recordingLabel(data.space,now)){data.space=null;render()}
 }
 function terrain(url){
  const img=new Image();

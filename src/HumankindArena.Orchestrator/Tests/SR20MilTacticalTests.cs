@@ -17,7 +17,7 @@ namespace HumankindArena.Orchestrator;
 /// - SF-03 (P1): nuclear_strike rejects bare MP-drop and unconsumed/shadowed null OwnLauncherUnitGuid rows.
 /// - SF-04 (P1): move_army partial-move branch requires BoundNativeChange(OrderGoTo) and rejects bare ownGenericLock.
 /// </summary>
-public static class SR20MilTacticalTests
+public static partial class SR20MilTacticalTests
 {
     private const int Seat = 1;
     private const int Foe = 2;
@@ -27,6 +27,7 @@ public static class SR20MilTacticalTests
 
     public static void Register(Action<string, Action> run)
     {
+        RegisterArtillery312(run);
         run("SR20-1 (SF-01): missile_strike confirms only unique OwnStrikeReport or consumed missile", () =>
         {
             var before = BuildView(500, includeBattle: true);

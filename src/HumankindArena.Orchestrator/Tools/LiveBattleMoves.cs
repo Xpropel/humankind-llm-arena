@@ -11,6 +11,14 @@ internal static class LiveBattleMoves
     internal static bool Actor(EmpireCompleteHumanView v,int seat,int turn,ulong battle,ulong who) =>
         HumankindArena.CliHost.BattleMoveInspection.Actor(v,seat,turn,battle,who);
 
+    // Both selectors start with a range read. No destination cursor has run at this point.
+    internal static string UnconfirmedRange(ulong? battle)
+    {
+        string roster=battle is ulong id ? FormattableString.Invariant($"battle:{id}:roster") : "the military panel";
+        return "No current movement range confirmed. No destination checked. "+
+            $"Do not infer a blocker or repeat this range on this frame. Check {roster}.";
+    }
+
     internal static async Task<ToolProcessOutcome> ReadAsync(EmpireCompleteHumanView view,int seat,int turn,
         string[] parts,string? page,Func<BattleCellRequest,CancellationToken,Task<BattleCellResult?>>? inspect,
         CancellationToken ct,Func<IReadOnlyList<BattleCellRequest>,CancellationToken,Task<BattleCellResult?[]?>>? batch)
@@ -39,9 +47,10 @@ internal static class LiveBattleMoves
         ct.ThrowIfCancellationRequested();
         var cursor=await inspect(range,ct);
         ct.ThrowIfCancellationRequested();
-        if(!StillCurrent() || !TacticalRules.Same(snapshot,range) || cursor==null || cursor.SandboxFrame!=frame ||
+        bool bound=StillCurrent() && TacticalRules.Same(snapshot,range);
+        if(!bound || cursor==null || cursor.SandboxFrame!=frame ||
             !TacticalRules.SafeAnswer(view,range,cursor))
-            return Fail("No current movement range confirmed. Refresh the unit and phase.");
+            return Fail(UnconfirmedRange(bound ? battle : null));
         var options=new List<int>();
         foreach(int cell in cursor.Reachable){
             var q=TacticalRules.Select(view,battle,who,cell,TacticalRules.Move);

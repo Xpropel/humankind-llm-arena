@@ -19,6 +19,9 @@ public sealed class ArenaMatchConfig
     // Applies only to new prepared recordings. Resumes honor the original manifest.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CompactActionViews { get; set; }
+    // Optional operator pause at an unused prepared turn. No native result is inferred.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PauseOnSoleSurvivor { get; set; }
     public string RenderMode { get; set; } = "ZeroRender";
 
     // Native battle automation is still available as an explicit choice in the player tool.

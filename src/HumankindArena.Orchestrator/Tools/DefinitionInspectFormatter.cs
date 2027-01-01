@@ -205,7 +205,7 @@ internal static partial class DefinitionInspectFormatter
     }
 
     /// <summary>Maps a fail-closed <see cref="DefinitionInspectionDto"/> failure to a tool ERROR + next step.</summary>
-    private static (string ErrorCode, string Text) FormatFailureCore(DefinitionInspectionDto dto, EmpireCompleteHumanView? view, bool catchUp, DefinitionInspectionRequestDto? request = null)
+    private static (string ErrorCode, string Text) FormatFailureCore(DefinitionInspectionDto dto, EmpireCompleteHumanView? view, string? direction, DefinitionInspectionRequestDto? request = null)
     {
         string reason = (dto.FailureReason ?? string.Empty).Trim();
         string errorCode;
@@ -245,7 +245,7 @@ internal static partial class DefinitionInspectFormatter
                     nextSteps="this identifier appears in your competitive deeds. Read `view_panel(tab=\"deeds\")` for its current entry.";
                     break;
                 }
-                if (((catchUp ? CatchUpDirections : RepeatableUnlockHint(dto,view)) is {Length:>0} help ? help : BuildOsmosisEventRuleInspectHint(dto, view)) is {Length:>0} resolvedHelp){nextSteps=resolvedHelp;break;}
+                if (((direction ?? RepeatableUnlockHint(dto,view)) is {Length:>0} help ? help : BuildOsmosisEventRuleInspectHint(dto, view)) is {Length:>0} resolvedHelp){nextSteps=resolvedHelp;break;}
                 nextSteps = string.Equals(dto.DefinitionType, DefinitionInspectionCodes.DefinitionTypeResource, StringComparison.OrdinalIgnoreCase)
                     ? BuildResourceInspectHint(view, isUnsupportedStrategic: false)
                     : string.Equals(dto.DefinitionType, DefinitionInspectionCodes.DefinitionTypeStatus, StringComparison.OrdinalIgnoreCase)

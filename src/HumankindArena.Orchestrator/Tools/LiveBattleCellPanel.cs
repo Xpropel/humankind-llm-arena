@@ -257,6 +257,15 @@ internal static class LiveBattleCellPanel
         ct.ThrowIfCancellationRequested();
         if (answer == null || !TacticalRules.SafeAnswer(view, request, answer))
         {
+            if(tile<0 && !deploymentInput)
+            {
+                bool bound=view.Meta is {} m &&
+                    (m.SandboxFrame,m.SeatObservationSequence,m.CapturedAtUtc,m.WorldWidth,m.WorldHeight,m.WorldWrap)==clock &&
+                    LiveBattleMoves.Actor(view,seat,turn,battle,unit) &&
+                    TacticalRules.Same(request,TacticalRules.Select(view,battle,unit,-1,"inspect"));
+                return new(false,"ERROR [BattleCellUnavailable] "+LiveBattleMoves.UnconfirmedRange(bound ? battle : null)+
+                    " (reason=no_usable_cursor) No order sent.",new(),view,"BattleCellUnavailable",key);
+            }
             var current=TacticalRules.Find(view,battle);
             bool ownOccupied=tile>=0 && TacticalRules.UnitAt(current,tile)?.EmpireIndex==seat;
             string message=ownOccupied

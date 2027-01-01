@@ -48,7 +48,11 @@ internal sealed partial class Trial
         record.P(name+"Exact").D() is decimal n && n>int.MinValue && n<int.MaxValue && (signed||n>=0) &&
         record.P(name).D() is decimal shown && (float)n==(float)shown ? n:null;
 
-    static WinList? WinTerms(J view,int winner,int loser,bool sent)
+    static bool WinContextOnly(J row)=>row.P("Included").ValueKind==JsonValueKind.False &&
+        (row.S("FailureFlags"),row.S("Connectivity")) is
+            ("CityCenterNotOccupied","None") or ("ContainsBoroughBeingBesieged","NotValid") or ("None","None");
+
+    static WinList? WinTerms(J view,int winner,int loser,bool sent,bool allowSelectedZero,bool keepContext=false)
     {
         if(view.P("Diplomacy").List("SurrenderPropositions").Take(2).ToArray() is not [var p] ||
            !UniqueKeys(p) || p.I("WinnerEmpireIndex")!=winner || p.I("LoserEmpireIndex")!=loser ||
@@ -61,7 +65,7 @@ internal sealed partial class Trial
            WinPrice(p,"IncludedTerritoriesCost") is not decimal lands ||
            WinPrice(p,"MoneyRetributionGainPer") is not decimal gain || gain<=0 ||
            WinPrice(p,"MoneyRetributionWarCostPer") is not decimal per || per<=0 ||
-           p.I("MoneyRetributionCount")<1 || p.P("TotalIncludedWarCostExact").Known() ||
+           !p.P("MoneyRetributionCount").TryNumber53(out int coins) || coins<0 || p.P("TotalIncludedWarCostExact").Known() ||
            p.P("RemainingWarScoreExact").Known() || !HasRows(p,"IncludedTerritoryIndices") ||
            !HasRows(p,"TerritoryTerms") || !HasRows(view.P("Map"),"ExploredTerritories"))return null;
         if(sent ? WinSealedReview(p)=="" || p.I("ProposedAtTurn")!=view.P("Meta").I("Turn") :
@@ -74,17 +78,59 @@ internal sealed partial class Trial
             if(id<0 || !seen.Add(id) || seen.Count>4096 || t.I("TargetedByDemandCount")!=0 ||
                t.P("Included").ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
                sent && !t.B("Included") || WinPrice(t,"WarCost") is not decimal charge || charge<=0 ||
-               t.S("FailureFlags")!="None" || t.S("Connectivity") is not ("NearBorder" or "OccupiedCity") ||
+               ((t.S("FailureFlags")!="None" || t.S("Connectivity") is not ("NearBorder" or "OccupiedCity")) &&
+                !(keepContext && !sent && WinContextOnly(t))) ||
                view.P("Map").List("ExploredTerritories").Count(y=>y.I("TerritoryIndex")==id)!=1)return null;
             opts.Add(new(id,t.B("Included"),charge,t.S("Connectivity"),t.S("FailureFlags")));
         }
         var selected=p.List("IncludedTerritoryIndices").ToArray();
         if(opts.Count==0 || selected.Any(x=>!x.TryNumber53(out int n) || n<0))return null;
-        var bill=new WinList(p,score,lands,p.I("MoneyRetributionCount"),per,gain,opts.OrderBy(x=>x.Id).ToArray());
+        // Only an explicit zero with one charged territory can describe the winner's
+        // edited or submitted terms. Never infer a zero from a missing price or count.
+        if(coins==0 && (!allowSelectedZero || selected.Length!=1 || lands<=0 ||
+           p.P("MoneyRetributionCount").GetRawText()!="0"))return null;
+        var bill=new WinList(p,score,lands,coins,per,gain,opts.OrderBy(x=>x.Id).ToArray());
         if(!selected.Select(x=>x.GetInt32()).Order().SequenceEqual(bill.Chosen.Select(x=>x.Id)) ||
            bill.Chosen.Sum(x=>x.Cost)!=lands || bill.Estimate>score || score-bill.Estimate>=per ||
            bill.Quote>int.MaxValue)return null;
         return bill;
+    }
+
+    // A draft can also list explored, unselected rows. Proposed terms deliberately
+    // omit those rows. The map identifies the current holder, never treaty ownership.
+    static bool WinContextPair(ActionWitness w,WinStep step,int requested,int peer,WinList pre,WinList post)
+    {
+        if(post.Coins!=0 || post.Chosen is not [{Flags:"None",Link:"OccupiedCity"} chosen] ||
+           !DecisionKeys(pre.Raw) || !DecisionKeys(post.Raw) ||
+           (step==WinStep.Add ? requested!=chosen.Id || pre.Chosen.Length!=0 :
+            step!=WinStep.Send || pre.Coins!=0 || pre.Chosen.Length!=1 || post.Options.Length!=1))return false;
+        var before=pre.Raw.List("TerritoryTerms").ToDictionary(t=>t.I("TerritoryIndex"));
+        if(!before.Values.Any(WinContextOnly))return false;
+        foreach(var row in before.Values){
+            if(!WholeObject(row,7) || !DecisionKeys(row))return false;
+            if(row.I("TerritoryIndex")==chosen.Id){
+                if(row.S("FailureFlags")!="None" || row.S("Connectivity")!="OccupiedCity")return false;
+            }else if(!WinContextOnly(row))return false;
+        }
+        // The existing WinLand comparison below binds every exact amount,
+        // flag and selection. Also bind the displayed price on retained rows.
+        foreach(var row in post.Raw.List("TerritoryTerms"))
+            if(!WholeObject(row,7) || !DecisionKeys(row) ||
+               !before.TryGetValue(row.I("TerritoryIndex"),out var old) ||
+               row.P("WarCost").D()!=old.P("WarCost").D())return false;
+        foreach(var view in new[]{w.Before,w.After}){
+            var map=view.P("Map");
+            if(!DecisionKeys(view) || !DecisionKeys(map))return false;
+            var found=new HashSet<int>();
+            foreach(var territory in map.List("ExploredTerritories")){
+                int id=territory.I("TerritoryIndex");
+                if(!DecisionKeys(territory) || id<0 || !found.Add(id))return false;
+                if(before.ContainsKey(id) && (territory.P("Claimed").ValueKind!=JsonValueKind.True ||
+                   territory.I("OwnerEmpireIndex")!=(id==chosen.Id?w.Seat:peer)))return false;
+            }
+            if(!found.IsSupersetOf(before.Keys))return false;
+        }
+        return true;
     }
 
     static bool WinCommand(J relation,string op)
@@ -146,7 +192,20 @@ internal sealed partial class Trial
         }
         decimal start=w.Before.At("Economy.MoneyStockExact").GetDecimal(),end=w.After.At("Economy.MoneyStockExact").GetDecimal();
         int winner=accept?peer:me,loser=accept?me:peer;
-        var pre=WinTerms(w.Before,winner,loser,accept);var post=WinTerms(w.After,winner,loser,step==WinStep.Send);
+        // Keep a positive initial count for opening and editing. Acceptance still
+        // requires a positive debit: an unchanged balance cannot prove a transfer.
+        var pre=WinTerms(w.Before,winner,loser,accept,allowSelectedZero:step==WinStep.Send);
+        var post=WinTerms(w.After,winner,loser,step==WinStep.Send,allowSelectedZero:step is WinStep.Add or WinStep.Send);
+        if(pre==null && step is (WinStep.Add or WinStep.Send)){
+            pre=WinTerms(w.Before,winner,loser,false,step==WinStep.Send,keepContext:true);
+            if(step==WinStep.Add)post=WinTerms(w.After,winner,loser,false,true,keepContext:true);
+            if(pre==null || post==null || !WinContextPair(w,step,id,peer,pre,post))return null;
+        }
+        if(post is {Coins:0} && (pre==null || !PositiveId(a.P("EmpireGuid").Value()) ||
+           a.P("EmpireGuid").Value()!=b.P("EmpireGuid").Value() ||
+           new[]{l,r}.Any(link=>link.At("Conflict.RelationState").Value()!="War" || !link.P("Conflict").B("DemandSourcesRead")) ||
+           new[]{pre.Raw,post.Raw}.Any(row=>row.EnumerateObject().Count(v=>
+               v.Name.Equals("MoneyRetributionCount",StringComparison.OrdinalIgnoreCase))!=1)))return null;
         if(step==WinStep.Open){
             if(w.Before.P("Diplomacy").List("SurrenderPropositions").Any() || post==null || post.Chosen.Length!=0 ||
                !WinCommand(l,"AllowToForceOtherToSurrender"))return null;
