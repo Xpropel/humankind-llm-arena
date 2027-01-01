@@ -99,7 +99,7 @@ public sealed partial class EditableQueueToolHandler
                     city.BuiltInfrastructures?.Any(b=>b.DefinitionName==name)==true ? " Listed as built here." : "";
                 throw new QueueInputException("ConstructibleLocked",
                     FormatConstructibleUnavailable($"{name} is unavailable.{built}", item.FailureFlags, item.FullFailureFlags))
-                { MenuRecheck=InfrastructureBattleRecheck(view,city,requested,i,item) };
+                { MenuRecheck=InfrastructureBattleRecheck(view,city,requested,i,item)+MissileSiloRecheck(view,city,requested,item) };
             }
             var pop = ConstructionDuration.ObservedAmount(item.PopulationInstantExact, item.PopulationInstantCost);
             var residents = CityReadings.Population(city);
@@ -174,6 +174,27 @@ public sealed partial class EditableQueueToolHandler
         string scope=all ? $"all {requested.Count} requested items" : "this entry";
         return $". At F{view.Meta.SandboxFrame} the menu shows a battle lock on {scope} despite IsAbleToProduce=true. "+
             $"Recheck view_panel(tab=\"cities\",targetId=\"{city.SettlementGuid}:infra:compact\"). Skip locked rows.";
+    }
+
+    private static string MissileSiloRecheck(EmpireCompleteHumanView view, SettlementCompleteState city,
+        List<RequestedBuildItem> requested, AvailableConstructionDto selected)
+    {
+        if (!FormatConstructibleFailureFlags(selected.FailureFlags, selected.FullFailureFlags)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(f => f.Equals("NoMissileSpawnPointAvailable", StringComparison.OrdinalIgnoreCase))) return "";
+        bool batchOrQueued = requested.Any(r => r.ItemName.Equals("Extension_Base_MissileSilo", StringComparison.OrdinalIgnoreCase)) ||
+            city.ConstructionQueue?.Any(q => q != null && q.DefinitionName.Equals("Extension_Base_MissileSilo", StringComparison.OrdinalIgnoreCase)) == true;
+        var silos = view.Settlements.Where(s => s != null && s.Status == "City" &&
+            s.Districts?.Any(d => d != null && d.DefinitionName == "Extension_Base_MissileSilo" &&
+                !string.Equals(d.Status, "Destroyed", StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(d.InactiveFlags) || string.Equals(d.InactiveFlags, "None", StringComparison.OrdinalIgnoreCase))) == true)
+            .OrderBy(s => s.SettlementGuid).ToArray();
+        if (!batchOrQueued && silos.Length == 0) return "";
+        var notes = new List<string>(2);
+        if (batchOrQueued) notes.Add("Queuing Extension_Base_MissileSilo in the same batch or city queue does not satisfy NoMissileSpawnPointAvailable until silo construction completes (finish or buyout the silo first).");
+        if (silos.Length > 0)
+            notes.Add($"Own cities with a built active Extension_Base_MissileSilo right now: {string.Join(", ", silos.Take(8).Select(s => $"{s.Name}(cityId={s.SettlementGuid})"))}{(silos.Length > 8 ? $" (+{silos.Length - 8} more)" : "")}. Queue missiles there after verifying a free silo slot via view_panel(tab=\"military\", targetId=\"air\").");
+        return " " + string.Join(" ", notes);
     }
 
     private static int TileIndex(EmpireCompleteHumanView view, RequestedBuildItem entry, bool districtPreview=false)

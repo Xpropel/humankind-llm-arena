@@ -281,12 +281,26 @@ public sealed partial class SimulationOrderToolHandler
             $"LockedByBattle={sq.IsLockedByBattle}",
             $"LockedByAirStrike={sq.IsLockedByAirStrike}"
         };
+        bool isNuclear = string.Equals(act, "nuclear_strike", StringComparison.OrdinalIgnoreCase);
+        bool hasTile = false;
+        int targetX = 0, targetY = 0;
         if (sq.AttackRange.HasValue) parts.Add($"Range={sq.AttackRange.Value:0.#}");
         if (int.TryParse(p.GetValueOrDefault("tileIndex"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int tile) && tile >= 0)
         {
-            int tx = tile % worldW, ty = tile / worldW;
-            int dist = LiveMapDatabase.EstimateWrappedHexDistance(sq.Column, sq.Row, tx, ty, worldW, view.Meta.WorldWrap);
-            parts.Add($"Target=({tx},{ty}) Dist={dist}");
+            hasTile = true;
+            targetX = tile % worldW;
+            targetY = tile / worldW;
+            int dist = LiveMapDatabase.EstimateWrappedHexDistance(sq.Column, sq.Row, targetX, targetY, worldW, view.Meta.WorldWrap);
+            parts.Add($"Target=({targetX},{targetY}) Dist={dist}");
+            if (isNuclear)
+            {
+                var liveHex = view.Map?.ExploredHexTiles?.FirstOrDefault(h => h != null && h.TileIndex == tile && h.VisibilityState == "LiveVisible");
+                parts.Add(liveHex == null
+                    ? "TargetHex=not LiveVisible"
+                    : string.IsNullOrWhiteSpace(liveHex.DistrictName)
+                        ? "TargetHex=LiveVisible(no district observed)"
+                        : $"TargetHex=LiveVisible(District={liveHex.DistrictName})");
+            }
         }
         if (ulong.TryParse(p.GetValueOrDefault("unitGuid"), NumberStyles.None, CultureInfo.InvariantCulture, out ulong uGuid) && uGuid != 0UL)
         {
@@ -303,7 +317,10 @@ public sealed partial class SimulationOrderToolHandler
             parts.Add($"TargetSquadron={targetSq}");
         if (p.TryGetValue("enabled", out string? enabledRaw) && !string.IsNullOrWhiteSpace(enabledRaw))
             parts.Add($"Enabled={enabledRaw.Trim()}");
-        return $" [{act}: " + string.Join(", ", parts) + "]";
+        string nuclearHint = isNuclear
+            ? $" Inspect view_panel(tab=\"military\", targetId=\"nuclear:{sq.SquadronGuid}:{(hasTile ? $"{targetX},{targetY}" : "<x>,<y>")}\") for CanStrikeTarget/TargetFailureFlags before retrying air_command(op=\"nuclear_strike\") (bombard:nuclear_strike previews splash damage only)."
+            : string.Empty;
+        return $" [{act}: " + string.Join(", ", parts) + "]" + nuclearHint;
     }
 
     internal static string FormatArtilleryStrikeFailureEcho(Dictionary<string, string> p, EmpireCompleteHumanView view)

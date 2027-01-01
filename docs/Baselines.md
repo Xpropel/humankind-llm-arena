@@ -28,6 +28,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r302` | Battle handover and pair-sight disclosures, GameOption end-game trigger reconciliation, direct buyout map hints, framed catalog buyouts and multi-tool TransferAudit bindings. | 3,848 |
 | `sr37-r303` | Compact SessionOverrides prompt surfacing, live SpaceRace presence disclosures, NationalProject active-lock and 0-site separation, found_outpost schema guidance and 5-city/Era6/mixed-settlement TransferAudit bindings. | 3,851 |
 | `sr37-r304` | NationalProject ExclusionRadius and LiveVisible full-ring sight diagnostics, unconditional LockOnCompletion and deed feasibility hints, plus Era 6 multi-city/Garrison/battle-alert/unconfirmed-stop TransferAudit bindings. | 3,855 |
+| `sr37-r305` | Era 6 nuclear launch-eligibility and Missile Silo queue diagnostics with fog-safe failure echoes, plus zero-conflict squadron roster, besieged extractor, trailing read-only companion panel, and 0-MP saved-route TransferAudit bindings. | 3,857 |
 
 ### SHA-256 of the original packages
 
@@ -57,6 +58,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R302 | `7D953B47A7B76FE6D7F1F4FAF434A799C1E48EB7D96C39E78A7BAE87ABF103B0` |
 | R303 | `F32524B3DF7767108308ED589D24517B2CE30A972A9840FF7FD980BDD364B513` |
 | R304 | `1F1DAE474329C86556166FE1FF6AFAB91B6C07C03147991DF858429C4A5360A2` |
+| R305 | `30D691F8A35096A358F14E26CBC01A3EBBB1F5A746BF2705025AEA964C71CE9E` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -455,6 +457,21 @@ TransferAudit adds `ClockedBuyoutResult` (handling palette updates, expiry, pass
 - The transfer auditor passed 22858 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
 - All 825 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,855 file digests with Bridge and Contracts binaries unchanged.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R305 changes
+
+Enhanced Era 6 nuclear warfare and Missile Silo player guidance: `LiveStrikePanel` appends a player-scoped nuclear launch-eligibility note on valid `bombard:nuclear_strike` previews disclosing target hex visible district status and pointing to `nuclear:<source>:<x>,<y>` for `CanStrikeTarget` verification; `CityQueueHandler` adds `MissileSiloRecheck` on `NoMissileSpawnPointAvailable` when a silo is queued in the same batch/city or other own cities hold built active `Extension_Base_MissileSilo` districts (leaving single-city baseline outputs byte-identical); and `ActionFailureDiagnostics` surfaces fail-closed `LiveVisible`-only target hex district observations and nuclear readiness guidance on `nuclear_strike` failures without leaking fogged districts.
+
+Extended `TransferAudit` to achieve zero conflicts on closed Era 6 warfare runs: `HistoricalPanel.CompanionPanel` now recognizes trailing read-only panels at the post-mutation frame after an intermediate mutating peer (including single-step post-mutation observation refreshes and concurrent post-`DecisionView` frame advancement by other seats); `EngineReference.CompareEntities` unions disjoint own air squadrons (`Military.OwnSquadrons`) into the owned army roster check; `ExtractorReadback.CompareFacilities` filters `CityBesieged` districts already verified by `SuspendedObservation` while preserving raw `AlignFacility` strictness; and `RouteTiming.CompareRouteClock` aligns 0-MP saved multi-turn routes against matching projected `RouteTurn`.
+
+## R305 verification
+
+- The primary test suite passed 7428 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22879 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
+- All 829 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,857 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

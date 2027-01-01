@@ -28,11 +28,12 @@ internal sealed partial class Trial
             rows.Select(d=>(d.I("Column"),d.I("Row"))).Distinct().Count()==rows.Length;
     }
 
-    static string AlignFacility(J raw,J shown,J economy,int width,int height,int scale,J view=default)
+    static string AlignFacility(J raw,J shown,J economy,int width,int height,int scale,J view=default,HashSet<string>? verifiedSuspended=null)
     {
         if(!DistinctFacilities(raw,width,height) || !HasRows(shown,"Districts"))return "Unavailable";
         var rows=raw.List("Extractors").ToArray();
-        var displayed=shown.List("Districts").Where(d=>d.B("ExtractResource")).ToArray();
+        var displayed=shown.List("Districts").Where(d=>d.B("ExtractResource") &&
+            (verifiedSuspended==null || !(d.S("InactiveFlags")=="CityBesieged" && verifiedSuspended.Contains(d.P("DistrictGuid").Value())))).ToArray();
         if(raw.P("Id").Value()!=shown.P("SettlementGuid").Value() || !PositiveId(raw.P("Id").Value()) ||
             raw.S("Status")!=shown.S("Status") || !ExactSite(raw,shown,width,height) ||
             !rows.Select(x=>x.P("Id").Value()).Order().SequenceEqual(displayed.Select(x=>x.P("DistrictGuid").Value()).Order()))
@@ -76,20 +77,26 @@ internal sealed partial class Trial
             string id=town.P("Id").Value();
             var own=view.List("Settlements").Where(x=>x.P("SettlementGuid").Value()==id).ToArray();
             if(own is not [var city]){Mark("Sites","Ambiguous");continue;}
+            HashSet<string>? verifiedSuspended=null;
             if(town.P("SuspendedExtractorIdentity").Known()){
                 string result=identityChannel && actual.I("SuspendedIdentityReadback")==1 &&
                     actual.I("UnlistedExtractorReadback")==1 && cities.Count(z=>z.P("Id").Value()==id)==1
                     ?SuspendedObservation(town,city,view,seat,width,height,frame,actual.I("Frame")):"Unavailable";
                 CheckValue(first?"SuspendedIdentity":"SuspendedIdentityRepeat",t,seat,0,frame,id+".InactiveOnly",
                     "bound",result=="Match"?"bound":"",result);
+                if(result=="Match")
+                    verifiedSuspended=town.List("SuspendedExtractorIdentity")
+                        .Where(d=>d.P("Listed").ValueKind==JsonValueKind.False && d.S("Inactive")=="CityBesieged")
+                        .Select(d=>d.P("Id").Value())
+                        .ToHashSet(StringComparer.Ordinal);
             }
             if(actual.I("UnlistedExtractorReadback")==1){
                 string domain=FacilityDomain(town,city,view,seat,width,height,scale);
                 if(domain!="NoUnlisted")CheckValue(first?"ExtractorDomain":"ExtractorDomainRepeat",t,seat,0,frame,
                     id+".ListedAndUnlisted","bound",domain=="Match"?"bound":"",domain);
             }
-            string status=AlignFacility(town,city,view.P("Economy"),width,height,scale);
-            if(status=="Mismatch" && AlignFacility(town,city,view.P("Economy"),width,height,scale,view)=="Match"){
+            string status=AlignFacility(town,city,view.P("Economy"),width,height,scale,verifiedSuspended:verifiedSuspended);
+            if(status=="Mismatch" && AlignFacility(town,city,view.P("Economy"),width,height,scale,view,verifiedSuspended)=="Match"){
                 // Preserve the raw pair in a separate column. The named district
                 // is now compared with the actual roster and map at this site.
                 foreach(var d in town.List("Extractors")){

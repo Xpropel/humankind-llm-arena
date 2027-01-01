@@ -109,10 +109,24 @@ internal sealed partial class Trial
             "Use end_round to finish this phase.";
         return rest==control;
     }
-    bool CompanionPanel(J tool,string wire,J first,J next,J request,int current,out string restored)
+    static DateTimeOffset? ExplicitOffsetStamp(J j,string name)=>j.P(name).ValueKind==JsonValueKind.String &&
+        Regex.IsMatch(j.S(name),@"(?:Z|[+-]\d{2}:\d{2})\z",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1)) &&
+        j.P(name).TryGetDateTimeOffset(out var value) && value!=default ? value : null;
+    static bool ReadOnlyCompanionTool(string name)=>
+        name is "map_city" or "map_route" or "map_hex" or "view_panel" or "map_atlas" or "read_manual" or "inspect_definition";
+    static bool MutatingPeer(J k){
+        var d=k.P("Delivery");
+        return k.I("OrderRows")>0 && k.I("VerifiedActions")>0 &&
+            d.I("ReturnedFrame")>d.I("InputFrame") && d.P("ReturnedObservation").D()>d.P("InputObservation").D();
+    }
+    static bool ReadOnlyPeer(J k){
+        var d=k.P("Delivery");
+        return k.I("OrderRows")==0 && k.I("VerifiedActions")==0 && ReadOnlyCompanionTool(k.S("ToolName")) &&
+            d.I("ReturnedFrame")==d.I("InputFrame") && d.P("ReturnedObservation").D()==d.P("InputObservation").D();
+    }
+    static bool CompanionPanelCore(J tool,string wire,J[] sent,J resumed,J first,J next,J request,int current,out string restored,out bool waited)
     {
-        restored="";
-        var sent=tools.Where(k=>k.I("ProviderCallSequence")==first.I("CallSequence")).ToArray();
+        restored="";waited=false;
         if(sent.Length<2 || first.S("PhaseKind")!=next.S("PhaseKind") ||
            !OneToOne(sent,first.List("ReturnedToolDigests").Select(x=>x.Value()).ToArray()))return false;
         var batch=request.List("messages").Reverse().TakeWhile(m=>m.S("role")=="tool").Reverse().ToArray();
@@ -122,9 +136,19 @@ internal sealed partial class Trial
         var anchor=sent[^1];
         int t=tool.I("Turn"),e=tool.I("EmpireIndex"),r=tool.I("Round");
         var start=tool.P("Delivery");var stamp=anchor.P("Delivery");
-        bool waited=stamp.I("ReturnedFrame")<current;
+        int sentFrame=stamp.I("ReturnedFrame");
+        var dv=next.P("DecisionView");
+        bool concurrentDecision=sentFrame>start.I("ReturnedFrame") && current>sentFrame &&
+            next.S("PhaseKind")=="Interactive" && dv.ValueKind==JsonValueKind.Object &&
+            dv.I("Schema")==1 && dv.I("Turn")==t && dv.I("Seat")==e && dv.I("Frame")==sentFrame &&
+            dv.P("SeatObservation").D() is >0 && dv.P("SeatObservation").D()==stamp.P("ReturnedObservation").D() &&
+            ExplicitOffsetStamp(dv,"CapturedAtUtc") is {} dvAt && Stamp(stamp,"ReturnedCapturedAtUtc")==dvAt &&
+            resumed.I("InputFrame")==current && resumed.P("InputObservation").D()>stamp.P("ReturnedObservation").D() &&
+            Stamp(resumed,"InputCapturedAtUtc") is {} resAt && resAt>dvAt &&
+            !batch[^1].S("content").Contains("\n[PassiveBattleWaitEnded:",StringComparison.Ordinal);
+        waited=!concurrentDecision && sentFrame<current;
+        int clockFrame=concurrentDecision?sentFrame:current;
         if(waited){
-            var resumed=tools.FirstOrDefault(x=>x.I("ProviderCallSequence")==next.I("CallSequence")).P("Delivery");
             if(resumed.I("InputFrame")!=current || resumed.P("InputObservation").D() is not >0 ||
                 resumed.P("InputObservation").D()<=stamp.P("ReturnedObservation").D() ||
                 sent.Any(k=>k.I("OrderRows")!=0 || k.I("VerifiedActions")!=0 || !k.B("Succeeded") ||
@@ -134,23 +158,35 @@ internal sealed partial class Trial
                   k.At("Delivery.ReturnedObservation").D()!=start.P("ReturnedObservation").D()))return false;
         }
         var prev=start;
+        int lastMut=-1;
         for(int k=idx+1;k<sent.Length;k++){
             var peer=sent[k];var pd=peer.P("Delivery");
+            decimal? inObs=pd.P("InputObservation").D(),prevOut=prev.P("ReturnedObservation").D();
+            bool obsLinked=inObs==prevOut || (!waited && MutatingPeer(sent[k-1]) && ReadOnlyPeer(peer) && inObs==prevOut+1m);
             if(!peer.B("Succeeded") || peer.I("Turn")!=t || peer.I("EmpireIndex")!=e || peer.I("Round")!=r ||
                pd.I("InputFrame")!=prev.I("ReturnedFrame") || pd.I("ReturnedFrame")<pd.I("InputFrame") ||
-               pd.P("InputObservation").D()!=prev.P("ReturnedObservation").D() ||
-               pd.P("ReturnedObservation").D()<pd.P("InputObservation").D())return false;
+               !obsLinked || pd.P("ReturnedObservation").D()<inObs)return false;
+            if(MutatingPeer(peer))lastMut=k;
             prev=pd;
         }
-        if(!waited && (stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() ||
+        bool trailingReadOnly=!waited && lastMut>idx && lastMut<sent.Length-1 &&
+            Enumerable.Range(lastMut+1,sent.Length-lastMut-1).All(k=>ReadOnlyPeer(sent[k]) && sent[k].P("Delivery").I("ReturnedFrame")==clockFrame);
+        if(!waited && ((stamp.P("ReturnedObservation").D()<=stamp.P("InputObservation").D() && !trailingReadOnly) ||
                stamp.I("ReturnedFrame")<=start.I("ReturnedFrame") ||
                stamp.P("ReturnedObservation").D()<=start.P("ReturnedObservation").D()) ||
-           !SharedHistoryClock(stamp,batch[^1].S("content"),t,e,r+1,current,next.S("PhaseKind"),waited))return false;
+           !SharedHistoryClock(stamp,batch[^1].S("content"),t,e,r+1,clockFrame,next.S("PhaseKind"),waited))return false;
         // ToolDeliveryProof.Record hashes TrimEnd(). Earlier Windows panels,
         // unlike the last message, may still carry one renderer CRLF.
         if(wire.EndsWith("\r\n",StringComparison.Ordinal))wire=wire[..^2];
-        bool exact=ReverseOldPanel(start,wire,t,e,r+1,current,out restored);
-        if(waited && exact)CheckValue("HistoricalPassiveWait",t,e,r,start.I("ReturnedFrame"),"VerifiedAt","F"+current,"F"+current);
+        return ReverseOldPanel(start,wire,t,e,r+1,clockFrame,out restored);
+    }
+    bool CompanionPanel(J tool,string wire,J first,J next,J request,int current,out string restored)
+    {
+        var sent=tools.Where(k=>k.I("ProviderCallSequence")==first.I("CallSequence")).ToArray();
+        var resumed=tools.FirstOrDefault(x=>x.I("ProviderCallSequence")==next.I("CallSequence")).P("Delivery");
+        bool exact=CompanionPanelCore(tool,wire,sent,resumed,first,next,request,current,out restored,out bool waited);
+        if(waited && exact)CheckValue("HistoricalPassiveWait",tool.I("Turn"),tool.I("EmpireIndex"),tool.I("Round"),
+            tool.P("Delivery").I("ReturnedFrame"),"VerifiedAt","F"+current,"F"+current);
         return exact;
     }
     const string ReportMenu="\n[Dynamic Palette Update — Newly Mounted Tool(s) Now Active in Your Function List for the Next Round: `acknowledge_report`]";

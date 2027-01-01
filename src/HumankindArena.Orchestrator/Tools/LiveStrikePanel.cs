@@ -171,6 +171,14 @@ internal static class LiveStrikePanel
                 sb.AppendLine($"  Visible unit anti-air attributes in your F{view.Meta.SandboxFrame} {srcScope}: {string.Join(", ",known)}. Interception unknown.");
             }
         }
+        if (op == "nuclear_strike" && p.IsValid)
+        {
+            var liveHex = view.Map?.ExploredHexTiles?.FirstOrDefault(h => h != null && h.TileIndex == destination && h.VisibilityState == "LiveVisible");
+            string distObs = string.IsNullOrWhiteSpace(liveHex?.DistrictName)
+                ? "no visible district observed on target hex"
+                : $"visible DistrictName={liveHex.DistrictName}";
+            sb.AppendLine($"Nuclear launch eligibility note: bombard:nuclear_strike previews splash/collateral effects only; verify CanStrikeTarget=true via view_panel(tab=\"military\", targetId=\"nuclear:{source}:{x},{y}\") before air_command(op=\"nuclear_strike\") ({distObs}).");
+        }
         sb.AppendLine("Only independently visible effects are listed. Missing rows give no information about other cells or interceptors. No order sent.");
         if (!PanelPages.ReadSelection(sb.ToString(),page,out string output,false)) return new(false,output,new(),view,"InvalidPage",key);
         return new(true,output,new(),view,TargetKey:key);

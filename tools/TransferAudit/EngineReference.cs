@@ -121,6 +121,26 @@ internal sealed partial class Trial
         Require(samples.Count>0,"Missing observer samples");
     }
 
+    static bool MergeRosterEntries(J mapped,string key,J extra,string extraKey,int seat,out (J Row,string Id)[] combined)
+    {
+        combined=mapped.EnumerateArray().Select(x=>(x,x.P(key).Value())).ToArray();
+        if(extra.ValueKind!=JsonValueKind.Array || extra.GetArrayLength()==0 || extraKey=="")return true;
+        var extraRows=extra.EnumerateArray().ToArray();
+        var merged=new List<(J Row,string Id)>(combined.Length+extraRows.Length);
+        merged.AddRange(combined);
+        var seen=new HashSet<string>(combined.Select(x=>x.Id),StringComparer.Ordinal);
+        bool valid=true;
+        foreach(var x in extraRows){
+            string id=x.P(extraKey).Value();
+            if(id.Length==0 || id=="0" || !seen.Add(id) ||
+               (x.P("OwnerEmpireIndex").ValueKind!=JsonValueKind.Undefined && x.I("OwnerEmpireIndex")!=seat))
+                valid=false;
+            merged.Add((x,id));
+        }
+        combined=merged.ToArray();
+        return valid;
+    }
+
     // Require projection fields only where a living modern seat and the paired channel agree on scope.
     static bool RequiredProjectionMeter(J sample,J own,J view,string channel)
     {
@@ -165,23 +185,24 @@ internal sealed partial class Trial
                 string left=Fixed(ui.P(field)),right=v.At("Economy.CityCounts").P(visible).Value();
                 Compare("DelayedCityUI",field,left,right,left!="" && left==right?"SameUnclocked":"UnclockedDifference");
             }
-        CompareEntities("Army",e.P("OwnArmies"),v.At("Military.OwnArmies"),"ArmyGuid",["TileIndex","TerritoryIndex"]);
+        CompareEntities("Army",e.P("OwnArmies"),v.At("Military.OwnArmies"),"ArmyGuid",["TileIndex","TerritoryIndex"],
+            v.At("Military.OwnSquadrons"),"SquadronGuid");
         CompareEntities("Site",e.P("OwnSites"),v.P("Settlements"),"SettlementGuid",["TileIndex","Column","Row","Status"]);
-        void CompareEntities(string label,J rows,J mapped,string key,string[] fields){
+        void CompareEntities(string label,J rows,J mapped,string key,string[] fields,J extra=default,string extraKey=""){
             if(rows.ValueKind!=JsonValueKind.Array || mapped.ValueKind!=JsonValueKind.Array){
                 Compare("NativeRoster",label,"array","","Missing");return;
             }
-            var current=mapped.EnumerateArray().ToArray();
+            bool extraSafe=MergeRosterEntries(mapped,key,extra,extraKey,seat,out var current);
             var trueRows=rows.EnumerateArray().ToArray();
             var ids=trueRows.Select(x=>x.P("Id").Value()).ToArray();
             bool safe=ids.All(id=>id.Length>0 && id!="0") && ids.Distinct().Count()==ids.Length;
             Compare("NativeRoster",label+"Count",trueRows.Length.ToString(),current.Length.ToString());
-            Compare("NativeRoster",label+"IDs","bound",safe&&ids.Order().SequenceEqual(current.Select(x=>x.P(key).Value()).Order())?"bound":"different");
+            Compare("NativeRoster",label+"IDs","bound",safe&&extraSafe&&ids.Order().SequenceEqual(current.Select(x=>x.Id).Order())?"bound":"different");
             foreach(var row in trueRows){
                 string id=row.P("Id").Value();
-                var matches=current.Where(x=>x.P(key).Value()==id).ToArray();
-                if(matches.Length!=1 || !safe)continue;
-                foreach(string f in fields)Compare("NativeRoster",label+id+"."+f,row.P(f).Value(),matches[0].P(f).Value());
+                var matches=current.Where(x=>x.Id==id).ToArray();
+                if(matches.Length!=1 || !safe || !extraSafe)continue;
+                foreach(string f in fields)Compare("NativeRoster",label+id+"."+f,row.P(f).Value(),matches[0].Row.P(f).Value());
             }
         }
         if(native.I("DetailSchema") is 2 or 3)FirstSubsequentRoster(v,native,seat,turn,frame,hash);

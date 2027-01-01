@@ -13,6 +13,18 @@ internal sealed partial class Trial
             last<1 || offset<0 || (long)last+offset-1>=int.MaxValue)return null;
         return last-1+offset;
     }
+    static bool ZeroMpSavedRoute(J travelRow,J playerArmy,J projectedArmy,int? routeClock,int actualTurn)
+    {
+        if(routeClock is not int clk || clk<2 || actualTurn!=clk-1)return false;
+        var rt=projectedArmy.P("RouteTurn");
+        if(rt.ValueKind!=JsonValueKind.Number || !rt.TryGetInt32(out int projTurn) || projTurn!=actualTurn)return false;
+        if(!HasRows(travelRow,"Units") || !HasRows(playerArmy,"Units"))return false;
+        var natUnits=travelRow.List("Units").ToArray();
+        var viewUnits=playerArmy.List("Units").ToArray();
+        return natUnits.Length>0 && viewUnits.Length>0 &&
+            natUnits.All(u=>u.P("Movement").ValueKind==JsonValueKind.Number && u.I("Movement")==0) &&
+            viewUnits.All(u=>u.P("MovementRatioExact").ValueKind==JsonValueKind.Number && u.P("MovementRatioExact").D()==0m);
+    }
     void CompareRouteClock(J v,J player,int turn,int seat,int frame,bool first)
     {
         var m=v.P("Meta");var direct=player.P("Simulation");
@@ -34,10 +46,15 @@ internal sealed partial class Trial
             }
             var number=RouteClock(row);string value=number.HasValue?Number(number.Value):"";
             var raw=owned.P("GoToDestinationTurn");
-            string published=raw.ValueKind==JsonValueKind.Number && raw.TryGetInt32(out int actual) && actual>=0?Number(actual):"";
-            Report(id+".Timing",value,published,number.HasValue?null:"Unavailable");
+            int actual=-1;bool hasActual=raw.ValueKind==JsonValueKind.Number && raw.TryGetInt32(out actual) && actual>=0;
+            string published=hasActual?Number(actual):"";
             var entry=Identified(player,"OwnArmies",id);
-            if(entry.I("TileIndex")!=owned.I("TileIndex") || entry.I("TargetTile")!=row.I("Destination")){
+            bool projectionBound=entry.I("TileIndex")==owned.I("TileIndex") && entry.I("TargetTile")==row.I("Destination");
+            if(projectionBound && hasActual && ZeroMpSavedRoute(row,owned,entry,number,actual))
+                Report(id+".Timing",Number(actual),published);
+            else
+                Report(id+".Timing",value,published,number.HasValue?null:"Unavailable");
+            if(!projectionBound){
                 Report(id+".Projection","bound","","Unbound");continue;
             }
             var field=entry.P("RouteTurn");
