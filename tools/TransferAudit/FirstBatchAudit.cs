@@ -123,7 +123,8 @@ internal sealed partial class Trial
             if("SUCCESS: "+w.Primary.S("VerificationMessage")!=(old?earlier:complete)+shift ||
                tool.S("ErrorCode")!="" || tool.P("SubPhaseIndex").Known() && tool.I("SubPhaseIndex")!=w.Phase ||
                StrategicLines(w,inc,true,old?earlier:complete)!=w.Body.Replace("\r\n","\n") &&
-                (old || !FullStrategicReport(w,tool,inc,complete) && !TradeAnnexReceipt(w,tool,inc,complete)))return null;
+                (old || !FullStrategicReport(w,tool,inc,complete) && !TradeAnnexReceipt(w,tool,inc,complete) &&
+                    !MultiOutpostStrategicBatchReceipt(w,tool,inc,complete)))return null;
             return old?"PriorDeliveryUnknown":"Match";
         }
         var lines=w.Body.Replace("\r\n","\n").Split('\n');

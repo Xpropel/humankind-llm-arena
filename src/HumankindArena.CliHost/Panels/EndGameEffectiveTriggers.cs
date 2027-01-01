@@ -112,4 +112,49 @@ internal static class EndGameEffectiveTriggers
             return "- **Effective Session Overrides**: `Pollution` end-game trigger is overridden inactive because pollution is disabled in this match even though the EndGameDefinition switch above shows `enabled=True`. Check `view_panel(tab=\"rules\", targetId=\"speed_endgame\")` for full GameOption overrides.";
         return null;
     }
+
+    internal static bool IsSpaceRaceCondition(string? typeName, string? definitionName) =>
+        string.Equals(typeName, "SpaceRace", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(definitionName, "EndGameCondition_SpaceRace", StringComparison.OrdinalIgnoreCase) ||
+        (definitionName != null && definitionName.Contains("SpaceRace", StringComparison.OrdinalIgnoreCase));
+
+    internal static string FormatCompactPromptOverridesTag(EmpireCompleteHumanView? view)
+    {
+        var conds = view?.Meta?.EndGame?.Conditions;
+        if (conds is not { Count: > 0 }) return string.Empty;
+        bool pollEnabled = conds.Any(c => c != null && !c.IsHidden && c.IsEnabled == true && IsPollutionCondition(c.TypeName, c.DefinitionName));
+        if (!pollEnabled) return string.Empty;
+        if (EnginePanelInspector.IsPollutionEndGameDisabledWithActiveAtmosphere(view) ||
+            EnginePanelInspector.IsPollutionDisabledInMatch(view))
+            return "SessionOverrides=[Pollution=OFF]";
+        return string.Empty;
+    }
+
+    internal static string FormatLiveSpaceRaceWondersSuffix(EmpireCompleteHumanView? view)
+    {
+        var eg = view?.Meta?.EndGame;
+        if (eg?.Conditions is not { Count: > 0 } conds) return string.Empty;
+        var visibleSr = conds.FirstOrDefault(c => c != null && !c.IsHidden && IsSpaceRaceCondition(c.TypeName, c.DefinitionName));
+        if (visibleSr != null)
+        {
+            string state = visibleSr.IsEnabled.HasValue ? visibleSr.IsEnabled.Value.ToString() : "unknown";
+            return $" Current match: SpaceRace listed in live EndGame.Conditions (enabled={state}).";
+        }
+        return !string.IsNullOrWhiteSpace(eg.ActiveDefinitionName)
+            ? $" Current match ({eg.ActiveDefinitionName}): SpaceRace not listed in live EndGame.Conditions."
+            : " Current match: SpaceRace not listed in live EndGame.Conditions.";
+    }
+
+    internal static string? FormatRulesPanelSpaceRacePresenceLine(EndGameRulesDto? eg)
+    {
+        if (eg?.Conditions is not { Count: > 0 } conds) return null;
+        var sr = conds.FirstOrDefault(c => c != null && IsSpaceRaceCondition(c.TypeName, c.DefinitionName));
+        if (sr != null)
+        {
+            string name = !string.IsNullOrWhiteSpace(sr.DefinitionName) ? sr.DefinitionName : (!string.IsNullOrWhiteSpace(sr.TypeName) ? sr.TypeName : "SpaceRace");
+            string en = sr.IsEnabled.HasValue ? sr.IsEnabled.Value.ToString() : "unknown";
+            return $"- SpaceRaceConditionPresence: PRESENT ({name}, enabled={en}).";
+        }
+        return $"- SpaceRaceConditionPresence: NOT PRESENT in {eg.DefinitionName ?? "active EndGameDefinition"} (SpaceRace projects remain buildable for Fame/bonuses, but SpaceRace is not an EndGame trigger in this match).";
+    }
 }

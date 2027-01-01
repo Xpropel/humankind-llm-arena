@@ -83,12 +83,15 @@ internal sealed partial class Trial
                 string leading=w.Body[..(w.Body.Length-opened.Length)];
                 bool repeated=leading.Split('\n').Any(line=>line.TrimStart().StartsWith(
                     $"- Buyout estimates F{w.Frame},",StringComparison.OrdinalIgnoreCase));
+                bool preReadLead=tool.At("Delivery.OrderText.Leading").Known() &&
+                    w.ExactReceiver>tool.I("ProviderCallSequence") && tool.I("ProviderCallSequence")>0 &&
+                    PreReadCashLeading(w,c.Before,start,leading);
                 string extraState=repeated?"Conflict":CashNotices(w,c,opened[main.Length..]);
                 if(extraState!="Conflict" && (!OwnSingleActionBound(w,row,tool,slot,count,"city_buyout") ||
                     !DraftCancellationClock(tool,w.Before,w.After) || !UniqueKeys(row) || !UniqueKeys(w.Primary) ||
                     row.S("VerificationMessage")!=w.Primary.S("VerificationMessage") ||
-                    new[]{"- Buyout estimates ","Affected City Shifts","Empire Macro Shift"}
-                      .Any(k=>leading.Contains(k,StringComparison.OrdinalIgnoreCase))))
+                    (!preReadLead && new[]{"- Buyout estimates ","Affected City Shifts","Empire Macro Shift"}
+                      .Any(k=>leading.Contains(k,StringComparison.OrdinalIgnoreCase)))))
                     extraState="Unverified";
                 conflict=extraState=="Conflict";
                 CheckValue("CashNotices",w.T,w.Seat,w.Round,w.Frame,kind+".EnvelopeSideLines","same",

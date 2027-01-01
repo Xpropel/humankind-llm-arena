@@ -194,7 +194,17 @@ public static partial class TurnPromptAssembler
         }
         string summary=EndGameVisibility.VisibleSummary(view, compact: compactLive);
         if (summary.Length>0) parts.Add(summary);
-        if (compactLive) parts.Add("Full rules: `view_panel(tab=\"rules\", targetId=\"speed_endgame\")`");
+        if (compactLive)
+        {
+            string overrideTag = EndGameEffectiveTriggers.FormatCompactPromptOverridesTag(view);
+            string fullRulesPart = "Full rules: `view_panel(tab=\"rules\", targetId=\"speed_endgame\")`";
+            if (overrideTag.Length > 0)
+            {
+                string withOverride = "- **End-Game Rules (engine truth)**: " + string.Join(" | ", parts) + " | " + overrideTag + " | " + fullRulesPart;
+                if (withOverride.Length <= 318) parts.Add(overrideTag);
+            }
+            parts.Add(fullRulesPart);
+        }
 
         return "- **End-Game Rules (engine truth)**: " + string.Join(" | ", parts);
     }

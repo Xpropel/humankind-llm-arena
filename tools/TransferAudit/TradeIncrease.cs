@@ -138,7 +138,7 @@ internal sealed partial class Trial
             inc==null?"IncreaseNotBound":null);
         if(inc is {Terms.Strategic:true}){CheckStrategicReceipt(w,tool,inc);return;}
         if(inc!=null)CheckValue("FeedbackFacts",w.T,w.Seat,w.Round,w.Frame,"IncreasedAccessDelivery","exact",
-            ShowsIncrease(w.Body,inc) || TradeAnnexReceipt(w,tool,inc)?"exact":"no",w.Delivery);
+            ShowsIncrease(w.Body,inc) || TradeAnnexReceipt(w,tool,inc) || BeingSettledLuxuryTradeReceipt(w,tool,inc)?"exact":"no",w.Delivery);
     }
     static TargetAssessment IncreaseTarget(ActionWitness w,SimulationWitness a,SimulationWitness b)
     {

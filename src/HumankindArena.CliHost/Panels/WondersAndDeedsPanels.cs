@@ -584,7 +584,7 @@ public static partial class EnginePanelInspector
                 sb.AppendLine($"- {stalledPrefix}{OfficialEnglishLocalization.FormatDefinitionLabel(ew.LocalizedName, ew.DefinitionName)}{coord} (Owner=E{ew.EmpireIndex}, `{ew.Status ?? (ew.VisibleSiteOnly==true ? "visible site" : "state unreported")}`{placedInTag}{fameTag}{progressPart}){joinHint}");
             }
         }
-        sb.AppendLine("- Note: Unclaim refunds 0 Influence; cannot unclaim once InConstruction (ArtificialWonderTooLateToUnclaim=1024). SpaceRace note (quirk B3): `EndGameCondition_SpaceRace` triggers even if disabled in rules (see EndGame rules; engine ignores disabled toggle). Absent from EndGameDefinition_LastHumanStanding unless listed in rules:speed_endgame.");
+        sb.AppendLine("- Note: Unclaim refunds 0 Influence; cannot unclaim once InConstruction (ArtificialWonderTooLateToUnclaim=1024). SpaceRace note (quirk B3): `EndGameCondition_SpaceRace` triggers even if disabled in rules (see EndGame rules; engine ignores disabled toggle). Absent from EndGameDefinition_LastHumanStanding unless listed in rules:speed_endgame." + EndGameEffectiveTriggers.FormatLiveSpaceRaceWondersSuffix(view));
         string national=NationalProjectsOverview(view,compact:false);
         if (national.Length>0)sb.AppendLine(national);
         if (wp.CompetitiveDeeds.Count > 4)

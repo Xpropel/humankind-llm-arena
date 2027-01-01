@@ -69,6 +69,8 @@ public static partial class CurrentRulesPanel
                 sb.AppendLine($"- ActivationSwitches: enabled=[{(enabledNames.Count > 0 ? string.Join(", ", enabledNames) : "none")}] | disabled=[{(disabledNames.Count > 0 ? string.Join(", ", disabledNames) : "none")}]{unknownPart}");
                 string? effectiveLine = EndGameEffectiveTriggers.FormatEffectiveMatchEndTriggersLine(view, rules, eg.Conditions);
                 if (!string.IsNullOrEmpty(effectiveLine)) sb.AppendLine(effectiveLine);
+                string? srPresenceLine = EndGameEffectiveTriggers.FormatRulesPanelSpaceRacePresenceLine(eg);
+                if (!string.IsNullOrEmpty(srPresenceLine)) sb.AppendLine(srPresenceLine);
                 foreach (var c in eg.Conditions)
                 {
                     var parts = new List<string> { $"enabled={BoolState(c.IsEnabled)}" };

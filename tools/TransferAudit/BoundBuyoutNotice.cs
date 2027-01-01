@@ -45,7 +45,11 @@ internal sealed partial class Trial
                  "District (","Added infrastructure ","produced access ","total access ","Head [","Queue empty",
                  "MoneyPrice=","MoneyAffordable=","Jobs assigned/slots "})
             if(head.Contains(key,StringComparison.OrdinalIgnoreCase)||tail.Contains(key,StringComparison.OrdinalIgnoreCase))return null;
-        if(head.Contains("Updated this turn",StringComparison.OrdinalIgnoreCase) ||
+        bool preReadCash=framed && tag.P("Leading").Known() && w.ExactReceiver>tool.I("ProviderCallSequence") &&
+            tool.I("ProviderCallSequence")>0 && head.StartsWith("- **Updated this turn** Money=",StringComparison.Ordinal);
+        if(preReadCash){
+            if(!PreReadCashLeading(w,x.Before,start,head))return null;
+        }else if(head.Contains("Updated this turn",StringComparison.OrdinalIgnoreCase) ||
            head.Contains("Money=",StringComparison.OrdinalIgnoreCase))return null;
         string[] changes=tail.Split('\n').Where(z=>z.Contains("Updated this turn",StringComparison.OrdinalIgnoreCase)).ToArray();
         if(changes.Length>1 || changes.Length==1 && !changes[0].StartsWith("- **Updated this turn** ",StringComparison.Ordinal) ||
@@ -60,6 +64,29 @@ internal sealed partial class Trial
                !parts[4].StartsWith("  - *Empire Macro Shift vs previous observation \u0060[L2.3]\u0060*: ",StringComparison.Ordinal))return null;
         }
         return exact+tail;
+    }
+
+    static bool PreReadCashLeading(ActionWitness w,decimal beforeCash,int start,string head)
+    {
+        if(!EnvelopeNotice(head,true) || !head.EndsWith("\n\n",StringComparison.Ordinal) ||
+           !head.StartsWith("- **Updated this turn** Money=",StringComparison.Ordinal))return false;
+        foreach(string key in new[]{"Native payment ","Native completion confirmed ","Own cityId=","Later cityId=",
+                 "Purchased constructionId=","districtId=","Next constructionId=","Treasury ","Treasury=",
+                 "District (","Added infrastructure ","produced access ","total access ","Head [","Queue empty",
+                 "MoneyPrice=","MoneyAffordable=","Jobs assigned/slots ","ERROR","Affected City Shifts",
+                 FormattableString.Invariant($"- Buyout estimates F{w.Frame},")})
+            if(head.Contains(key,StringComparison.OrdinalIgnoreCase))return false;
+        var headLines=head[..^2].Split('\n');
+        if(headLines.Length is not (2 or 3) || headLines[0]!="- **Updated this turn** Money="+Number(beforeCash))return false;
+        var pre=w with{After=w.Before,Frame=start};
+        bool okForecast=DetailedTradeForecast(pre,beforeCash,headLines[1],true)!=null ||
+            (OwnQueueForecast(w.Before,w.T,w.Seat,start,beforeCash) is {Length:>0} qf && headLines[1]==qf);
+        if(!okForecast)return false;
+        if(headLines.Length==3){
+            if(!Price39(w.Before.P("Economy"),"MoneyNet",out var beforeNet) ||
+               !TenetMacro(headLines[2],beforeNet))return false;
+        }
+        return true;
     }
 
     // Pre-OrderText exception. Require the same single, named independent people and the same

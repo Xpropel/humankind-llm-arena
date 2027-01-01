@@ -258,6 +258,8 @@ internal sealed partial class Trial
                              name=="enact_civic" && ClockedCivicResult(c,known[i+1],stream,doc,next,issued,tool,
                                 messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn")) ||
                              name=="trade_buy" && ClockedTradeResult(c,known[i+1],stream,doc,next,issued,tool,
+                                messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn")) ||
+                             name=="attach_outpost" && ClockedAttachResult(c,known[i+1],stream,doc,next,issued,tool,
                                 messages,body,m.P("RedactedConfig").I("PlayerRoundsPerTurn"))),
                             name=="grievance" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?ConversionWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,

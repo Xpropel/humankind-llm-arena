@@ -824,14 +824,27 @@ public static partial class LiveMapDatabase
         string orderLabel = string.IsNullOrWhiteSpace(ac.ValidPlacementTileOrder) ? "unknown" : ac.ValidPlacementTileOrder;
         string truncLabel = ac.ValidPlacementTilesTruncated is bool tr ? (tr ? "true" : "false") : "unknown";
         string radiusPart = def?.ExclusionRadius is int er && er >= 0 ? $", ExclusionRadius={er}" : string.Empty;
+        string lockPart = def?.LockOnCompletion == true ? ", LockOnCompletion=True" : string.Empty;
+        var activeOwnNps = view.WondersAndProjects?.EmpireWideConstructions?
+            .Where(e => e != null && e.EmpireIndex == view.Meta.EmpireIndex && e.IsArtificialWonder != true &&
+                        string.Equals(e.Status, "InConstruction", StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(e.DefinitionName) &&
+                        view.WondersAndProjects.NationalProjectDefinitions.Any(d => d != null && string.Equals(d.DefinitionName, e.DefinitionName, StringComparison.OrdinalIgnoreCase)))
+            .Select(e => e.DefinitionName!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray() ?? Array.Empty<string>();
+        string activeLockPart = activeOwnNps.Length > 0
+            ? $" Active own National Project `InConstruction`: {string.Join(", ", activeOwnNps)} (blocks starting another National Project)."
+            : string.Empty;
         string flagsLabel = !string.IsNullOrWhiteSpace(ac.FullFailureFlags) && ac.FullFailureFlags != "None"
             ? ac.FullFailureFlags : (string.IsNullOrWhiteSpace(ac.FailureFlags) ? "unknown" : ac.FailureFlags);
         string crossPart = otherWithSites.Count > 0
             ? $"Other own cities reporting >0 sites: {string.Join(", ", otherWithSites)}."
             : "0 own cities report >0 sites in this observation" + (otherAvailZero > 0 ? $" ({otherAvailZero} other available city/cities also report 0)" : string.Empty) + ".";
+        string unlockDiag = $" Inspect exact flags via `inspect_definition(definitionType=\"unlock_fail:{ac.DefinitionName}:{ownCity.SettlementGuid}\")`.";
         if (ac.IsAvailable && localValidCount == 0)
-            return $"- **Project Site Gap**: This city reports `IsAvailable=True` (`FailureFlags={flagsLabel}`), yet `CatalogueSites={totalLabel}` (order=`{orderLabel}`, truncated=`{truncLabel}`{radiusPart}). Native project enumeration can return 0 tiles despite catalog availability — verify terrain/coastal rules and exclusion radius before `city_queue(op=\"start_shared\")`. {crossPart}";
-        return otherWithSites.Count > 0 ? $"- **Other Eligible Own Cities**: {crossPart}" : $"- **Cross-City Project Sites**: {crossPart}";
+            return $"- **Project Site Gap**: This city reports `IsAvailable=True` (`FailureFlags={flagsLabel}`), yet `CatalogueSites={totalLabel}` (order=`{orderLabel}`, truncated=`{truncLabel}`{radiusPart}{lockPart}). Native project enumeration can return 0 tiles despite catalog availability — verify terrain/coastal rules and exclusion radius before `city_queue(op=\"start_shared\")`.{activeLockPart} {crossPart}{unlockDiag}";
+        return otherWithSites.Count > 0 ? $"- **Other Eligible Own Cities**: {crossPart}{activeLockPart}" : $"- **Cross-City Project Sites**: {crossPart}{activeLockPart}";
     }
 
     // NOTE (Batch 2 P0-B): ResolveMissingCatalogReason(...) moved to the partial file

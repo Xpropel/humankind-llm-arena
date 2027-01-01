@@ -80,7 +80,7 @@ public static partial class TurnToolCatalog
                 required: new[] { "cityId", "job", "delta", "toJob" }),
 
             Make("found_outpost", isFixed: false, ToolCardinalityKind.RepeatableEditable, maxCalls: 4, "armyId", "",
-                "actions:army:<armyId> checks only the army's current tile. See rules/camp_unit_cost for ArmySettleCampInstantUnitCost. Unclaimed hex label is border status only. TerritoryAlreadyClaimed may apply. "+FoundingMovement.Rule+" A route alone does not confirm founding.",
+                "actions:army:<armyId> checks only the army's current tile. See rules/camp_unit_cost for ArmySettleCampInstantUnitCost. Unclaimed hex label is border status only. TerritoryAlreadyClaimed may apply. "+FoundingMovement.Rule+" A route alone does not confirm founding. NoOutpostCenter/NoPOIAllowed on deposit hexes; pick adjacent land. Settlers use army_upkeep(op=\"move_settler_found\"). RouteCommittedInTransit=march queued; check GoTo.",
                 new()
                 {
                     ["armyId"] = Prop("string", "Own armyId."),

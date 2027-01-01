@@ -86,7 +86,7 @@ internal sealed partial class Trial
             !OnlyTreasury(w.Body,c,w.Before.At("Meta.SandboxFrame").GetInt32(),w.Frame) ||
             ReadFood(w.Before,c.First) is not {} x || ReadFood(w.After,c.Last) is not {} y)return false;
         var lines=w.Body.Split('\n');
-        var estimate=FoodForecast(w,c.After);
+        var estimate=FoodForecast(w,c.After) ?? (lines.Length==5 ? DetailedTradeForecast(w,c.After,lines[3],true) : null);
         return estimate!=null && lines.Length==(estimate.Length==0?4:5) && lines[2]=="- **Updated this turn** Money="+Number(c.After) &&
             (estimate.Length==0 || lines[3]==estimate) && BuyoutCityShifts(w,c.City,x.Pop,y.Pop,foodOnly:true);
     }

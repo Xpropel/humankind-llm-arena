@@ -165,6 +165,16 @@ public static partial class EnginePanelInspector
         var sb=new StringBuilder(compact?"- **National Projects**":"### National Projects");
         sb.AppendLine(" — inspect a family with inspect_definition(definitionType=constructible, definitionName=<family>). "+
             "Placement requires a specific definition from the city catalogue.");
+        var activeOwnProjectLocks = wp.EmpireWideConstructions
+            .Where(w => w != null && w.EmpireIndex == view.Meta.EmpireIndex && w.IsArtificialWonder != true &&
+                        string.Equals(w.Status, "InConstruction", StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(w.DefinitionName) &&
+                        wp.NationalProjectDefinitions.Any(d => d != null && string.Equals(d.DefinitionName, w.DefinitionName, StringComparison.OrdinalIgnoreCase)))
+            .Select(w => w.DefinitionName!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (activeOwnProjectLocks.Length > 0)
+            sb.AppendLine($"- **Active Empire National Project Lock**: {string.Join(", ", activeOwnProjectLocks)} is currently `InConstruction` (engine blocks starting another National Project while one is active; check `inspect_definition(definitionType=\"unlock_fail:<def>:<cityId>\")` for exact flags).");
         foreach (string key in visibleFamilies)
         {
             var records=wp.NationalProjects.Where(p=>p.Family==key).ToArray();
@@ -211,8 +221,9 @@ public static partial class EnginePanelInspector
                     string levelTag=d.NationalProjectLevel.HasValue ? $" Level={d.NationalProjectLevel.Value}" : "";
                     string costTag=d.ProductionCostExact is decimal prodCost ? $" ProductionCost={prodCost.ToString("G29",CultureInfo.InvariantCulture)}" : "";
                     string radiusTag=d.ExclusionRadius is int exRad && exRad>=0 ? $" ExclusionRadius={exRad.ToString(CultureInfo.InvariantCulture)}" : "";
+                    string lockTag = d.IsForbidden == true && d.LockOnCompletion == true ? " LockOnCompletion=True" : "";
                     string citySummary=(unlocked || inCatalog) ? FormatNationalProjectCitySummary(view, d.DefinitionName, maxBuildableCitiesShown) : "";
-                    sb.AppendLine($"  - definitionName={d.DefinitionName} {statusTag}{levelTag}{costTag}{radiusTag} IsUnlocked={ProjectFlag(d.IsUnlocked)} IsForbidden={ProjectFlag(d.IsForbidden)}{citySummary}");
+                    sb.AppendLine($"  - definitionName={d.DefinitionName} {statusTag}{levelTag}{costTag}{radiusTag} IsUnlocked={ProjectFlag(d.IsUnlocked)} IsForbidden={ProjectFlag(d.IsForbidden)}{lockTag}{citySummary}");
                 }
             }
         }
@@ -227,6 +238,7 @@ public static partial class EnginePanelInspector
             return string.Empty;
         var buildable = new List<string>();
         var blockedByFlag = new Dictionary<string, int>(StringComparer.Ordinal);
+        int zeroSiteCatalog = 0;
         int totalBlocked = 0;
 
         foreach (var city in view.Settlements)
@@ -238,13 +250,17 @@ public static partial class EnginePanelInspector
                 (string.IsNullOrEmpty(a.Category) || string.Equals(a.Category, "NationalProject", StringComparison.OrdinalIgnoreCase)));
             if (item == null) continue;
 
-            if (item.IsAvailable)
+            if (item.IsAvailable && (item.ValidPlacementTilesTotalCount == null || item.ValidPlacementTilesTotalCount > 0))
             {
                 string cityName = MapIdentity.Name(city.Name, $"City_{city.SettlementGuid}");
                 decimal? cost = ConstructionDuration.ObservedAmount(item.ProductionCostExact, item.ProductionCost);
                 buildable.Add(cost.HasValue
                     ? $"{cityName}({cost.Value.ToString("G29", CultureInfo.InvariantCulture)})"
                     : cityName);
+            }
+            else if (item.IsAvailable && item.ValidPlacementTilesTotalCount == 0)
+            {
+                zeroSiteCatalog++;
             }
             else
             {
@@ -258,10 +274,10 @@ public static partial class EnginePanelInspector
             }
         }
 
-        if (buildable.Count == 0 && totalBlocked == 0)
+        if (buildable.Count == 0 && zeroSiteCatalog == 0 && totalBlocked == 0)
             return string.Empty;
 
-        var parts = new List<string>(2);
+        var parts = new List<string>(3);
         if (buildable.Count > 0)
         {
             bool unbounded = maxBuildableShown == int.MaxValue;
@@ -271,6 +287,11 @@ public static partial class EnginePanelInspector
                 : string.Join(", ", buildable.Take(limit));
             if (!unbounded && buildable.Count > limit) shown += $", +{buildable.Count - limit} more";
             parts.Add($"Buildable: {shown}");
+        }
+        if (zeroSiteCatalog > 0)
+        {
+            string zeroNoun = zeroSiteCatalog == 1 ? "city" : "cities";
+            parts.Add($"0-site catalog: {zeroSiteCatalog} {zeroNoun} [PlacementCount=0, unplaceable this turn]");
         }
         if (totalBlocked > 0)
         {

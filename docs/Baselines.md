@@ -26,6 +26,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r300` | Attached-territory settlement notes, research queue confirmation, ideology limit replies, spectator filters and shared-project diagnostics. | 3,837 |
 | `sr37-r301` | City FoodProduced breakdown pointers, CivicsShakedown enacted-vs-incoming comparison, OsmosisEffects rule redirects and civic unlocked city-action links. | 3,842 |
 | `sr37-r302` | Battle handover and pair-sight disclosures, GameOption end-game trigger reconciliation, direct buyout map hints, framed catalog buyouts and multi-tool TransferAudit bindings. | 3,848 |
+| `sr37-r303` | Compact SessionOverrides prompt surfacing, live SpaceRace presence disclosures, NationalProject active-lock and 0-site separation, found_outpost schema guidance and 5-city/Era6/mixed-settlement TransferAudit bindings. | 3,851 |
 
 ### SHA-256 of the original packages
 
@@ -53,6 +54,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R300 | `2F94386B7E97E1C6EB9090DE4F691C9EE604ECE2E4FC6C29DB01A2319A7A9C67` |
 | R301 | `1063DCF69260728C67A4BB09EAA23A888CD136FC51BF4CECF75D5A68FEB7A1F5` |
 | R302 | `7D953B47A7B76FE6D7F1F4FAF434A799C1E48EB7D96C39E78A7BAE87ABF103B0` |
+| R303 | `F32524B3DF7767108308ED589D24517B2CE30A972A9840FF7FD980BDD364B513` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -421,6 +423,21 @@ Rules speed_endgame and the end-game status panel reconcile live GameOption_Poll
 - The transfer auditor passed 22791 in-memory controls. The strict fallback review found no unresolved violations across 4532 sites.
 - All 817 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
 - The sealed source archive matched 3,848 file digests with Bridge and Contracts binaries unchanged.
+
+The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
+
+## R303 changes
+
+Compact End-Game Rules prompt lines surface `SessionOverrides=[Pollution=OFF]` when pollution end-game triggers are disabled while preserving the 320-character budget. Wonders panels and `rules:speed_endgame` report live non-hidden SpaceRace condition presence without leaking hidden rules. NationalProjects and `map_city` surface active own `InConstruction` National Project locks, `LockOnCompletion=True` tags, `unlock_fail` diagnostic pointers and separate `PlacementCount=0` catalog cities from buildable summaries. `found_outpost` schema text clarifies `NoOutpostCenter/NoPOIAllowed` deposits, Settler `army_upkeep(op="move_settler_found")` routing and `RouteCommittedInTransit`.
+
+TransferAudit extends 5+ city `Repeatable_Food` receipts via full `DetailedTradeForecast`, verifies framed `OrderText.Leading` pre-read cash alerts on queued buyouts, supports multi-city/shared-project/Era6/star-earned `attach_outpost` update receipts, enables first-license (`0->1`) strategic `FullStrategicReport` checks and adds disjoint `BeingSettled` luxury and multi-outpost/empty-city strategic batch audit paths without weakening existing negative controls.
+
+## R303 verification
+
+- The primary test suite passed 7420 checks. The native client passed 212. The public spectator suite passed 55.
+- The transfer auditor passed 22824 in-memory controls. The strict fallback review found no unresolved violations across 4534 sites.
+- All 821 focused checks, six paired fog comparisons, eight archived runs and five release checks passed. Test sets overlap.
+- The sealed source archive matched 3,851 file digests with Bridge and Contracts binaries unchanged.
 
 The digest covers the sealed private sources. Git identifies the filtered public tree. These checks do not measure live victory or overall completion. `FormalResearchGate=false`.
 

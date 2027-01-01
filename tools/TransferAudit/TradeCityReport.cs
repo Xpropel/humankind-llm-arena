@@ -10,7 +10,8 @@ internal sealed partial class Trial
     {
         var receipt=tool.P("Delivery");
         var money=inc.Terms;
-        if(w.ExactReceiver<=tool.I("ProviderCallSequence") || tool.I("ProviderCallSequence")<=0 || w.Delivery!=null || !money.Strategic || inc.Target<2 ||
+        if(w.ExactReceiver<=tool.I("ProviderCallSequence") || tool.I("ProviderCallSequence")<=0 || w.Delivery!=null || !money.Strategic ||
+            (inc.Target<2 && !(inc.Previous==0 && inc.Target==1 && w.Body.StartsWith("SUCCESS: ",StringComparison.Ordinal))) ||
             inc.Previous<0 || inc.Previous>=inc.Target || money.Quote<=0 ||
             money.Cash-money.CashAfter!=(inc.Target-inc.Previous)*money.Quote ||
             tool.S("ToolCallId")!=w.Primary.S("ActionId") || tool.S("ErrorCode")!="" ||
