@@ -52,6 +52,7 @@ internal sealed partial class Trial
         OwnConfirmationControls(check,Change);
         ConfirmationInterleavingControls(check,Change);
         ResearchPanelHistoryControls(check,Change);
+        EmpireSquadronControls(check,Change);
         UpgradeFaithControls(check,Change);
         UpgradeFaithBindingControls(check,Change);
         SampleCostControls(check,Change);
@@ -75,6 +76,7 @@ internal sealed partial class Trial
         PurchaseControls(check,Change);
         LiveTransfer302Controls(check,Change);
         LiveTransfer303Controls(check,Change);
+        UnavailableScienceBuyoutControls(check);
         LiveTransfer304Controls(check,Change);
         LiveTransfer305Controls(check,Change);
         LiveTransfer306Controls(check,Change);

@@ -110,12 +110,11 @@ public static partial class TurnPromptAssembler
     public static string BuildCompactSpatialIndexForPrompt(EmpireCompleteHumanView view, int? visibleForeignShown, int defaultMaxShown)
     {
         var m = view.Meta;
-        int total = Math.Max(1, m.WorldWidth * m.WorldHeight);
-        float pct = view.Map.ExploredTileCount * 100f / total;
+        LiveMapDatabase.TryWorldHexCoverage(view, out string total, out string pct);
         var sb = new StringBuilder(512);
 
         string detectedHeader = view.Map.DetectedTileCount is int det && det >= 0 ? $" | StealthDetected={det} explored tiles with detection coverage (may overlap live vision)" : string.Empty;
-        sb.AppendLine($"### Spatial Orientation Index (Map `{m.WorldWidth}x{m.WorldHeight}`, x:`0..{m.WorldWidth - 1}` East↔West Wrap=`{m.WorldWrap}`, y:`0..{m.WorldHeight - 1}` South..North | Explored `{view.Map.ExploredTileCount}/{total}` `{pct:F1}%`, LiveVisible `{view.Map.VisibleTileCount}`{detectedHeader})");
+        sb.AppendLine($"### Spatial Orientation Index (Map `{m.WorldWidth}x{m.WorldHeight}`, x:`0..{m.WorldWidth - 1}` East↔West Wrap=`{m.WorldWrap}`, y:`0..{m.WorldHeight - 1}` South..North | Explored `{view.Map.ExploredTileCount}/{total}` `{pct}`, LiveVisible `{view.Map.VisibleTileCount}`{detectedHeader})");
 
         var landTerrs = MapIdentity.ExploredLand(view);
         int unclaimedCnt = landTerrs.Count(MapIdentity.Unclaimed);

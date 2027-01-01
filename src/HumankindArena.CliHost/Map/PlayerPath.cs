@@ -229,9 +229,10 @@ public static partial class LiveMapDatabase
         {
             bool isReinforceEdge = arenaBattle.ViewerTurn?.VisibleReinforcementEdges?.Contains(tile) == true;
             string edgeSuffix = isReinforceEdge
-                ? $" (listed reinforcement perimeter edge of battleId={arenaBattle.BattleGuid}; map_route may report this edge blocked. Admission is checked separately. " +
+                ? $" (listed reinforcement perimeter edge of battleId={arenaBattle.BattleGuid}; listing an edge does not prove a path. Admission is checked separately. " +
                     (replyOnly ? "Check range:<armyId>:<turns>. Reinforcement orders are unavailable in this reply.)"
-                               : "Check range:<armyId>:<turns> before move_reinforce. Use army_upkeep(op=reinforce) only if DirectJoin=true)")
+                               : "Check range:<armyId>:<turns> for a visible edge listed as a stop before move_reinforce, or wait for a change. " +
+                                 "Use army_upkeep(op=reinforce) only if DirectJoin=true at the current tile. Heed any position refusal)")
                 : (arenaBattle.ViewerTurn?.VisibleReinforcementEdges != null
                     ? $" (interior arena tile of battleId={arenaBattle.BattleGuid}, not a listed reinforcement edge)"
                     : string.Empty);

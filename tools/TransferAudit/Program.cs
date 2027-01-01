@@ -313,10 +313,12 @@ internal sealed partial class Trial
         Store("science-order-only.json",orderOnly);
         Store("science-order-windows.json",ResearchOrderWindows());
         Store("retired-panel-batches.json",HistoryFollowupReport());
+        Store("superseded-text.json",SupersededReport());
         Store("retired-text-only.json",RetiredTextReport());
         Store("retired-wake-panels.json",WakeHistoryReport());
         Store("retired-confirmation-interleaving.json",ConfirmationInterleavingReport(Request,DecodeVerifiedView));
         Store("retired-research-panels.json",ResearchPanelHistoryReport(Request,DecodeVerifiedView));
+        Store("empire-squadron-scope.json",EmpireSquadronReport(Request,DecodeVerifiedView));
         Store("pending-conversions.json",new{DiagnosticOnly=true,HistoricalCredit=0,Rows=conversionReadings});
         Store("local-packing.json",new{DiagnosticOnly=true,
             Scope="Locally archived CLI inputs after an interrupted attempt. Receipt, model activity and usage remain unknown. Scores unchanged.",

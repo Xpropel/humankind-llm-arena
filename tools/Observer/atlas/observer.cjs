@@ -3,6 +3,7 @@
 const http=require('node:http'),{parseArgs}=require('node:util'),{createHash}=require('node:crypto');
 const {directory,newCache,saveCache,localFile,survey,overview,seat,tile,playerBound,nonnegative,parse,utcKey}=require('./survey.cjs');
 const landscape=require('./landscape.cjs');
+const {seatCounts,sharingSnapshot,sharingFor}=require('./seat-counts.cjs');
 const HOST='127.0.0.1';
 const OVERVIEW='/api/v1/game/overview?fresh=false';
 const MAP='/api/v1/spectator/god-view?includeHexes=false&fresh=false';
@@ -47,21 +48,22 @@ function sectionClear(row,key,section){
  return true;
 }
 const stamp=v=>typeof v.CapturedAtUtc==='string'&&Number.isFinite(Date.parse(v.CapturedAtUtc))?Date.parse(v.CapturedAtUtc):null;
-// Keep exact recorder clocks inside the server. JSON receives the existing display time only.
-const captured=Symbol('capture');
+// Keep exact clocks and protocol identity on the server, outside the JSON response.
+const captured=Symbol('capture'),protocol=Symbol('protocol');
 function board(m,v){
  overview(m,v);
  const end=v.EndGameStatus==='EndGame'||v.CurrentSandboxState==='SandboxState_GameOver';
- const roster=Array(4);
+ const roster=Array(4),{tileTotal,sameTileCounts,rows}=seatCounts(v);
  for(const e of v.MajorEmpires){
   const s=e.EmpireIndex;
   roster[s]={seat:s,alive:flag(e.IsAlive),ready:flag(e.IsReady),battle:flag(e.IsInBattle),
    era:count(e.EraIndex),fame:num(e.FameExact)??num(e.Fame),cities:count(e.CityCount),
    area:count(e.TerritoryCount),armies:count(e.ArmyCount),strength:num(e.CombatStrength),
    money:num(e.MoneyStockExact)??num(e.MoneyStock),science:num(e.ResearchNetExact)??num(e.ResearchNet),
-   influence:num(e.InfluenceStockExact)??num(e.InfluenceStock),explored:count(e.ExploredTileCount)};
+   influence:num(e.InfluenceStockExact)??num(e.InfluenceStock),...rows[s]};
  }
- return {turn:v.Turn,frame:v.SandboxFrame,end,roster,at:stamp(v),[captured]:utcKey(v.CapturedAtUtc)};
+ return {turn:v.Turn,frame:v.SandboxFrame,end,roster,tileTotal,sameTileCounts,at:stamp(v),
+  [captured]:utcKey(v.CapturedAtUtc),[protocol]:typeof v.PluginVersion==='string'&&v.PluginVersion.trim()?v.PluginVersion:null};
 }
 
 // Project only numbers, flags and approved battle phases. Never forward free text.
@@ -240,8 +242,18 @@ function readBridge(port,route){
 }
 
 // Both boards have passed the same game and load checks before this comparison.
+// A capture may be reused, including with different UTC spellings. A new
+// frame requires a later tick. Keep legacy unversioned coarse clocks usable.
+function clockConflict(a,b){
+ if(!a?.[captured]||!b?.[captured]||a.turn===b.turn&&a.frame===b.frame)return false;
+ if(a[captured]===b[captured])return !!(a[protocol]||b[protocol]);
+ return (a.turn===b.turn?a.frame<b.frame:a.turn<b.turn)!==(a[captured]<b[captured]);
+}
+function compatibleMap(a,b){
+ return (!a[protocol]||!b[protocol]||a[protocol]===b[protocol])&&!clockConflict(a,b);
+}
 function sameTurnRoster(current,map){
- return current.turn===map.turn&&current.end===map.end&&
+ return current.turn===map.turn&&current.end===map.end&&compatibleMap(current,map)&&
   current.roster.every((e,i)=>e.alive===map.roster[i].alive);
 }
 // A second synchronization pass can publish a new reading without advancing the frame.
@@ -250,7 +262,7 @@ function earlierInFrame(a,b){
  return a&&b&&a.turn===b.turn&&a.frame===b.frame&&a[captured]&&b[captured]&&a[captured]<b[captured];
 }
 function mapOverview(current,map){
- return map.frame>current.frame||earlierInFrame(current,map)?map:current;
+ return compatibleMap(current,map)&&(map.frame>current.frame||earlierInFrame(current,map))?map:current;
 }
 function countConflict(current,map){
  return current.frame===map.frame&&current.roster.some((e,i)=>{
@@ -266,7 +278,7 @@ function mapCurrent(current,map,age){
 // A stationary board can still be refreshed by a matching map at its frame.
 function mapReceipt(current,prior,next,received,now){
  if(!sameTurnRoster(current,next)||(current.end&&next.frame<current.frame)||
-    (prior&&prior.frame>next.frame)||earlierInFrame(next,prior)||
+    (prior&&prior.frame>next.frame)||earlierInFrame(next,prior)||clockConflict(prior,next)||
     countConflict(mapOverview(current,next),next))return null;
  const repeated=prior?.turn===next.turn&&prior.frame===next.frame;
  const unchangedBehind=earlierInFrame(next,current)&&next[captured]===prior?.[captured];
@@ -304,6 +316,7 @@ function warmHome(url,headers,warm,schedule=setImmediate){
 }
 function source(input,bridge,request=readBridge,clock=Date.now){
  let current=null,layer=null,beat=0,received=0,checking=null,nextPoll=0,nextMap=0;
+ let liveSharing=null;
  let summary=input.counters(),nextStats=0,offline=false,mapIssue=false;
  const recorded=input.recorded;
  const opening=groundView({layer:input.openingLayer,status:'sync'},recorded.board,recorded.board);
@@ -311,7 +324,8 @@ function source(input,bridge,request=readBridge,clock=Date.now){
   const data=await request(bridge,OVERVIEW);
   const fresh=board(input.current,data);
   if((data.IsInGame!==true&&!fresh.end)||(current?.end&&!fresh.end)||
-    (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current))))throw Error('clock');
+    (current&&(fresh.turn<current.turn||fresh.frame<current.frame||earlierInFrame(fresh,current)||
+     clockConflict(current,fresh))))throw Error('clock');
   current=fresh;beat=clock();offline=false;
   if(beat<nextMap)return;
   nextMap=beat+12000;
@@ -323,6 +337,7 @@ function source(input,bridge,request=readBridge,clock=Date.now){
    if((g.Overview.IsInGame!==true&&!frame.end)||accepted===null)throw Error('map clock');
    current=mapOverview(fresh,frame);
    if(current===frame)beat=time;
+   liveSharing=sharingSnapshot(input.current,g,'live',playerBound,utcKey);
    layer=page;received=accepted;mapIssue=false;
   }catch{mapIssue=true}
  };
@@ -352,13 +367,20 @@ function source(input,bridge,request=readBridge,clock=Date.now){
    try{summary=input.counters()}catch{summary=null}
   }
   if(!peek)void refresh();
-  if(!current)return {now,source:!bridge?'archive':offline?'offline':'waiting',summary:shownSummary(false),...recorded,ground:opening};
+  if(!current){
+   const sharing=!bridge&&summary&&opening.status==='ready'?
+    sharingFor(input.current,recorded.board,recorded.board[captured],null,input.openingLayer.sharing,recorded.board[protocol]):null;
+   return {now,source:!bridge?'archive':offline?'offline':'waiting',summary:shownSummary(false),...recorded,ground:opening,sharing};
+  }
   const stale=!current.end&&(offline||now-beat>25000||summary?.ended===true);
   const show=layer&&!stale&&mapCurrent(current,layer.board,now-received);
   const details=show?battleView(current,layer.details):null;
-  const ground=details&&summary&&!mapIssue&&!offline?
-   groundView(input.layerAt(current.turn,now),current,layer.board):{status:'waiting'};
-  return {now,source:stale?'last':'live',summary:shownSummary(!stale&&now>=beat),board:current,details,ground,beat,received,mapIssue};
+  const available=details&&summary&&!mapIssue&&!offline;
+  const probe=available?input.layerAt(current.turn,now):null;
+  const ground=available?groundView(probe,current,layer.board):{status:'waiting'};
+  const sharing=available?sharingFor(input.current,current,current[captured],liveSharing,
+    ground.status==='ready'?probe.layer.sharing:null,current[protocol]):null;
+  return {now,source:stale?'last':'live',summary:shownSummary(!stale&&now>=beat),board:current,details,ground,sharing,beat,received,mapIssue};
  }
  return {getState,warm};
 }

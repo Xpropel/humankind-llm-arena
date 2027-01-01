@@ -163,10 +163,38 @@ function paintBadges(ctx,badges,col,selected){
  }
  ctx.restore();
 }
+function tileRead(n,t){
+ if(!Number.isSafeInteger(t)||t<1||!Number.isSafeInteger(n)||n<0||n>t)return '待核';
+ const p=Math.round(n*10000/t);
+ return n+'/'+t+' '+(p===10000&&n<t?'>99.99':p===0&&n>0?'<0.01':p/100)+'%';
+}
+// A scope lists seat numbers for one channel. It says nothing about the
+// origin of a particular cell or how a diplomatic relationship was formed.
+function sharingText(page,seat){
+ const {sharing:p,board:b,source}=page;
+ const pending='共享情况待核';
+ if(!p||!b||b.end||p.turn!==b.turn||!Number.isSafeInteger(p.frame)||p.frame<0||p.frame>b.frame||
+    !['archive','live'].includes(source)||!['opening','live'].includes(p.kind)||
+    p.kind==='live'&&(source!=='live'||p.frame!==b.frame)||!Array.isArray(p.rows)||p.rows.length!==4)return pending;
+ const label=p.kind==='opening'?'开局 T'+p.turn+' F'+p.frame+' · ':'';
+ function names(list,s){
+  if(!Array.isArray(list)||list.length>4||list.some((n,i)=>!Number.isInteger(n)||n<0||n>3||(i&&n<=list[i-1])))return '待核';
+  if(!list.length)return '未列席位';
+  if(list.length===1&&list[0]===s)return '仅本席';
+  return list.map(n=>'E'+n).join('、');
+ }
+ const full=list=>Array.isArray(list)&&list.length===4&&list.every((n,i)=>n===i);
+ if(p.all===true&&b.sameTileCounts===true&&p.frame===b.frame&&p.rows.every((r,i)=>
+    r?.seat===i&&b.roster?.[i]?.alive===true&&full(r.maps)&&full(r.vision)))return label+'四席共享地图和视野';
+ const row=p.rows[seat];
+ if(!row||row.seat!==seat||b.roster?.[seat]?.alive!==true)return pending;
+ const maps=names(row.maps,seat),vision=names(row.vision,seat);
+ if(maps==='待核'&&vision==='待核')return pending;
+ return label+(maps===vision?'地图与视野共享范围 '+maps:'地图共享范围 '+maps+' · 视野共享范围 '+vision);
+}
 if(typeof document==='undefined'){
- if(typeof module!=='undefined')module.exports={tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
+ if(typeof module!=='undefined')module.exports={tileRead,sharingText,tileNoteChanged,seatFocus,stackBadges,badgeTile,paintBadges,firstMapPeek,battleLabel,runLabel,overviewLabels,orderLabels,siteLabel,isTap,place,mapViewport,anchoredPan,groundTime,recordingLabel};
 }else startAtlas();
-
 function startAtlas(){
 const $=s=>document.getElementById(s),txt=(s,x)=>$(s).textContent=x;
 const node=(tag,name='',value='')=>{
@@ -522,14 +550,21 @@ function selectSeat(s){
  render();draw();
 }
 $('roster').onclick=e=>{const b=e.target.closest('button[data-seat]');if(b)selectSeat(+b.dataset.seat)};
-
+function mapGauge(label,value,total,description){
+ const valueText=tileRead(value,total),[n,rate]=valueText.split(' ');
+ const line=node('span','map-gauge'),bar=node('i');
+ line.title=description;
+ bar.setAttribute('aria-hidden','true');
+ const part=valueText==='待核'?0:Math.max(0,Math.min(100,value*100/total));
+ bar.style.setProperty('--w',part+'%');
+ line.append(node('span','',label),bar,node('span','',n),node('strong','',rate||'—'));
+ return line;
+}
 function row(e){
  const s=e.seat,a=data.details?.settlements.find(t=>t.s===s&&t.capital);
  const status=e.alive==null?'存活待核':!e.alive?'已淘汰':data.board.end?'存活':data.source==='last'?'上次观测':e.battle?'交战中':
   e.ready?'已就绪':e.ready===false?'尚未就绪':'就绪待核';
- const total=world.w*world.h;
- const ratio=e.explored==null||e.explored>total?null:e.explored*100/total;
- const r=node('button','row'+(e.alive===false?' dead':''));
+ const t=data.board.tileTotal,r=node('button','row'+(e.alive===false?' dead':''));
  r.dataset.seat=s;r.style.setProperty('--c',col[s]);r.setAttribute('aria-pressed',String(selection===s));
  const head=node('span','rhead'),title=node('span','rname');
  title.append(node('strong','',era[e.era]||'时代待核'),node('small','',a?'首都 '+coordinate(a.t):'帝国 '+s));
@@ -540,12 +575,12 @@ function row(e){
   cell.append(node('small','',title),node('b','',fmt(value)));
   stat.append(cell);
  }
- const foot=node('span','rfoot'),bar=node('i');
- bar.style.setProperty('--w',(ratio??0)+'%');
- foot.append(node('span','',ratio==null?'探索待核':ratio.toFixed(1)+'% 已探索'),bar,
+ const foot=node('span','rfoot map-metrics');
+ foot.title=sharingText(data,s)+'。共享范围不能说明某一格的视野由谁提供。';
+ foot.append(mapGauge('已探索',e.explored,t,'已探索的地块包含当前在战雾中的区域。'),
+  mapGauge(data.source==='live'&&!data.board.end?'当前可见':'当时可见',e.sight,t,'可见地块是该席在本次观测中能看到的区域。'),
   node('span','','领土 '+fmt(e.area)+' · 科研 '+fmt(e.science)));
- r.append(head,stat,foot);
- return r;
+ r.append(head,stat,foot);return r;
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
  tab=b.dataset.tab;
@@ -620,13 +655,14 @@ function render(){
  txt('pose',src.join(' · '));
  groundLegend();battleStrip(d);
  $('pose').classList.toggle('mapWarn',!d||!!d.unknown||d.partialArmies||d.partialCities||!d.battlesKnown||data.mapIssue===true);
- txt('time','概览时间（本地） '+(b.at==null?'待核':new Date(b.at).toLocaleString('zh-CN',{hourCycle:'h23'})));
+ const coverage=data.sharing?.all?sharingText(data,0):b.sameTileCounts?'四席计数相同，按游戏记录展示':'';
+ txt('time','概览时间（本地） '+(b.at==null?'待核':new Date(b.at).toLocaleString('zh-CN',{hourCycle:'h23'}))+(coverage?' · '+coverage:''));
  const prior=document.activeElement?.dataset?.seat;
  $('roster').replaceChildren(...b.roster.map(row));
  if(prior!=null)$('roster').children[+prior]?.focus({preventScroll:true});
  const e=b.roster[selection],v=d?.empires?.[selection];
  const hint=seatFocus(data,world,selection,selection,locatedTurn)?.hint||'';
- txt('focus',e?hint+id(selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
+ txt('focus',e?hint+id(selection)+' · '+sharingText(data,selection)+' · 领土 '+fmt(e.area)+' · 金钱 '+fmt(e.money)+' · 影响力 '+fmt(e.influence)+
   ' · 科研 '+fmt(e.science)+' · 战争 '+fmt(v?.wars)+' · 同盟 '+fmt(v?.allies):
   '点击帝国定位，轻点地格或悬停查看详情。滚轮缩放，拖动平移，双击复位。按 F 键切换全屏。');
  observations();accounting(summary,space);

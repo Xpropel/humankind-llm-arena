@@ -19,10 +19,11 @@ public sealed partial class SimulationOrderToolHandler
         if (!int.TryParse(args.GetValueOrDefault("otherEmpireIndex"), out int other) || other < 0 || other == viewer)
             return (OrderOutcomeKind.PendingOrUnverified, "Cannot identify the counterparty for this diplomatic action.");
 
-        (OrderOutcomeKind, string) Pending(string? reason = null) =>
+        (OrderOutcomeKind, string) Pending(string? reason = null, bool changedObservation = false) =>
             (OrderOutcomeKind.PendingOrUnverified,
              $"PENDING [{(timedOut ? "Timeout" : "Unverified")}]: `{operation}` with Empire #{other} is not confirmed" +
              (string.IsNullOrEmpty(reason) ? "." : $" ({reason}).") +
+              (changedObservation ? " A new outgoing demand is visible, but the grievance observation turn changed." : "") +
              $" Check `view_panel(tab=\"diplomacy\", targetId=\"{other}\")` before issuing another order.");
 
         bool strictClaim=cmd.ActionType.Equals("grievance_action",StringComparison.OrdinalIgnoreCase) && operation.Equals("CreateDemand",StringComparison.OrdinalIgnoreCase) &&
@@ -90,7 +91,10 @@ public sealed partial class SimulationOrderToolHandler
             bool current0620 = ActionAvailabilityEvaluator.SupportsBridgeVersion(before, 0, 6, 20);
             if (create && liveOrders)
             {
-                if (!changed || current==null || current.LinkedDemandIndex<0 || prior.LinkedDemandIndex>=0 ||
+                if (!changed)
+                    return Pending(changedObservation: strictClaim && current!=null && oldRelation!=null && newRelation!=null &&
+                        VisibleClaimAtNewObservation(cmd,before,after,prior,current,oldRelation,newRelation));
+                if (current==null || current.LinkedDemandIndex<0 || prior.LinkedDemandIndex>=0 ||
                     before.Meta.SandboxFrame>=after.Meta.SandboxFrame ||
                     current.TargetEntityGuid!=prior.TargetEntityGuid || current.TargetGainType!=prior.TargetGainType ||
                     current.TargetTerritoryIndex!=prior.TargetTerritoryIndex || current.TargetGainParamName!=prior.TargetGainParamName ||

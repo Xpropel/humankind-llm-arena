@@ -90,10 +90,12 @@ public static partial class ArchitectureUnitTests
         RunAffinityChoiceTests(Run);
         RunNeolithicProgressTests(Run);
         RunGrievanceLiveTests(Run);
+        RunClaimObservation310Tests(Run);
         RunExactUnitInspectionTests(Run);
         RunSettlementAdminLiveTests(Run);
         RunTradeLiveTests(Run);
         RunPlayerFreshnessTests(Run);
+        PlayerReader310Tests.Register(Run);
         RunSocietyLiveStateTests(Run);
         RunSettlementLiveMeasureTests(Run);
         RunDynamicArmyInputsTests(Run);

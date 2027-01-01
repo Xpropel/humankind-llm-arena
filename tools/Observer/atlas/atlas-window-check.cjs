@@ -82,7 +82,7 @@ module.exports=({construction})=>{
   };
   return Object.assign(s,source(data,bridge,request,()=>s.now));
  }
- require('./atlas-pause-check.cjs')(fixture);
+ require('./atlas-pause-check.cjs')(fixture,pack);
  test('Home preheating is asynchronous, document-only and shared with in-flight state reads',async()=>{
   const s=viewer(),jobs=[];
   const home=(url,headers)=>warmHome(url,headers,s.warm,job=>jobs.push(job));

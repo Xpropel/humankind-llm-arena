@@ -4,6 +4,7 @@
 // The loader uses fixed filenames. No path, identity or hash enters the UI.
 const {createHash}=require('node:crypto');
 const {gunzipSync}=require('node:zlib');
+const {sharingSnapshot}=require('./seat-counts.cjs');
 const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const requireFact=ok=>{if(!ok)throw Error('observer window')};
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -94,12 +95,14 @@ function windowRecord(bytes,read,m,turn,{opening,playerBound,utcKey},versions){
  }
  const player=authenticatedBytes(read('Player'),w.Player,false);
  const end=bind(player,w.Player);
+ let sharing=null;
  function capture(name){
   const g=authenticatedBytes(read(name),w[name],true);
   const clock=bind(g.Overview,w[name]);
   requireFact(g.Overview.PluginVersion===player.PluginVersion);
   checkSeats(g,g.Overview,m,name==='Grid',playerBound,utcKey);
   lifeOrder(clock,end);
+  if(name==='Summary')sharing=sharingSnapshot(m,g,'opening',playerBound,utcKey);
   // Do not retain a second full object graph while decoding the grid.
   return name==='Grid'?{g,clock}:{clock};
  }
@@ -108,7 +111,7 @@ function windowRecord(bytes,read,m,turn,{opening,playerBound,utcKey},versions){
  const {g,clock}=capture('Grid');
  if(prior)lifeOrder(prior,clock);
  const before=clock.utc<end.utc;
- return {g,earlier:before?player.SandboxFrame:null};
+ return {g,earlier:before?player.SandboxFrame:null,...(sharing?{sharing}:{})};
 }
 // An atomic retry may begin between background checks. Hide a superseded
 // layer immediately without reopening or inflating its snapshot files.

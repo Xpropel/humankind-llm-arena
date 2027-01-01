@@ -93,6 +93,7 @@ const exact = new Set([
   'tools/Observer/atlas/arena.js',
   'tools/Observer/atlas/arena.css',
   'tools/Observer/atlas/survey.cjs',
+  'tools/Observer/atlas/seat-counts.cjs',
   'tools/Observer/atlas/landscape.cjs',
   'tools/Observer/atlas/observer.cjs',
   'tools/Observer/atlas/atlas-check.cjs',

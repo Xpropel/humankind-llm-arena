@@ -72,7 +72,7 @@ internal sealed partial class Trial
         bool conflict=false;
         if(kind=="buyout_construction" && (tool.At("Delivery.OrderText").ValueKind!=JsonValueKind.Undefined ||
             w.Body.StartsWith(Notice,StringComparison.Ordinal))){
-            var opened=BoundBuyoutNotice(w,tool,c,start,suffix);
+            var opened=BoundBuyoutNotice(w,tool,c,start,suffix,row,slot,count,this);
             string source=tool.At("Delivery.OrderText").ValueKind==JsonValueKind.Undefined?"LegacyMinorBattle":"OrderText";
             CheckValue("PurchaseEnvelope",w.T,w.Seat,w.Round,w.Frame,source,"bound",
                 opened==null?"":"bound",w.Delivery??(opened==null?"Unbound":"Match"));

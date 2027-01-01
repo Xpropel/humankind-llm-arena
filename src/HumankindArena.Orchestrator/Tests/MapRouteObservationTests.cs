@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunRouteUnits11Tests(Run);
         RunRouteMarkerTests281(Run);
         RunWakeReadOnly283(Run);
+        RunJoinReading310Tests(Run);
         Run("SR37 map_route identifies the current own destination without reissuing a move",()=>{
             var v=TacticalView(1);var m=v.Meta;m.EmpireIndex=1;m.IsAlive=true;m.Turn=25;m.SandboxFrame=1146;
             m.SeatObservationSequence=50;m.GameId="scope";m.LoadId="load";m.WorldSeed=null;m.BridgeVersion="0.6.20";

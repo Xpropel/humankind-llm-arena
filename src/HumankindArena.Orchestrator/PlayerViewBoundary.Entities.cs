@@ -28,7 +28,7 @@ internal static partial class PlayerViewBoundary
     // A real-time source row must also be an explored tile of the same own city.
     // Exact terrain equality prevents unfiltered POIs or a renderer modifier from entering the response.
     private static bool SafePlacementTerrain(DistrictPlacementOptionDto t,HexTileCompleteState origin,
-        IReadOnlyDictionary<int,HexTileCompleteState> explored,EmpireCompleteHumanView? view)
+        IReadOnlyDictionary<int,HexTileCompleteState> explored,EmpireCompleteHumanView? view,Dictionary<int,ulong>? cities)
     {
         var rows=t.ExploitationTiles;
         bool modern=t.ExploitationRuleFims!=null || rows?.Any(x=>x?.RawTerrain!=null ||
@@ -38,6 +38,7 @@ internal static partial class PlayerViewBoundary
             rows==null || t.ExploitationGain!=null || origin.TileIndex!=t.TileIndex)return false;
         ulong? City(int territory)
         {
+            if(cities!=null)return territory>=0 && cities.TryGetValue(territory,out var id) && id!=0 ? id : null;
             var zones=view.Map.ExploredTerritories.Where(z=>z!=null && z.TerritoryIndex==territory).Take(2).ToArray();
             return territory>=0 && zones.Length==1 && zones[0].OwnerEmpireIndex==view.Meta.EmpireIndex &&
                 zones[0].SettlementGuid!=0 ? zones[0].SettlementGuid : null;
@@ -69,7 +70,10 @@ internal static partial class PlayerViewBoundary
 
     internal static bool SafePlacementComponents(DistrictPlacementOptionDto t, HexTileCompleteState tile,
         IReadOnlyDictionary<int,HexTileCompleteState> explored,EmpireCompleteHumanView? view=null) =>
-        BaseYieldMatches(t.RawTileFims,tile.BaseFims) && SafePlacementTerrain(t,tile,explored,view) &&
+        PlacementComponents(t,tile,explored,view,null);
+    private static bool PlacementComponents(DistrictPlacementOptionDto t, HexTileCompleteState tile,
+        IReadOnlyDictionary<int,HexTileCompleteState> explored,EmpireCompleteHumanView? view,Dictionary<int,ulong>? cities) =>
+        BaseYieldMatches(t.RawTileFims,tile.BaseFims) && SafePlacementTerrain(t,tile,explored,view,cities) &&
         t.OverallFims==null && t.SettlementGain==null &&
         t.FimsTier==null && t.PreviousFimsOnTile==null &&
         t.FimsOnTile==null && t.OverallLosses==null && t.OverallGains==null &&
@@ -93,11 +97,23 @@ internal static partial class PlayerViewBoundary
         var own = view.Map.ExploredTerritories.Where(t => t.OwnerEmpireIndex == view.Meta.EmpireIndex)
             .ToLookup(t => t.SettlementGuid, t => t.TerritoryIndex);
         var live = view.Map.ExploredHexTiles.Where(ExploredSite).ToDictionary(t => t.TileIndex);
+        if(view.Settlements.Count==0)return true;
+        bool supported=SupportsLiveOrders(view.Meta.BridgeVersion);
+        bool current=Version.TryParse(view.Meta.BridgeVersion,out var build) && build>=new Version(0,6,20);
+        // Page-local only. A second row, even foreign or identical, disqualifies the territory for terrain evidence.
+        var cities=new Dictionary<int,ulong>();
+        foreach(var t in view.Map.ExploredTerritories)
+            if(!cities.TryAdd(t.TerritoryIndex,t.OwnerEmpireIndex==view.Meta.EmpireIndex?t.SettlementGuid:0UL))
+                cities[t.TerritoryIndex]=0;
+        var sizes=new Dictionary<int,int>();
+        foreach (var h in live.Values)
+            sizes[h.TerritoryIndex] = sizes.TryGetValue(h.TerritoryIndex, out int count) ? count + 1 : 1;
         foreach (var s in view.Settlements)
         {
             var territories = own[s.SettlementGuid].ToHashSet();
-            int max = live.Values.Count(h => territories.Contains(h.TerritoryIndex));
-            if (SupportsLiveOrders(view.Meta.BridgeVersion))
+            int max = 0;
+            foreach (int territory in territories) if (sizes.TryGetValue(territory, out int size)) max += size;
+            if (supported)
                 foreach(var d in s.DepositDevelopmentOptions)
                     if (d==null || !live.TryGetValue(d.TileIndex,out var site) || !territories.Contains(site.TerritoryIndex) ||
                         d.Column!=site.Column || d.Row!=site.Row || d.TerritoryIndex!=site.TerritoryIndex ||
@@ -107,11 +123,10 @@ internal static partial class PlayerViewBoundary
             {
                 var rows = ac.ValidPlacementTiles;
                 int? total = ac.ValidPlacementTilesTotalCount;
-                if (SupportsLiveOrders(view.Meta.BridgeVersion) && ac.IsArtificialWonder==true &&
+                if (supported && ac.IsArtificialWonder==true &&
                     (total>=0 || rows?.Count>0) && !EmpirePlacementSelection(view,s.SettlementGuid,ac.DefinitionName))
                     return false;
                 if (rows==null || total < -1 || total>max) return false;
-                bool current=Version.TryParse(view.Meta.BridgeVersion,out var build) && build>=new Version(0,6,20);
                 if (current && (ac.ValidPlacementTilesLimit.HasValue || total<0))return false;
                 if (total is not >=0)
                 {
@@ -129,8 +144,8 @@ internal static partial class PlayerViewBoundary
                 foreach (var t in rows)
                     if (t == null || !seen.Add(t.TileIndex) || !live.TryGetValue(t.TileIndex, out var h) ||
                         t.Column != h.Column || t.Row != h.Row || h.TerritoryIndex != t.TerritoryIndex ||
-                        !territories.Contains(h.TerritoryIndex) || SupportsLiveOrders(view.Meta.BridgeVersion) &&
-                            !SafePlacementComponents(t,h,live,view)) return false;
+                        !territories.Contains(h.TerritoryIndex) || supported &&
+                            !PlacementComponents(t,h,live,view,cities)) return false;
             }
         }
         return true;

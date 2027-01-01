@@ -374,37 +374,37 @@ public static partial class NativeCombatPreviewPanels
     private static string FormatJoinBattle(
         EmpireCompleteHumanView view, NativeCombatQueryResponse resp, JoinBattlePreviewDto p, bool replyOnly)
     {
-        var sb = new StringBuilder(256);
-        sb.AppendLine(Header("Join Battle Preview", view, resp));
+        var sb = new StringBuilder(384).AppendLine(Header("Join Battle Preview", view, resp));
         sb.AppendLine($"- BattleGuid: `{p.BattleGuid}` | ArmyGuid: `{p.ArmyGuid}`");
         sb.AppendLine($"- TargetTile: {FormatTile(view, p.TargetTileIndex)}");
         sb.AppendLine($"- CanJoin: `{BoolVal(p.CanJoin)}`");
         sb.AppendLine($"- FailureFlags: `{FlagsVal(p.FailureFlags)}`");
-        if (p.CanJoin.HasValue && view?.Meta != null && view.Military?.ActiveBattles != null)
+        sb.AppendLine("- CanJoin refers to the selected tile. DirectJoin (CanJoinHere) refers to the army's current tile. Neither confirms a route or participation.");
+        var active = view?.Military?.ActiveBattles?.Where(b => b != null && !b.IsFinished && b.BattleGuid == p.BattleGuid).Take(2).ToArray();
+        var rows = p.CanJoin.HasValue && view?.Meta != null && active is [var battle] ? battle.Reinforcements?
+            .Where(r => r != null && r.OwnCandidate && r.EmpireIndex == view.Meta.EmpireIndex && r.ArmyGuid == p.ArmyGuid)
+            .Take(2).ToArray() : null;
+        if (rows is [var row])
         {
-            var liveBattle = view.Military.ActiveBattles.FirstOrDefault(b => b != null && !b.IsFinished && b.BattleGuid == p.BattleGuid);
-            var ownRef = liveBattle?.Reinforcements?
-                .Where(r => r != null && r.OwnCandidate && r.EmpireIndex == view.Meta.EmpireIndex && r.ArmyGuid == p.ArmyGuid)
-                .Take(2).ToArray();
-            if (p.CanJoin == true && ownRef is [var hvRow] &&
-                (hvRow.CanJoin == false || hvRow.CanJoinHere == false || BattleReinforcementDtoExtensions.PublicJoinRefusal(hvRow.DirectJoinFailure)))
+            bool same = row.IsVisibleToViewer && row.TileIndex >= 0 && row.TileIndex == p.TargetTileIndex;
+            bool refusalShown = BattleReinforcementDtoExtensions.PublicJoinRefusal(row.DirectJoinFailure);
+            if (p.CanJoin == true && (same || row.TileIndex < 0 && refusalShown) &&
+                (row.CanJoin == false || row.CanJoinHere == false || refusalShown))
             {
-                string refusal = BattleReinforcementDtoExtensions.PublicJoinRefusal(hvRow.DirectJoinFailure)
-                    ? hvRow.DirectJoinFailure!.Names[0]
-                    : "unknown";
-                sb.AppendLine($"- Warning: Live battle snapshot disagrees for armyId=`{p.ArmyGuid}` (CanJoin=`{BoolVal(hvRow.CanJoin)}`, CanJoinHere=`{BoolVal(hvRow.CanJoinHere)}`, DirectJoinFailure=`{refusal}`) — " +
+                string refusal = refusalShown ? row.DirectJoinFailure!.Names[0] : "unknown";
+                sb.AppendLine($"- Warning: Live battle snapshot disagrees for armyId=`{p.ArmyGuid}` (CanJoin=`{BoolVal(row.CanJoin)}`, CanJoinHere=`{BoolVal(row.CanJoinHere)}`, DirectJoinFailure=`{refusal}`) — " +
+                    (same ? "" : "The original tile is unknown. The checks may refer to different positions. ") +
                     (replyOnly ? "refresh the panel. Reinforcement orders are unavailable in this reply."
                                : "refresh military/battle state before ordering reinforce/move_reinforce."));
             }
-            else if (p.CanJoin == false && ownRef is [var orderRow] && orderRow.CanJoinHere == true)
+            else if (p.CanJoin == false && same && row.CanJoinHere == true)
             {
-                string snapFrame = orderRow.OrderCheckFrame.HasValue ? $"F{orderRow.OrderCheckFrame.Value}" : "F?";
+                string snapFrame = row.OrderCheckFrame.HasValue ? $"F{row.OrderCheckFrame.Value}" : "F?";
                 string prevFrame = resp.SandboxFrame.HasValue ? $"F{resp.SandboxFrame.Value}" : "F?";
                 sb.AppendLine($"- Reconciliation: Snapshot OrderCheck(ValidateOrderJoinBattle)=`True`@{snapFrame} vs Preview PositionCheck(RequestJoinBattleAvailability)=`False` (`{FlagsVal(p.FailureFlags)}`)@{prevFrame}. ValidateOrderJoinBattle can bypass position failure flags; this refusal applies at {prevFrame} only and does not backfill earlier frames. Joined remains unconfirmed until receipt verifies participation/loan.");
             }
         }
-        sb.AppendLine(ReadOnlyFooter);
-        return sb.ToString().TrimEnd();
+        return sb.AppendLine(ReadOnlyFooter).ToString().TrimEnd();
     }
 
     private static string FormatSquadronPatrol(

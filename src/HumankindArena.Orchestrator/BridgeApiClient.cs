@@ -259,8 +259,7 @@ public sealed partial class BridgeApiClient : IDisposable
                 using var resp = await _http.GetAsync(path, ct);
                 if (resp.IsSuccessStatusCode)
                 {
-                    var raw = await resp.Content.ReadAsStringAsync(ct);
-                    var view = JsonSerializer.Deserialize<EmpireCompleteHumanView>(raw, ReadOpts);
+                    var (view, raw) = await ReadPlayerPayloadAsync(resp.Content, includeHexes, replyProbe, ct);
                     PlayerViewBoundary.Check(view, empireIndex, _gameId);
                     if (_loadId != null && (view!.Meta.LoadId != _loadId ||
                         view.EventsAndNotifications?.PendingNarrativeEvents?.Count>0 && !NarrativeScope.Scoped(view,true) ||

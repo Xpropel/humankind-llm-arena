@@ -8,7 +8,7 @@ The map centre is stored in tile coordinates. Resizing the panel preserves that 
 
 Check the map's observation time when the overview advances. Repeated copies of an older observation do not renew its freshness. Temporary read failures allow a bounded retry on a later poll. A duplicated army identifier cannot add troops twice. A settlement's capital and population labels require a matching owner, location, status and identity.
 
-Use a current Node.js LTS release. The viewer uses only built-in modules. Keep `observer.cjs`, `survey.cjs`, `observer-window.cjs`, `landscape.cjs`, `arena.html`, `arena.css` and `arena.js` together.
+Use a current Node.js LTS release. The viewer uses only built-in modules. Keep `observer.cjs`, `survey.cjs`, `observer-window.cjs`, `seat-counts.cjs`, `landscape.cjs`, `arena.html`, `arena.css` and `arena.js` together.
 
 From that directory, pass a local run directory and a **new** cache directory outside the source and run trees. The cache's parent must already exist. The examples use shell variables for paths you supply.
 
@@ -65,6 +65,14 @@ The viewer supports up to 64 segments, maps up to 512 cells per axis with at mos
 - The battle strip can center the map on a confirmed battlefield. If the field is unknown, a separately labeled button can locate a main army using its matching roster. This does not place a battlefield marker at that army's location. Conflicting battle flags from a newer overview hide stale battle controls.
 - Manifest counters are recorded totals. An absent counter in any segment makes that total unavailable. Cache and reasoning counts are shown separately and never added to input plus output. This viewer does not authenticate the model, verify billing or independently audit outcomes.
 
+## Exploration, current sight and sharing
+
+Each seat gets its explored and currently visible tile counts from the displayed overview. Explored territory includes fogged tiles. Equal totals do not establish identical cells, an agreement or the origin of any observation.
+
+Select a seat or hover over its counts to check map and sight sharing. The viewer uses only the compact spectator reply already admitted for that frame or the authenticated summary in the displayed opening publication. It checks all four player maps against their own overview. The selected seat's scope lists the seat numbers explicitly indicated by each channel. A missing or out-of-range channel stays unknown. No sharing is inferred from alliances, detection, the world grid or an earlier turn.
+
+The four-seat sharing label requires a matching plugin version, turn, frame and exact capture time, four living seats with equal counts, and both channels explicitly including all four seats in every reading. An earlier opening summary keeps its own turn and frame. An opening and live reading for the same instant must agree. A later frame needs a later capture time. Unversioned legacy boards can retain their counts without a sharing label. The viewer cannot identify which seat supplied a particular tile. These checks add no bridge calls or file reads.
+
 ## Recording space and prepared matches
 
 The viewer samples the volume containing the last bound recording directory. It displays available capacity in GiB, rounded down to one decimal place. All open tabs share the same sample. A sample more than 60 seconds old is treated as unavailable. The viewer warns below 25 GiB and discloses no directory names. A warning alone does not indicate a pause.
@@ -87,7 +95,7 @@ The viewer reads no model request, response or event journals. It projects only 
 
 From this directory, use `node --test atlas-check.cjs` to run the in-memory checks. They cover record parsing, opening identity, both PNG resolutions, topology, ordered continuations, clock precision, redacted player metadata, district conflicts, terrain changes, pending outposts and battle locations. They use no run directories, bridge traffic, browser or cache files.
 
-The same entry point loads `atlas-state-check.cjs` and `atlas-window-check.cjs`. The latter covers capture order, digest mismatches, missing or stale files, seat changes, same-frame precision and changes during validation. Separate integration checks are still needed for file and HTTP boundaries, real recordings and browser behavior.
+The same entry point loads `atlas-state-check.cjs` and `atlas-window-check.cjs`. The latter includes `atlas-pause-check.cjs` and covers capture order, digest mismatches, missing or stale files, seat changes, sharing labels, same-frame precision and changes during validation. Separate integration checks are still needed for file and HTTP boundaries, real recordings and browser behavior.
 
 ## Suggested checks before use
 

@@ -100,6 +100,7 @@ internal sealed partial class Trial
         ExerciseMaxEnvelope(Verify);
         WireSizeControls(Verify);
         DecisionClockControls(Verify,Edited);
+        SupersededControls(Verify,Edited);
         CheckRetries(Verify);
         CheckRegionLinks(Verify);
         OpeningCityControls(Verify,Edited);

@@ -33,6 +33,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r307` | Recording space checks, verified resume, clearer movement and diplomacy feedback, sequence-bound replay and smaller retained audit views. | 3,877 |
 | `sr37-r308` | Army roster read failures, action page journal checks, tactical feedback and more precise movement and queue diagnostics. | 3,887 |
 | `sr37-r309` | Optional action page compression, strict recovery checks and format-aware .NET and C++ readers. | 3,901 |
+| `sr37-r310` | Independent map counts, clock-aware overlays, player page processing and purchase evidence. | 3,913 |
 
 ### SHA-256 of the original packages
 
@@ -67,6 +68,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R307 | `A3DE6F60EE5FF15FC476F58D9A8AEFD64C5C604ED157D7D96CEF8CAEE4FD343C` |
 | R308 | `28D017168F5C7A0CFEE4A94966887F5ECC5A1204AB24FC2C1005FB6F8DF10899` |
 | R309 | `29B9DF216B253C1518C670B3182475F9B7FD94D7285354C7EEA90ECC56DDC74E` |
+| R310 | `AAEFD8ED1886AF9AE1AE0E58F223D3E9DC891F6DD6003C4BFA8242C825807383` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -544,6 +546,22 @@ A local round trip checked 288 index rows referencing 190 distinct player pages.
 Six ScenarioBank checks use example profiles and case specifications that are excluded from this repository. A plain checkout can run 41 of the 47 checks without these inputs. The public executable passed all 47 in an isolated validation directory with the example files supplied locally. Relay-specific fixtures used the public placeholder endpoint.
 
 Five release checks covered 3,901 source entries. The public tree excludes recorded pages, real game data, local configuration, private endpoints and compiled artifacts.
+
+## R310 changes
+
+The spectator roster reports explored terrain and current sight separately for each seat. Equal counts alone do not establish shared vision. The label requires matching publication times, plugin identity and explicit masks for both channels. An earlier opening sample carries its own turn and frame. A delayed map with a larger frame cannot overwrite newer counts if its capture clock goes backwards. Older boards without version metadata keep their counts.
+
+The full player-page reader accepts validated UTF-8 response bytes directly. Other encodings and legacy text handling retain their original route. City placement checks reuse one index per player page. A duplicate territory disqualifies that territory as terrain evidence. These optimizations do not change who may see a tile or submit an order.
+
+Reinforcement guidance distinguishes a route that was never disclosed from a pathfinding failure. It compares join readings at the same position. Diplomacy feedback distinguishes a missing action from proof that a demand was satisfied. The transfer verifier can bind a completed buyout when an unavailable research adjustment appears before the asset line. Separate diagnostics describe superseded tool replies and formations that include squadrons. Those diagnostics add no score or delivery credit.
+
+## R310 verification
+
+- The private candidate passed 7,872 unit tests and 404 native CLI checks. The focused suite passed 1,423 checks, some overlapping the full suite. Transfer verification passed 23,670 synthetic controls. The spectator suite passed 79 tests.
+- Six visibility pairs across 24 seat trials preserved the expected output and rejected the deliberately leaky variants. The separate historical check covered 36 frames across eight recordings. These are offline controls.
+- In five archived segments, the main checks, timing report and faith clock matched the previous reader byte for byte. In another segment, 44,463 check rows were unchanged. Four rows for one purchase acquired matching evidence and one additional check recorded the absence of side notices. The raw conflict count there changed from 15 to 13. The other five segments retain 28, 3, 57, 0 and 3 conflicts respectively. A paused recording is incomplete evidence for an entire match.
+- In a local paired test, both readers produced identical serialized player data from a 53,253,152-byte response. The new reader allocated about 145 MB on the measured thread compared with 251 MB for the text path. The placement check used about 2.6 MB compared with 3.7 MB on the archived page. These samples do not measure model latency or match speed.
+- The six scenario checks described in the R309 verification section still need excluded local fixtures. No live recordings, game files or private profiles are distributed. The research gate stays closed.
 
 ## Import policy
 

@@ -14,6 +14,7 @@ public static partial class ArchitectureUnitTests
         RunMapCatalog45Tests(Run);
         RunCityAction20Tests(Run);
         RunQueuedSite47Tests(Run);
+        RunPlacementPage310Tests(Run);
         static EmpireCompleteHumanView Frame(int tick=67)
         {
             var v=ExplicitQueueView(tick);

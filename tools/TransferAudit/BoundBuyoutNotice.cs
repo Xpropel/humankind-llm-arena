@@ -6,7 +6,8 @@ internal sealed partial class Trial
 {
     // The asset and native price must come from the action id's own execution reply.
     // Only the separate updated balance is read from the trailing player notification.
-    static string? BoundBuyoutNotice(ActionWitness w,J tool,CashPurchase x,int start,string? suffix)
+    static string? BoundBuyoutNotice(ActionWitness w,J tool,CashPurchase x,int start,string? suffix,
+        J row=default,int slot=-1,int count=0,Trial? archive=null)
     {
         var p=tool.P("Delivery");var tag=p.P("OrderText");var a=w.Primary;
         var pre=w.Before.P("Meta");var post=w.After.P("Meta");
@@ -49,6 +50,9 @@ internal sealed partial class Trial
             tool.I("ProviderCallSequence")>0 && head.StartsWith("- **Updated this turn** Money=",StringComparison.Ordinal);
         if(preReadCash){
             if(!PreReadCashLeading(w,x.Before,start,head))return null;
+        }else if(head==UnavailableScienceLead){
+            if(!framed || tail.Length!=0 || !UnavailableScienceBuyout(w,tool,row,slot,count,x,exact) ||
+               archive?.ScienceBuyoutClock(w,row,tool)!=true)return null;
         }else if(head.Contains("Updated this turn",StringComparison.OrdinalIgnoreCase) ||
            head.Contains("Money=",StringComparison.OrdinalIgnoreCase))return null;
         string[] changes=tail.Split('\n').Where(z=>z.Contains("Updated this turn",StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -64,6 +68,87 @@ internal sealed partial class Trial
                !parts[4].StartsWith("  - *Empire Macro Shift vs previous observation \u0060[L2.3]\u0060*: ",StringComparison.Ordinal))return null;
         }
         return exact+tail;
+    }
+
+    // The counter reports an unavailable reading, not zero stock or an empty
+    // research plan. No part of this alert can supply a purchase fact.
+    const string UnavailableScienceLead="- **Updated this turn** ScienceStock=unknown, Research=(unavailable)\n\n";
+    static bool UnavailableScienceBuyout(ActionWitness w,J tool,J row,int slot,int count,CashPurchase x,string exact)
+    {
+        if(w.Phase!=1 || row.S("PhaseKind")!="Interactive" || w.ExactReceiver<=tool.I("ProviderCallSequence") ||
+           !OwnSingleActionBound(w,row,tool,slot,count,"city_buyout") || !DraftCancellationClock(tool,w.Before,w.After) ||
+           !SuccessfulOrder(row) || !UniqueKeys(w.Primary) || w.Primary.At("ObservedBuyout.InfluencePaidExact").ValueKind!=JsonValueKind.Null ||
+           row.S("VerificationMessage")!=w.Primary.S("VerificationMessage") ||
+           !SameData(row.P("ObservedBuyout"),w.Primary.P("ObservedBuyout")) ||
+           tool.P("IsEndTurnGate").ValueKind!=JsonValueKind.False || tool.At("Delivery.ReadAlert").Known() ||
+           (tool.P("ErrorCode").Known() && tool.P("ErrorCode").ValueKind!=JsonValueKind.String) || tool.S("ErrorCode")!="" ||
+           tool.At("Delivery.OrderText.Trailing").ValueKind!=JsonValueKind.Null || w.Body!=UnavailableScienceLead+exact ||
+           exact!="SUCCESS: "+row.S("VerificationMessage") || !PurchaseText(exact,x,w.Frame) ||
+           x.Paid!=0 || x.Influence!=null || x.Before!=x.After || !ConvertedPurchase(x,w.Before,w.After))return false;
+        var m=w.Before.P("Meta");var n=w.After.P("Meta");
+        if(m.S("BridgeVersion")!="0.6.20" || !IsReadyFlag(m,"WorldWrap") ||
+           m.P("EmpireGuid").ValueKind!=JsonValueKind.Number || !m.P("EmpireGuid").TryGetUInt64(out ulong guid) || guid==0 ||
+           n.P("EmpireGuid").ValueKind!=JsonValueKind.Number || !n.P("EmpireGuid").TryGetUInt64(out ulong later) || guid!=later)return false;
+        foreach(var view in new[]{w.Before,w.After}){
+            var tech=view.P("Technology");var funds=view.P("Economy");
+            if(!DecisionKeys(tech) || !DecisionKeys(funds) ||
+               tech.P("QueueObserved").ValueKind!=JsonValueKind.False ||
+               tech.P("QueueSource").ValueKind!=JsonValueKind.Null ||
+               tech.P("QueueViewerEmpireIndex").ValueKind!=JsonValueKind.Null ||
+               !HasRows(tech,"Queue") || tech.List("Queue").Any() ||
+               tech.P("ResearchStockExact").ValueKind!=JsonValueKind.Null ||
+               tech.P("CurrentResearchStock").ValueKind!=JsonValueKind.Null ||
+               funds.I("FixedPointScale")!=1000 || PlayerCash(view)!=x.Before)return false;
+        }
+        var first=x.First.List("ConstructionQueue").FirstOrDefault();
+        var next=x.Last.List("ConstructionQueue").FirstOrDefault();
+        if(first.P("BuyoutMoneyExact").D()!=0 || first.P("BuyoutMoneyCost").D()!=0 ||
+           !first.P("Presentation").B("MoneyAllowed") || !first.P("Presentation").B("MoneyAffordable") ||
+           !next.P("Presentation").B("MoneyAllowed") || next.P("BuyoutMoneyExact").D() is not decimal price ||
+           next.P("BuyoutMoneyCost").D()!=price)
+            return false;
+        // BuyoutDetail checked the entire asset line. Only the independently
+        // reproduced Builder milestone may follow it in this signed reply.
+        return exact.Split('\n').Length==3 && ScopedProgress(w,false,maxedBuilder:true,finalBuyout:true) is {Length:>0} stars &&
+            exact.EndsWith(stars,StringComparison.Ordinal);
+    }
+
+    // ExactReceiver already binds the complete order reply to the next request.
+    // Rejoin only the two action-index rows that supplied these checked views.
+    // Their timestamps describe archive writes, including when a page was reused.
+    bool ScienceBuyoutClock(ActionWitness w,J row,J tool)
+    {
+        int sent=tool.I("ProviderCallSequence"),next=w.ExactReceiver;
+        string id=row.S("ActionId");
+        bool Call(J c,long round)=>DecisionKeys(c) && c.I("Turn")==w.T && c.I("EmpireIndex")==w.Seat &&
+            c.I("Round")==round && c.I("SubPhaseIndex")==1 && c.S("PhaseKind")=="Interactive";
+        if(sent<=0 || next<=sent || w.Round<1 || string.IsNullOrWhiteSpace(id) ||
+            calls.Where(x=>x.I("CallSequence")==sent).Take(2).ToArray() is not [var sender] ||
+            calls.Where(x=>x.I("CallSequence")==next).Take(2).ToArray() is not [var receiver] ||
+            !Call(sender,w.Round) || !Call(receiver,w.Round+1L) ||
+            calls.Any(x=>x.I("EmpireIndex")==w.Seat && x.I("CallSequence")>sent && x.I("CallSequence")<next) ||
+            views.Where(x=>x.I("Turn")==w.T && x.I("Seat")==w.Seat && x.S("ActionId")==id)
+                .Take(3).ToArray() is not [var first,var last])return false;
+
+        var a=w.Before.P("Meta");var b=w.After.P("Meta");var d=tool.P("Delivery");
+        bool Indexed(J entry,J view,string stage,DateTimeOffset time)=>
+            DecisionKeys(entry) && FaithIndex(entry,w,view,stage) && !entry.P("BatchId").Known() &&
+            EchoedProjectClock(entry,view.P("Meta").I("SeatObservationSequence"),time);
+        if(DecisionUtc(a,"CapturedAtUtc") is not {} input || DecisionUtc(b,"CapturedAtUtc") is not {} output ||
+            DecisionUtc(d,"InputCapturedAtUtc")!=input || DecisionUtc(d,"ReturnedCapturedAtUtc")!=output ||
+            !Indexed(first,w.Before,"pre_action",input) || !Indexed(last,w.After,"post_settle",output) ||
+            first.S("Sha256").Same(last.S("Sha256")) ||
+            !FaithSeatWindow(views,first,last,w.T,w.Seat,a.I("NumberOfMajorEmpires")) ||
+            !DecisionKeys(row) || !DecisionKeys(tool) ||
+            DecisionUtc(sender,"TimestampUtc") is not {} issued || DecisionUtc(receiver,"TimestampUtc") is not {} received ||
+            DecisionUtc(first,"TimestampUtc") is not {} pre || DecisionUtc(last,"TimestampUtc") is not {} post ||
+            DecisionUtc(row,"TimestampUtc") is not {} logged || DecisionUtc(tool,"TimestampUtc") is not {} completed ||
+            receiver.P("TotalElapsedMs").D() is not decimal ms || ms<=0)return false;
+
+        // Same chronology as BusyPathClock. Input may predate the model reply.
+        // The receiver duration is rounded to hundredths of a millisecond.
+        return issued<pre && input<pre && pre<output && output<post && post<=logged && logged<=completed &&
+            (received-completed).Ticks/10000m-0.005m>=ms;
     }
 
     static bool PreReadCashLeading(ActionWitness w,decimal beforeCash,int start,string head)

@@ -155,12 +155,17 @@ internal sealed partial class Trial
     // Match only score changes for the two known orientations in the order
     // of the final public panel. No progress line can stand in for payment.
     static string? DirectDistrictStars(ActionWitness w)=>ScopedProgress(w,false);
-    static string? ScopedProgress(ActionWitness w,bool scientistOnly,bool expansionistOnly=false,bool maxedBuilder=false)
+    static string? ScopedProgress(ActionWitness w,bool scientistOnly,bool expansionistOnly=false,bool maxedBuilder=false,
+        bool finalBuyout=false)
     {
         var a=w.Before.P("EraAndCulture");var b=w.After.P("EraAndCulture");
+        // Only the separately bound, zero-price final-era purchase uses the
+        // explicit no-threshold format. Other receipt types still require a goal.
+        if(finalBuyout && (!maxedBuilder || scientistOnly || expansionistOnly || a.I("CurrentEraIndex")!=6 ||
+           a.I("EraStarsRequired")!=0 || !DecisionKeys(a) || !DecisionKeys(b)))return null;
         if(a.I("CurrentEraIndex")<=0 || a.I("CurrentEraIndex")!=b.I("CurrentEraIndex") ||
             a.I("EraStarsEarned")<0 || a.I("EraStarsEarned")!=b.I("EraStarsEarned") ||
-            a.I("EraStarsRequired")<=0 || a.I("EraStarsRequired")!=b.I("EraStarsRequired") ||
+            (!finalBuyout && a.I("EraStarsRequired")<=0) || a.I("EraStarsRequired")!=b.I("EraStarsRequired") ||
             !HasRows(a,"EraStars") || !HasRows(b,"EraStars"))return null;
         var old=a.List("EraStars").ToArray();var now=b.List("EraStars").ToArray();
         if(now.Length is 0 or >128 || old.Length!=now.Length ||
@@ -174,6 +179,11 @@ internal sealed partial class Trial
                 prev.S("Orientation")!=orientation || tier<0 || max<=0 || tier>max ||
                 prev.I("UnlockedLevel")!=tier || prev.I("MaxLevel")!=max ||
                 prev.P("CurrentScoreExact").D() is not decimal left || cur.P("CurrentScoreExact").D() is not decimal right)return null;
+            if(finalBuyout && (!DecisionKeys(prev) || !DecisionKeys(cur) ||
+               cur.P("NextThresholdExact").ValueKind is not (JsonValueKind.Null or JsonValueKind.Number) ||
+               prev.P("NextThresholdExact").ValueKind!=cur.P("NextThresholdExact").ValueKind ||
+               !SameData(prev.P("NextThresholdExact"),cur.P("NextThresholdExact")) ||
+               (orientation=="Builder")!=(id=="Fame_EraStar_Builder")))return null;
             if(left==right)continue;
             if((maxedBuilder ? orientation!="Builder" : expansionistOnly ? orientation!="Expansionist" : scientistOnly ? orientation!="Scientist" : orientation is not ("Builder" or "Farmer")) || id!="Fame_EraStar_"+orientation ||
                 label.Length is <1 or >80 || label!=label.Trim() || label!=prev.S("LocalizedName") ||
@@ -193,8 +203,9 @@ internal sealed partial class Trial
                 left>=goal || right>=goal || decimal.Round(goal,3)!=goal)return null;
             changes.Add($"{label}{suffix} `{Number(left)} -> {Number(right)}/{Number(goal)}` (need `+{Number(goal-right)}` L{tier}/{max})");
         }
+        string stars=finalBuyout?$"{b.I("EraStarsEarned")} earned (no threshold listed)":$"{b.I("EraStarsEarned")}/{b.I("EraStarsRequired")}";
         return changes.Count==0?"":"\n- **[ERA STAR PROGRESS]**: "+string.Join("; ",changes)+
-            $" | EraStars=`{b.I("EraStarsEarned")}/{b.I("EraStarsRequired")}` (live anytime via `view_panel(tab=\"cultures\")`).";
+            $" | EraStars=`{stars}` (live anytime via `view_panel(tab=\"cultures\")`).";
     }
     static bool DistrictActionBound(ActionWitness w,J row,J tool,int slot,int count)=>
         slot==0 && count==1 && AttemptIds(row,tool,w.Phase,slot,count) && tool.S("ToolName")=="city_buyout" &&

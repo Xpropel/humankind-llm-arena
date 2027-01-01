@@ -7,12 +7,22 @@ namespace HumankindArena.CliHost;
 
 public static partial class LiveMapDatabase
 {
-    private static string WorldHexPercent(int explored,int total)
+    // Use the seat's strategic map counts in every summary. Neither current
+    // sight nor stealth detection can fill in a missing exploration count.
+    internal static bool TryWorldHexCoverage(EmpireCompleteHumanView view, out string total, out string percent)
     {
-        if (total<=0 || explored<0 || explored>total)return "unknown";
-        decimal pct=100m*explored/total;
-        return pct is >0 and <0.05m ? "<0.1%" : pct is >=99.95m and <100 ? ">99.9%" :
+        total=percent="unknown";
+        var m=view.Meta;
+        var map=view.Map;
+        int explored=map.ExploredTileCount;
+        if (m.WorldWidth<=0 || m.WorldHeight<=0 || (long)m.WorldWidth*m.WorldHeight!=map.TotalWorldTiles ||
+            map.VisibleTileCount<0 || explored<map.VisibleTileCount || explored>map.TotalWorldTiles ||
+            map.HexTilesIncluded && map.ExploredHexTiles?.Count!=explored)return false;
+        total=map.TotalWorldTiles.ToString(CultureInfo.InvariantCulture);
+        decimal pct=100m*explored/map.TotalWorldTiles;
+        percent=pct is >0 and <0.05m ? "<0.1%" : pct is >=99.95m and <100 ? ">99.9%" :
             FormattableString.Invariant($"{pct:F1}%");
+        return true;
     }
 
     // =========================================================================
@@ -25,13 +35,12 @@ public static partial class LiveMapDatabase
     public static string BuildCompactPromptSpatialIndex(EmpireCompleteHumanView view)
     {
         var m = view.Meta;
-        int total = Math.Max(1, m.WorldWidth * m.WorldHeight);
-        string pct = WorldHexPercent(view.Map.ExploredTileCount, total);
+        TryWorldHexCoverage(view, out string total, out string pct);
         var sb = new StringBuilder(1024);
 
         string detectedStr = view.Map.DetectedTileCount is int det && det >= 0 ? $" | StealthDetected `{det}` explored tiles with detection coverage (may overlap live vision)" : string.Empty;
         sb.AppendLine($"### Spatial Orientation Index (Map `{m.WorldWidth}x{m.WorldHeight}`, x:`0..{m.WorldWidth - 1}` East↔West Wrap=`{m.WorldWrap}`, y:`0..{m.WorldHeight - 1}` South..North | Explored `{view.Map.ExploredTileCount}/{total}` `{pct}`, LiveVisible `{view.Map.VisibleTileCount}`{detectedStr})");
-        sb.AppendLine("- _Unlisted coordinates are Unexplored Cloud. Use fixed map lenses (`map_atlas`, `map_city`, `map_hex`, `map_pins`, `map_route`) anytime in this turn for live spatial details._");
+        sb.AppendLine("- _This index omits cells. Check a coordinate with `map_hex`. Other map lenses: `map_atlas`, `map_city`, `map_pins`, `map_route`._");
 
         if (view.Settlements.Count == 0)
         {
@@ -83,7 +92,7 @@ public static partial class LiveMapDatabase
     public static string ExecuteMapAtlas(EmpireCompleteHumanView view, string? scope, int? filterEmpireId)
     {
         var m = view.Meta;
-        int total = Math.Max(1, m.WorldWidth * m.WorldHeight);
+        bool coverage=TryWorldHexCoverage(view, out string total, out string ratio);
         string normScope = (scope ?? "all").Trim().ToLowerInvariant();
         if (normScope is not ("all" or "unclaimed" or "frontiers" or "empire" or "oceans"))
             return "ERROR: Choose scope=all, unclaimed, frontiers, empire or oceans.";
@@ -122,14 +131,12 @@ public static partial class LiveMapDatabase
         var sb = new StringBuilder(8192);
         sb.AppendLine($"## Map Political & Color-Tint Atlas (Turn {m.Turn} — World `{m.WorldWidth}x{m.WorldHeight}`, East↔West Wrap=`{m.WorldWrap}`)");
         string detectedCoverage = view.Map.DetectedTileCount is int detCov && detCov >= 0 ? $" | StealthDetected `{detCov}` explored tiles with detection coverage (may overlap live vision)" : string.Empty;
-        sb.AppendLine($"- **Coverage**: Explored `{view.Map.ExploredTileCount}/{total}` hexes | Live Visible `{view.Map.VisibleTileCount}` | Grey Fog `{Math.Max(0, view.Map.ExploredTileCount - view.Map.VisibleTileCount)}` | Unexplored Cloud `{Math.Max(0, total - view.Map.ExploredTileCount)}`{detectedCoverage}");
-        if (m.WorldWidth>0 && m.WorldHeight>0 && (long)m.WorldWidth*m.WorldHeight==view.Map.TotalWorldTiles &&
-            total==view.Map.TotalWorldTiles && view.Map.VisibleTileCount>=0 &&
-            view.Map.ExploredTileCount>=view.Map.VisibleTileCount && view.Map.ExploredTileCount<=total)
-        {
-            string ratio=WorldHexPercent(view.Map.ExploredTileCount,total);
+        string fog=view.Map.VisibleTileCount>=0 && view.Map.ExploredTileCount>=view.Map.VisibleTileCount
+            ? (view.Map.ExploredTileCount-view.Map.VisibleTileCount).ToString(CultureInfo.InvariantCulture) : "unknown";
+        string cloud=coverage ? (view.Map.TotalWorldTiles-view.Map.ExploredTileCount).ToString(CultureInfo.InvariantCulture) : "unknown";
+        sb.AppendLine($"- **Coverage**: Explored `{view.Map.ExploredTileCount}/{total}` hexes | Live Visible `{view.Map.VisibleTileCount}` | Grey Fog `{fog}` | Unexplored Cloud `{cloud}`{detectedCoverage}");
+        if (coverage)
             sb.AppendLine($"- World hex coverage {ratio}. Grey fog counts as explored. A discovered territory can still contain unexplored hexes.");
-        }
         sb.AppendLine("- **Through-Fog Color Rule**. A known border can persist without live sight. An unidentified border may still be claimed. Current foreign settlement names and stages require sight of the center.");
 
         if (ActionAvailabilityEvaluator.SupportsBridgeVersion(view,0,6,19))

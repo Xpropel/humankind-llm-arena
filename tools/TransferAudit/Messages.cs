@@ -269,6 +269,7 @@ internal sealed partial class Trial
                             name=="diplomacy" && state==null && echo && oneToOne && chosen && !pending && i+1<known.Length
                             ?TreatyOfferWindow(c,known[i+1],stream,doc,next,issued,tool,messages,body):0,phase>1 && name=="battle_command"?next:default);
                 }
+                if (!live && chosen && oneToOne && !pending && i+1<known.Length) NoteSuperseded(c,known[i+1],doc,next,issued,repeated,receiptOffset);
                 NoteReceiptWindow(c,stream,i+1<known.Length?known[i+1]:default,issued,digests.Length,
                     chosen && oneToOne && issued.All(w=>!repeated.Contains(w.S("ToolCallId")) &&
                         Binds(w,t,e,r,digests,menu)),receiptOffset);

@@ -314,9 +314,9 @@ function decodeSnapshot(packed,m,base,turn,header){
  try{return turnLayer(m,base,recordedGrid(packed,header,m,turn),turn)}
  catch{return null}
 }
-function markOpening(layer,earlier){
+function markOpening(layer,{earlier,sharing}){
  if(layer&&nonnegative(earlier))layer.beforePlayerFrame=earlier;
- return layer;
+ return layer&&sharing?{...layer,sharing}:layer;
 }
 // Initial survey and subsequent workers use the same publication validator.
 // A loader failure is transient. Invalid content can be cached for this version.
@@ -336,7 +336,7 @@ function readPublication(m,turn,stamp,read,base=null){
  try{
   const record=windowRecord(take('Window'),take,m,turn,{opening,playerBound,utcKey},versions);
   if(!base)return record;
-  return record.g?markOpening(turnLayer(m,base,record.g,turn),record.earlier):{omitted:true};
+  return record.g?markOpening(turnLayer(m,base,record.g,turn),record):{omitted:true};
  }catch(error){
   if(loading||!base)throw error;
   return null;
@@ -458,7 +458,7 @@ function survey(roots,project){
   const m=manifest(run);
   admit(previous,m,known);
   known.add(m.load);
-  const {g,earlier,stamp}=firstView(run,m),world=atlas(m,g),shape=topology(world);
+  const record=firstView(run,m),{g,stamp}=record,world=atlas(m,g),shape=topology(world);
   checkTopology(fingerprint,shape);
   fingerprint=shape;
   last={world,recorded:project(m,world,g)};
@@ -466,7 +466,7 @@ function survey(roots,project){
    const base=reference(world);
    // Archive mode reuses the verified opening in memory, even when newer files exist.
    const utc=utcKey(g.Overview.CapturedAtUtc);
-   last.openingLayer=utc?markOpening(projectLayer(m,base,g,world,utc),earlier):null;
+   last.openingLayer=utc?markOpening(projectLayer(m,base,g,world,utc),record):null;
    last.layerAt=turnReader(run,m,base,stamp,last.openingLayer);
   }
   history.push(m);

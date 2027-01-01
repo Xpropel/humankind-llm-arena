@@ -7,6 +7,78 @@ public static partial class ArchitectureUnitTests
 {
     private static void RunMapVisibilityTests(Action<string, Action> Run)
     {
+        Run("R310 exploration percentages agree at the first prompt, compact index and atlas", () =>
+        {
+            var v = BuildBaseEra1View();
+            v.Meta.WorldWidth = 80;
+            v.Meta.WorldHeight = 50;
+            v.Map.TotalWorldTiles = 4000;
+            v.Map.HexTilesIncluded = true;
+            v.Map.ExploredTerritories.Clear();
+            void Check(int explored, int visible, string expected)
+            {
+                v.Map.ExploredTileCount = explored;
+                v.Map.VisibleTileCount = visible;
+                v.Map.DetectedTileCount = visible;
+                v.Map.ExploredHexTiles = Enumerable.Range(0, explored).Select(i => new HexTileCompleteState {
+                    TileIndex = i, Column = i % 80, Row = i / 80, TerritoryIndex = 3,
+                    VisibilityState = i < visible ? "LiveVisible" : "ExploredFogged"
+                }).ToList();
+                string expectedCounts = $"Explored `{explored}/4000` `{expected}`, LiveVisible `{visible}`";
+                var compact = TurnPromptAssembler.BuildCompactSpatialIndexForPrompt(v);
+                var index = LiveMapDatabase.BuildCompactPromptSpatialIndex(v);
+                var atlas = LiveMapDatabase.ExecuteMapAtlas(v, "all", null);
+                Assert(compact.Contains(expectedCounts) && index.Contains(expectedCounts) &&
+                    !index.Contains("Unlisted coordinates are Unexplored Cloud") &&
+                    compact.Contains($"StealthDetected={visible} explored tiles") &&
+                    atlas.Contains($"World hex coverage {expected}.") &&
+                    atlas.Contains($"Explored `{explored}/4000` hexes | Live Visible `{visible}` | " +
+                        $"Grey Fog `{explored-visible}` | Unexplored Cloud `{4000-explored}`"),
+                    "Coverage, sight or fog fields disagree for " + explored + " explored cells.");
+                if (explored == 3999)
+                {
+                    string line = V065Prompt(v).Split('\n').Single(l => l.StartsWith("### Spatial Orientation Index (Map `", StringComparison.Ordinal));
+                    Assert(line.Contains(expectedCounts) && !line.Contains("100.0%"),
+                        "The assembled opening rounded the last unknown cell into full exploration.");
+                }
+            }
+            Check(0, 0, "0.0%");
+            Check(1, 1, "<0.1%");
+            Check(2000, 10, "50.0%");
+            Check(3997, 20, "99.9%");
+            Check(3998, 20, ">99.9%");
+            Check(3999, 20, ">99.9%");
+            Check(4000, 20, "100.0%");
+        });
+        Run("R310 malformed map totals cannot assert complete exploration", () =>
+        {
+            void Missing(Action<EmpireCompleteHumanView> change)
+            {
+                var v = BuildBaseEra1View();
+                v.Meta.WorldWidth = 8;
+                v.Meta.WorldHeight = 5;
+                v.Map.TotalWorldTiles = v.Map.ExploredTileCount = 40;
+                v.Map.VisibleTileCount = 4;
+                v.Map.HexTilesIncluded = false;
+                v.Map.ExploredHexTiles.Clear();
+                change(v);
+                string line = $"Explored `{v.Map.ExploredTileCount}/unknown` `unknown`, LiveVisible `{v.Map.VisibleTileCount}`";
+                var atlas = LiveMapDatabase.ExecuteMapAtlas(v, "all", null);
+                Assert(TurnPromptAssembler.BuildCompactSpatialIndexForPrompt(v).Contains(line) &&
+                    LiveMapDatabase.BuildCompactPromptSpatialIndex(v).Contains(line) &&
+                    !atlas.Contains("World hex coverage ") && atlas.Contains("Unexplored Cloud `unknown`"),
+                    "Unverified geometry or contradictory counts supplied a map percentage.");
+            }
+            Missing(v => v.Map.TotalWorldTiles = 0);
+            Missing(v => v.Map.TotalWorldTiles++);
+            Missing(v => v.Map.VisibleTileCount = -1);
+            Missing(v => v.Map.VisibleTileCount = 41);
+            Missing(v => v.Map.ExploredTileCount++);
+            Missing(v => v.Map.ExploredTileCount = -1);
+            Missing(v => v.Map.HexTilesIncluded = true);
+            Missing(v => { v.Meta.WorldWidth = 0; v.Map.ExploredTileCount = v.Map.VisibleTileCount = 1; });
+            Missing(v => { v.Meta.WorldWidth = 1 << 30; v.Meta.WorldHeight = 4; });
+        });
         Run("Map visibility / resource locations require the viewer's appearance flag", () =>
         {
             var view = BuildBaseEra1View();
