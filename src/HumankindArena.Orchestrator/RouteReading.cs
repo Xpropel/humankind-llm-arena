@@ -42,6 +42,55 @@ public sealed record RouteReading(int Viewer,int Turn,int Frame,int Width,int He
         }
     }
 
+    // Only a fully bound request or projection can report snapshot contention.
+    // Neither a missing formation nor a busy read supplies a path or applied options.
+    internal static bool BoundReadFailure(EmpireCompleteHumanView v,RoutePreviewRequestDto q,
+        RoutePreviewResponseDto reply,LlmToolCall call)
+    {
+        if(call?.Name!="map_route" || string.IsNullOrWhiteSpace(call.Id) || string.IsNullOrWhiteSpace(call.ArgumentsJson) ||
+           v?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,WorldSeed:null,Turn:>0,EmpireGuid:>0,
+               EmpireIndex:>=0,SandboxFrame:>=0,SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m ||
+           m.EmpireIndex>=m.NumberOfMajorEmpires || m.CapturedAtUtc==default || m.CapturedAtUtc.Offset!=TimeSpan.Zero ||
+           string.IsNullOrWhiteSpace(m.GameId) || string.IsNullOrWhiteSpace(m.LoadId) ||
+           (long)m.WorldWidth*m.WorldHeight>1000000 || v.UnavailableSections is not {Count:0} ||
+           q?.ExpectedTurn!=m.Turn || q.LoadId!=m.LoadId || q.ArmyGuid==0 || q.Options?.MaxTurns is not >0 ||
+           q.ExpectedOriginTileIndex==q.TargetTileIndex || reply is not {Succeeded:false,TerrainOnly:false,
+               TotalSteps:0,Steps:{Count:0},StepTileIndices:{Count:0},TruncatedByUnexplored:false,UnexploredBoundaryTileIndex:-1,
+               EffectiveOptions:null,PathResultStatus:null,AStarResultStatus:null,TurnsRequired:null} ||
+           !PlayerViewBoundary.Matches(m.EmpireIndex,q,reply) || !RouteDisclosure.Bound(q,reply) ||
+           !Selected(call.ArgumentsJson,q,m.WorldWidth,m.WorldHeight) ||
+           !TurnToolCatalog.TryParseArguments(call.Name,call.ArgumentsJson,out var args) ||
+           args.Keys.Any(k=>k is not ("armyId" or "x" or "y") && !PlayerRouteInput.Keys.Contains(k)) ||
+           !RouteDisclosure.CurrentCell(v,q.ExpectedOriginTileIndex) || FieldIdentity.Army(v,q.ArmyGuid) is not {} army ||
+           army.TileIndex!=q.ExpectedOriginTileIndex || army.Column!=army.TileIndex%m.WorldWidth ||
+           army.Row!=army.TileIndex/m.WorldWidth || FieldIdentity.Visible(v,army.TileIndex)?.VisibleArmyGuid!=q.ArmyGuid ||
+           MovementSearch.TrySelect(v,q.ArmyGuid,q.Options.MaxTurns,out _) is not {} selection ||
+           selection.Origin!=army.TileIndex)return false;
+        if(reply.OriginTileIndex==-1)
+            return reply.RequestStatus==null && reply.Message==$"Army {q.ArmyGuid} not found for Empire {m.EmpireIndex}.";
+        return reply.OriginTileIndex==selection.Origin && reply.RequestStatus=="AiSnapshotBusy" &&
+            (reply.Message=="Player path request AiSnapshotBusy (transient AI snapshot lock contention). Retry shortly. No order sent." ||
+             reply.Message=="AI snapshot mutex busy. Retry shortly.") &&
+            RouteDisclosure.CurrentCell(v,q.TargetTileIndex) &&
+            (q.Options.ForcedPenultimateTile is not int via || RouteDisclosure.CurrentCell(v,via));
+    }
+
+    internal static bool AbsentFromRoster(EmpireCompleteHumanView before,EmpireCompleteHumanView after,ulong id)
+    {
+        if(!PlayerViewBoundary.SameFrameScope(before,after) || FieldIdentity.Army(before,id)==null ||
+           after.Meta is not {IsAlive:true,WorldSeed:null} b || before.Meta.EmpireGuid==0 || before.Meta.CapturedAtUtc==default ||
+           b.BridgeVersion!=before.Meta.BridgeVersion || b.EmpireGuid!=before.Meta.EmpireGuid ||
+           b.NumberOfMajorEmpires!=before.Meta.NumberOfMajorEmpires || b.SandboxFrame<before.Meta.SandboxFrame ||
+           !(b.SeatObservationSequence>before.Meta.SeatObservationSequence) || b.CapturedAtUtc<=before.Meta.CapturedAtUtc ||
+           b.CapturedAtUtc.Offset!=TimeSpan.Zero || after.UnavailableSections is not {Count:0} ||
+           after.Map is not {HexTilesIncluded:true,ExploredHexTiles:{} cells} ||
+           cells.Any(h=>h==null || h.VisibleArmyGuid==id) || after.Military?.OwnArmies is not {} own ||
+           own.Count!=after.Military.OwnArmyCount || own.Count!=after.Military.OwnArmiesTotalCount)return false;
+        var seen=new HashSet<ulong>();
+        return own.All(a=>a!=null && a.OwnerEmpireIndex==b.EmpireIndex && a.ArmyGuid!=id &&
+            a.ArmyGuid!=0 && seen.Add(a.ArmyGuid));
+    }
+
     // A terrain-only reply has no applied options. Echo the choice only if
     // the typed request and the original five fields agree for a visible army.
     private static string EndpointRequest(EmpireCompleteHumanView v,RoutePreviewRequestDto query,

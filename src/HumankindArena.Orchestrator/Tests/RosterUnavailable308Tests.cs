@@ -125,6 +125,55 @@ public static partial class ArchitectureUnitTests
             Assert(ctx.CollectTopUnrecoverableRejections().Count==0,"A resolved refusal persisted.");
         }
 
+        const string expired="No order sent. The time limit expired before your roster could be read. Refresh your player view before deciding.";
+        run("RosterUnavailable316 only an exhausted initial wait identifies the deadline",()=>
+        {
+            static string Compact(string source)=>string.Concat(source.Where(c=>!char.IsWhiteSpace(c)));
+            string guard=Compact(V065Code("src/HumankindLLMBridge/Orders/OrderExecutor.Ownership.cs"));
+            string text=Compact(expired);
+            Assert(guard.Contains("if(city&&ProtectedCityThread())Monitor.TryEnter(mutex,0,reftaken);"+
+                "elseMonitor.TryEnter(mutex,1200,reftaken);if(!taken&&!city){"+
+                "varrefusal=RosterUnavailable(actionId,actionType);refusal.Message="+text+";returnrefusal;}"+
+                "Func<bool>finish=null;if(!taken&&city&&!TryExtendCityRead(") &&
+                guard.IndexOf(text,StringComparison.Ordinal)==guard.LastIndexOf(text,StringComparison.Ordinal),
+                "The deadline notice escaped the timed wait or replaced the city extension.");
+        });
+
+        foreach(bool movement in new[]{true,false})
+        foreach(bool waited in new[]{true,false})
+        run("RosterUnavailable316 "+(movement?"move":"approach")+(waited?" deadline":" unknown cause"),()=>
+        {
+            var v=Page();var after=Page(true,true);
+            var wire=new ScriptedObservations();
+            string action=movement?"move_army":"goto_and_create_battle";
+            var reply=Reply(v,action);
+            // Identical elapsed time and same-frame observations cannot identify the cause.
+            reply.Results[0].DurationMs=1200;
+            if(waited)reply.Results[0].Message=expired;
+            wire.Add(reply);wire.Add(after);
+            using var bridge=new BridgeApiClient(new HttpClient(wire){BaseAddress=new Uri("http://test.invalid")});
+            var ctx=Seat(bridge,v);
+            var call=new LlmToolCall{Id=id,Name=movement?"move_army":"attack",ArgumentsJson=movement?
+                """{"armyId":"33","x":0,"y":0,"maxTurns":2}""":
+                """{"armyId":"33","mode":"move","targetId":"50","maxTurns":2}"""};
+            var result=Execute(ctx,v,call);
+            var (cmd,ticket)=result.AuditedActions.Single();
+            string expected=waited?expired:message;
+            Assert(wire.Requests.SequenceEqual(new[]{post,get}) && wire.Replies.Count==0 &&
+                cmd.ActionType==action && cmd.ActionId==id && ticket.ActionType==action && ticket.ActionId==id &&
+                ticket is {Succeeded:false,IsTimeout:false,OutcomeKind:OrderOutcomeKind.Failed,
+                    OrderType:"OwnershipGuard",OrderResponse:code,PostOrderResponse:null,PostOrderResponseValue:null,
+                    FailureCode:null,PathResultStatus:null,EngineFailureFlags:null,ValidationReadings:null,EngagementReceipt:null} &&
+                ticket.Message==expected && !result.Succeeded && result.ErrorCode==code &&
+                result.Feedback=="ERROR ["+code+"] "+expected && OrderAudit.Kind(ticket)==OrderAudit.Rejected &&
+                AtomicOrderReceiptLedger.ClassifyOrderOutcome(ticket)==ReceiptOutcomeKinds.Rejected &&
+                OrderAudit.VerifiedActions([ticket])==0 && !ctx.LastRefreshFailed && ctx.NeedsFreshViewBeforeNextMutation &&
+                result.UpdatedView.Meta.SandboxFrame==v.Meta.SandboxFrame &&
+                result.UpdatedView.Meta.SeatObservationSequence==after.Meta.SeatObservationSequence &&
+                result.UpdatedView.Meta.CapturedAtUtc==after.Meta.CapturedAtUtc,
+                "The read deadline was inferred, the refusal was reclassified or another order was sent.");
+        });
+
         var orders=new (string Tool,string Action,string Json)[]
         {
             ("city_buyout","buyout_construction","""{"cityId":"51","index":0,"mode":"money"}"""),

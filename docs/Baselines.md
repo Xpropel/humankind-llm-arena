@@ -39,6 +39,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r313` | Gift openings, tactical transitions, settlement paths and observer consistency. | 3,968 |
 | `sr37-r314` | Saved match reentry, map visibility after diplomacy and combat preview feedback. | 3,999 |
 | `sr37-r315` | Tile coverage, visibility labels and camp order feedback. | 4,002 |
+| `sr37-r316` | Player observations, route history and combat feedback. | 4,005 |
 
 ### SHA-256 of the original packages
 
@@ -79,6 +80,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R313 | `17230995DFBBE46F680A3A6C4600D80AC4E843017E5587EAD91BDA2208AF3D88` |
 | R314 | `0A7A891ECF862142ED0271D7193D53D644A9E7E39BB2A4C899E465E3BC561839` |
 | R315 | `DAC52775B65B321B87DB6536F45618C430E65E4D325DD53620576FA46A00B2B4` |
+| R316 | `C8830B8EEDF68DB428D26541F3CDEB95C92A4B6F16ECFDC546E251098ECB5E24` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -652,6 +654,24 @@ The private candidate passed 8,675 controller tests, 404 native checks and 24,70
 Eight archived segments each reproduced 118 reports after normalizing the generation time in the summary. The reports still contain 125 historical conflicts across those segments. Evaluating the same recorded camp order against both versions reproduced the older feedback and the new explanation. Five altered inputs withheld the new explanation. Both versions kept the order pending.
 
 The replay did not issue a live order or request a model response. It verifies the candidate on recorded inputs and does not establish an overall accuracy rate or a match result.
+
+## R316 changes
+
+A player can see both units in battle and still have a shot refused for lack of line of sight. For a verified rejection before an order was created, the player now learns that no order was sent. The message does not identify a hidden blocker or assign blame to the target.
+
+Parallel reads still return in the requested order. A late observation from an earlier frame cannot move the decision view backwards. When observations arrive out of order, the group cannot attribute a new elimination to the latest result. In an ordered stream, a report of elimination requires a matching change in both player rosters and a unique notification. It cannot identify a particular weapon as the cause.
+
+The bridge checks whether the world, map storage and visibility masks still belong to the same capture. Live summaries recheck the invalidation counter before returning a cached result. The guard cannot detect every change made in place. Historical reads retain their original timestamps.
+
+A missing army no longer implies its destruction. Evidence of lock contention is limited to the specific read that failed. A later verified route can remove an earlier failed read from the player's reminder list only for the same choice. Original audit entries remain available.
+
+## R316 verification
+
+The private candidate passed 8,705 controller tests, 404 native checks, 24,700 transfer checks and 104 observer tests. The 2,502 focused tests overlap the controller suite. Fog checks covered six pairs and 24 seat trials. Historical replay covered 36 frames across eight runs.
+
+Replaying one recorded refusal reproduced the old reply and the additional explanation. Six altered inputs withheld that explanation. These checks sent no live order and made no model request. They do not establish that a live model has received this new wording.
+
+The transfer reader and its four companion artifacts matched the verified parent byte for byte. The 944 earlier reports were rechecked by digest. A fresh offline replay of a separate archived segment reproduced 118 reports after excluding the summary timestamp. All nine reported conflicts remain. These are offline checks and do not establish an overall accuracy rate, a game result or a new research baseline.
 
 ## Import policy
 

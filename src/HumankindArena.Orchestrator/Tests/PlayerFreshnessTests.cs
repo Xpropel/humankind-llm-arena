@@ -34,6 +34,7 @@ public static partial class ArchitectureUnitTests
     private static void RunPlayerFreshnessTests(Action<string, Action> Run)
     {
         RunRosterUnavailable308Tests(Run);
+        RunParallelRead316(Run);
         static EmpireCompleteHumanView Frame(int tick, int money)
         {
             var view = new EmpireCompleteHumanView();
@@ -277,6 +278,153 @@ public static partial class ArchitectureUnitTests
             EndGameViewerProgress.UpdateVisibleCounters(v);
             Assert(end.Conditions[0].ProgressText == "Turn=13/147" && end.Conditions.Skip(1).All(r => r.ProgressText.Length == 0) &&
                 !end.Conditions.Any(r => r.IsMetKnown || r.IsMet.HasValue || r.IsTriggered == true), "No inference of rule satisfaction.");
+        });
+    }
+
+    private static void RunParallelRead316(Action<string,Action> run)
+    {
+        static EmpireCompleteHumanView Page(int frame, int sequence, bool war)
+        {
+            var v = new EmpireCompleteHumanView();
+            v.Meta = new() { GameId="test-match", LoadId="load", BridgeVersion="0.6.20",
+                Turn=12, EmpireIndex=1, EmpireGuid=51, NumberOfMajorEmpires=4, IsAlive=true,
+                WorldWidth=4, WorldHeight=4, SandboxFrame=frame, SeatObservationSequence=sequence,
+                CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(sequence),
+                KnownFameStandings=[new(){EmpireIndex=1, IsAlive=true, IsSelf=true},new(){EmpireIndex=2, IsAlive=war}] };
+            v.Diplomacy.MajorRelations=[new(){OtherEmpireIndex=2, IsFullyKnown=true, OtherIsAlive=war,
+                IsAtWar=war, DiplomaticState=war?"War":"PartialyEliminated"}];
+            v.EventsAndNotifications=new(){NotificationCount=0, UnreadableNotificationCount=0, NotificationsTruncated=false};
+            return v;
+        }
+        static ToolSessionContext Context() => new(12,1,new ArenaMatchConfig(),null!,null!,null!);
+
+        const string attribution="- [Game notification] E1 eliminated E2.";
+        static EmpireCompleteHumanView Received(int frame,int sequence,bool war)
+        {
+            var v=Page(frame,sequence,war);
+            v.EventsAndNotifications.NotificationCount=1;
+            v.EventsAndNotifications.RecentNotifications.Add(new(){NotificationId=17,ViewerEmpireIndex=1,
+                ObservedAtTurn=12,FirstSeenTurn=12,IsNewThisTurn=true,Status="None",Flags="NarratorRead",
+                Channel="Empire",Category="EmpireHasBeenEliminated",DataType="EmpireHasBeenEliminatedNotificationData",
+                PayloadComplete=true,Fields={{"EliminatedEmpireIndex","2"},{"EliminationInitiator","1"}},
+                Payload={{"EliminatedEmpireIndex",2},{"EliminationInitiator",1}}});
+            return v;
+        }
+        static string ReadGroup(ToolSessionContext ctx,EmpireCompleteHumanView start,params EmpireCompleteHumanView[] pages)
+        {
+            var batch=pages.Select((v,i)=>(Tc:new LlmToolCall{Id=$"read-{i}",Name="view_panel"},
+                Outcome:new ToolProcessOutcome(true,$"body-{i}",new(),v),ElapsedMs:(double)i)).ToArray();
+            var alerts=new System.Text.StringBuilder();
+            int next=0;
+            var last=EmpireTurnToolSession.ApplyParallelReadResultsAsync(ctx,start,batch,"",alerts,
+                (call,result,elapsed,input)=>{
+                    Assert(ReferenceEquals(input,start) && ReferenceEquals(call,batch[next].Tc) && elapsed==next &&
+                        ReferenceEquals(result.UpdatedView,pages[next]) && result.Feedback.Split('\n')[0]==$"body-{next}" &&
+                        result.AuditedActions.Count==0,"A parallel inbox check rewrote the original tool pair.");
+                    next++;
+                },(_,_)=>Task.CompletedTask,default).GetAwaiter().GetResult();
+            Assert(next==pages.Length && ReferenceEquals(last,pages.MaxBy(v=>v.Meta.SeatObservationSequence)),
+                "A receipt was lost or the player view regressed.");
+            return alerts.ToString();
+        }
+        run("ParallelRead316 an ordered refresh attributes only the original new notification",()=>
+        {
+            var start=Page(12,7,true);var first=Received(13,8,false);var second=Received(14,9,false);
+            foreach(var pages in new[]{new[]{first},new[]{start,first,start},new[]{first,second},
+                        new[]{Page(13,8,true),start,second}})
+            {
+                var ctx=Context();ctx.SeedMidTurnAlertBaseline(start);
+                string text=ReadGroup(ctx,start,pages);
+                Assert(text.Contains("[War status changed] E2") && text.Split(attribution,StringSplitOptions.None).Length==2,
+                    "The inspection advanced the inbox ahead of a valid ordered read.");
+            }
+        });
+        run("ParallelRead316 a skipped intermediate page cannot transfer an elimination to a different receipt",()=>
+        {
+            var start=Page(12,7,true);
+            foreach(var older in new[]{Received(13,8,true),Received(14,8,true),Page(13,8,true)})
+            {
+                if(older.EventsAndNotifications.NotificationCount==0)older.EventsAndNotifications.NotificationsTruncated=true;
+                var ctx=Context();ctx.SeedMidTurnAlertBaseline(start);
+                string text=ReadGroup(ctx,start,Received(14,9,false),older);
+                Assert(text.Contains("[War status changed] E2") && !text.Contains(attribution) && !text.Contains("now at war"),
+                    "An intermediate read was ignored when assigning the elimination.");
+            }
+            var group=Context();group.SeedMidTurnAlertBaseline(start);
+            var combined=ReadGroup(group,start,Page(14,9,true),Page(13,8,true),Received(15,10,false));
+            Assert(combined.Contains("[War status changed] E2") && !combined.Contains(attribution),
+                "An out-of-order group credited its final read.");
+        });
+        run("ParallelRead316 the next ordered group can resume but cannot reuse an omitted inbox ID",()=>
+        {
+            foreach(bool alreadySeen in new[]{false,true})
+            {
+                var start=Page(12,7,true);var newest=Page(14,9,true);
+                var ctx=Context();ctx.SeedMidTurnAlertBaseline(start);
+                ReadGroup(ctx,start,newest,alreadySeen?Received(13,8,true):Page(13,8,true));
+                string text=ReadGroup(ctx,newest,Received(15,10,false));
+                Assert(text.Contains("[War status changed] E2") && text.Contains(attribution)!=alreadySeen,
+                    "The new complete baseline was lost or a previously seen ID became fresh.");
+            }
+        });
+
+        foreach (bool sameFrame in new[]{false,true})
+        run("ParallelRead316 reverse refresh order preserves each receipt and "+(sameFrame?"seat sequence":"frame"),()=>
+        {
+            var source=Page(12,7,true);
+            var newer=Page(14,9,false);
+            var earlier=Page(sameFrame?14:13,8,true);
+            var ctx=Context();
+            ctx.SeedMidTurnAlertBaseline(source);
+            var first=new LlmToolCall{Id="p", Name="view_panel"};
+            var second=new LlmToolCall{Id="q", Name="map_route"};
+            var one=new ToolProcessOutcome(true,"first",new(),newer);
+            var two=new ToolProcessOutcome(false,"second",new(),earlier,"ArmyDestroyedSinceTurnStart");
+            var alerts=new System.Text.StringBuilder();
+            var promoted=new List<EmpireCompleteHumanView>();
+            var rows=new List<(LlmToolCall Call,ToolProcessOutcome Result,double Time,EmpireCompleteHumanView? Input)>();
+            var result=EmpireTurnToolSession.ApplyParallelReadResultsAsync(ctx,source,
+                [(first,one,8),(second,two,2)],"- Before both reads",alerts,
+                (call,outcome,time,input)=>rows.Add((call,outcome,time,input)),
+                (v,_)=>{promoted.Add(v);return Task.CompletedTask;},default).GetAwaiter().GetResult();
+            Assert(ReferenceEquals(result,newer) && promoted.SequenceEqual(new[]{newer}) &&
+                alerts.ToString().Contains("[War status changed] E2") && !alerts.ToString().Contains("now at war") &&
+                ctx.BuildSimultaneousMidTurnAlertIfChanged(Page(15,10,false))=="",
+                "An earlier observation reopened the war or replaced the latest player view.");
+            Assert(rows.Count==2 && rows[0].Call==first && rows[1].Call==second &&
+                rows[0].Time==8 && rows[1].Time==2 && rows.All(x=>ReferenceEquals(x.Input,source)) &&
+                ReferenceEquals(rows[0].Result.UpdatedView,newer) && ReferenceEquals(rows[1].Result,two) &&
+                rows[0].Result.Feedback.StartsWith("- Before both reads\n\nfirst\n- [War status changed] E2") &&
+                rows[0].Result.ReadAlert!=null && rows[0].Result.TurnAlert!=null &&
+                one.Feedback=="first" && two.Feedback=="second" && rows.All(x=>x.Result.AuditedActions.Count==0),
+                "A parallel read changed tool order, input scope, individual observations or alert framing.");
+        });
+
+        run("ParallelRead316 only newer observations from this player session advance the baseline",()=>
+        {
+            var ctx=Context();var current=Page(14,8,true);
+            bool Advance(EmpireCompleteHumanView next)=>EmpireTurnToolSession.AdvancesParallelView(ctx,current,next);
+            Assert(Advance(Page(14,9,true)) && Advance(Page(15,12,true)) && !Advance(Page(14,8,false)) &&
+                !Advance(Page(14,7,false)) && !Advance(Page(13,9,false)) && !Advance(Page(15,7,false)),
+                "The frame and player clock disagreed or a fresh same-frame read was discarded.");
+            foreach(var edit in new Action<TurnMetaAndVictoryState>[] {
+                m=>m.GameId="other",m=>m.LoadId="other",m=>m.EmpireIndex=2,m=>m.EmpireGuid++,
+                m=>m.Turn++,m=>m.WorldWidth++,m=>m.WorldHeight++,m=>m.WorldWrap=!m.WorldWrap,
+                m=>m.BridgeVersion="0.6.19",m=>m.NumberOfMajorEmpires++,m=>m.IsAlive=false,
+                m=>m.SeatObservationSequence=null,m=>m.CapturedAtUtc=current.Meta.CapturedAtUtc })
+            {
+                var next=Page(15,9,false);edit(next.Meta);
+                Assert(!Advance(next),"A different player scope or stale observation advanced the baseline.");
+            }
+            var later=Page(15,9,false);
+            current.Meta.LoadId=later.Meta.LoadId="";
+            Assert(!Advance(later),"A live session lost its load identity.");
+            current.Meta.BridgeVersion=later.Meta.BridgeVersion="0.6.12";
+            current.Meta.SeatObservationSequence=later.Meta.SeatObservationSequence=null;
+            current.Meta.CapturedAtUtc=later.Meta.CapturedAtUtc=default;
+            Assert(Advance(later),"An older recording with a later frame lost its original refresh.");
+            later.Meta.SandboxFrame=current.Meta.SandboxFrame;
+            Assert(!Advance(later),"An unclocked tie replaced the previous observation.");
         });
     }
 }

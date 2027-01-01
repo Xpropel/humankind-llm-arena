@@ -63,7 +63,6 @@ public sealed partial class EmpireTurnToolSession
         int sysChars, int toolSchemaChars, int firstTurnChars,
         int continuationChars, int outputReserveTokens, PromptBudgetPolicy policy) =>
         $"budget(sys={sysChars}c,tools={toolSchemaChars}c,turn1={firstTurnChars}c,cont={continuationChars}c,outRes={outputReserveTokens}t,cap={policy.ContinuationHardBudgetChars}c,hc={policy.IsHighCapacity})";
-
     private DynamicToolPaletteSnapshot AvailableTools(EmpireCompleteHumanView current) =>
         SessionQuotaMenu.Show(ClosingPalette(PlayerPalette(current, _ctx.SucceededOnceGlobal,
             _config.RequireManualBattles, _replyOnly)), _toolCallCounts);
@@ -435,6 +434,7 @@ public sealed partial class EmpireTurnToolSession
                 var gateSw = Stopwatch.StartNew();
                 var livePreEndView = await _ctx.RefreshViewAfterMutationAsync(currentView, includeHexes: true, isSpatialMutation: false, ct, settleDelayMs: 0);
                 bool confirmed = !ReferenceEquals(livePreEndView, currentView) && HasDecisionFrame(livePreEndView);
+                _ctx.ObserveQuietInbox(confirmed ? livePreEndView : null);
                 if (confirmed)
                 {
                     currentView = livePreEndView;

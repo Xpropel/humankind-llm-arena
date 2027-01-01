@@ -57,8 +57,17 @@ public sealed partial class SimulationOrderToolHandler
            TacticalRules.UnitAt(b,q.From) is not {} own ||
            own.BattleUnitGuid!=q.Unit || own.UnitGuid==0 || own.ArmyGuid==0 || own.BattleUnitState!="Deployed" ||
            own.Column!=q.From%m.WorldWidth || own.Row!=q.From/m.WorldWidth ||
-           !TacticalRules.CanSelect(b,own,seat,operation) ||
-           !Single(q.To) || !Single(q.From))return "";
+           !TacticalRules.CanSelect(b,own,seat,operation))return "";
+
+        // A participant may see both units in combat without seeing either world cell.
+        // This exception can explain one refused shot, never a move or a hidden blocker.
+        bool battleOnly=operation==TacticalRules.Attack && reason=="OutOfSight" &&
+            m.BridgeVersion=="0.6.20" && m.CapturedAtUtc.Offset==TimeSpan.Zero &&
+            b.ViewerTurn.RequireManualBattles==true && b.ViewerTurn.VisibleFortifications!=null &&
+            view.Map.TotalWorldTiles==m.WorldWidth*m.WorldHeight &&
+            view.Map.ExploredTileCount==view.Map.ExploredHexTiles.Count &&
+            !string.IsNullOrWhiteSpace(own.DefinitionName) && BattleCell(q.From) && BattleCell(q.To);
+        if(!battleOnly && (!Single(q.To) || !Single(q.From)))return "";
 
         if(operation==TacticalRules.Move)
         {
@@ -91,15 +100,28 @@ public sealed partial class SimulationOrderToolHandler
            TacticalRules.UnitAt(b,q.To) is not {BattleUnitGuid:0,UnitGuid:0,ArmyGuid:0,ViewerTurn:null} contact ||
            string.IsNullOrWhiteSpace(contact.DefinitionName) ||
            !SameCell(own,q.Unit) || !SameCell(contact,null))return "";
+        if(battleOnly)
+        {
+            if(contact.CanAttack.HasValue || contact.CanMove.HasValue || contact.EmpireIndex==seat)return "";
+            return FormattableString.Invariant($" No order sent. A visible contact does not guarantee this unit has line of sight. Cause unknown. If still acting, check battle:{id}:unit:{q.Unit}:targets.");
+        }
         bool priorMove=operation==TacticalRules.MoveAttack;
         if(priorMove && !LiveBattleMoves.Actor(view,seat,turn,id,q.Unit))return "";
         string why=priorMove ? "requires movement first" : "failed the line of sight check";
         string page=priorMove ? "moves" : "targets";
         return FormattableString.Invariant($" No order sent. F{m.SandboxFrame} {operation} at ({q.To%m.WorldWidth},{q.To/m.WorldWidth}) {why}. If still acting, check battle:{id}:unit:{q.Unit}:{page}.");
 
+        bool BattleCell(int tile) =>
+            tile<view.Map.TotalWorldTiles && !b.ViewerTurn.VisibleArenaTiles.Contains(tile) &&
+            b.ViewerTurn.BattleSightOnly.Count(x=>x==tile)==1 &&
+            b.Report.Units.Count(u=>u.TileIndex==tile)==1 && b.BattleUnits.Count(u=>u.TileIndex==tile)==1 &&
+            view.Map.ExploredHexTiles.Where(x=>x.TileIndex==tile).Take(2).ToArray() is
+                [{VisibilityState:"Detected",VisibleArmyGuid:0,VisibleSquadronGuid:0,VisibleDistrictGuid:null,
+                    CollectibleIndex:<0,BattleUnitIndex:null or -1} h] &&
+            h.Column==tile%m.WorldWidth && h.Row==tile/m.WorldWidth;
         bool SameCell(BattleReportUnitDto row,ulong? actor) =>
             b.BattleUnits.Where(u=>u.TileIndex==row.TileIndex && !u.IsDead).Take(2).ToArray() is
-                [{ IsVisibleToViewer:true, BattleSightOnly:false, State:"Deployed" } seen] &&
+                [{ IsVisibleToViewer:true, State:"Deployed" } seen] && seen.BattleSightOnly==battleOnly &&
             seen.OwnBattleUnitGuid==actor && seen.EmpireIndex==row.EmpireIndex &&
             seen.Column==row.Column && seen.Row==row.Row && seen.DefinitionName==row.DefinitionName;
     }

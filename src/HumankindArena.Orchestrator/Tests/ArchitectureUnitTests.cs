@@ -95,6 +95,7 @@ public static partial class ArchitectureUnitTests
         RunSettlementAdminLiveTests(Run);
         RunTradeLiveTests(Run);
         RunPlayerFreshnessTests(Run);
+        RunRouteReadHistory316Tests(Run);
         PlayerReader310Tests.Register(Run);
         OpeningPayload313Tests.Register(Run);
         RunObserverMemory314Tests(Run);

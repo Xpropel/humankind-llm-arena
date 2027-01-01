@@ -115,9 +115,14 @@ namespace HumankindLLMBridge
             {
                 var gameSnap = AISnapshots.Game;
                 var worldSnap = AISnapshots.World;
-                if (!CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap).Complete) return;
+                var batchGrid = CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap);
+                if (!batchGrid.Complete) return;
                 for (int i = 0; i < pending.Count; i++)
                 {
+                    // Do not reuse the first result for a second request after a grid swap.
+                    // The finally block releases any remaining waiters for a bounded retry.
+                    if (!ReferenceEquals(gameSnap, AISnapshots.Game) || !ReferenceEquals(worldSnap, AISnapshots.World) ||
+                        !batchGrid.Matches(CompleteHumanStateExtractor.TileCoverage(gameSnap, worldSnap))) return;
                     var req = pending[i];
                     if (resolvedBySeat.TryGetValue(req.EmpireIndex, out var cachedRes))
                     {
@@ -133,9 +138,11 @@ namespace HumankindLLMBridge
                         lock (RefreshGate)
                         {
                             if (ObserveLocked() == scope && _cachedFullViews != null &&
+                                _cachedGrid.Matches(gameSnap, worldSnap, batchGrid) &&
                                 _cachedFullViews.TryGetValue(req.EmpireIndex, out var hit) &&
                                 hit != null && hit.CaptureSequence > batchEpoch &&
-                                hit.View?.Meta != null &&
+                                hit.View?.Meta != null && hit.View.Meta.EmpireIndex == req.EmpireIndex &&
+                                hit.View.Meta.LoadId == scope.LoadId &&
                                 hit.View.Meta.Turn == gameSnap.Turn &&
                                 hit.View.Meta.SandboxFrame == gameSnap.SandboxFrame)
                             {
@@ -271,16 +278,14 @@ namespace HumankindLLMBridge
                     {
                         bool sameCachedFrame = _cachedFullViews != null &&
                             _cachedViewsTurn == turn && _cachedViewsFrame == frame;
-                        if (!sameCachedFrame)
+                        // The observer history below is frame-based. Active seats also need a common grid.
+                        if (!sameCachedFrame || !_cachedGrid.Matches(gameSnap, worldSnap, grid))
                         {
                             _cachedFullViews = new Dictionary<int, PlayerObservation>();
+                            _cachedGrid = grid.Bind(gameSnap, worldSnap);
                             _cachedViewsTurn = turn;
                             _cachedViewsFrame = frame;
-                            if (_cachedOverview == null || _cachedOverview.Turn != turn ||
-                                _cachedOverview.SandboxFrame != frame)
-                            {
-                                _cachedOverviewStale = true;
-                            }
+                            _cachedOverviewStale = true;
                         }
                         _cachedFullViews[empireIndex] = built;
                         if (_cachedOverviewStale) DropObserverSourceLocked();
@@ -452,16 +457,13 @@ namespace HumankindLLMBridge
                         {
                             bool sameCachedFrame = _cachedFullViews != null &&
                                 _cachedViewsTurn == turn && _cachedViewsFrame == frame;
-                            if (!sameCachedFrame)
+                            if (!sameCachedFrame || !_cachedGrid.Matches(gameSnap, worldSnap, grid))
                             {
                                 _cachedFullViews = new Dictionary<int, PlayerObservation>();
+                                _cachedGrid = grid.Bind(gameSnap, worldSnap);
                                 _cachedViewsTurn = turn;
                                 _cachedViewsFrame = frame;
-                                if (_cachedOverview == null || _cachedOverview.Turn != turn ||
-                                    _cachedOverview.SandboxFrame != frame)
-                                {
-                                    _cachedOverviewStale = true;
-                                }
+                                _cachedOverviewStale = true;
                             }
                             _cachedFullViews[empireIndex] = observation;
                             if (_cachedOverviewStale) DropObserverSourceLocked();

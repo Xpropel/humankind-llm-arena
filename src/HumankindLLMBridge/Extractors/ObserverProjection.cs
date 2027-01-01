@@ -29,6 +29,37 @@ namespace HumankindLLMBridge
             Complete && width == next.width && height == next.height &&
             ReferenceEquals(tiles, next.tiles) && ReferenceEquals(exploration, next.exploration) &&
             ReferenceEquals(visibility, next.visibility);
+
+        // One identity per active publication. Do not root a replaced world or its masks.
+        // The capture itself still holds strong references until the commit check.
+        internal readonly struct Fingerprint
+        {
+            private readonly WeakReference<object> game, world, tiles, exploration, visibility;
+            private readonly int width, height;
+
+            internal Fingerprint(object game, object world, SnapshotTileCoverage grid)
+            {
+                this.game = new WeakReference<object>(game);
+                this.world = new WeakReference<object>(world);
+                tiles = new WeakReference<object>(grid.tiles);
+                exploration = new WeakReference<object>(grid.exploration);
+                visibility = new WeakReference<object>(grid.visibility);
+                width = grid.width;
+                height = grid.height;
+            }
+
+            private static bool Same(WeakReference<object> prior, object current) =>
+                current != null && prior != null && prior.TryGetTarget(out var previous) &&
+                ReferenceEquals(previous, current);
+
+            internal bool Matches(object currentGame, object currentWorld, SnapshotTileCoverage grid) =>
+                grid.Complete && grid.width == width && grid.height == height &&
+                Same(game, currentGame) && Same(world, currentWorld) && Same(tiles, grid.tiles) &&
+                Same(exploration, grid.exploration) && Same(visibility, grid.visibility);
+        }
+
+        internal Fingerprint Bind(object game, object world) =>
+            game != null && world != null && Complete ? new Fingerprint(game, world, this) : default;
     }
 
     // Only a newly built, complete world may set the full-map flag. This runs

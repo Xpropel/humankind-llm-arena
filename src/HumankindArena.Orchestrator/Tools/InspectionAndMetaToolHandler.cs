@@ -149,20 +149,20 @@ public sealed partial class InspectionAndMetaToolHandler : ITurnToolHandler
                     TargetTileIndex = y.Value * view.Meta.WorldWidth + x.Value
                 };
                 var preview = await ctx.Bridge.TryPreviewArmyRouteAsync(ctx.EmpireIndex, query, ct);
-                if (preview == null)
-                    return new ToolProcessOutcome(false, "ERROR [RoutePreviewUnavailable]: No verified reply for this army and destination. Refresh the map before relying on a route.",
-                        audited, view, "RoutePreviewUnavailable", army.ArmyGuid.ToString(CultureInfo.InvariantCulture));
-                if (!preview.Succeeded &&
-                    (preview.Message?.Contains("not found for Empire", StringComparison.OrdinalIgnoreCase) ?? false))
+                ToolProcessOutcome Unavailable(EmpireCompleteHumanView current) =>
+                    new(false, "ERROR [RoutePreviewUnavailable]: No verified reply for this army and destination. Refresh the map before relying on a route.",
+                        audited, current, "RoutePreviewUnavailable", army.ArmyGuid.ToString(CultureInfo.InvariantCulture));
+                if (preview == null)return Unavailable(view);
+                if (preview.RequestStatus=="AiSnapshotBusy" || preview.OriginTileIndex==-1)
                 {
+                    if(!RouteReading.BoundReadFailure(view,query,preview,call))return Unavailable(view);
+                    if(preview.RequestStatus=="AiSnapshotBusy")
+                        return new(true,"Route read temporarily unavailable (AiSnapshotBusy). No path verdict. No order sent.",
+                            audited,view,TargetKey:$"{army.ArmyGuid}->({x.Value},{y.Value})");
                     var fresh = await ctx.RefreshViewAfterMutationAsync(view, includeHexes: false, isSpatialMutation: false, ct, settleDelayMs: 40);
-                    if (fresh.Military.OwnArmies.All(a => a.ArmyGuid != army.ArmyGuid))
-                    {
-                        string liveStr = ViewerUnitFacts.TotalStrength(fresh.Military.OwnArmies);
-                        return new ToolProcessOutcome(false,
-                            $"ERROR [ArmyDestroyedSinceTurnStart]: Own Army `{army.ArmyGuid}` @ ({army.Column},{army.Row}) no longer exists in the live Sandbox — it was destroyed/removed mid-turn during simultaneous play (live `OwnArmies={fresh.Military.OwnArmies.Count}`, `TotalStrength={liveStr}`).",
-                            audited, fresh, "ArmyDestroyedSinceTurnStart", army.ArmyGuid.ToString(CultureInfo.InvariantCulture));
-                    }
+                    if(ctx.LastRefreshFailed || !RouteReading.AbsentFromRoster(view,fresh,army.ArmyGuid))return Unavailable(fresh);
+                    return new(false,$"ERROR [RoutePreviewUnavailable]: Army {army.ArmyGuid} is absent from your refreshed roster. Cause unknown. No order sent.",
+                        audited,fresh,"RoutePreviewUnavailable",army.ArmyGuid.ToString(CultureInfo.InvariantCulture));
                 }
                 var routeText=LiveMapDatabase.FormatRouteRead(view,army,x.Value,y.Value,preview,ctx.ReplyOnlyGuidance);
                 routeText=RouteReading.RangeHint(view,query,preview,call.ArgumentsJson,routeText);

@@ -134,6 +134,7 @@ namespace HumankindLLMBridge
             _capturesInProgress = 0;
             _cachedOverview = null;
             _cachedFullViews = null;
+            _cachedGrid = default;
             _cachedGodView = null;
             _observerSource = null;
             _lastFullObserverGodView = null;
@@ -202,6 +203,7 @@ namespace HumankindLLMBridge
             {
                 _cachedOverview = null;
                 if (_cachedFullViews != null) _cachedFullViews.Clear();
+                _cachedGrid = default;
                 _cachedGodView = null;
                 _observerSource = null;
                 _cachedOverviewStale = true;
@@ -352,7 +354,8 @@ namespace HumankindLLMBridge
                     _cachedOverviewSeq > Volatile.Read(ref _invalidationEpoch) &&
                     liveGame != null && _cachedOverview.Turn == liveGame.Turn &&
                     _cachedOverview.SandboxFrame == liveGame.SandboxFrame)
-                    hitCache = !observerHexes.HasValue || CurrentObserverLocked(scope, _observerSource);
+                    hitCache = observerHexes.HasValue ? CurrentObserverLocked(scope, _observerSource) :
+                        CurrentGridLocked(liveGame);
             }
             FlushDeferredSessionResetsIfUnlocked(shouldResetCaches);
             if (scope == null || hitCache) return scope;
@@ -372,7 +375,8 @@ namespace HumankindLLMBridge
             bool shouldResetCaches;
             lock (RefreshGate)
             {
-                if (ObserveLocked(out shouldResetCaches) == scope && _cachedOverview != null)
+                if (ObserveLocked(out shouldResetCaches) == scope && _cachedOverview != null &&
+                    !_cachedOverviewStale && CurrentGridLocked(AISnapshots.Game) && _cachedOverviewSeq > Volatile.Read(ref _invalidationEpoch))
                     result = ResponseOverview(_cachedOverview, spectator, render, session);
             }
             FlushDeferredSessionResetsIfUnlocked(shouldResetCaches);
@@ -405,8 +409,8 @@ namespace HumankindLLMBridge
                     _cachedFullViews.TryGetValue(empireIndex, out var cached) &&
                     cached != null && cached.CaptureSequence > Volatile.Read(ref _invalidationEpoch) &&
                     cached.View?.Meta != null && liveGame != null &&
-                    cached.View.Meta.LoadId == scope.LoadId &&
-                    cached.View.Meta.Turn == liveGame.Turn)
+                    cached.View.Meta.EmpireIndex == empireIndex && cached.View.Meta.LoadId == scope.LoadId &&
+                    cached.View.Meta.Turn == liveGame.Turn && CurrentGridLocked(liveGame))
                 {
                     bool matchesLiveFrame = cached.View.Meta.SandboxFrame == liveGame.SandboxFrame;
                     bool matchesOverviewFrame = _cachedOverview != null && !_cachedOverviewStale &&
@@ -785,6 +789,7 @@ namespace HumankindLLMBridge
                 _cachedOverviewStale = false;
                 _cachedOverviewSeq = PlayerObservation.NextSequence();
                 _cachedFullViews = observations;
+                _cachedGrid = grid.Bind(gameSnap, worldSnap);
                 _cachedViewsTurn = gameSnap.Turn;
                 _cachedViewsFrame = gameSnap.SandboxFrame;
                 PublishObserverSourceLocked(scope, source, prepared);

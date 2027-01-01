@@ -54,6 +54,7 @@ public sealed class ToolSessionContext
 
     internal void MarkRefreshFailed()
     {
+        ObserveQuietInbox(null);
         LastRefreshFailed = true;
         NeedsFreshViewBeforeNextMutation = true;
     }
@@ -88,6 +89,9 @@ public sealed class ToolSessionContext
 
     // Tracks failed (ToolName:TargetKey) -> concise diagnostic; cleared automatically if a subsequent call to the same target succeeds!
     private readonly Dictionary<string, string> _unresolvedRejectionsByScope = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RouteReadHistory _routeFailures = new();
+    internal bool RememberRoute(LlmToolCall call, EmpireCompleteHumanView? input, ToolProcessOutcome result, ToolCallAuditLine? row) =>
+        _routeFailures.Observe(_unresolvedRejectionsByScope, this, call, input, result, row);
 
     // Patrol #108 (FB#69) + Patrol #111 (FB#87) + Patrol #112 (FB#94/#95): Tracks turn-start / already-reported
     // simultaneous multiplayer state (wars, incoming ransacks, participant sieges, Era unlock, own armies, and
@@ -296,6 +300,7 @@ public sealed class ToolSessionContext
                 (includeHexes && !after.Map.HexTilesIncluded);
             if (after == null || LastRefreshFailed)
             {
+                ObserveQuietInbox(null);
                 NeedsFreshViewBeforeNextMutation = true;
                 return previous;
             }
@@ -547,9 +552,16 @@ public sealed class ToolSessionContext
     public string BuildSimultaneousMidTurnAlertIfChanged(EmpireCompleteHumanView? after, bool suppressOwnArmyLossAlert = false) =>
         BuildMidTurnAlert(after,suppressOwnArmyLossAlert,null);
 
+    internal void ObserveQuietInbox(EmpireCompleteHumanView? view) =>
+        _reports.ObserveInbox(view,EmpireIndex,Turn);
+
     internal string BuildMidTurnAlert(EmpireCompleteHumanView? after,bool suppressOwnArmyLossAlert,TurnEconomicChanges.Completed? order)
     {
-        if (after == null || !_midTurnBaselineSeeded) return string.Empty;
+        if (after == null || !_midTurnBaselineSeeded)
+        {
+            ObserveQuietInbox(null);
+            return string.Empty;
+        }
         var alerts = new List<string>();
         _terms.Update(after,alerts);
         _reports.Observe(after,alerts);
@@ -632,6 +644,7 @@ public sealed class ToolSessionContext
         }
         _priorMembership=liveMembership;
 
+        int? withdrawn = null;
         if (after.Diplomacy?.MajorRelations != null)
         {
             foreach (var r in after.Diplomacy.MajorRelations)
@@ -645,6 +658,8 @@ public sealed class ToolSessionContext
                 else if (r.IsAtWar==false && !atWar && _knownWarEmpires.Remove(r.OtherEmpireIndex))
                 {
                     alerts.Add($"- [War status changed] E{r.OtherEmpireIndex} is no longer at war with you. Current relationship {r.DiplomaticState}. Check city control and resource access.");
+                    if (r.DiplomaticState == "PartialyEliminated")
+                        withdrawn = withdrawn == null ? r.OtherEmpireIndex : -1;
                 }
             }
         }
@@ -794,6 +809,7 @@ public sealed class ToolSessionContext
         }
 
         _economicChanges.Observe(after,EmpireIndex,Turn,alerts,order);
+        _reports.AppendElimination(after,EmpireIndex,Turn,withdrawn,order,alerts);
 
         return alerts.Count > 0 ? string.Join("\n", alerts) : string.Empty;
     }

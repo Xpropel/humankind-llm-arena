@@ -56,6 +56,102 @@ public static partial class ArchitectureUnitTests
         static string Read(GameActionCommandDto cmd,GameActionResultDto ticket,EmpireCompleteHumanView v) =>
             SimulationOrderToolHandler.UnsentBattleCursor(cmd,ticket,v,1,127);
 
+        const string pairHint=" No order sent. A visible contact does not guarantee this unit has line of sight. Cause unknown. If still acting, check battle:99:unit:88:targets.";
+        static EmpireCompleteHumanView BattlePair()
+        {
+            var v=Frame(false);
+            var b=v.Military.ActiveBattles.Single();
+            foreach(var card in b.BattleUnits)
+            {
+                card.BattleSightOnly=true;
+                b.ViewerTurn.VisibleArenaTiles.Remove(card.TileIndex);
+                b.ViewerTurn.BattleSightOnly.Add(card.TileIndex);
+                v.Map.ExploredHexTiles[card.TileIndex].VisibilityState="Detected";
+            }
+            v.Map.VisibleTileCount=1;v.Map.DetectedTileCount=2;
+            return v;
+        }
+
+        run("R316 a checked shot with battle sight only keeps the refusal and its same-frame refresh",()=>
+        {
+            var before=BattlePair();var after=BattlePair();
+            after.Meta.SeatObservationSequence=12;after.Meta.ObservationSequence=33;
+            after.Meta.CapturedAtUtc=before.Meta.CapturedAtUtc.AddSeconds(1);
+            foreach(var v in new[]{before,after})PlayerViewBoundary.Check(v,1,before.Meta.GameId,127);
+            var wire=new ScriptedObservations();
+            wire.Add(new GameActionBatchResponse{EmpireIndex=1,Turn=127,TotalCommands=1,FailedCount=1,Results=[Refusal(noSight)]});
+            wire.Add(after);
+            using var bridge=new BridgeApiClient(new HttpClient(wire){BaseAddress=new Uri("http://cursor.invalid/")});
+            bridge.BindLiveMatch(new(){GameId=before.Meta.GameId,LoadId=before.Meta.LoadId,IsInGame=true,
+                PluginVersion=before.Meta.BridgeVersion,Turn=127,NumberOfMajorEmpires=4});
+            bridge.BindPlayerTurn(127);
+            var ctx=new ToolSessionContext(127,1,new(){RequireManualBattles=true,MapDiskSyncMode="Disabled"},bridge,null!,null!);
+            var call=new LlmToolCall{Id=action,Name=tool,
+                ArgumentsJson="""{"battleId":"99","battleUnitId":"88","action":"attack_unit","x":2,"y":0}"""};
+            var args=TurnToolCatalog.ParseArgumentsToStringMap(tool,call.ArgumentsJson);
+            var result=new SimulationOrderToolHandler().ExecuteAsync(ctx,call,TurnToolCatalog.AllSpecs[tool],args,before,default)
+                .GetAwaiter().GetResult();
+            const string bare="ERROR [BattleCursorUnavailable] OutOfSight Engine validation [OutOfSight].";
+            var (cmd,ticket)=result.AuditedActions.Single();
+            var proof=ToolDeliveryProof.Capture(result.Feedback,1,127,before,result.UpdatedView,tool,call.ArgumentsJson,action:action);
+            Assert(!result.Succeeded && result.ErrorCode==code && result.Feedback==bare+pairHint &&
+                cmd.ActionType=="battle_tactical" && cmd.Parameters["operation"]==TacticalRules.Attack &&
+                ticket.Message==noSight && ticket.PostOrderResponse==null && ticket.OrderType=="" &&
+                OrderAudit.Kind(ticket)==OrderAudit.Rejected && OrderAudit.VerifiedActions([ticket])==0 &&
+                proof is {InputFrame:332,ReturnedFrame:332,InputObservation:9,ReturnedObservation:12} &&
+                proof.HasFullBody(bare+pairHint) && !proof.HasFullBody(bare) &&
+                wire.Requests.SequenceEqual(new[]{"POST /api/v1/empires/1/actions",
+                    "GET /api/v1/empires/1/human-view?includeHexes=true&fresh=true"}) && wire.Replies.Count==0 &&
+                !ctx.LastRefreshFailed && ctx.NeedsFreshViewBeforeNextMutation,
+                "A declined shot leaked a location, changed disposition or sent an additional request.");
+        });
+        run("R316 the suggested targets page checks the acting unit without offering the blocked shot",()=>
+        {
+            var v=BattlePair();
+            string detail=Read(Select(v,TacticalRules.Attack),Refusal(noSight),v);
+            Assert(detail==pairHint,"The receipt lost its scoped targets selector.");
+            string selector=detail[(detail.IndexOf("battle:",StringComparison.Ordinal))..^1];
+            var page=LiveBattleCellPanel.ReadAsync(v,1,127,selector,null,
+                (q,_)=>Task.FromResult<BattleCellResult?>(new(){Selection=q,SandboxFrame=332,OutOfSight=true,
+                    ActorRestriction=noSight,ActionFailureMask=Refusal(noSight).ValidationReadings[0].Masks[0]}),
+                default).GetAwaiter().GetResult();
+            Assert(page.Succeeded && page.AuditedActions.Count==0 && page.Feedback.Contains("(2,0) OutOfSight") &&
+                !page.Feedback.Contains("(2,0) attack_unit"),"The selector was unusable or presented a rejected attack as available.");
+        });
+        run("R316 battle sight cannot substitute an incomplete pair, another action or an uncertain receipt",()=>
+        {
+            var v=BattlePair();var cmd=Select(v,TacticalRules.Attack);
+            foreach(var edit in new Action<EmpireCompleteHumanView>[] {
+                x=>x.Map.ExploredHexTiles[0].VisibilityState="LiveVisible",
+                x=>x.Map.ExploredHexTiles[2].VisibilityState="ExploredFogged",
+                x=>x.Map.ExploredHexTiles[2].VisibleArmyGuid=77,x=>x.Map.ExploredHexTiles[0].Column++,
+                x=>x.Military.ActiveBattles[0].ViewerTurn.BattleSightOnly.Remove(0),
+                x=>x.Military.ActiveBattles[0].ViewerTurn.BattleSightOnly.Add(2),
+                x=>x.Military.ActiveBattles[0].ViewerTurn.VisibleArenaTiles.Add(2),
+                x=>x.Military.ActiveBattles[0].BattleUnits[0].BattleSightOnly=false,
+                x=>x.Military.ActiveBattles[0].BattleUnits[1].BattleSightOnly=false,
+                x=>x.Military.ActiveBattles[0].Report.Units[1].BattleUnitGuid=90,
+                x=>x.Military.ActiveBattles[0].Report.Units[1].CanMove=true,
+                x=>x.Military.ActiveBattles[0].Report.Units[1].IsVisibleToViewer=false,
+                x=>x.Military.ActiveBattles[0].ViewerTurn.RequireManualBattles=false,
+                x=>x.Military.ActiveBattles[0].Report.Units[0].ViewerTurn.IsTurnFinished=true })
+            {
+                var other=BattlePair();edit(other);
+                Assert(Read(cmd,Refusal(noSight),other)=="","A contradictory contact received a shot explanation.");
+            }
+            foreach(var edit in new Action<GameActionResultDto>[] {
+                x=>x.PostOrderResponse="Valid",x=>x.OrderType="OrderBattleAttack",x=>x.IsTimeout=true,
+                x=>x.ValidationFrame++,x=>x.ValidationReadings[0].Source="Other",
+                x=>x.ValidationReadings[0].Masks[0].MaskHex="0x40",x=>x.EngineFailureFlags.Add(needsMove) })
+            {
+                var ticket=Refusal(noSight);edit(ticket);
+                Assert(Read(cmd,ticket,v)=="","The shot explanation lacked the exact cursor refusal.");
+            }
+            cmd.Parameters["operation"]=TacticalRules.MoveAttack;
+            Assert(Read(cmd,Refusal(noSight),v)=="" && Read(cmd,Refusal(needsMove),v)=="",
+                "A moving attack acquired the shot explanation.");
+        });
+
         // The POST reaches the Bridge. The cursor refusal occurs before the native
         // order constructor. A single refresh may already show a different actor.
         static void Pipeline(string reason,bool wrongFrame=false)

@@ -138,7 +138,8 @@ public sealed partial class EmpireTurnToolSession
         {
             string history=EarlierGoals.Reminder(tc,toolInput,outcome,_ctx,toolLine,toolFeedbackById[tc.Id],
                 brief,routeHistory,!pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null);
-            _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
+            if (!_ctx.RememberRoute(tc,toolInput,outcome,!pending && !isWakeUpSubPhase && subPhaseIndex==1 && inputError==null ? toolLine : null))
+                _ctx.RecordToolOutcomeForRejectionFeedback(tc.Name ?? "", outcome.TargetKey, outcome.Succeeded && !pending, errCode, history);
         }
         _recorder.CommitTool(toolLine, outcome.AuditedActions, subPhaseIndex, isWakeUpSubPhase ? "WakeUp" : "Interactive");
         if (trackPreview && !_recorder.PreviewIssues.Record(toolLine,toolInput,outcome,toolFeedbackById[tc.Id],toolFeedbackById.Count) && !outcome.Succeeded)
@@ -199,29 +200,8 @@ public sealed partial class EmpireTurnToolSession
         groupSw.Stop();
         Console.WriteLine($"  [Tools T{_turn} E{_empireIndex} Round#{round}] ParallelReadOnlyBatch({groupCalls.Count}): completed in {groupSw.Elapsed.TotalMilliseconds:F0}ms.");
 
-        bool attachedPreReadAlert = false;
-        foreach (var (tc, rawOutcome, elapsedMs) in completed)
-        {
-            var outcome = rawOutcome;
-            if (!attachedPreReadAlert && !string.IsNullOrEmpty(preReadSimultaneousAlert))
-            {
-                outcome = outcome.PrependReadAlert(preReadSimultaneousAlert);
-                attachedPreReadAlert = true;
-            }
-            if (!ReferenceEquals(outcome.UpdatedView, snapshotView))
-            {
-                string midTurnAlert = _ctx.BuildSimultaneousMidTurnAlertIfChanged(outcome.UpdatedView);
-                if (!string.IsNullOrEmpty(midTurnAlert))
-                {
-                    roundEmittedAlertText.AppendLine(midTurnAlert);
-                    outcome = outcome.AppendTurnAlert(midTurnAlert);
-                }
-                currentView = outcome.UpdatedView;
-                await RefreshWonderPlacementAsync(currentView, ct);
-            }
-            recordResult(tc, outcome, elapsedMs, snapshotView);
-        }
-        return currentView;
+        return await ApplyParallelReadResultsAsync(_ctx, snapshotView, completed, preReadSimultaneousAlert,
+            roundEmittedAlertText, recordResult, RefreshWonderPlacementAsync, ct);
     }
 
     internal static string DeferredActionNotice(bool pending) => pending

@@ -37,6 +37,111 @@ public static partial class ArchitectureUnitTests
             return ok;
         }
 
+        static EmpireCompleteHumanView RoutePage(bool later=false)
+        {
+            var v=View(1);
+            var m=v.Meta;
+            m.BridgeVersion="0.6.20";m.EmpireGuid=37;m.IsReady=false;
+            m.SeatObservationSequence=later?12:9;m.ObservationSequence=later?21:18;
+            m.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(later?21:18);
+            if(later)v.Military.OwnArmies.Clear();
+            v.Military.OwnArmyCount=v.Military.OwnArmiesTotalCount=v.Military.OwnArmies.Count;
+            v.Map.ExploredHexTiles[0].VisibleArmyGuid=later?0UL:11UL;
+            PlayerViewBoundary.Check(v,1,m.GameId,m.Turn);
+            return v;
+        }
+        static RoutePreviewResponseDto Refusal(bool missing=false)=>new()
+        {
+            ViewerEmpireIndex=1,ArmyGuid=11,OriginTileIndex=missing?-1:0,TargetTileIndex=2,LoadId="current",Turn=127,
+            RequestStatus=missing?null:"AiSnapshotBusy",
+            Message=missing?"Army 11 not found for Empire 1.":
+                "Player path request AiSnapshotBusy (transient AI snapshot lock contention). Retry shortly. No order sent."
+        };
+        static ToolProcessOutcome Probe(RoutePreviewResponseDto reply,EmpireCompleteHumanView? refreshed=null,
+            bool hidden=false,string? original=null)
+        {
+            var v=RoutePage();
+            if(hidden){v.Map.ExploredHexTiles[2].VisibilityState="ExploredFogged";v.Map.VisibleTileCount--;}
+            var stub=new ScriptedObservations();stub.Add(reply);
+            if(refreshed!=null)stub.Add(refreshed);
+            using var bridge=new BridgeApiClient(new HttpClient(stub){BaseAddress=new Uri("http://route.invalid")});
+            bridge.BindLiveMatch(new(){IsInGame=true,GameId=v.Meta.GameId,LoadId=v.Meta.LoadId,
+                PluginVersion=v.Meta.BridgeVersion,Turn=v.Meta.Turn,NumberOfMajorEmpires=4});
+            bridge.BindPlayerTurn(v.Meta.Turn);
+            var ctx=new ToolSessionContext(127,1,new(){MapDiskSyncMode="Disabled"},bridge,null!,null!);
+            var call=new LlmToolCall{Id="preview",Name="map_route",
+                ArgumentsJson=original??"""{"armyId":"11","x":2,"y":0,"maxTurns":2}"""};
+            var selected=new Dictionary<string,string>{{"armyId","11"},{"x","2"},{"y","0"},{"maxTurns","2"}};
+            var result=new InspectionAndMetaToolHandler().ExecuteAsync(ctx,call,TurnToolCatalog.AllSpecs["map_route"],
+                selected,v,default).GetAwaiter().GetResult();
+            const string post="POST /api/v1/empires/1/route-preview";
+            const string get="GET /api/v1/empires/1/human-view?includeHexes=true&fresh=true";
+            Assert(stub.Requests.SequenceEqual(refreshed==null?new[]{post}:new[]{post,get}) && stub.Replies.Count==0 &&
+                result.AuditedActions.Count==0 && result.Route==null,"A route read was retried or credited as an order or path.");
+            return result;
+        }
+        run("R316 a bound projection can report a busy lock without inventing a path",()=>
+        {
+            const string shortBusy="AI snapshot mutex busy. Retry shortly.";
+            var projection=Refusal();projection.Message=shortBusy;
+            var busy=Probe(projection);
+            Assert(busy.Succeeded && busy.Route==null &&
+                busy.Feedback=="Route read temporarily unavailable (AiSnapshotBusy). No path verdict. No order sent.",
+                "The final projection lost its transient cause or supplied a path.");
+            foreach(var edit in new Action<RoutePreviewResponseDto>[] {
+                r=>r.RequestStatus=null,r=>r.RequestStatus="Stale",r=>r.ViewerEmpireIndex=0,
+                r=>r.LoadId="unrelated",r=>r.OriginTileIndex=-1,r=>r.TargetTileIndex=3,
+                r=>r.AStarResultStatus="Success",r=>r.EffectiveOptions=new(){MaxTurns=2},r=>r.TotalSteps=1})
+            {
+                var broken=Refusal();broken.Message=shortBusy;edit(broken);
+                var result=Probe(broken);
+                Assert(!result.Feedback.Contains("AiSnapshotBusy") && result.Route==null,
+                    "A detached status, partial route or early lock failure escaped.");
+            }
+            Assert(!Probe(projection,hidden:true).Feedback.Contains("AiSnapshotBusy"),"A hidden destination was used.");
+        });
+        run("R316 only the fully identified busy read reports temporary unavailability",()=>
+        {
+            var result=Probe(Refusal());
+            Assert(result.Succeeded && result.Feedback=="Route read temporarily unavailable (AiSnapshotBusy). No path verdict. No order sent.",
+                "Lost the bound read status or implied a path result.");
+            foreach(var edit in new Action<RoutePreviewResponseDto>[] {
+                r=>r.ViewerEmpireIndex=2,r=>r.LoadId="other",r=>r.Turn=128,r=>r.ArmyGuid=44,
+                r=>r.OriginTileIndex=1,r=>r.TargetTileIndex=3,r=>r.PathResultStatus="Fail",r=>r.TurnsRequired=1,
+                r=>{r.TotalSteps=1;r.Steps=[new(){TileIndex=2}];r.StepTileIndices=[2];},
+                r=>r.Message="unknown",r=>r.Message="Army 11 not found for Empire 1.",r=>r.TerrainOnly=true,
+                r=>r.Message="AI snapshot mutex busy. Retry later.",r=>r.EffectiveOptions=new(){MaxTurns=2} })
+            {
+                var r=Refusal();edit(r);var refused=Probe(r);
+                Assert(!refused.Succeeded && refused.ErrorCode=="RoutePreviewUnavailable" &&
+                    !refused.Feedback.Contains("AiSnapshotBusy"),"An unbound status escaped the read boundary.");
+            }
+            var early=new RoutePreviewResponseDto{ViewerEmpireIndex=1,RequestStatus="AiSnapshotBusy",Message="AI snapshot mutex busy. Retry shortly."};
+            foreach(var r in new[]{Probe(early),Probe(Refusal(),hidden:true),
+                Probe(Refusal(),original:"""{"armyId":"11","x":2,"y":0,"maxTurns":3}""")})
+                Assert(!r.Succeeded && !r.Feedback.Contains("AiSnapshotBusy"),"An unidentified request was interpreted.");
+            var textOnly=Refusal();textOnly.RequestStatus=null;
+            Assert(!Probe(textOnly).Feedback.Contains("AiSnapshotBusy"),"Free text became a status.");
+        });
+        run("R316 a missing army can establish roster absence only on a later complete read",()=>
+        {
+            var result=Probe(Refusal(true),RoutePage(true));
+            Assert(!result.Succeeded && result.ErrorCode=="RoutePreviewUnavailable" &&
+                result.Feedback=="ERROR [RoutePreviewUnavailable]: Army 11 is absent from your refreshed roster. Cause unknown. No order sent." &&
+                result.UpdatedView.Meta.SeatObservationSequence==12,"A roster gap was lost or turned into a combat verdict.");
+            foreach(var edit in new Action<EmpireCompleteHumanView>[] {
+                v=>v.Military.OwnArmiesTotalCount=1,v=>v.UnavailableSections.Add("Domain9.Military"),
+                v=>v.Meta.SeatObservationSequence=9,v=>v.Map.ExploredHexTiles[0].VisibleArmyGuid=11 })
+            {
+                var b=RoutePage(true);edit(b);
+                Assert(!RouteReading.AbsentFromRoster(RoutePage(),b,11),"An incomplete or inconsistent roster confirmed absence.");
+            }
+            var retained=RoutePage();retained.Meta.SeatObservationSequence=15;retained.Meta.ObservationSequence=24;
+            retained.Meta.CapturedAtUtc=DateTimeOffset.UnixEpoch.AddSeconds(24);
+            var same=Probe(Refusal(true),retained);
+            Assert(!same.Feedback.Contains("absent") && !same.Feedback.Contains("destroyed"),"A retained army was reported lost.");
+        });
+
         run("RouteScope11 ordinary exploration stays possible while optional endpoint probes require sight",()=>
         {
             foreach(int seat in Enumerable.Range(0,4))

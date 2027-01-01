@@ -52,10 +52,12 @@ R314 resumes a saved match with eliminated empires still on the roster. It also 
 
 R315 distinguishes a known tile from one a player can see now. It also separates an accepted move-and-found order from evidence that a camp is queued or has appeared.
 
-[R315 verification](docs/Baselines.md#r315-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R316 keeps a newer player observation when parallel reads return out of order. It also makes route failures and battle refusals more precise about what the game actually checked.
+
+[R316 verification](docs/Baselines.md#r316-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r314 sr37-r315
+git diff --stat sr37-r315 sr37-r316
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

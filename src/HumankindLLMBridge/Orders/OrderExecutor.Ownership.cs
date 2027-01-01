@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using Amplitude;
 using Amplitude.Mercury;
@@ -13,20 +12,15 @@ using Amplitude.Mercury.Simulation;
 using HumankindArena.Contracts;
 using HumankindArena.PlayerScope;
 using Math = System.Math;
-using Stopwatch = System.Diagnostics.Stopwatch;
 using AISnapshots = Amplitude.Mercury.Interop.AI.Snapshots;
 using UISnapshots = Amplitude.Mercury.Interop.Snapshots;
-using AIEmpire = Amplitude.Mercury.Interop.AI.Entities.MajorEmpire;
-using AIArmy = Amplitude.Mercury.Interop.AI.Entities.Army;
 
 namespace HumankindLLMBridge
 {
     internal static partial class OrderExecutor
     {
-        // =========================================================================
         // Batch 1 (P0-A): central own-only entity GUID ownership guard (fairness).
         // Foreign targets (attack/leverage/diplomacy/battle GUIDs, territory indices, event GUIDs) are not checked.
-        // =========================================================================
         private static readonly HashSet<string> ArmyOwnActions = CsvSet("change_army_awake_state,army_cursor_order,move_army,toggle_auto_explore,cancel_army_movement,cancel_army_action,ransack_tile,split_army,transfer_units,upgrade_units,heal_units,disband_army,disband_units,cut_forest,goto_and_cut_forest,use_settler_ability,goto_and_use_settler_ability,use_airport,artillery_strike,attack_target,create_battle,goto_and_create_battle,reinforce_battle,join_battle,goto_and_join_battle,watch_city,manipulate_city,disrupt_district,exploit_district,steal_trade,track_army,disorganize_army,create_army_decoy,found_outpost,goto_and_settle,expansionist_annex,use_affinity_ability");
         private static readonly HashSet<string> SettlementOwnActions = CsvSet("evolve_outpost_to_city,attach_territory_to_city,detach_territory_from_city,enqueue_construction,start_empire_wide_construction,participate_shared_project,leave_shared_project,merge_city,buy_neighbour_territory,liberate_settlement,change_capital,cancel_camp,settlement_procession,settlement_inquisition,settlement_banish,settlement_sacrifice,set_assignment_policy,remove_construction,reorder_construction,clear_constructions,buyout_construction,buyout_available_construction,adjust_workplace_population,change_unit_spawn_position,agrarian_steal_pop,builder_industry_mode,scientist_science_mode,militarist_raise_militia,use_affinity_ability,give_camp_to_minor");
         private static readonly HashSet<string> SquadronOwnActions = CsvSet("fly_squadron,merge_squadron,split_squadron,air_strike,toggle_squadron_patrol,disband_air_units,missile_strike,nuclear_strike");
@@ -58,6 +52,13 @@ namespace HumankindLLMBridge
                 var scope = city ? SnapshotSyncHook.ObservedScope : null;
                 if (city && ProtectedCityThread()) Monitor.TryEnter(mutex,0,ref taken);
                 else Monitor.TryEnter(mutex, 1200, ref taken);
+                // City reads can start with a zero-time probe or extend the wait.
+                if (!taken && !city)
+                {
+                    var refusal = RosterUnavailable(actionId, actionType);
+                    refusal.Message = "No order sent. The time limit expired before your roster could be read. Refresh your player view before deciding.";
+                    return refusal;
+                }
                 Func<bool> finish=null;
                 if (!taken && city && !TryExtendCityRead(mutex,scope,empireIndex,actionId,actionType,p,
                     ref taken,out finish)) return RosterUnavailable(actionId,actionType);

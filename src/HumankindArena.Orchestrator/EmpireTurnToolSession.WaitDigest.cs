@@ -269,6 +269,7 @@ public sealed partial class EmpireTurnToolSession
             if (_ctx.InputClosed)return null;
             if(window.IsCancellationRequested){InvalidatePassiveRead(messages);break;}
             if (!ValidStatusRefresh(currentView,polled,messages))return currentView;
+            _ctx.ObserveQuietInbox(polled);
             currentView = polled;
             if (!ShouldSkipPassiveBattleWait(currentView, _empireIndex, round - 1, _lastPassiveWaitDigest,
                     _config.RequireManualBattles, requireFinalConfirmation))

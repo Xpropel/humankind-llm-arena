@@ -9,6 +9,16 @@ namespace HumankindLLMBridge
 {
     internal static partial class SnapshotSyncHook
     {
+        // Shared by active player and observer reads under RefreshGate. Inspect only
+        // snapshot references and dimensions. Historical observer reads keep their timestamps.
+        private static SnapshotTileCoverage.Fingerprint _cachedGrid;
+        private static bool CurrentGridLocked(Amplitude.Mercury.Interop.AI.GameSnapshot game)
+        {
+            var world = AISnapshots.World;
+            return _cachedGrid.Matches(game, world, CompleteHumanStateExtractor.TileCoverage(game, world)) &&
+                ReferenceEquals(game, AISnapshots.Game) && ReferenceEquals(world, AISnapshots.World);
+        }
+
         // The publication owns the original all-seat dictionary. Neither a single-seat
         // replacement nor clearing the player HTTP cache changes this dictionary.
         private sealed class ObserverSource
@@ -63,6 +73,7 @@ namespace HumankindLLMBridge
             return source != null && scope != null && !scope.Closed && ReferenceEquals(scope, _active) &&
                 ReferenceEquals(source, _observerSource) && ReferenceEquals(source.Header, _cachedOverview) &&
                 !_cachedOverviewStale && source.Header.GameId == scope.GameId && source.Header.LoadId == scope.LoadId &&
+                CurrentGridLocked(AISnapshots.Game) &&
                 source.Clock.SameSample(ReadObserverClock()) && _cachedOverviewSeq > Volatile.Read(ref _invalidationEpoch);
         }
 
