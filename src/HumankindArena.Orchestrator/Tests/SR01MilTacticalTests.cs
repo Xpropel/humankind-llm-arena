@@ -234,11 +234,11 @@ public static class SR01MilTacticalTests
                 EngagementReceipt = receipt
             };
 
-            var before = MakeEngagement(800, defender, withAftermath: false, wasSiege: true, result: "Draw", victoryType: "RoundLimit");
-            var afterSiegeDraw = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "RoundLimit", receipt: token);
+            var before = MakeEngagement(800, defender, withAftermath: false, wasSiege: true, result: "Draw", victoryType: "Attrition");
+            var afterSiegeDraw = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "Attrition", receipt: token);
             var afterSiegeVictoryNoBanner = MakeEngagement(802, me, withAftermath: true, wasSiege: true, result: "Victory", victoryType: "Extermination", receipt: token);
-            var afterDistrictDraw = MakeEngagement(802, defender, withAftermath: true, wasSiege: false, result: "Draw", victoryType: "RoundLimit", receipt: token);
-            var afterSiegeAmbush = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "RoundLimit", wasAmbush: "True", receipt: token);
+            var afterDistrictDraw = MakeEngagement(802, defender, withAftermath: true, wasSiege: false, result: "Draw", victoryType: "Attrition", receipt: token);
+            var afterSiegeAmbush = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "Attrition", wasAmbush: "True", receipt: token);
 
             // DirectResult rejects siege for Army/null tickets, accepts receipted MainBorough Draw and instant-resolve Victory.
             Assert(ParticipantAftermath.DirectResult(before, afterSiegeDraw, Ticket("Army", cityGuid, token), defender) == null,
@@ -250,7 +250,7 @@ public static class SR01MilTacticalTests
             Assert(ParticipantAftermath.DirectResult(before, afterSiegeAmbush, Ticket("MainBorough", cityGuid, token), defender) == null,
                 "DirectResult must reject MainBorough aftermath when WasAmbush=True.");
 
-            var openSiege = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "RoundLimit", receipt: token);
+            var openSiege = MakeEngagement(802, defender, withAftermath: true, wasSiege: true, result: "Draw", victoryType: "Attrition", receipt: token);
             openSiege.Military.ActiveSieges.Add(new SiegeSummaryDto { BattleGuid = battleGuid, SiegeGuid = 99UL });
             Assert(ParticipantAftermath.DirectResult(before, openSiege, Ticket("MainBorough", cityGuid, token), defender) == null,
                 "DirectResult must reject MainBorough aftermath while ActiveSieges still holds BattleGuid.");

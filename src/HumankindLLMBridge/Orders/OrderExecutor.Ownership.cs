@@ -29,7 +29,6 @@ namespace HumankindLLMBridge
         private static readonly string[] SettlementOwnKeys = { "settlementGuid", "citySettlementGuid", "campSettlementGuid", "campGuid", "outpostGuid", "cityGuid", "cityToMergeGuid", "targetCityGuid" };
         private static readonly string[] SquadronOwnKeys = { "squadronGuid", "targetSquadronGuid" }, UnitOwnKeys = { "unitGuids", "unitGuid" };
         private static HashSet<string> CsvSet(string csv) => new HashSet<string>(csv.Split(','), StringComparer.OrdinalIgnoreCase);
-
         private static GameActionResultDto ValidateOwnOnlyEntities(int empireIndex, string actionId, string actionType, string key, Dictionary<string, string> p)
         {
             bool army = ArmyOwnActions.Contains(key), sett = SettlementOwnActions.Contains(key) || key == "remove_settlement_improvement";
@@ -48,7 +47,9 @@ namespace HumankindLLMBridge
             try
             {
                 if (mutex == null) return RosterUnavailable(actionId, actionType);
-                bool city = key=="enqueue_construction" || key=="buyout_available_construction";
+                bool city = key=="enqueue_construction" || key=="buyout_available_construction" ||
+                    (key=="adjust_workplace_population" && activeCommand?.SingleOrderClock!=null &&
+                        CityOwnershipWait.Candidate(actionType,p));
                 var scope = city ? SnapshotSyncHook.ObservedScope : null;
                 if (city && ProtectedCityThread()) Monitor.TryEnter(mutex,0,ref taken);
                 else Monitor.TryEnter(mutex, 1200, ref taken);
@@ -138,7 +139,6 @@ namespace HumankindLLMBridge
             }
             return null;
         }
-
         private static bool IsOwnedByEmpire(int empireIndex, ulong guid, int kind, string keyName, ref List<KeyValuePair<string, ulong>> pendingL1)
         {
             switch (kind)

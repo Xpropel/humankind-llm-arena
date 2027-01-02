@@ -16,7 +16,9 @@ public sealed partial class MatchTelemetryRecorder
         LlmToolCall call,ToolProcessOutcome outcome,EmpireCompleteHumanView? input,
         Dictionary<string,string> feedback,ToolDeliveryProof.FirstPanelFailure.Batch batch)
     {
-        if(row.ErrorCode=="CombatPreviewOutOfScope" && call.Name=="view_panel" && !outcome.Succeeded &&
+        if((row.ErrorCode=="CombatPreviewOutOfScope" ||
+            row.ErrorCode==LiveStrikePanel.PositionCode && ctx.CurrentRoundIndex==row.Round) &&
+           call.Name=="view_panel" && !outcome.Succeeded &&
            inputError==null && !ctx.InputClosed && !ctx.LastRefreshFailed && !ctx.NeedsFreshViewBeforeNextMutation &&
            ReferenceEquals(ctx.Recorder,this) && ctx.Turn==row.Turn && ctx.EmpireIndex==row.EmpireIndex &&
            row.Delivery is {} proof && feedback.TryGetValue(call.Id,out var text))
@@ -34,13 +36,14 @@ public sealed partial record ToolDeliveryProof
         ToolProcessOutcome result,EmpireCompleteHumanView? input,string text,FirstPanelFailure.Batch batch,int slot)
     {
         ToolDeliveryProof None()=>PreviewVisibility==null?this:this with {PreviewVisibility=null};
-        const string code="CombatPreviewOutOfScope";
+        var code=row.ErrorCode;
+        if(code is not ("CombatPreviewOutOfScope" or LiveStrikePanel.PositionCode))return None();
         if(Schema!=1 || !ReferenceEquals(row.Delivery,this) || PanelAlert!=null || OrderText!=null ||
            call.Name!="view_panel" || call.ArgumentsJson is not {Length:>0 and <=512} ||
            !batch.MatchesOriginalSlot(slot,call) || row.ToolCallId!=call.Id || row.ToolName!=call.Name ||
            row.ArgumentsJson!=call.ArgumentsJson || row.Round<=0 || row.ProviderCallSequence is not >0 ||
            row.Succeeded || row.PendingVerification || row.VerifiedActions!=0 || row.Observation!=null ||
-           row.IsEndTurnGate || row.OrderRows!=null || row.ReceiptId!=null || row.ErrorCode!=code ||
+           row.IsEndTurnGate || row.OrderRows!=null || row.ReceiptId!=null ||
            row.TargetKey!="military" || result.TargetKey!=row.TargetKey || result.Succeeded ||
            result.ErrorCode!=code || result.AuditedActions is not {Count:0} ||
            result.ReadAlert!=null || result.TurnAlert!=null || !ReferenceEquals(input,result.UpdatedView) ||
@@ -63,14 +66,29 @@ public sealed partial record ToolDeliveryProof
            map.ExploredTileCount!=cells.Count || cells.Count>map.TotalWorldTiles)return None();
 
         if(!TurnToolCatalog.TryParseArguments(call.Name,call.ArgumentsJson,out var args) ||
-           args.Count!=2 || args.Keys.Any(k=>k is not ("tab" or "targetId")) || args["tab"]!="military" ||
-           !LiveCombatPreviewPanel.TryParseSelector("military",args["targetId"],input,out var query) ||
-           query is not {Kind:CombatPreviewChecks.NuclearReadinessKind,SquadronGuid:ulong squad,TileIndex:int target} ||
-           target<0 || target>=map.TotalWorldTiles || !CombatPreviewChecks.OwnsSquadron(input,squad) ||
-           args["targetId"]!=FormattableString.Invariant($"nuclear:{squad}:{target%m.WorldWidth},{target/m.WorldWidth}"))
-            return None();
-        string refusal=$"ERROR [{code}]: Tile `{target}` is not confirmed LiveVisible on your map. "+
-            "No range or target check ran. Omit the tile for unit readiness only.";
+           args.Count!=2 || args.Keys.Any(k=>k is not ("tab" or "targetId")) || args["tab"]!="military")return None();
+        int target;
+        string refusal;
+        if(code==LiveStrikePanel.PositionCode)
+        {
+            if(result.RefusedMissileTile(input,call,args["targetId"]) is not int tile ||
+               tile<0 || tile>=map.TotalWorldTiles || PreviewVisibility!=null ||
+               this!=Capture(text,row.EmpireIndex,row.Turn,input,input,call.Name,call.ArgumentsJson,action:call.Id))
+                return None();
+            target=tile;
+            refusal=LiveStrikePanel.PositionRefusal;
+        }
+        else
+        {
+            if(!LiveCombatPreviewPanel.TryParseSelector("military",args["targetId"],input,out var query) ||
+               query is not {Kind:CombatPreviewChecks.NuclearReadinessKind,SquadronGuid:ulong squad,TileIndex:int tile} ||
+               tile<0 || tile>=map.TotalWorldTiles || !CombatPreviewChecks.OwnsSquadron(input,squad) ||
+               args["targetId"]!=FormattableString.Invariant($"nuclear:{squad}:{tile%m.WorldWidth},{tile/m.WorldWidth}"))
+                return None();
+            target=tile;
+            refusal=$"ERROR [{code}]: Tile `{target}` is not confirmed LiveVisible on your map. "+
+                "No range or target check ran. Omit the tile for unit readiness only.";
+        }
         if(result.Feedback!=refusal || text!=EmpireTurnToolSession.FramePlayerPanel(call,input,refusal) ||
            text.Length!=BodyChars || !HasFullBody(text))return None();
 

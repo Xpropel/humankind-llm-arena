@@ -132,6 +132,7 @@ public static partial class ArchitectureUnitTests
         RunWarDiplomacyReaudit17Tests(Run);
         RunLedger17Tests(Run);
         RunTacticalReceipt17Tests(Run);
+        RunEndRoundReport318Tests(Run);
         RunResearchPaths17Tests(Run);
         RunCultureReceipts17Tests(Run);
         RunMilitaryPreviewReceipt17Tests(Run);
@@ -156,6 +157,8 @@ public static partial class ArchitectureUnitTests
         RunEmpireControl17Tests(Run);
         RunDispatchWindow17Tests(Run);
         RunCityOwnershipWait311Tests(Run);
+        RunWorkerOwnershipWait318Tests(Run);
+        RunWorkerAvailability318Tests(Run);
         RunR288RouteDispatchTests(Run);
         RunOrderObservation17Tests(Run);
         RunNativeJourneyTests(Run);
@@ -178,6 +181,7 @@ public static partial class ArchitectureUnitTests
         RunOccupationAndDemandTests(Run);
         RunConsulateTests(Run);
         RunOrderReceiptTests(Run);
+        RunEngagementContradictions318Tests(Run);
         RunNegotiationTests(Run);
         RunDynamicDiplomacyTests(Run);
         RunPureSociety17Tests(Run);
@@ -548,6 +552,7 @@ public static partial class ArchitectureUnitTests
         SR07WondersCultureTests.Register(Run);
         SR07MilAirOpsTests.Register(Run);
         RunPreviewVisibility314Tests(Run);
+        RunMissilePreview318Tests(Run);
         SR07DiploMinorsTests.Register(Run);
         SR07EarlyProgressTests.Register(Run);
         SR07MilTacticalTests.Register(Run);

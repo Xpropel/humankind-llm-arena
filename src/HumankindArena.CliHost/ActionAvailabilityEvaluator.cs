@@ -326,16 +326,22 @@ public static partial class ActionAvailabilityEvaluator
 
             case "city_workers":
             {
-                var cities = v.Settlements.Where(s => s != null && string.Equals(s.Status, "City", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (cities.Count == 0)
-                    return (false, "NoWorkplaceSlots");
-                bool anyMove = false;
+                var cities = v.Settlements?.Where(s => s != null && s.SettlementGuid != 0)
+                    .GroupBy(s => s.SettlementGuid).Where(g => g.Count() == 1).Select(g => g.Single())
+                    .Where(c => c.Status == "City").ToList();
+                if (cities == null || cities.Count == 0) return (false, "NoWorkplaceSlots");
                 bool anyUnknown = false;
                 foreach (var c in cities)
                 {
                     var wf = c.Workplaces;
+                    if (c.UiInputs is { } ui && (ui.AssignedPopulation < 0 ||
+                        wf?.Count == 4 && CityReadings.Workforce(wf) is { } totals && totals.Assigned != ui.AssignedPopulation))
+                        continue;
                     if (wf == null || wf.Count != 4 || wf.Any(w => w == null || w.AssignedPopulation is not float a || !float.IsFinite(a) || a < 0f || w.MaxSlots is not float m || !float.IsFinite(m) || m < 0f))
                     {
+                        // Keep a partial city selectable only on its own observed capacity.
+                        if (wf?.Any(w => w?.MaxSlots is float slots && float.IsFinite(slots) && slots > 0f) == true)
+                            return (true, "HasWorkplaceSlots");
                         anyUnknown = true;
                         continue;
                     }
@@ -344,14 +350,10 @@ public static partial class ActionAvailabilityEvaluator
                         !string.Equals(dst.WorkplaceType, src.WorkplaceType, StringComparison.OrdinalIgnoreCase) &&
                         !(cap && (string.Equals(dst.WorkplaceType, "Industry", StringComparison.OrdinalIgnoreCase) || string.Equals(dst.WorkplaceType, "Science", StringComparison.OrdinalIgnoreCase))) &&
                         dst.MaxSlots!.Value - dst.AssignedPopulation!.Value >= 1f)))
-                    {
-                        anyMove = true;
-                        break;
-                    }
+                        return (true, "HasWorkplaceSlots");
                 }
-                if (anyMove) return (true, "HasWorkplaceSlots");
                 return anyUnknown
-                    ? (v.Settlements.Any(s => s.Workplaces.Any(w => w.MaxSlots > 0)) ? (true, "HasWorkplaceSlots") : (false, "NoWorkplaceSlots"))
+                    ? (false, "NoWorkplaceSlots")
                     : (false, "NoValidSameCityWorkerTransfer");
             }
 

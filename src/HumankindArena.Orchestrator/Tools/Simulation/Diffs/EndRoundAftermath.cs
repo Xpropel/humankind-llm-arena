@@ -5,7 +5,7 @@ namespace HumankindArena.Orchestrator.Tools;
 
 public sealed partial class SimulationOrderToolHandler
 {
-    /// <summary>Display an independently observed verdict only after end_round was verified.
+    /// <summary>Display an independently observed report only after end_round was verified.
     /// This method never authorizes an order or turns the loss of a battle row into a victory.</summary>
     internal static string EndRoundAftermath(EmpireCompleteHumanView before,EmpireCompleteHumanView after,
         BattleCompleteState battle)
@@ -24,8 +24,7 @@ public sealed partial class SimulationOrderToolHandler
         ulong id=battle.BattleGuid;
         var notice=ParticipantAftermath.Recent(after).Where(n=>n.Id==id).Take(2).ToArray();
         if(notice is not [var row] || row.IsThirdParty || row.FirstSeen!=after.Meta.Turn || !row.IsNewThisTurn ||
-           row.OwnGroupRole!=own.OwnGroupRole || row.Result is not ("Victory" or "Defeat" or "Draw") ||
-           !row.SideLosses.HasValue || row.Rounds<0)return "";
+           row.OwnGroupRole!=own.OwnGroupRole || !row.SideLosses.HasValue || row.Rounds<0)return "";
         bool attacker=seat==battle.AttackerEmpireIndex && row.Attacker==seat && row.OwnGroupRole=="Attacker";
         bool defender=seat==battle.DefenderEmpireIndex && row.Defender==seat && row.OwnGroupRole=="Defender";
         if(attacker==defender || row.Attacker.HasValue && row.Attacker!=battle.AttackerEmpireIndex ||
@@ -40,6 +39,18 @@ public sealed partial class SimulationOrderToolHandler
         if(pins.Length!=1 || before.EventsAndNotifications.RecentNotifications.Any(n=>
            n.NotificationId==row.Notification || n.Fields!=null && n.Fields.TryGetValue("BattleGUID",out string? text) &&
             ulong.TryParse(text,out ulong prior) && prior==id))return "";
+        if(row.Resolution=="NoContest")
+        {
+            // Active deduplicates pins. Require a single original delivery for this neutral report.
+            var reports=after.Military.ReportAcknowledgements;
+            if(row.Result!="Unconfirmed" || row.VerdictNotice.HasValue ||
+               pins[0].Turn is int created && created!=after.Meta.Turn ||
+               after.Military.ActiveSieges?.Any(s=>s==null || s.BattleGuid==id)!=false ||
+               reports==null || reports.Where(p=>p?.ResultBattleGuid==id).Take(2).ToArray() is not [var pin] ||
+               !FieldOperationRules.CurrentAck(after,pin) || reports.Count(p=>p?.ReportId==pin.ReportId)!=1)
+                return "";
+        }
+        else if(row.Result is not ("Victory" or "Defeat" or "Draw"))return "";
         return " "+row.Summary;
     }
 }

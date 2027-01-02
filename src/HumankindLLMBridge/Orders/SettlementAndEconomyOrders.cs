@@ -522,13 +522,21 @@ namespace HumankindLLMBridge
                     int delta = RequireInt(p, "delta");
                     var toWp = ParseWorkplaceEnum(RequireString(p, "toWorkplace"));
                     if (delta<=0 || wp==toWp) return Fail(actionId,actionType,"Choose two different jobs and a positive worker count.");
+                    // Capture the extended read's life check before switching threads.
+                    var lifeAtDispatch=activeCommand?.ExtendedCityLife;
                     return PostAndWaitOrder(empireIndex,actionId,actionType,new OrderMoveWorkplacePopulation
                     {
                         SettlementGUID = new SimulationEntityGUID(settlementGuid),
                         OriginWorkplaceType = wp,
                         DestinationWorkplaceType = toWp,
                         PopulationDiff = checked((uint)delta)
-                    }, stillCurrent: () => OwnSettlementOnTurn(empireIndex, currentTurn, settlementGuid));
+                    }, stillCurrent:()=>CityRead.Locked(()=>
+                        AISnapshots.Game?.Turn==currentTurn &&
+                        (lifeAtDispatch==null ? IsOwnSettlementGuid(empireIndex,settlementGuid) :
+                            CityOwnershipWait.UniqueWorkerCity(FindMajorEmpire(empireIndex)?.Settlements,
+                                empireIndex,settlementGuid,c=>(ulong)c.SimulationEntityGUID,
+                                c=>c.Empire?.EmpireIndex,c=>c.SettlementStatus==SettlementStatuses.City) &&
+                            lifeAtDispatch())));
                 }
 
                 case "invest_resource_deposit":

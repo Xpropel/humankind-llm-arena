@@ -34,6 +34,7 @@ public static partial class ArchitectureUnitTests
     private static void RunPlayerFreshnessTests(Action<string, Action> Run)
     {
         RunRosterUnavailable308Tests(Run);
+        RunWorkerSelection318Tests(Run);
         RunParallelRead316(Run);
         static EmpireCompleteHumanView Frame(int tick, int money)
         {

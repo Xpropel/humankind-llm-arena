@@ -309,7 +309,7 @@ public static class Round23OrchestratorActionsAndPlatform20Tests
                 PutPayload(aftermath, "AttackerResult", "Victory");
                 PutPayload(aftermath, "AttackerUnits", 2);
                 PutPayload(aftermath, "AttackerDeadUnits", 0);
-                PutPayload(aftermath, "VictoryType", "Elimination");
+                PutPayload(aftermath, "VictoryType", "Extermination");
                 PutPayload(aftermath, "NumberOfRounds", 1);
                 PutPayload(aftermath, "WasSiege", true);
                 PutPayload(aftermath, "WasAmbush", false);

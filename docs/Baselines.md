@@ -41,6 +41,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | `sr37-r315` | Tile coverage, visibility labels and camp order feedback. | 4,002 |
 | `sr37-r316` | Player observations, route history and combat feedback. | 4,005 |
 | `sr37-r317` | Combat feedback, strike evidence and observer visibility. | 4,024 |
+| `sr37-r318` | Battle refusals, outcome evidence and worker transfers. | 4,036 |
 
 ### SHA-256 of the original packages
 
@@ -83,6 +84,7 @@ This repository started a separate Git history from two archived SR37 source pac
 | R315 | `DAC52775B65B321B87DB6536F45618C430E65E4D325DD53620576FA46A00B2B4` |
 | R316 | `C8830B8EEDF68DB428D26541F3CDEB95C92A4B6F16ECFDC546E251098ECB5E24` |
 | R317 | `842119C8A298CB2C5B1480F34F388C47887F1C146951F5318962126FEE32091F` |
+| R318 | `5BC9806F13CA7E24DC2D95F142A8340AE76FEDA58F3487A3ACD805639B435BF4` |
 
 These digests identify the archived packages before import. Git tags and tree objects identify the filtered, sanitized contents of the repository. Each file in each original package also passed a SHA-256 check against that package's independent manifest.
 
@@ -690,6 +692,22 @@ The private build passed 8,975 unit checks, including 270 new checks. The 2,781 
 Four archived refusals were replayed through both controller versions with a local transport stub. All commands and rejection fields matched apart from the newly measured round-trip duration. Three cases gained context and the existing same-frame explanation stayed unchanged. No live order or model request was sent by these replays.
 
 The transfer reader regenerated 1,180 reports from ten archived segments. The scoring records matched the prior files byte for byte. The comparison allowed report creation times and separately checked diagnostic annotations. Prior conflicts remain visible. These checks establish neither a match winner nor an overall accuracy percentage. The research gate remains closed.
+
+## R318 changes
+
+A battle order can fail before the engine receives it. When both player observations support the diagnosis, a refusal now tells the player whether to recheck the selected unit's targets or its remaining movement. A missing page or a changed selection leaves the cause open. Strike previews require a currently visible world tile. A sighting in battle or a detection through fog is insufficient. Local preview refusals stay attached to their original tool call, including parallel queries.
+
+Battle reports now keep the resolution separate from the result. A no-contest resolution alone establishes no winner. The controller withholds a result when participant, location or outcome evidence conflicts. A failed approach preview cannot claim a different attacker.
+
+The worker menu uses whole population counts and known job limits. Unknown assignments remain unknown. Reported counts form a lower bound when the roster is incomplete. A partial page can identify a source without promising a destination or an amount. A single, identified worker transfer may wait for a busy city ownership reader. The bridge checks ownership again before posting the order once. The extra wait does not authorize a retry.
+
+## R318 verification
+
+The private build passed 9,312 unit checks, including 337 new checks. The 3,123 focused executions overlap that total and include all 337 new checks. Separate suites passed 404 native checks, 108 observer checks, 47 scenario checks and 24,917 transfer controls. Fog-of-war checks covered six pairs and 24 seat trials. Historical regression covered 36 frames.
+
+Both controller versions replayed nine archived refusals through an isolated transport. Four cases gained a more specific explanation and five retained the previous feedback. Requests, engine fields and rejections matched apart from measured round-trip time. These replays sent no live order or model request.
+
+The audit reader and its dependencies were unchanged. The release rechecked the hashes of 1,180 reports across ten earlier segments. A separate comparison processed one more sealed segment with each reader. Both produced the same 118 reports apart from report timestamps. Existing conflicts remain open, including an unconfirmed end-turn response. These offline checks give no additional gameplay credit. Live validation of this version remains separate. The research gate stays closed.
 
 ## Import policy
 

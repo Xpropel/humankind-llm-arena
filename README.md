@@ -56,10 +56,12 @@ R316 keeps a newer player observation when parallel reads return out of order. I
 
 R317 clarifies air and battle rejections, checks the player view behind local strike refusals, and keeps eliminated armies off the live map.
 
-[R317 verification](docs/Baselines.md#r317-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
+R318 clarifies battle refusals, separates combat outcomes from resolution labels, and verifies worker transfers at dispatch.
+
+[R318 verification](docs/Baselines.md#r318-verification) describes the test coverage and its limits. A live winner still requires the game's published result and a final roster that satisfies the victory rule.
 
 ```powershell
-git diff --stat sr37-r316 sr37-r317
+git diff --stat sr37-r317 sr37-r318
 ```
 
 Read the [project safeguards](AGENTS.md) before building components that require local runtimes. Keep the checkout outside both the game installation and any active match directory.

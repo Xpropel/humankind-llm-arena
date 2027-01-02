@@ -11,6 +11,7 @@ public static partial class ArchitectureUnitTests
         RunImpact11Tests(Run);
         RunNativeImpact11Tests(Run);
         RunLateReceiptTests(Run);
+        RunBattleOutcome318Tests(Run);
         EndDeployment20Tests(Run);
         static EmpireCompleteHumanView Player(int round=1,int turn=92,int frame=380)
         {

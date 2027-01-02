@@ -195,7 +195,7 @@ public static class SR10PromptSchemaTests
                     new() { WorkplaceType = "Food", AssignedPopulation = 3f, MaxSlots = 5f },
                     new() { WorkplaceType = "Industry", AssignedPopulation = 0f, MaxSlots = 4f },
                     new() { WorkplaceType = "Money", AssignedPopulation = 2f, MaxSlots = 2f },
-                    new() { WorkplaceType = "Science", AssignedPopulation = 1f, MaxSlots = 0f }
+                    new() { WorkplaceType = "Science", AssignedPopulation = 1f, MaxSlots = 1f }
                 }
             });
             // Camps must be ignored so outposts never trigger false fail-open.
@@ -218,6 +218,25 @@ public static class SR10PromptSchemaTests
             string toJobDesc = workerParams["properties"]!["toJob"]!["description"]!.GetValue<string>();
             Assert(jobDesc.Split(" Live note:").Length == 2 && toJobDesc.Split(" Live note:").Length == 2,
                 "city_workers Live note annotations must be idempotent.");
+            Assert(jobDesc.Contains("401(occ=6/12, vac=6, maxMov=3,", StringComparison.Ordinal) &&
+                   jobDesc.Contains("science>industry<=1", StringComparison.Ordinal),
+                "A full science job must still supply one worker to another job.");
+
+            // One worker in zero slots contradicts the reported capacity, even if a different limit is absent.
+            var slots = view.Settlements[0].Workplaces;
+            slots[3].MaxSlots = 0f;
+            foreach (float? foodLimit in new float?[] { 5f, null })
+            {
+                slots[0].MaxSlots = foodLimit;
+                DynamicActionSchemaPersonalizer.Enrich("city_workers", workerParams, view);
+                string unavailable = workerParams["properties"]!["job"]!["description"]!.GetValue<string>();
+                Assert(ReadEnum(workerParams, "job").SequenceEqual(new[] { "food", "industry", "money", "science" }) &&
+                       ReadEnum(workerParams, "toJob").SequenceEqual(new[] { "food", "industry", "money", "science" }) &&
+                       unavailable.Contains("401(occ=?, vac=?, maxMov=?)", StringComparison.Ordinal) &&
+                       !unavailable.Contains("science>", StringComparison.Ordinal),
+                    "Conflicting capacity must clear the previous restrictions and transfer limits.");
+            }
+            slots[3].MaxSlots = 1f;
 
             // Null MaxSlots fails open toJob while preserving safe job narrowing from known AssignedPopulation.
             view.Settlements[0].Workplaces[0].MaxSlots = null;

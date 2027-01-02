@@ -8,8 +8,7 @@ public sealed partial class SimulationOrderToolHandler
 {
     // ExecuteTacticalOrder returned a checked, filtered cursor failure
     // before its order constructor. Do not apply this to generic refusals.
-    internal static string UnsentBattleCursor(GameActionCommandDto cmd,GameActionResultDto ticket,
-        EmpireCompleteHumanView view,int seat,int turn)
+    private static (string Reason,string Mask)? CheckedCursorFailure(GameActionCommandDto cmd,GameActionResultDto ticket)
     {
         if(cmd?.ActionType!="battle_tactical" || string.IsNullOrWhiteSpace(cmd.ActionId) ||
            ticket?.ActionId!=cmd.ActionId || ticket.ActionType!=cmd.ActionType || ticket.OutcomeKind!=OrderOutcomeKind.Failed ||
@@ -25,19 +24,30 @@ public sealed partial class SimulationOrderToolHandler
            ticket.ValidationReadings is not [{Source:"RequestBattleUnitActionAt.ActionFailureFlags",
                Accepted:null,OwnUnitId:null,ProviderEmpireIndex:null,Conditions:null,CampPrice:null,
                Masks:[{EnumType:"BattleAttackFailureFlags",Names:[var flag]} mask]}] ||
-           flag!=reason || !BattleRestrictionFlags.Match(mask))return "";
+           flag!=reason || !BattleRestrictionFlags.Match(mask))return null;
 
-        string? operation=(reason,mask.MaskHex) switch
+        return (reason,mask.MaskHex);
+    }
+
+    // Retain the original one-page operation mapping, including the attack-only
+    // interpretation of OutOfRoundMovement. A refused move needs two pages.
+    private static string? CheckedCursorOperation(GameActionCommandDto cmd,GameActionResultDto ticket)
+    {
+        if(CheckedCursorFailure(cmd,ticket) is not {} failure)return null;
+        return failure switch
         {
             ("OutOfRoundMovement","0x100000") or ("NeedToMoveFirst","0x20000") => TacticalRules.MoveAttack,
             ("OutOfSight","0x4") => TacticalRules.Attack,
             ("InvalidPath","0x40") => TacticalRules.Move,
             _ => null
         };
-        if(operation==null)return "";
+    }
 
-        // All labels below describe the submitted view. Never use a later
-        // unit, another participant or a nearby cell to fill a missing fact.
+    // Verify each observation on its own. Never complete a selection with fields from another page.
+    private static (BattleCompleteState Battle,BattleCellRequest Selection,BattleReportUnitDto Actor)?
+        CheckedCursorActor(GameActionCommandDto cmd,GameActionResultDto ticket,EmpireCompleteHumanView view,
+            int seat,int turn,string operation)
+    {
         if(view?.Meta is not {IsAlive:true,WorldSeed:null,SeatObservationSequence:>0,WorldWidth:>0,WorldHeight:>0} m ||
            !IdentifiedObservation(view) || m.EmpireIndex!=seat || seat<0 || m.Turn!=turn || turn<1 ||
            m.CapturedAtUtc==default || ticket.ValidationFrame!=m.SandboxFrame ||
@@ -57,7 +67,19 @@ public sealed partial class SimulationOrderToolHandler
            TacticalRules.UnitAt(b,q.From) is not {} own ||
            own.BattleUnitGuid!=q.Unit || own.UnitGuid==0 || own.ArmyGuid==0 || own.BattleUnitState!="Deployed" ||
            own.Column!=q.From%m.WorldWidth || own.Row!=q.From/m.WorldWidth ||
-           !TacticalRules.CanSelect(b,own,seat,operation))return "";
+           !TacticalRules.CanSelect(b,own,seat,operation))return null;
+        return (b,q,own);
+    }
+
+    internal static string UnsentBattleCursor(GameActionCommandDto cmd,GameActionResultDto ticket,
+        EmpireCompleteHumanView view,int seat,int turn)
+    {
+        if(CheckedCursorOperation(cmd,ticket) is not {} operation ||
+           CheckedCursorActor(cmd,ticket,view,seat,turn,operation) is not {} selected)return "";
+        var (b,q,own)=selected;
+        var m=view.Meta;
+        ulong id=q.BattleGuid;
+        string reason=ticket.Message;
 
         // A participant may see both units in combat without seeing either world cell.
         // This exception can explain one refused shot, never a move or a hidden blocker.

@@ -20,6 +20,7 @@ namespace HumankindLLMBridge
         // operations keep their existing wait and their own validation paths.
         internal static bool Candidate(string action,IDictionary<string,string> args)
         {
+            if (action=="adjust_workplace_population")return WorkerTransfer(args);
             bool buy=action=="buyout_available_construction";
             if ((!buy && action!="enqueue_construction") || args==null ||
                 (args.Count!=3 && args.Count!=4))return false;
@@ -37,6 +38,39 @@ namespace HumankindLLMBridge
                 tile.ToString(CultureInfo.InvariantCulture)!=raw))return false;
             return buy ? value=="Money" || value=="Population" || value=="Influence" :
                 value=="true" || value=="false";
+        }
+
+        // The wire dictionary ignores case. Inspect the original keys as well as the
+        // values so only the four fields produced by the worker translator qualify.
+        private static bool WorkerTransfer(IDictionary<string,string> args)
+        {
+            if (args==null || args.Count!=4)return false;
+            foreach (string key in args.Keys)
+                if (key!="settlementGuid" && key!="workplace" && key!="toWorkplace" && key!="delta")return false;
+            bool Job(string name)=>name=="Food" || name=="Industry" || name=="Money" || name=="Science";
+            var inv=CultureInfo.InvariantCulture;
+            return args.TryGetValue("settlementGuid",out var text) &&
+                ulong.TryParse(text,NumberStyles.None,inv,out var id) && id>0 && id.ToString(inv)==text &&
+                args.TryGetValue("delta",out var raw) && int.TryParse(raw,NumberStyles.None,inv,out var delta) &&
+                delta>0 && delta.ToString(inv)==raw &&
+                args.TryGetValue("workplace",out var from) && args.TryGetValue("toWorkplace",out var to) &&
+                from!=to && Job(from) && Job(to);
+        }
+
+        // Under the caller's city lock, match the selected GUID before testing
+        // the owner and status. A stale duplicate must invalidate the selection.
+        internal static bool UniqueWorkerCity<T>(T[] rows,int seat,ulong selected,
+            Func<T,ulong> guid,Func<T,int?> owner,Func<T,bool> isCity) where T:class
+        {
+            if (rows==null || seat<0 || selected==0)return false;
+            bool matched=false;
+            foreach (var row in rows)
+            {
+                if (row==null || guid(row)!=selected)continue;
+                if (matched || owner(row)!=seat || !isCity(row))return false;
+                matched=true;
+            }
+            return matched;
         }
 
         // Only after the original 1200 ms attempt reported contention. Charge

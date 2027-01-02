@@ -72,7 +72,14 @@ internal static class BattleApproachFeedback
 
     internal static bool Matches(int viewer,BattlePreviewRequestDto q,BattlePreviewDto p)
     {
-        if (p.EffectiveApproach is not {} actual)return true; // Older bridge. No typed inference.
+        if (p.EffectiveApproach is not {} actual)
+        {
+            // An early refusal can omit the attacker. A reported seat, including zero,
+            // or army must agree with the request. Completed previews have a stricter check.
+            if (p.Succeeded)return true;
+            return (p.AttackerArmyGuid==0 || p.AttackerArmyGuid==q.ArmyGuid) &&
+                (p.AttackerEmpireIndex==-1 || p.AttackerEmpireIndex==viewer);
+        }
         if (q.Approach is not {MaxTurns:>0} asked || actual.MaxTurns!=asked.MaxTurns ||
             actual.AcceptHostileAtDestination==null || actual.ForcedPenultimateTile!=asked.ForcedPenultimateTile ||
             p.AttackerArmyGuid!=q.ArmyGuid || p.AttackerEmpireIndex!=viewer || p.AttackerTileIndex<0 ||

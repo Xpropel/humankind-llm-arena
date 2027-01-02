@@ -29,7 +29,7 @@ namespace HumankindArena.PlayerScope
         public int? VerdictNotice {get;private set;}
         private string Outcome => VerdictNotice.HasValue
             ? $"{Result} (your battle notification #{VerdictNotice})"
-            : Result=="Unconfirmed" ? "outcome unconfirmed" : $"{Result} ({Resolution})";
+            : DescribeUnlinkedOutcome(Result,Resolution);
         private string LossesText => SideLosses.HasValue
             ? SideLosses.Value.ToString(CultureInfo.InvariantCulture)
             : "unknown";
@@ -45,6 +45,17 @@ namespace HumankindArena.PlayerScope
                 if (string.Equals(parts[i], token, StringComparison.Ordinal)) return true;
             return false;
         }
+
+        // The native result and the resolution are independent fields. NoContest can be
+        // reported by name, but does not by itself establish a winner, loser or draw.
+        public static bool HasDirectVerdict(string result,string resolution) =>
+            (result=="Victory" || result=="Defeat" || result=="Draw") &&
+            (resolution=="Extermination" || resolution=="Attrition" ||
+             resolution=="Retreat" || resolution=="Surrender");
+
+        public static string DescribeUnlinkedOutcome(string result,string resolution) =>
+            HasDirectVerdict(result,resolution) ? $"{result} ({resolution})" :
+            resolution=="NoContest" ? "outcome unconfirmed (native type NoContest)" : "outcome unconfirmed";
 
         private static ParticipantAftermath Read(TurnNotificationDto n,int me,int turn)
         {
@@ -110,7 +121,7 @@ namespace HumankindArena.PlayerScope
             return new ParticipantAftermath {Id=id,Attacker=a,Defender=d,OwnGroupRole=side,IsThirdParty=thirdParty,
                 FirstSeen=n.FirstSeenTurn,IsNewThisTurn=n.IsNewThisTurn,
                 UsedToBeDeletionLocked=HasFlagToken(n.Flags,"UsedToBeDeletionLocked"),
-                Notification=n.NotificationId,Result=kind=="None" ? "Unconfirmed" : result,
+                Notification=n.NotificationId,Result=HasDirectVerdict(result,kind) ? result : "Unconfirmed",
                 Resolution=kind,Rounds=rounds,SideUnits=units,SideLosses=losses,Siege=siege};
         }
 

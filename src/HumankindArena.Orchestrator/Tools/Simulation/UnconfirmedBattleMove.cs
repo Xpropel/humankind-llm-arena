@@ -15,7 +15,10 @@ public sealed partial class SimulationOrderToolHandler
             "BridgeRejected" => UnconfirmedBattleMove(command,ticket,input),
             "BattleCursorUnavailable" when ticket.ValidationFrame>input.Meta.SandboxFrame =>
                 LaterMoveCursor(command,ticket,input,context,call,observed),
-            "BattleCursorUnavailable" => UnsentBattleCursor(command,ticket,input,context.EmpireIndex,context.Turn),
+            "BattleCursorUnavailable" => UnsentBattleCursor(command,ticket,input,context.EmpireIndex,context.Turn) is {Length:>0} prior
+                ? prior : command.Parameters?.GetValueOrDefault("operation")==TacticalRules.Move
+                    ? RoundMoveRefusal(command,ticket,input,context,call,observed)
+                    : BattleSightRefusal(command,ticket,input,context,call,observed),
             _ => ""
         };
 

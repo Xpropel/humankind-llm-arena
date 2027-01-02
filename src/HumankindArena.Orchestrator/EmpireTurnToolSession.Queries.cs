@@ -18,8 +18,12 @@ public sealed partial class EmpireTurnToolSession
         ct.ThrowIfCancellationRequested();
         try
         {
+            // Preserve the exact call identity for a local preview refusal, even in a parallel batch.
+            var original=(call.Id,call.Name,call.ArgumentsJson);
             var result=await execute();
             ct.ThrowIfCancellationRequested();
+            if (result.ErrorCode==LiveStrikePanel.PositionCode && original==(call.Id,call.Name,call.ArgumentsJson))
+                return result.BindMissileCall(call,view);
             return result;
         }
         catch(Exception ex) when (!ct.IsCancellationRequested && QueryFailure(ex) is not null)

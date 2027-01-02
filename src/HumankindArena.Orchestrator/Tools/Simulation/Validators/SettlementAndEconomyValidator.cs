@@ -274,7 +274,7 @@ public sealed partial class SimulationOrderToolHandler
                     city.Workplaces.Count(w=>string.Equals(w.WorkplaceType,toWp,StringComparison.OrdinalIgnoreCase))!=1)
                     return "ERROR [InvalidWorkplace] Select a listed source and destination.";
                 if (city.Workplaces.Any(w => !(w.AssignedPopulation >= 0 && w.MaxSlots >= 0)) ||
-                    city.UiInputs is { AssignedPopulation: >= 0 } ui && ui.AssignedPopulation != assignedTotal)
+                    city.UiInputs is { } ui && ui.AssignedPopulation != assignedTotal)
                     return "ERROR [WorkforceUnavailable] Refresh the workforce panel before changing jobs.";
                 string wpSummary = string.Join(", ", city.Workplaces.Select(w => $"{w.WorkplaceType} {w.AssignedPopulation:F0}/{w.MaxSlots:F0}"));
 

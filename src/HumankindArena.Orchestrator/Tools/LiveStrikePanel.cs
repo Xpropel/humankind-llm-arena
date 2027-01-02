@@ -2,11 +2,16 @@ using System.Globalization;
 using System.Text;
 using HumankindArena.CliHost;
 using HumankindArena.Contracts;
+using HumankindArena.PlayerScope;
 
 namespace HumankindArena.Orchestrator.Tools;
 
 internal static class LiveStrikePanel
 {
+    internal const string PositionCode="PreviewPositionUnavailable";
+    internal const string PositionNotice="Bombard previews require a LiveVisible world tile. Battle sight or detection alone is insufficient. No preview requested.";
+    internal const string PositionRefusal="ERROR ["+PositionCode+"] "+PositionNotice+" No order sent.";
+
     // These are known attributes of visible units, never interception sources.
     // Do not add across units or infer a missing contribution from an aggregate.
     private static string[] KnownAirDefense(EmpireCompleteHumanView v,StrikeSelection q,BombardResultDto row,out bool partial)
@@ -119,7 +124,11 @@ internal static class LiveStrikePanel
                 return Explain("SelectUnit","Choose a single unit from this seat's current army roster. Inspect military targetId=operations.");
         }
         if(FieldOperationRules.Visible(view,destination)==null)
-            return Explain("PreviewPositionUnavailable","The chosen coordinates are outside your current live map information.");
+        {
+            var refused=Explain(PositionCode,PositionNotice);
+            return op=="missile_strike" && page==null
+                ? refused.RememberMissilePosition(selector,source,units[0],destination) : refused;
+        }
         var request=StrikePreviewRules.Select(view,op,source,units,destination);
         if (request==null)
             return Explain("PreviewTargetUnconfirmed","The visible position does not bind a current primary target for this selection. "+
@@ -183,4 +192,62 @@ internal static class LiveStrikePanel
         if (!PanelPages.ReadSelection(sb.ToString(),page,out string output,false)) return new(false,output,new(),view,"InvalidPage",key);
         return new(true,output,new(),view,TargetKey:key);
     }
+}
+
+// A local, non-serialized witness for one refusal. Identical text can occur for
+// different cells or units in the same read group. Never infer the input from it.
+public sealed partial record ToolProcessOutcome
+{
+    private sealed record MissilePosition(EmpireCompleteHumanView Page,string Selector,ulong Squad,ulong Unit,int Tile,
+        string Game,string Load,int Seat,ulong Owner,int Turn,int Frame,long Sequence,long Local,DateTimeOffset Time,
+        int Width,int Height,bool Wrap,int Majors,int Source,string Layer,int Explored,int Visible,int Detection);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    private MissilePosition? MissileInput {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    private (LlmToolCall Call,string Id,string Args)? MissileCall {get;init;}
+
+    private static MissilePosition? Position(EmpireCompleteHumanView v,string selector,ulong squad,ulong unit,int tile)
+    {
+        if (v?.Meta is not {BridgeVersion:"0.6.20",IsAlive:true,EmpireIndex:>=0,EmpireGuid:>0,WorldSeed:null,
+                WorldWidth:>0,WorldHeight:>0,Turn:>0,SandboxFrame:>=0,ObservationSequence:long seq and >0,
+                SeatObservationSequence:long local and >0} m || m.CapturedAtUtc==default ||
+            m.CapturedAtUtc.Offset!=TimeSpan.Zero || m.EmpireIndex>=m.NumberOfMajorEmpires ||
+            v.UnavailableSections is not {Count:0} || v.DiagnosticsWarnings is not {Count:0} ||
+            v.Map is not {HexTilesIncluded:true,ExploredHexTiles:{} cells,DetectedTileCount:int coverage} map ||
+            map.TotalWorldTiles!=(long)m.WorldWidth*m.WorldHeight || tile<0 || tile>=map.TotalWorldTiles ||
+            map.ExploredTileCount!=cells.Count || squad==0 || unit==0 || squad==unit)return null;
+        int x=tile%m.WorldWidth,y=tile/m.WorldWidth;
+        if (selector!=FormattableString.Invariant($"bombard:missile_strike:{squad}:{unit}:{x},{y}") &&
+            selector!=FormattableString.Invariant($"bombard:missile_strike:{squad}:{unit}:{x}:{y}"))return null;
+        if (FormationRoster.Select(v,true,squad) is not {} source || !source.Units.Contains(unit) ||
+            FieldIdentity.Squadron(v,squad) is not {} parent || parent.Column!=source.Tile%m.WorldWidth ||
+            parent.Row!=source.Tile/m.WorldWidth ||
+            parent.Units.Where(u=>u?.UnitGuid==unit).Take(2).ToArray() is not [var member] ||
+            !FieldOperationRules.TagMatches(member,"missile_strike") ||
+            v.Military.OwnSquadrons.Any(s=>s==null || s.OwnerEmpireIndex!=m.EmpireIndex || s.Units==null ||
+                s!=parent && s.Units.Any(u=>u==null || u.UnitGuid==unit)) ||
+            v.Military.OwnArmies==null || v.Military.OwnArmies.Any(a=>a==null || a.OwnerEmpireIndex!=m.EmpireIndex || a.ArmyGuid==squad ||
+                a.Units==null || a.Units.Any(u=>u==null || u.UnitGuid==unit)))return null;
+        var rows=cells.Where(h=>h==null || h.TileIndex==tile).Take(2).ToArray();
+        if (rows.Length!=0 && rows is not [{VisibilityState:"Detected" or "ExploredFogged",
+            VisibleArmyGuid:0,VisibleSquadronGuid:0,VisibleDistrictGuid:null,CollectibleIndex:<0,BattleUnitIndex:null or -1}])return null;
+        return new(v,selector,squad,unit,tile,m.GameId,m.LoadId,m.EmpireIndex,m.EmpireGuid,m.Turn,m.SandboxFrame,
+            seq,local,m.CapturedAtUtc,m.WorldWidth,m.WorldHeight,m.WorldWrap,m.NumberOfMajorEmpires,source.Tile,
+            rows.Length==0?"Unknown":rows[0].VisibilityState,map.ExploredTileCount,map.VisibleTileCount,coverage);
+    }
+
+    internal ToolProcessOutcome RememberMissilePosition(string selector,ulong squad,ulong unit,int tile) =>
+        Position(UpdatedView,selector,squad,unit,tile) is {} mark ? this with {MissileInput=mark} : this;
+
+    internal ToolProcessOutcome BindMissileCall(LlmToolCall call,EmpireCompleteHumanView input) =>
+        MissileInput is {} mark && MissileCall==null && ReferenceEquals(mark.Page,input) &&
+        call.Name=="view_panel" && call.ArgumentsJson is {Length:>0 and <=512} raw &&
+        !string.IsNullOrWhiteSpace(call.Id) ? this with {MissileCall=(call,call.Id,raw)} : this;
+
+    internal int? RefusedMissileTile(EmpireCompleteHumanView input,LlmToolCall call,string selector) =>
+        MissileCall is {} bound && ReferenceEquals(bound.Call,call) && bound.Id==call.Id &&
+        bound.Args==call.ArgumentsJson && !bound.Args.Contains('\\') && MissileInput is {} mark &&
+        ReferenceEquals(mark.Page,input) && mark==Position(input,selector,mark.Squad,mark.Unit,mark.Tile)
+            ? mark.Tile : null;
 }

@@ -288,7 +288,7 @@ public static class MR11SiegePanelsAndEvidenceTests
                 return n;
             }
 
-            static EmpireCompleteHumanView BuildClosedAfter(string victoryType = "Elimination", string? cityFlags = null, SiegeSummaryDto? remnantSiege = null, string? aftermathBattleState = null)
+            static EmpireCompleteHumanView BuildClosedAfter(string victoryType = "Extermination", string? cityFlags = null, SiegeSummaryDto? remnantSiege = null, string? aftermathBattleState = null)
             {
                 var after = BuildSiegeView(frame: 505, active: false);
                 after.Settlements.Add(new SettlementCompleteState

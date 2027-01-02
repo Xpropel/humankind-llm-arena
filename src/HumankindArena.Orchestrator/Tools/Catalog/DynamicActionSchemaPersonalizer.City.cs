@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HumankindArena.CliHost;
 using HumankindArena.Contracts;
 
 namespace HumankindArena.Orchestrator;
@@ -128,8 +129,53 @@ internal static partial class DynamicActionSchemaPersonalizer
             : cityFlags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Contains("Captured", StringComparer.OrdinalIgnoreCase));
 
+    // The live validator uses whole counts and checks a known UI total. A missing
+    // capacity can still support a source-only hint, never a destination or amount.
+    private static bool ConsistentWorkerReadings(SettlementCompleteState city)
+    {
+        var rows = city.Workplaces;
+        if (city.UiInputs is { AssignedPopulation: < 0 } || rows.Any(row => row.AssignedPopulation > row.MaxSlots))
+            return false;
+
+        bool MatchesUi(int assigned) =>
+            city.UiInputs == null || city.UiInputs.AssignedPopulation == assigned;
+
+        if (rows.All(row => row.AssignedPopulation.HasValue && row.MaxSlots.HasValue))
+            return CityReadings.Workforce(rows) is { } totals && MatchesUi(totals.Assigned);
+
+        static bool WholeOrMissing(float? value) => value == null ||
+            (value >= 0 && value < int.MaxValue && value == MathF.Truncate(value.Value));
+        if (rows.Any(row => !WholeOrMissing(row.AssignedPopulation) || !WholeOrMissing(row.MaxSlots)))
+            return false;
+        // Sum only reported measurements. A partial assignment total is a lower bound.
+        long knownAssigned = 0, knownSlots = 0;
+        bool assignmentsComplete = true;
+        foreach (var row in rows)
+        {
+            if (row.AssignedPopulation is float count) knownAssigned += (long)count;
+            else assignmentsComplete = false;
+            if (row.MaxSlots is float capacity) knownSlots += (long)capacity;
+        }
+        if (knownAssigned > int.MaxValue || knownSlots > int.MaxValue)
+            return false;
+        return assignmentsComplete ? MatchesUi((int)knownAssigned)
+            : city.UiInputs == null || city.UiInputs.AssignedPopulation >= knownAssigned;
+    }
+
     private static void EnrichCityWorkers(JsonObject props, EmpireCompleteHumanView view)
     {
+        // A reused palette may carry restrictions from a previous, complete page.
+        foreach (string field in new[] { "job", "toJob" })
+        {
+            if (props[field] is not JsonObject property ||
+                property["description"]?.GetValue<string>() is not string description ||
+                !description.Contains(BattlePreviewLiveNoteMarker, StringComparison.Ordinal))
+                continue;
+            property["description"] = StripLiveNote(description);
+            if (property["enum"] is JsonArray)
+                property["enum"] = JsonSerializer.SerializeToNode(CanonicalWorkerJobs);
+        }
+
         var cities = view.Settlements?
             .Where(s => s != null && string.Equals(s.Status, "City", StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.SettlementGuid)
@@ -137,6 +183,11 @@ internal static partial class DynamicActionSchemaPersonalizer
         if (cities == null || cities.Count == 0)
             return;
 
+        var ambiguous = view.Settlements!.Where(s => s != null).GroupBy(s => s.SettlementGuid)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        // Current snapshots use native labels. Older archives may use lower-case job names.
+        var labelComparison = ActionAvailabilityEvaluator.SupportsBridgeVersion(view, 0, 6, 20)
+            ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         bool allSourcesKnown = true;
         bool allTargetsKnown = true;
         var rawSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -145,8 +196,16 @@ internal static partial class DynamicActionSchemaPersonalizer
         var perCityNotes = new List<string>(cities.Count);
         var perCityCounts = new List<string>(cities.Count);
 
-        foreach (var city in cities)
+        foreach (var city in cities.DistinctBy(s => s.SettlementGuid))
         {
+            if (city.SettlementGuid == 0 || city.Status != "City" || ambiguous.Contains(city.SettlementGuid))
+            {
+                allSourcesKnown = false;
+                allTargetsKnown = false;
+                perCityNotes.Add($"{city.SettlementGuid.ToString(CultureInfo.InvariantCulture)}(unverified city: unknown)");
+                perCityCounts.Add($"{city.SettlementGuid.ToString(CultureInfo.InvariantCulture)}(occ=?, vac=?, maxMov=?)");
+                continue;
+            }
             if (city.Workplaces == null || city.Workplaces.Count != CanonicalWorkerJobs.Length)
             {
                 allSourcesKnown = false;
@@ -165,14 +224,15 @@ internal static partial class DynamicActionSchemaPersonalizer
                     cityValid = false;
                     break;
                 }
-                string key = wp.WorkplaceType.Trim().ToLowerInvariant();
-                if (!CanonicalWorkerJobs.Contains(key, StringComparer.Ordinal) || !byJob.TryAdd(key, wp))
+                var job = CanonicalWorkerLabels.FirstOrDefault(pair =>
+                    string.Equals(pair.Label, wp.WorkplaceType, labelComparison));
+                if (job.Key == null || !byJob.TryAdd(job.Key, wp))
                 {
                     cityValid = false;
                     break;
                 }
             }
-            if (!cityValid)
+            if (!cityValid || !ConsistentWorkerReadings(city))
             {
                 allSourcesKnown = false;
                 allTargetsKnown = false;
@@ -184,13 +244,13 @@ internal static partial class DynamicActionSchemaPersonalizer
             bool isCaptured = IsCapturedCityFlags(city.CityFlags);
             bool citySourcesKnown = true;
             bool cityTargetsKnown = true;
-            float occTotal = 0f;
-            float capTotal = 0f;
-            float vacTotal = 0f;
+            int occTotal = 0;
+            int capTotal = 0;
+            int vacTotal = 0;
             var citySrcs = new List<string>(CanonicalWorkerJobs.Length);
             var cityDsts = new List<string>(CanonicalWorkerJobs.Length);
-            var assignedByJob = new Dictionary<string, float>(StringComparer.Ordinal);
-            var vacantByJob = new Dictionary<string, float>(StringComparer.Ordinal);
+            var assignedByJob = new Dictionary<string, int>(StringComparer.Ordinal);
+            var vacantByJob = new Dictionary<string, int>(StringComparer.Ordinal);
             var slotParts = new List<string>(CanonicalWorkerJobs.Length);
 
             foreach (var (key, label) in CanonicalWorkerLabels)
@@ -198,8 +258,8 @@ internal static partial class DynamicActionSchemaPersonalizer
                 var wp = byJob[key];
                 bool assignedKnown = IsKnownNonNegativeFloat(wp.AssignedPopulation);
                 bool maxKnown = IsKnownNonNegativeFloat(wp.MaxSlots);
-                string aText = assignedKnown ? wp.AssignedPopulation!.Value.ToString("0.##", CultureInfo.InvariantCulture) : "?";
-                string mText = maxKnown ? wp.MaxSlots!.Value.ToString("0.##", CultureInfo.InvariantCulture) : "?";
+                string aText = assignedKnown ? ((int)wp.AssignedPopulation!.Value).ToString(CultureInfo.InvariantCulture) : "?";
+                string mText = maxKnown ? ((int)wp.MaxSlots!.Value).ToString(CultureInfo.InvariantCulture) : "?";
                 slotParts.Add($"{label} {aText}/{mText}");
 
                 if (!assignedKnown)
@@ -216,8 +276,8 @@ internal static partial class DynamicActionSchemaPersonalizer
                     rawSources.Add(key);
                     citySrcs.Add(key);
                 }
-                occTotal += wp.AssignedPopulation.Value;
-                assignedByJob[key] = wp.AssignedPopulation.Value;
+                occTotal += (int)wp.AssignedPopulation.Value;
+                assignedByJob[key] = (int)wp.AssignedPopulation.Value;
 
                 if (!maxKnown)
                 {
@@ -226,8 +286,8 @@ internal static partial class DynamicActionSchemaPersonalizer
                 }
                 else
                 {
-                    capTotal += wp.MaxSlots!.Value;
-                    float open = Math.Max(0f, wp.MaxSlots.Value - wp.AssignedPopulation.Value);
+                    capTotal += (int)wp.MaxSlots!.Value;
+                    int open = (int)wp.MaxSlots.Value - (int)wp.AssignedPopulation.Value;
                     vacTotal += open;
                     vacantByJob[key] = open;
                     bool capturedBlockedDest = isCaptured && (key == "industry" || key == "science");
@@ -247,7 +307,7 @@ internal static partial class DynamicActionSchemaPersonalizer
             {
                 var moves = new List<string>(citySrcs.Count);
                 var moveCaps = new List<string>(citySrcs.Count);
-                float maxSingleMove = 0f;
+                int maxSingleMove = 0;
                 foreach (string src in citySrcs)
                 {
                     string[] validDsts = cityDsts.Where(dst => !string.Equals(dst, src, StringComparison.Ordinal)).ToArray();
@@ -257,7 +317,7 @@ internal static partial class DynamicActionSchemaPersonalizer
                     foreach (string dst in validDsts)
                     {
                         pairDests.Add(dst);
-                        float movable = MathF.Floor(MathF.Min(assignedByJob[src], vacantByJob[dst]));
+                        int movable = Math.Min(assignedByJob[src], vacantByJob[dst]);
                         if (movable > maxSingleMove) maxSingleMove = movable;
                         moveCaps.Add($"{src}>{dst}<={movable.ToString("0", CultureInfo.InvariantCulture)}");
                     }

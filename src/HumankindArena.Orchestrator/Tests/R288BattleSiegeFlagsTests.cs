@@ -39,7 +39,7 @@ public static partial class ArchitectureUnitTests
                 after.EventsAndNotifications.RecentNotifications.Add(message);
             }
             Note(101,"BattleAftermath",new(){["BattleGUID"]=55UL,["AttackerEmpireIndex"]=0,["DefenderEmpireIndex"]=1,
-                ["OwnGroupRole"]="Attacker",["AttackerResult"]="Victory",["VictoryType"]="Elimination",
+                ["OwnGroupRole"]="Attacker",["AttackerResult"]="Victory",["VictoryType"]="Extermination",
                 ["AttackerUnits"]=2,["AttackerDeadUnits"]=0,["NumberOfRounds"]=1,["WasSiege"]=true,["WasAmbush"]=false});
             if(cityNotice)Note(102,"CityOwnerChanged",new(){["CityGUID"]=77UL,["NewEmpireIndex"]=0,["TileIndex"]=8});
             after.EventsAndNotifications.NotificationCount=after.EventsAndNotifications.RecentNotifications.Count;

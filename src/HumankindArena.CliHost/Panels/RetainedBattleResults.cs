@@ -16,9 +16,9 @@ internal static class RetainedBattleResults
 
     private static string Label(RetainedBattleResult row)
     {
-        if (row.VictoryType=="None" || row.GroupResult=="None")
-            return $"outcome unconfirmed (native {row.GroupResult}, {row.VictoryType})";
-        return $"{row.GroupResult} ({row.VictoryType})";
+        if (row.VictoryType=="None" && row.GroupResult is "Victory" or "Defeat" or "Draw" or "None")
+            return $"outcome unconfirmed (native {row.GroupResult}, None)";
+        return ParticipantAftermath.DescribeUnlinkedOutcome(row.GroupResult,row.VictoryType);
     }
 
     private static string PinStatus(EmpireCompleteHumanView view, ulong battleGuid) =>

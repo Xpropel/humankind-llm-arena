@@ -8,6 +8,7 @@ public static partial class ArchitectureUnitTests
     private static void RunPreviewParityTests(Action<string, Action> Run)
     {
         RunApproach11Tests(Run);
+        RunPreviewIdentity318Tests(Run);
         Run("A district assault reports a later diplomatic observation separately from the original engine ticket",()=>
         {
             var result=new GameActionResultDto{OrderType="OrderCreateBattle",PostOrderResponse="Invalid",

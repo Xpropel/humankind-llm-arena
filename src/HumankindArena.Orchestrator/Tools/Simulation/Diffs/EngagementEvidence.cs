@@ -434,7 +434,7 @@ public sealed partial class SimulationOrderToolHandler
         string meText=me.ToString(CultureInfo.InvariantCulture);
         string tileText=tile.ToString(CultureInfo.InvariantCulture);
         int? linkedVerdictId=row.VerdictNotice ?? rawNote.ParticipantVerdictNotificationId;
-        if (linkedVerdictId is int verdictId)
+        if (row.Result!="Unconfirmed" && linkedVerdictId is int verdictId)
         {
             if (row.Result is not ("Victory" or "Defeat")) return null;
             string expectedCat=row.Result=="Victory"?"BattleWon":"BattleLost";
@@ -514,7 +514,8 @@ public sealed partial class SimulationOrderToolHandler
                 (ticket.SubmittedTargetKind!="MainBorough" || row.Siege) &&
                 (ticket.SubmittedTargetKind!="District" || !row.Siege))
             {
-                bool hasContradictoryBanner=false;
+                bool hasContradictoryBanner=row.Result=="Unconfirmed" &&
+                    UnconfirmedEngagementConflict(after,row,rawNote,defender,expectedPos,IsFreshNotice,district:true);
                 if (row.Result is "Victory" or "Defeat")
                 {
                     string expectedCat=row.Result=="Victory"?"BattleWon":"BattleLost";
@@ -536,7 +537,9 @@ public sealed partial class SimulationOrderToolHandler
                         if (anyConflict || !uniqueAtSite)
                             hasContradictoryBanner=true;
                     }
-                    if (!hasContradictoryBanner && row.Result=="Victory" && row.Siege &&
+                }
+                if (!hasContradictoryBanner && row.Siege && (row.Result=="Victory" ||
+                        row.Result=="Unconfirmed" && rawNote.Fields.GetValueOrDefault("AttackerResult")=="Victory") &&
                         afterNotes.Any(n=>
                             IsFreshNotice(n) && n.Fields!=null &&
                             n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
@@ -547,8 +550,7 @@ public sealed partial class SimulationOrderToolHandler
                             n.Category=="CityOwnerChanged" && n.DataType=="CityOwnerChangedNotificationData" &&
                             n.Fields.GetValueOrDefault("NewEmpireIndex")==meText &&
                             n.Fields.GetValueOrDefault("TileIndex")==tileText))
-                        hasContradictoryBanner=true;
-                }
+                    hasContradictoryBanner=true;
                 hasReceiptMatch=!hasContradictoryBanner;
             }
         }
@@ -590,6 +592,8 @@ public sealed partial class SimulationOrderToolHandler
             n.Fields!=null &&
             !prevNotes.Any(p=>p!=null && p.NotificationId==n.NotificationId) &&
             afterNotes.Count(x=>x!=null && x.NotificationId==n.NotificationId)==1;
+        if (receipt.Result=="Unconfirmed")
+            return UnconfirmedEngagementConflict(after,receipt,rawNote,defender,expectedPos,IsFreshNotice,district:false);
         string? expectedCat=receipt.Result=="Victory"?"BattleWon":receipt.Result=="Defeat"?"BattleLost":null;
         string expectedDef=defender.ToString(CultureInfo.InvariantCulture);
         if (receipt.VerdictNotice is int verdictId)
@@ -618,6 +622,52 @@ public sealed partial class SimulationOrderToolHandler
             }
         }
         return false;
+    }
+
+    // Only reached after a unique dispatch receipt was matched. A raw group label
+    // can contradict that match, never establish a winner or replace the receipt.
+    private static bool UnconfirmedEngagementConflict(EmpireCompleteHumanView after,ParticipantAftermath row,
+        TurnNotificationDto report,int defender,string? site,Func<TurnNotificationDto,bool> fresh,bool district)
+    {
+        var notes=after.EventsAndNotifications.RecentNotifications;
+        string peer=defender.ToString(CultureInfo.InvariantCulture);
+        string siege=row.Siege?"True":"False";
+        string? category=report.Fields.GetValueOrDefault("AttackerResult") switch
+        {
+            "Victory"=>"BattleWon", "Defeat"=>"BattleLost", _=>null
+        };
+        int? linked=report.ParticipantVerdictNotificationId;
+        if (linked is int id)
+        {
+            var banner=notes.FirstOrDefault(n=>fresh(n) && n.NotificationId==id);
+            if (banner==null || row.Resolution=="None" || (district && category==null) ||
+                (category!=null && banner.Category!=category) ||
+                !BattleNoticeBinding.SameDelivery(banner,report,after.Meta.EmpireIndex,defender) ||
+                !BattleNoticeBinding.Consistent(after.Meta,notes) ||
+                banner.Fields.GetValueOrDefault("IsAmbush")!="False" ||
+                site!=null && banner.Fields.GetValueOrDefault("BattlePosition")!=site)return true;
+        }
+        if (site==null)return false;
+        int relevant=0,exact=0;
+        foreach (var n in notes)
+        {
+            if (!fresh(n) || n.Category is not ("BattleWon" or "BattleLost") ||
+                n.DataType!=n.Category+"NotificationData")continue;
+            // A verified link to another battle removes an unrelated banner from this check.
+            if (n.NotificationId!=linked && notes.Any(r=>r?.ParticipantVerdictNotificationId==n.NotificationId &&
+                r.Fields!=null && ulong.TryParse(r.Fields.GetValueOrDefault("BattleGUID"),NumberStyles.None,
+                    CultureInfo.InvariantCulture,out ulong other) && other!=row.Id) &&
+                BattleNoticeBinding.Consistent(after.Meta,notes))continue;
+            bool sameSite=n.Fields.GetValueOrDefault("BattlePosition")==site;
+            bool samePeer=n.Fields.GetValueOrDefault("OtherEmpireIndex")==peer;
+            bool sameSiege=n.Fields.GetValueOrDefault("IsSiege")==siege;
+            bool ordinary=n.Fields.GetValueOrDefault("IsAmbush")=="False";
+            if (sameSite && (!ordinary || !samePeer || !sameSiege))return true;
+            if (n.Category!=category || !samePeer || !ordinary)continue;
+            relevant++;
+            if (sameSite && sameSiege)exact++;
+        }
+        return relevant>0 && (district ? relevant!=1 || exact!=1 : exact==0);
     }
 
     // Consistency check only: OrderExecutorCore writes OrderResponse and PostOrderResponse from the

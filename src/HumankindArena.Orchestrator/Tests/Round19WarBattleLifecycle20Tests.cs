@@ -578,7 +578,7 @@ internal static partial class Round19WarBattleLifecycle20Tests
                     var after = BuildLifecycleBattleView(seat: 1, turn: 40, frame: 505, phase: "Siege", round: -1, isSiege: false);
                     after.Military.ActiveBattles.Clear();
                     after.Military.ActiveSieges.Clear();
-                    AddAftermath(after, 900UL, 90, 40, "Attacker", "Victory", "Elimination", wasSiege: true);
+                    AddAftermath(after, 900UL, 90, 40, "Attacker", "Victory", "Extermination", wasSiege: true);
                     var cityNotice = new TurnNotificationDto
                     {
                         Category = "CityOwnerChanged", DataType = "CityOwnerChangedNotificationData",
