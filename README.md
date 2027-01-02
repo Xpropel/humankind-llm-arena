@@ -13,6 +13,7 @@ This independently developed project includes a HUMANKIND plugin and tools for r
 | --- | --- |
 | Follow a player observation through a decision and its feedback | [Architecture and verification](docs/Architecture.md) |
 | Check source provenance, protocol versions and release scope | [Baselines](docs/Baselines.md) |
+| Inspect the four-seat match results and copy the aggregate data tables | [Match audit and CSV tables](docs/Baselines.md#four-seat-match-audit) |
 | Review static checks and protected builds | [Development](docs/Development.md) |
 | Work on visibility rules or native orders | [Bridge](src/HumankindLLMBridge) · [PlayerScope](src/PlayerScope) · [Contracts](src/HumankindArena.Contracts) |
 | Work on model tools, context or combat | [CliHost](src/HumankindArena.CliHost) · [Orchestrator](src/HumankindArena.Orchestrator) · [Player manuals](manuals) |
